@@ -13,7 +13,7 @@ async fn website_addresses_and_metadata_follow_the_url(app: Application) {
     let origin = &laravel::config().app.url;
     for (locale, other) in [("en", "it"), ("it", "en")] {
         let response = app
-            .get(&format!("/{locale}/"))
+            .get(format!("/{locale}/"))
             .header("Accept-Language", other)
             .cookie("locale", other)
             .await;
