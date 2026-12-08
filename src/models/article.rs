@@ -1,4 +1,5 @@
-use laravel::db::{self, Builder};
+use laravel::db::{self, Builder, Condition};
+use laravel::errors::Status;
 use laravel::model::{BelongsTo, Faker, HasMany, HasOne, Hooks, IntoCreate, create, factory, model, update};
 use laravel::str::Str;
 use laravel::time::Timestamp;
@@ -8,7 +9,7 @@ pub const WEBSITE_LOCALE: &str = "it";
 
 const SLUG_MAX_LENGTH: usize = 255;
 
-#[model]
+#[model(hooks)]
 pub struct Article {
     pub id: u64,
     pub parent_id: Option<u64>,
@@ -61,10 +62,23 @@ impl Article {
         Article::with_translation().filter(Article::is_active.eq(true))
     }
 
+    pub fn children_of(parent_id: Option<u64>) -> Builder<Article> {
+        Article::with_translation()
+            .filter(is_child_of(parent_id))
+            .order_by(Article::sort)
+            .order_by(Article::id)
+    }
+
     pub async fn compose(input: ArticleInput) -> laravel::Result<Article> {
         input.validate().await?;
 
         db::transaction(async |_| {
+            ancestors_from(input.parent_id).await?;
+
+            let sort = match input.sort {
+                Some(sort) => sort,
+                None => sort_after_children_of(input.parent_id).await?,
+            };
             let slug = match drop_blank_slug(input.slug) {
                 Some(slug) => slug,
                 None => slug_from_title(&input.title).await?,
@@ -76,7 +90,7 @@ impl Article {
                 color: input.color,
                 link: input.link,
                 video: input.video,
-                sort: input.sort.unwrap_or(0),
+                sort: sort,
                 is_active: input.is_active,
             })
             .await?;
@@ -102,6 +116,12 @@ impl Article {
         input.validate().await?;
 
         db::transaction(async |_| {
+            if ancestors_from(input.parent_id).await?.contains(&self.id) {
+                return Err(rejected_parent(
+                    "An Article cannot sit under itself or one of its descendants.",
+                ));
+            }
+
             let sort = input.sort.unwrap_or(self.sort);
             let slug = match drop_blank_slug(input.slug) {
                 Some(slug) => Some(slug),
@@ -134,6 +154,59 @@ impl Article {
         })
         .await
     }
+}
+
+#[derive(Debug, thiserror::Error, Status)]
+#[error("An Article with children cannot be deleted.")]
+#[status(409)]
+pub struct ArticleHasChildren;
+
+impl Hooks for Article {
+    async fn deleting(&self) -> laravel::Result<()> {
+        let has_children = Article::query().filter(is_child_of(Some(self.id))).exists().await?;
+
+        if has_children {
+            return Err(ArticleHasChildren.into());
+        }
+
+        Ok(())
+    }
+}
+
+fn is_child_of(parent_id: Option<u64>) -> Condition {
+    match parent_id {
+        Some(parent_id) => Article::parent_id.eq(parent_id),
+        None => Article::parent_id.is_null(),
+    }
+}
+
+async fn sort_after_children_of(parent_id: Option<u64>) -> laravel::Result<i32> {
+    let last: Option<i32> = Article::query()
+        .filter(is_child_of(parent_id))
+        .max(Article::sort)
+        .await?;
+
+    Ok(last.map_or(0, |sort| sort.saturating_add(1)))
+}
+
+async fn ancestors_from(parent_id: Option<u64>) -> laravel::Result<Vec<u64>> {
+    let mut ancestors = Vec::new();
+    let mut next = parent_id;
+
+    while let Some(id) = next.filter(|id| !ancestors.contains(id)) {
+        let Some(ancestor) = Article::find(id).await? else {
+            return Err(rejected_parent("The parent Article does not exist."));
+        };
+
+        ancestors.push(id);
+        next = ancestor.parent_id;
+    }
+
+    Ok(ancestors)
+}
+
+fn rejected_parent(message: &str) -> laravel::Error {
+    InvalidInput::new().with("parent_id", message).into()
 }
 
 fn drop_blank_slug(slug: Option<String>) -> Option<String> {
