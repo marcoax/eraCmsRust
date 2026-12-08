@@ -1,6 +1,6 @@
 ---
 name: eracms-rust-implement-spec
-description: Implement a bounded eraCmsRust ticket or supplied specification and verify its acceptance criteria in the project checkout. Use when asked to deliver the change, including a single ticket from a migration series.
+description: Implement an eraCmsRust ticket or supplied spec, with evidence for each acceptance criterion. Use when asked to implement a ticket or spec in this repo.
 ---
 
 # Implement an eraCmsRust ticket
@@ -13,15 +13,15 @@ Record the starting revision, branch, and staged, unstaged, and untracked change
 
 ## Trace the behavior
 
-Read `AGENTS.md` and follow `docs/agents/domain.md` for the relevant vocabulary and decisions. For a port, consult the original eraCms behavior when the spec calls for parity. Use the Rust checkout and its installed framework docs to decide how to implement it.
+Follow `docs/agents/domain.md` for the relevant vocabulary and decisions. For a port, take behavior from the original eraCms when the spec calls for parity, and implementation from the Rust checkout.
 
 Trace each acceptance criterion from its real entry point to the result the caller observes. Before editing, give a short brief naming the paths or symbols to reuse, the changes they need, and the evidence planned for each criterion. If an existing decision contradicts a criterion or extending a shared mechanism would change behavior outside the ticket, identify the conflict and resolve the scope with the caller.
 
 ## Implement and verify
 
-Use the area skills listed in `AGENTS.md` as the work reaches them. For backend changes, start with `writing-laravel-rust-apps` and its version-matched docs. Follow `inertia-frontend` across the Rust response and React page when their contract changes. Use `testing-laravel-rust-apps` when adding or changing tests.
+Use the area skills listed in `AGENTS.md` as the work reaches them.
 
-Implement through the application's normal entry points. Choose checks from the behavior that changes:
+Choose checks from the behavior that changes:
 
 - For shared model fields or queries, trace writers and readers, including existing records. Exercise a schema change against a disposable test database using the project's migration setup.
 - For access changes, exercise the protected route with the relevant identities and assert the resulting access decision. For rejected writes, verify the expected error and persisted state.
@@ -34,7 +34,7 @@ Run the ticket's requested tests and the applicable project checks from `AGENTS.
 
 Inspect the final diff, including new files, against the starting state. Check that the names and locations of new symbols are discoverable from the domain terms used in the ticket. For each acceptance criterion, report a test, command result, or observed behavior. Identify any missing evidence and who owns a deferred check.
 
-Use `ready_for_review` when the behavior is complete and the required checks pass, `needs_work` for an incomplete change or a failed required check, and `blocked` for a missing prerequisite that prevents completion. Distinguish readiness from review approval.
+Use `ready_for_review` when the behavior is complete and the required checks pass, `needs_work` for an incomplete change or a failed required check, and `blocked` for a missing prerequisite that prevents completion.
 
 For a manual invocation, summarize the change, verification, gaps, and status. For an orchestrated invocation, return the caller's requested format with the starting revision, changed paths, reuse decisions, evidence, and outstanding risks. Include the implementation record in either handoff, using `unknown` for unavailable metadata:
 
@@ -42,7 +42,7 @@ For a manual invocation, summarize the change, verification, gaps, and status. F
 Agent: implement | <harness> | <model ID> | effort <level>
 ```
 
-When this skill was used to implement the change, include the following line once in the PR description and in the implementation update on the corresponding GitHub issue. Include the implementation status in the issue comment. Before posting, check existing comments to avoid duplicating the same update. If publication is pending or another person or agent owns it, include the attribution and the proposed issue comment in the handoff.
+Include this line once in the PR description and in the issue's implementation update, alongside the status; skip the comment if an existing one already carries it. If someone else publishes, put the line and the proposed comment in the handoff.
 
 ```text
 Implementation skill: eracms-rust-implement-spec
