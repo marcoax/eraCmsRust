@@ -57,3 +57,9 @@ _Avoid_: Extra language, non-default locale, translation language
 **Admin Locale**:
 The language the administration interface is shown in to an Admin User, chosen for each one and independent of the Website Locales.
 _Avoid_: Backend language, user locale
+
+## Administration
+
+**Example**:
+The showcase of the administration interface: a record with no page on the website, whose form carries one field for every kind of input an admin form can have. A new kind of input enters Example in the same change that introduces it. An Example can always be deleted.
+_Avoid_: Demo, sample, kitchen sink
