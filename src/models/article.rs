@@ -1,6 +1,8 @@
 use laravel::db::{self, Builder, Condition};
 use laravel::errors::Status;
-use laravel::model::{BelongsTo, Faker, HasMany, HasOne, Hooks, IntoCreate, create, factory, model, update};
+use laravel::model::{
+    BelongsTo, Changes, Draft, Faker, HasMany, HasOne, Hooks, IntoCreate, create, factory, model, update,
+};
 use laravel::str::Str;
 use laravel::time::Timestamp;
 use laravel::validation::{InvalidInput, Validate};
@@ -125,10 +127,8 @@ impl Article {
             }
 
             let sort = input.sort.unwrap_or(self.sort);
-            let slug = match drop_blank_slug(input.slug) {
-                Some(slug) => Some(slug),
-                None => self.translation().first_or_fail().await?.slug,
-            };
+            let mut translation = self.translation().first_or_fail().await?;
+            let slug = drop_blank_slug(input.slug).or_else(|| translation.slug.clone());
 
             update!(self {
                 parent_id: input.parent_id,
@@ -141,7 +141,8 @@ impl Article {
             })
             .await?;
 
-            update!(self.translation() {
+            // Updating the model, not the relationship query, is what runs the hook that cleans the HTML...
+            update!(translation {
                 title: input.title,
                 menu_title: input.menu_title,
                 subtitle: input.subtitle,
@@ -310,7 +311,28 @@ pub struct ArticleTranslation {
 }
 
 impl Hooks for ArticleTranslation {
+    async fn creating(translation: &mut Draft<Self>) -> laravel::Result<()> {
+        for html in [ArticleTranslation::r#abstract, ArticleTranslation::description] {
+            if let Some(cleaned) = translation.get(html).map(clean_html) {
+                translation.set(html, cleaned);
+            }
+        }
+
+        Ok(())
+    }
+
+    async fn updating(&mut self, _changes: &Changes<Self>) -> laravel::Result<()> {
+        self.r#abstract = clean_html(&self.r#abstract);
+        self.description = clean_html(&self.description);
+
+        Ok(())
+    }
+
     async fn deleting(&self) -> laravel::Result<()> {
         laravel::abort_if(self.locale == WEBSITE_LOCALE, 409)
     }
+}
+
+fn clean_html(html: &Option<String>) -> Option<String> {
+    html.as_deref().map(ammonia::clean)
 }

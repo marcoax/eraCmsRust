@@ -682,3 +682,212 @@ async fn children_are_read_by_sort_and_then_in_order_of_creation(_app: Applicati
 
     Ok(())
 }
+
+fn described(description: &str) -> ArticleInput {
+    ArticleInput {
+        description: Some(description.into()),
+        ..titled("Chi siamo")
+    }
+}
+
+async fn description_of(article: &Article) -> laravel::Result<Option<String>> {
+    let article = Article::with_translation().find_or_fail(article.id).await?;
+
+    Ok(article.translation.description.clone())
+}
+
+async fn saved_description(description: &str) -> laravel::Result<Option<String>> {
+    let article = Article::compose(described(description)).await?;
+
+    description_of(&article).await
+}
+
+#[laravel::test]
+async fn a_script_is_removed_from_the_description_with_its_content(_app: Application) -> laravel::Result<()> {
+    let saved = saved_description("<p>Benvenuti</p><script>alert('xss')</script>").await?;
+
+    assert_eq!(saved.as_deref(), Some("<p>Benvenuti</p>"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_event_attribute_is_removed_and_the_rest_of_the_tag_stays(_app: Application) -> laravel::Result<()> {
+    let saved = saved_description(
+        r#"<p onclick="alert(1)">Benvenuti</p><img src="https://example.com/foto.jpg" onerror="alert(1)">"#,
+    )
+    .await?;
+
+    assert_eq!(
+        saved.as_deref(),
+        Some(r#"<p>Benvenuti</p><img src="https://example.com/foto.jpg">"#)
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_link_with_a_javascript_address_loses_its_address(_app: Application) -> laravel::Result<()> {
+    let saved = saved_description(r#"<a href="javascript:alert(1)">Scopri</a>"#).await?;
+
+    assert_eq!(saved.as_deref(), Some(r#"<a rel="noopener noreferrer">Scopri</a>"#));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_iframe_is_removed(_app: Application) -> laravel::Result<()> {
+    let saved = saved_description(r#"<p>Video</p><iframe src="https://example.com/embed"></iframe>"#).await?;
+
+    assert_eq!(saved.as_deref(), Some("<p>Video</p>"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_style_attribute_is_removed(_app: Application) -> laravel::Result<()> {
+    let saved = saved_description(r#"<p style="position:fixed">Benvenuti</p>"#).await?;
+
+    assert_eq!(saved.as_deref(), Some("<p>Benvenuti</p>"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_link_with_an_https_address_stays_and_does_not_expose_the_opener(_app: Application) -> laravel::Result<()> {
+    let saved = saved_description(r#"<a href="https://example.com/">Sito</a>"#).await?;
+
+    assert_eq!(
+        saved.as_deref(),
+        Some(r#"<a href="https://example.com/" rel="noopener noreferrer">Sito</a>"#)
+    );
+
+    Ok(())
+}
+
+const FORMATTED_TEXT: &str = concat!(
+    "<h2>La nostra storia</h2>",
+    "<p>Nati nel <strong>1980</strong>, cresciuti <em>insieme</em>.</p>",
+    "<ul><li>Milano</li><li>Roma</li></ul>",
+    "<ol><li>Primo</li><li>Secondo</li></ol>",
+    "<table><thead><tr><th>Anno</th></tr></thead><tbody><tr><td>1980</td></tr></tbody></table>",
+    r#"<img src="https://example.com/sede.jpg" alt="La sede">"#,
+);
+
+#[laravel::test]
+async fn formatted_text_is_saved_as_it_is(_app: Application) -> laravel::Result<()> {
+    let saved = saved_description(FORMATTED_TEXT).await?;
+
+    assert_eq!(saved.as_deref(), Some(FORMATTED_TEXT));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_abstract_is_cleaned_like_the_description(_app: Application) -> laravel::Result<()> {
+    let created = Article::compose(ArticleInput {
+        r#abstract: Some(r#"<p onclick="alert(1)">In breve</p><script>alert(1)</script>"#.into()),
+        ..titled("Chi siamo")
+    })
+    .await?;
+
+    let article = Article::with_translation().find_or_fail(created.id).await?;
+
+    assert_eq!(article.translation.r#abstract.as_deref(), Some("<p>In breve</p>"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_titles_are_plain_text_saved_as_they_are_written(_app: Application) -> laravel::Result<()> {
+    let written = ArticleInput {
+        title: "<b>Chi</b> siamo <script>alert(1)</script>".into(),
+        menu_title: Some(r#"<a href="javascript:alert(1)">Chi siamo</a>"#.into()),
+        subtitle: Some(r#"<p onclick="alert(1)">Dal 1980</p>"#.into()),
+        slug: Some("chi-siamo".into()),
+        ..Default::default()
+    };
+    let mut created = Article::compose(written.clone()).await?;
+
+    for _ in 0..2 {
+        let article = Article::with_translation().find_or_fail(created.id).await?;
+
+        assert_eq!(article.translation.title, written.title);
+        assert_eq!(article.translation.menu_title, written.menu_title);
+        assert_eq!(article.translation.subtitle, written.subtitle);
+
+        created.revise(written.clone()).await?;
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_description_with_nothing_allowed_is_saved_empty(_app: Application) -> laravel::Result<()> {
+    let saved = saved_description(r#"<script>alert(1)</script><iframe src="https://example.com/"></iframe>"#).await?;
+
+    assert_eq!(saved.as_deref(), Some(""));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn revising_an_article_cleans_its_abstract_and_description(_app: Application) -> laravel::Result<()> {
+    let mut article = Article::compose(described("<p>Benvenuti</p>")).await?;
+
+    article
+        .revise(ArticleInput {
+            r#abstract: Some(r#"<p style="position:fixed">In breve</p>"#.into()),
+            ..described(r#"<p>Bentornati</p><script>alert(1)</script><a href="javascript:alert(1)">Scopri</a>"#)
+        })
+        .await?;
+
+    let article = Article::with_translation().find_or_fail(article.id).await?;
+
+    assert_eq!(article.translation.r#abstract.as_deref(), Some("<p>In breve</p>"));
+    assert_eq!(
+        article.translation.description.as_deref(),
+        Some(r#"<p>Bentornati</p><a rel="noopener noreferrer">Scopri</a>"#)
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn saving_cleaned_text_again_does_not_change_it(_app: Application) -> laravel::Result<()> {
+    let written = format!(r#"{FORMATTED_TEXT}<a href="https://example.com/" onclick="alert(1)">Sito</a>"#);
+    let mut article = Article::compose(described(&written)).await?;
+    let cleaned = description_of(&article)
+        .await?
+        .expect("the description should be saved");
+
+    article.revise(described(&cleaned)).await?;
+    assert_eq!(description_of(&article).await?.as_deref(), Some(cleaned.as_str()));
+
+    let again = Article::compose(described(&cleaned)).await?;
+    assert_eq!(description_of(&again).await?.as_deref(), Some(cleaned.as_str()));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_translation_created_on_its_own_as_factories_and_seeders_do_is_cleaned(
+    _app: Application,
+) -> laravel::Result<()> {
+    let article = Article::factory().create().await?;
+
+    let created = create!(article.translations() {
+        locale: "en",
+        title: "About us",
+        r#abstract: "<p>In short</p><script>alert(1)</script>",
+        description: r#"<p onclick="alert(1)">Welcome</p>"#,
+    })
+    .await?;
+
+    let translation = ArticleTranslation::find_or_fail(created.id).await?;
+
+    assert_eq!(translation.r#abstract.as_deref(), Some("<p>In short</p>"));
+    assert_eq!(translation.description.as_deref(), Some("<p>Welcome</p>"));
+
+    Ok(())
+}
