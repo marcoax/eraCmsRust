@@ -32,6 +32,10 @@ pub struct Article {
     pub translation: HasOne<ArticleTranslation>,
 }
 
+/// What `Article::compose` and `Article::revise` take: the Article's own fields and its text in the website locale.
+///
+/// `sort` and `slug` left as `None` (or a blank slug) are filled in by `compose` and kept as they are by `revise`.
+/// `parent_id: None` is a value, not "unchanged": on `revise` it moves the Article to the root.
 #[derive(Debug, Default, Clone, Validate)]
 pub struct ArticleInput {
     pub parent_id: Option<u64>,
@@ -64,6 +68,7 @@ impl Article {
         Article::with_translation().filter(Article::is_active.eq(true))
     }
 
+    /// Siblings in reading order: by `sort`, then by `id`. `None` reads the root Articles, those without a parent.
     pub fn children_of(parent_id: Option<u64>) -> Builder<Article> {
         Article::with_translation()
             .filter(sits_under(parent_id))
@@ -71,6 +76,9 @@ impl Article {
             .order_by(Article::id)
     }
 
+    /// Creates an Article with its translation: the only way to create one outside factories.
+    ///
+    /// Generates the slug from the title when none is given and puts the Article after the last of its siblings.
     pub async fn compose(input: ArticleInput) -> laravel::Result<Article> {
         input.validate().await?;
 
@@ -114,6 +122,9 @@ impl Article {
         .await
     }
 
+    /// Updates an Article and its translation together: the only way to save changes to either.
+    ///
+    /// Rejects a parent that is the Article itself or one of its descendants. The slug never follows the title.
     pub async fn revise(&mut self, input: ArticleInput) -> laravel::Result<()> {
         input.validate().await?;
 
@@ -310,6 +321,9 @@ pub struct ArticleTranslation {
     pub article: BelongsTo<Article>,
 }
 
+/// HTML sanitization of `abstract` and `description` happens here, on every create and update of a translation.
+///
+/// Writes that skip hooks (`insert`, `upsert`, `update!` on a query) would save the HTML as it is.
 impl Hooks for ArticleTranslation {
     async fn creating(translation: &mut Draft<Self>) -> laravel::Result<()> {
         for column in [ArticleTranslation::r#abstract, ArticleTranslation::description] {
@@ -333,6 +347,7 @@ impl Hooks for ArticleTranslation {
     }
 }
 
+/// Sanitizes HTML written by an Admin User with ammonia's default allowlist, so it can be printed as it is.
 fn clean_html(html: &Option<String>) -> Option<String> {
     html.as_deref().map(ammonia::clean)
 }

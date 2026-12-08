@@ -896,9 +896,7 @@ async fn saving_cleaned_text_again_does_not_change_it(_app: Application) -> lara
 }
 
 #[laravel::test]
-async fn a_translation_created_on_its_own_as_factories_and_seeders_do_is_cleaned(
-    _app: Application,
-) -> laravel::Result<()> {
+async fn a_translation_created_outside_compose_is_cleaned(_app: Application) -> laravel::Result<()> {
     let article = Article::factory().create().await?;
 
     let created = create!(article.translations() {
