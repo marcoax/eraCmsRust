@@ -98,3 +98,95 @@ async fn without_a_home_article_the_address_shows_coming_soon(app: Application) 
 
     Ok(())
 }
+
+#[laravel::test]
+async fn coming_soon_asks_search_engines_not_to_index_and_the_home_does_not(app: Application) -> laravel::Result<()> {
+    app.get("/").await.assert_head().meta("robots", "noindex");
+
+    published_article(home_text()).await?;
+
+    app.get("/").await.assert_head().missing("robots");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_unpublished_home_article_shows_coming_soon(app: Application) -> laravel::Result<()> {
+    let mut article = Article::factory().create().await?;
+    article.revise(home_text()).await?;
+
+    app.get("/").await.assert_ok().assert_inertia().component("ComingSoon");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_published_article_with_another_slug_is_not_the_home(app: Application) -> laravel::Result<()> {
+    published_article(ArticleInput {
+        slug: Some("chi-siamo".into()),
+        ..home_text()
+    })
+    .await?;
+
+    app.get("/")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("ComingSoon")
+        .missing("article");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn publishing_the_home_article_replaces_coming_soon_at_the_same_address(app: Application) -> laravel::Result<()> {
+    let mut article = Article::factory().create().await?;
+    article.revise(home_text()).await?;
+
+    app.get("/").await.assert_inertia().component("ComingSoon");
+
+    article
+        .revise(ArticleInput {
+            is_active: true,
+            ..home_text()
+        })
+        .await?;
+
+    app.get("/")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Home")
+        .equals("article.title", "Benvenuti");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_home_exposes_only_the_fields_it_shows(app: Application) -> laravel::Result<()> {
+    published_article(ArticleInput {
+        menu_title: Some("Inizio".into()),
+        r#abstract: Some("<p>In breve</p>".into()),
+        color: Some("#1e90ff".into()),
+        link: Some("https://example.com".into()),
+        video: Some("https://example.com/video".into()),
+        ..home_text()
+    })
+    .await?;
+
+    app.get("/").await.assert_inertia().scope("article", |article| {
+        article.has("title").has("subtitle").has("description")
+    });
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_address_that_does_not_exist_is_not_found(app: Application) -> laravel::Result<()> {
+    published_article(home_text()).await?;
+
+    app.get("/home").await.assert_not_found();
+    app.get("/chi-siamo").await.assert_not_found();
+
+    Ok(())
+}

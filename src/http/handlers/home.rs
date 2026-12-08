@@ -1,4 +1,4 @@
-use laravel::head::{self, Head};
+use laravel::head::{self, Head, Robots};
 use laravel::inertia::{self, Page, props};
 
 use crate::models::Article;
@@ -26,5 +26,7 @@ pub async fn show() -> laravel::Result<Page> {
 }
 
 fn coming_soon() -> Page {
+    head::merge(Head::new().robots([Robots::NoIndex]));
+
     inertia::render("ComingSoon", props! { year => laravel::now().year() })
 }
