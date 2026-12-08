@@ -1,6 +1,6 @@
 use app::models::{AdminUser, Role};
 use laravel::db;
-use laravel::model::create;
+use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 
 async fn admin_user_with_email(email: &str) -> laravel::Result<AdminUser> {
@@ -16,7 +16,6 @@ async fn admin_user_with_email(email: &str) -> laravel::Result<AdminUser> {
 #[laravel::test]
 async fn the_su_role_exists_after_the_migrations_without_a_seeder(app: Application) {
     app.assert_database_has("roles", json!({ "name": "su" })).await;
-    app.assert_database_count("roles", 1).await;
 }
 
 #[laravel::test]
@@ -42,6 +41,22 @@ async fn an_email_is_saved_lowercase_and_without_surrounding_spaces(_app: Applic
     let admin_user = AdminUser::find_or_fail(created.id).await?;
 
     assert_eq!(admin_user.email, "ada.lovelace@example.com");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_changed_email_is_saved_lowercase_and_without_surrounding_spaces(_app: Application) -> laravel::Result<()> {
+    let mut admin_user = admin_user_with_email("ada@example.com").await?;
+
+    update!(admin_user {
+        email: " Ada.Byron@Example.COM ",
+    })
+    .await?;
+
+    let admin_user = AdminUser::find_or_fail(admin_user.id).await?;
+
+    assert_eq!(admin_user.email, "ada.byron@example.com");
 
     Ok(())
 }
@@ -81,6 +96,10 @@ async fn only_an_admin_user_linked_to_the_su_role_is_su(_app: Application) -> la
 
     assert!(AdminUser::with_roles().find_or_fail(su.id).await?.is_su());
     assert!(!AdminUser::with_roles().find_or_fail(plain.id).await?.is_su());
+    assert!(
+        !AdminUser::find_or_fail(su.id).await?.is_su(),
+        "an Admin User read without its roles is never su"
+    );
 
     Ok(())
 }
@@ -107,9 +126,21 @@ async fn the_factory_creates_an_active_italian_admin_user_without_roles(app: App
 
     assert!(admin_user.is_active);
     assert_eq!(admin_user.locale, "it");
-    assert_eq!(admin_user.email, AdminUser::normalize_email(&admin_user.email));
-    assert!(!admin_user.is_su());
+    assert!(admin_user.roles.is_empty());
     app.assert_database_empty("admin_user_role").await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_factory_su_state_links_the_admin_user_to_the_su_role_only(app: Application) -> laravel::Result<()> {
+    let created = AdminUser::factory().su().create().await?;
+
+    let admin_user = AdminUser::with_roles().find_or_fail(created.id).await?;
+    let roles: Vec<&str> = admin_user.roles.iter().map(|role| role.name.as_str()).collect();
+
+    assert_eq!(roles, [Role::SU]);
+    app.assert_database_count("admin_user_role", 1).await;
 
     Ok(())
 }

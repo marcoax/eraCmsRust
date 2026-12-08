@@ -1,3 +1,4 @@
+use laravel::auth::RememberToken;
 use laravel::db::Builder;
 use laravel::hash::PasswordHash;
 use laravel::model::{BelongsToMany, Changes, Draft, Faker, Hooks, IntoCreate, create, factory, model};
@@ -14,7 +15,7 @@ pub struct AdminUser {
     #[serde(skip)]
     pub password: PasswordHash,
     #[serde(skip)]
-    pub remember_token: Option<String>,
+    pub remember_token: Option<RememberToken>,
     #[default]
     pub is_active: bool,
     #[default]
@@ -33,12 +34,13 @@ impl AdminUser {
 
     /// Reads the loaded roles without querying, so it can be asked where no query is possible.
     ///
-    /// Panics on an Admin User read without its roles: read it through `AdminUser::with_roles`.
+    /// An Admin User read without its roles is never `su`: read it through `AdminUser::with_roles`.
     pub fn is_su(&self) -> bool {
-        self.roles.iter().any(Role::is_su)
+        self.roles
+            .try_loaded()
+            .is_some_and(|roles| roles.iter().any(Role::is_su))
     }
 
-    /// The form every Admin User email is saved and looked up in: lowercase, without surrounding spaces.
     pub fn normalize_email(email: &str) -> String {
         email.trim().to_lowercase()
     }

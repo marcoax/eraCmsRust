@@ -11,7 +11,6 @@ pub(crate) struct PasswordPolicy {
 }
 
 impl PasswordPolicy {
-    /// The Password Policy as the framework's `password` rule: registered once, used without local options.
     pub fn rule(&self) -> PasswordRule {
         PasswordRule::min(self.min_length.max(MIN_LENGTH_FLOOR))
             .letters()

@@ -17,7 +17,7 @@ async fn is_accepted(password: &str) -> bool {
 }
 
 #[laravel::test]
-async fn without_a_configured_minimum_a_password_needs_ten_characters(_app: Application) {
+async fn a_password_needs_ten_characters_by_default(_app: Application) {
     assert!(!is_accepted("Abcdef1!x").await);
     assert!(is_accepted("Abcdef1!xy").await);
 }
@@ -32,10 +32,14 @@ async fn a_password_missing_one_requirement_is_rejected(_app: Application) {
     assert!(!is_accepted("Abcdefgh12").await, "without symbols");
 }
 
-fn minimum_of_fourteen() -> Application {
+fn with_minimum_length(length: &str) -> Application {
     app::testing::configure()
-        .with_env("ERACMS_PASSWORD_MIN_LENGTH", "14")
+        .with_env("ERACMS_PASSWORD_MIN_LENGTH", length)
         .create()
+}
+
+fn minimum_of_fourteen() -> Application {
+    with_minimum_length("14")
 }
 
 #[laravel::test(app = minimum_of_fourteen)]
@@ -45,9 +49,7 @@ async fn a_configured_minimum_above_ten_is_applied(_app: Application) {
 }
 
 fn minimum_of_three() -> Application {
-    app::testing::configure()
-        .with_env("ERACMS_PASSWORD_MIN_LENGTH", "3")
-        .create()
+    with_minimum_length("3")
 }
 
 #[laravel::test(app = minimum_of_three)]
