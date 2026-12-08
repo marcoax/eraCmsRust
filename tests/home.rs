@@ -1,4 +1,4 @@
-use app::models::{Article, ArticleInput};
+use app::models::{Article, ArticleInput, ArticleTextInput};
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 
@@ -228,4 +228,76 @@ async fn the_home_does_not_receive_a_blank_description(app: Application) -> lara
         .missing("article.description");
 
     Ok(())
+}
+
+#[laravel::test]
+async fn each_home_uses_the_published_article_with_home_slug_in_its_website_locale(
+    app: Application,
+) -> laravel::Result<()> {
+    Article::compose(published(ArticleInput {
+        title: "Welcome".into(),
+        secondary: Some(ArticleTextInput {
+            title: "Altra pagina".into(),
+            slug: Some("altra-pagina".into()),
+            ..Default::default()
+        }),
+        ..home_text()
+    }))
+    .await?;
+    Article::compose(published(ArticleInput {
+        slug: Some("another-page".into()),
+        title: "Another page".into(),
+        secondary: Some(ArticleTextInput {
+            title: "Benvenuti".into(),
+            slug: Some("home".into()),
+            ..Default::default()
+        }),
+        ..Default::default()
+    }))
+    .await?;
+
+    for (path, title) in [("/en/", "Welcome"), ("/it/", "Benvenuti")] {
+        let response = app.get(path).await;
+        response.assert_head().missing("robots");
+        response
+            .assert_ok()
+            .assert_inertia()
+            .component("Home")
+            .equals("article.title", title);
+    }
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_secondary_home_never_falls_back_to_primary_content(app: Application) -> laravel::Result<()> {
+    Article::compose(published(home_text())).await?;
+    assert_coming_soon_without_primary_fallback(&app).await;
+
+    let secondary_home = |is_active, slug: &str| ArticleInput {
+        is_active,
+        title: "Another page".into(),
+        secondary: Some(ArticleTextInput {
+            title: "Testo secondario".into(),
+            slug: Some(slug.into()),
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let mut secondary = Article::compose(secondary_home(false, "home")).await?;
+    assert_coming_soon_without_primary_fallback(&app).await;
+    secondary.revise(secondary_home(true, "altra-pagina")).await?;
+    assert_coming_soon_without_primary_fallback(&app).await;
+
+    app.get("/en/").await.assert_ok().assert_inertia().component("Home");
+    Ok(())
+}
+
+async fn assert_coming_soon_without_primary_fallback(app: &Application) {
+    let response = app.get("/it/").await;
+    response.assert_head().meta("robots", "noindex");
+    response
+        .assert_ok()
+        .assert_inertia()
+        .component("ComingSoon")
+        .missing("article");
 }

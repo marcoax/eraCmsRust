@@ -1,9 +1,9 @@
-use app::models::Article;
+use app::models::{Article, ArticleTranslation};
 use app::seeders;
 use laravel::testing::prelude::*;
 
 #[laravel::test]
-async fn the_development_seeder_makes_the_home_visible(app: Application) {
+async fn the_development_seeder_makes_both_website_locale_homes_visible(app: Application) {
     app.seed(seeders::database).await;
 
     app.get("/en/")
@@ -22,6 +22,14 @@ async fn the_development_seeder_makes_the_home_visible(app: Application) {
                      to see the page change.</p>",
                 )
         });
+
+    app.get("/it/")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Home")
+        .equals("article.title", "Benvenuti in eraCms")
+        .equals("article.subtitle", "Il sito è pronto");
 }
 
 #[laravel::test]
@@ -33,7 +41,29 @@ async fn running_the_development_seeder_twice_keeps_a_single_home_article(app: A
     let articles = Article::query().count().await?;
 
     assert_eq!(articles, 1);
+    app.assert_database_count("article_translations", 2).await;
     app.get("/en/").await.assert_inertia().component("Home");
 
+    Ok(())
+}
+
+fn italian_only() -> Application {
+    app::testing::configure()
+        .with_envs([("WEBSITE_LOCALES", "it"), ("WEBSITE_PRIMARY_LOCALE", "it")])
+        .create()
+}
+
+#[laravel::test(app = italian_only)]
+async fn the_development_seeder_uses_the_only_configured_website_locale(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::home_article).await;
+    let text = ArticleTranslation::query().first_or_fail().await?;
+    assert_eq!(text.locale, "it");
+    app.assert_database_count("article_translations", 1).await;
+    app.get("/")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Home")
+        .equals("article.title", "Benvenuti in eraCms");
     Ok(())
 }

@@ -7,7 +7,7 @@ use laravel::str::Str;
 use laravel::time::Timestamp;
 use laravel::validation::{InvalidInput, Validate};
 
-pub const WEBSITE_LOCALE: &str = "en";
+use crate::config::website_locales::WebsiteLocales;
 
 pub const HOME_SLUG: &str = "home";
 
@@ -30,14 +30,14 @@ pub struct Article {
 
     #[has_many]
     pub translations: HasMany<ArticleTranslation>,
-    #[has_one(filter = ArticleTranslation::locale.eq(WEBSITE_LOCALE))]
+    #[has_one(filter = ArticleTranslation::locale.eq(&laravel::config().section::<WebsiteLocales>().primary))]
     pub translation: HasOne<ArticleTranslation>,
 }
 
-/// What `Article::compose` and `Article::revise` take: the Article's own fields and its text in the website locale.
+/// What `Article::compose` and `Article::revise` take: the Article's own fields and its required Primary Locale text, plus optional Secondary Locale text.
 ///
 /// `sort` and `slug` left as `None` (or a blank slug) are filled in by `compose` and kept as they are by `revise`.
-/// `parent_id: None` is a value, not "unchanged": on `revise` it moves the Article to the root.
+/// `parent_id: None` moves an Article to the root; `secondary: None` leaves any secondary text unchanged on `revise`.
 #[derive(Debug, Default, Clone, Validate)]
 pub struct ArticleInput {
     pub parent_id: Option<u64>,
@@ -51,6 +51,17 @@ pub struct ArticleInput {
     #[validate(min_value(0))]
     pub sort: Option<i32>,
     pub is_active: bool,
+    pub title: String,
+    pub menu_title: Option<String>,
+    pub subtitle: Option<String>,
+    pub slug: Option<String>,
+    pub r#abstract: Option<String>,
+    pub description: Option<String>,
+    pub secondary: Option<ArticleTextInput>,
+}
+
+#[derive(Debug, Default, Clone, serde::Deserialize, Validate)]
+pub struct ArticleTextInput {
     #[validate(required, max_length(255))]
     pub title: String,
     pub menu_title: Option<String>,
@@ -59,6 +70,33 @@ pub struct ArticleInput {
     pub slug: Option<String>,
     pub r#abstract: Option<String>,
     pub description: Option<String>,
+}
+
+impl ArticleInput {
+    async fn take_validated_texts<'a>(
+        &mut self,
+        locales: &'a WebsiteLocales,
+    ) -> laravel::Result<Vec<(&'a str, ArticleTextInput)>> {
+        self.validate().await?;
+        let primary = ArticleTextInput {
+            title: std::mem::take(&mut self.title),
+            menu_title: self.menu_title.take(),
+            subtitle: self.subtitle.take(),
+            slug: self.slug.take(),
+            r#abstract: self.r#abstract.take(),
+            description: self.description.take(),
+        };
+        primary.validate().await?;
+
+        let mut texts = vec![(locales.primary.as_str(), primary)];
+        if let Some(text) = self.secondary.take() {
+            let locale = locales
+                .secondary()
+                .ok_or_else(|| InvalidInput::new().with("secondary", "No Secondary Locale is configured."))?;
+            texts.push((locale, text));
+        }
+        Ok(texts)
+    }
 }
 
 impl Article {
@@ -70,9 +108,18 @@ impl Article {
         Article::with_translation().filter(Article::is_active.eq(true))
     }
 
-    /// The Article the Home shows: the Published one whose text in the website locale has the slug `home`.
-    pub fn home() -> Builder<Article> {
-        Article::published().has_where(Article::translation, ArticleTranslation::slug.eq(HOME_SLUG))
+    /// The Home text in this Website Locale, without content fallback.
+    pub fn home(locale: &str) -> Builder<ArticleTranslation> {
+        ArticleTranslation::query()
+            .filter(ArticleTranslation::locale.eq(locale) & ArticleTranslation::slug.eq(HOME_SLUG))
+            .has_where(ArticleTranslation::article, Article::is_active.eq(true))
+    }
+
+    pub async fn translation_in(&self, locale: &str) -> laravel::Result<Option<ArticleTranslation>> {
+        self.translations()
+            .filter(ArticleTranslation::locale.eq(locale))
+            .first()
+            .await
     }
 
     /// Siblings in reading order: by `sort`, then by `id`. `None` reads the root Articles, those without a parent.
@@ -83,11 +130,12 @@ impl Article {
             .order_by(Article::id)
     }
 
-    /// Creates an Article with its translation: the only way to create one outside factories.
+    /// Creates an Article with its text: the only way to create one outside factories.
     ///
     /// Generates the slug from the title when none is given and puts the Article after the last of its siblings.
-    pub async fn compose(input: ArticleInput) -> laravel::Result<Article> {
-        input.validate().await?;
+    pub async fn compose(mut input: ArticleInput) -> laravel::Result<Article> {
+        let config = laravel::config();
+        let texts = input.take_validated_texts(config.section::<WebsiteLocales>()).await?;
 
         db::transaction_with_attempts(3, async |_| {
             lock_article_writes().await?;
@@ -98,11 +146,6 @@ impl Article {
                 Some(sort) => sort,
                 None => sort_after_children_of(input.parent_id).await?,
             };
-            let slug = match drop_blank(input.slug) {
-                Some(slug) => slug,
-                None => slug_from_title(&input.title).await?,
-            };
-
             let article = create!(Article {
                 parent_id: input.parent_id,
                 template_id: input.template_id,
@@ -114,28 +157,21 @@ impl Article {
             })
             .await?;
 
-            create!(article.translations() {
-                locale: WEBSITE_LOCALE,
-                title: input.title,
-                menu_title: input.menu_title,
-                subtitle: input.subtitle,
-                slug: slug,
-                r#abstract: input.r#abstract,
-                description: input.description,
-            })
-            .await
-            .map_err(reject_taken_slug)?;
+            for (locale, text) in &texts {
+                save_text(&article, locale, text.clone(), None).await?;
+            }
 
             Ok(article)
         })
         .await
     }
 
-    /// Updates an Article and its translation together: the only way to save changes to either.
+    /// Updates an Article and its text together: the only way to save changes to either.
     ///
     /// Rejects a parent that is the Article itself or one of its descendants. The slug never follows the title.
-    pub async fn revise(&mut self, input: ArticleInput) -> laravel::Result<()> {
-        input.validate().await?;
+    pub async fn revise(&mut self, mut input: ArticleInput) -> laravel::Result<()> {
+        let config = laravel::config();
+        let texts = input.take_validated_texts(config.section::<WebsiteLocales>()).await?;
         let id = self.id;
 
         let article = db::transaction_with_attempts(3, async |_| {
@@ -151,8 +187,6 @@ impl Article {
 
             let mut article = Article::find_or_fail(id).await?;
             let sort = input.sort.unwrap_or(article.sort);
-            let mut translation = article.translation().first_or_fail().await?;
-            let slug = drop_blank(input.slug).or_else(|| translation.slug.clone());
 
             update!(article {
                 parent_id: input.parent_id,
@@ -165,17 +199,10 @@ impl Article {
             })
             .await?;
 
-            // Updating the model, not the relationship query, is what runs the hook that cleans the HTML...
-            update!(translation {
-                title: input.title,
-                menu_title: input.menu_title,
-                subtitle: input.subtitle,
-                slug: slug,
-                r#abstract: input.r#abstract,
-                description: input.description,
-            })
-            .await
-            .map_err(reject_taken_slug)?;
+            for (locale, text) in &texts {
+                let translation = article.translation_in(locale).await?;
+                save_text(&article, locale, text.clone(), translation).await?;
+            }
 
             Article::with_translation().find_or_fail(id).await
         })
@@ -201,6 +228,51 @@ impl Hooks for Article {
 
         Ok(())
     }
+}
+
+async fn save_text(
+    article: &Article,
+    locale: &str,
+    text: ArticleTextInput,
+    translation: Option<ArticleTranslation>,
+) -> laravel::Result<()> {
+    let slug_field = if locale == laravel::config().section::<WebsiteLocales>().primary {
+        "slug"
+    } else {
+        "secondary.slug"
+    };
+    let slug = match (drop_blank(text.slug), &translation) {
+        (Some(slug), _) => Some(slug),
+        (None, Some(translation)) => translation.slug.clone(),
+        (None, None) => Some(slug_from_title(locale, &text.title, slug_field).await?),
+    };
+
+    // Both model writes must run the ArticleTranslation HTML sanitization hooks.
+    if let Some(mut translation) = translation {
+        update!(translation {
+            title: text.title,
+            menu_title: text.menu_title,
+            subtitle: text.subtitle,
+            slug: slug,
+            r#abstract: text.r#abstract,
+            description: text.description,
+        })
+        .await
+        .map_err(|error| reject_taken_slug(error, slug_field))?;
+    } else {
+        create!(article.translations() {
+            locale: locale,
+            title: text.title,
+            menu_title: text.menu_title,
+            subtitle: text.subtitle,
+            slug: slug,
+            r#abstract: text.r#abstract,
+            description: text.description,
+        })
+        .await
+        .map_err(|error| reject_taken_slug(error, slug_field))?;
+    }
+    Ok(())
 }
 
 async fn lock_article_writes() -> laravel::Result<()> {
@@ -277,20 +349,23 @@ pub(crate) fn drop_blank<T: AsRef<str>>(text: Option<T>) -> Option<T> {
     text.filter(|text| !text.as_ref().trim().is_empty())
 }
 
-async fn slug_from_title(title: &str) -> laravel::Result<String> {
+async fn slug_from_title(locale: &str, title: &str, slug_field: &str) -> laravel::Result<String> {
     let slug = title.ascii().slug();
     let base = shorten_slug(&slug, SLUG_MAX_LENGTH);
 
     if base.is_empty() {
         return Err(InvalidInput::new()
-            .with("slug", "The slug cannot be generated from the title, please enter one.")
+            .with(
+                slug_field,
+                "The slug cannot be generated from the title, please enter one.",
+            )
             .into());
     }
 
     let mut slug = base.to_string();
     let mut number = 2;
 
-    while is_slug_taken(&slug).await? {
+    while is_slug_taken(locale, &slug).await? {
         let suffix = format!("-{number}");
         slug = format!("{}{suffix}", shorten_slug(base, SLUG_MAX_LENGTH - suffix.len()));
         number += 1;
@@ -308,20 +383,20 @@ fn shorten_slug(slug: &str, max_length: usize) -> &str {
     slug[..end].trim_end_matches('-')
 }
 
-async fn is_slug_taken(slug: &str) -> laravel::Result<bool> {
+async fn is_slug_taken(locale: &str, slug: &str) -> laravel::Result<bool> {
     ArticleTranslation::query()
-        .filter(ArticleTranslation::locale.eq(WEBSITE_LOCALE) & ArticleTranslation::slug.eq(slug))
+        .filter(ArticleTranslation::locale.eq(locale) & ArticleTranslation::slug.eq(slug))
         .exists()
         .await
 }
 
-fn reject_taken_slug(error: laravel::Error) -> laravel::Error {
+fn reject_taken_slug(error: laravel::Error, slug_field: &str) -> laravel::Error {
     if !db::is_unique_violation(&error) {
         return error;
     }
 
     InvalidInput::new()
-        .with("slug", "The slug has already been taken.")
+        .with(slug_field, "The slug has already been taken.")
         .into()
 }
 
@@ -332,7 +407,7 @@ impl ArticleFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<Article> {
         create!(Article {
             translation: ArticleTranslation {
-                locale: WEBSITE_LOCALE,
+                locale: &laravel::config().section::<WebsiteLocales>().primary,
                 title: fake.sentence(),
                 slug: fake.unique().slug(),
             },
@@ -384,7 +459,10 @@ impl Hooks for ArticleTranslation {
     }
 
     async fn deleting(&self) -> laravel::Result<()> {
-        laravel::abort_if(self.locale == WEBSITE_LOCALE, 409)
+        laravel::abort_if(
+            self.locale == laravel::config().section::<WebsiteLocales>().primary,
+            409,
+        )
     }
 }
 

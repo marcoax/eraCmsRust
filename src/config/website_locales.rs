@@ -26,11 +26,20 @@ impl WebsiteLocales {
         self.locales.len() > 1
     }
 
+    pub fn secondary(&self) -> Option<&str> {
+        self.locales
+            .iter()
+            .find(|locale| *locale != &self.primary)
+            .map(String::as_str)
+    }
+
     pub fn for_path<'a>(&'a self, path: &'a str) -> (&'a str, &'a str) {
-        if self.is_multilingual() {
-            let segment = path.trim_start_matches('/').split('/').next().unwrap_or_default();
+        if self.is_multilingual()
+            && let Some(path) = path.strip_prefix('/')
+        {
+            let segment = path.split('/').next().unwrap_or_default();
             if self.locales.iter().any(|locale| locale == segment) {
-                let suffix = &path[segment.len() + 1..];
+                let suffix = &path[segment.len()..];
                 return (segment, if suffix.is_empty() { "/" } else { suffix });
             }
         }

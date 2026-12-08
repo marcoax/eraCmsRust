@@ -1,4 +1,4 @@
-use app::models::{Article, ArticleHasChildren, ArticleInput, ArticleTranslation};
+use app::models::{Article, ArticleHasChildren, ArticleInput, ArticleTextInput, ArticleTranslation};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::validation::InvalidInput;
@@ -47,6 +47,172 @@ async fn an_article_without_a_title_is_rejected_and_nothing_is_saved(app: Applic
     assert_eq!(rejected_fields(result), ["title"]);
     app.assert_database_empty("articles").await;
     app.assert_database_empty("article_translations").await;
+}
+
+fn secondary_text(title: &str, slug: Option<&str>) -> ArticleTextInput {
+    ArticleTextInput {
+        title: title.into(),
+        slug: slug.map(str::to_owned),
+        ..Default::default()
+    }
+}
+
+#[laravel::test]
+async fn the_secondary_locale_text_does_not_replace_required_primary_text(app: Application) {
+    let result = Article::compose(ArticleInput {
+        secondary: Some(secondary_text("Testo italiano", None)),
+        ..Default::default()
+    })
+    .await;
+
+    assert_eq!(rejected_fields(result), ["title"]);
+    app.assert_database_empty("articles").await;
+    app.assert_database_empty("article_translations").await;
+}
+
+#[laravel::test]
+async fn the_article_writer_can_add_and_revise_secondary_locale_text(app: Application) -> laravel::Result<()> {
+    let mut article = Article::compose(titled("English text")).await?;
+    assert!(article.translation_in("it").await?.is_none());
+
+    article
+        .revise(ArticleInput {
+            secondary: Some(ArticleTextInput {
+                r#abstract: Some("<p>In breve</p><script>discarded()</script>".into()),
+                ..secondary_text("Caffè e tè", None)
+            }),
+            ..titled("English text")
+        })
+        .await?;
+    let added = article
+        .translation_in("it")
+        .await?
+        .expect("Secondary Locale text was added");
+    assert_eq!(added.title, "Caffè e tè");
+    assert_eq!(added.slug.as_deref(), Some("caffe-e-te"));
+    assert_eq!(added.r#abstract.as_deref(), Some("<p>In breve</p>"));
+
+    article
+        .revise(ArticleInput {
+            secondary: Some(ArticleTextInput {
+                description: Some("<p>Nuovo testo</p><script>discarded()</script>".into()),
+                ..secondary_text("Testo rivisto", None)
+            }),
+            ..titled("English text")
+        })
+        .await?;
+    article.revise(titled("Updated English text")).await?;
+
+    let revised = article
+        .translation_in("it")
+        .await?
+        .expect("Secondary Locale text was kept");
+    assert_eq!(revised.id, added.id);
+    assert_eq!(revised.title, "Testo rivisto");
+    assert_eq!(revised.slug.as_deref(), Some("caffe-e-te"));
+    assert_eq!(revised.description.as_deref(), Some("<p>Nuovo testo</p>"));
+    app.assert_database_count("article_translations", 2).await;
+    Ok(())
+}
+
+#[laravel::test]
+async fn slug_generation_and_uniqueness_are_scoped_to_the_text_locale(app: Application) -> laravel::Result<()> {
+    let article = Article::compose(ArticleInput {
+        secondary: Some(secondary_text("Shared", None)),
+        ..titled("Shared")
+    })
+    .await?;
+    for locale in ["en", "it"] {
+        let text = article
+            .translation_in(locale)
+            .await?
+            .expect("text in the requested locale");
+        assert_eq!(text.slug.as_deref(), Some("shared"));
+    }
+
+    let mut other = Article::compose(ArticleInput {
+        secondary: Some(secondary_text("Shared", None)),
+        ..titled("Another English title")
+    })
+    .await?;
+    assert_eq!(
+        other.translation_in("it").await?.unwrap().slug.as_deref(),
+        Some("shared-2")
+    );
+
+    let conflict = other
+        .revise(ArticleInput {
+            is_active: true,
+            secondary: Some(secondary_text("Same Italian slug", Some("shared"))),
+            ..titled("Must not be saved")
+        })
+        .await;
+    assert_eq!(rejected_fields(conflict), ["secondary.slug"]);
+    let saved = Article::with_translation().find_or_fail(other.id).await?;
+    assert!(!saved.is_active);
+    assert_eq!(saved.translation.title, "Another English title");
+    assert_eq!(
+        saved.translation_in("it").await?.unwrap().slug.as_deref(),
+        Some("shared-2")
+    );
+    app.assert_database_count("article_translations", 4).await;
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_secondary_locale_has_the_same_title_and_slug_rules(app: Application) {
+    for (text, field) in [
+        (secondary_text("", None), "secondary.title"),
+        (secondary_text("Testo italiano", Some("Non valido")), "secondary.slug"),
+    ] {
+        let result = Article::compose(ArticleInput {
+            secondary: Some(text),
+            ..titled("English text")
+        })
+        .await;
+        assert_eq!(rejected_fields(result), [field]);
+    }
+    app.assert_database_empty("articles").await;
+    app.assert_database_empty("article_translations").await;
+}
+
+fn primary_italian() -> Application {
+    app::testing::configure()
+        .with_env("WEBSITE_PRIMARY_LOCALE", "it")
+        .create()
+}
+
+#[laravel::test(app = primary_italian)]
+async fn the_configured_primary_locale_is_written_and_cannot_be_deleted(app: Application) -> laravel::Result<()> {
+    let article = Article::compose(ArticleInput {
+        secondary: Some(secondary_text("English text", None)),
+        ..titled("Testo italiano")
+    })
+    .await?;
+    let article = Article::with_translation().find_or_fail(article.id).await?;
+    assert_eq!(article.translation.locale, "it");
+    assert_eq!(article.translation.title, "Testo italiano");
+    assert!((*article.translation).clone().delete().await.is_err());
+    article.translation_in("en").await?.unwrap().delete().await?;
+    assert!(article.translation_in("it").await?.is_some());
+    assert!(article.translation_in("en").await?.is_none());
+    app.assert_database_count("article_translations", 1).await;
+    Ok(())
+}
+
+fn no_secondary_locale() -> Application {
+    app::testing::configure().with_env("WEBSITE_LOCALES", "en").create()
+}
+
+#[laravel::test(app = no_secondary_locale)]
+async fn the_article_writer_rejects_secondary_text_when_no_secondary_locale_is_configured(app: Application) {
+    let result = Article::compose(ArticleInput {
+        secondary: Some(secondary_text("Testo italiano", None)),
+        ..titled("English text")
+    })
+    .await;
+    assert_eq!(rejected_fields(result), ["secondary"]);
+    app.assert_database_empty("articles").await;
 }
 
 #[laravel::test]

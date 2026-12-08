@@ -1,14 +1,17 @@
 use laravel::head::{self, Head, Robots};
 use laravel::inertia::{self, Page, props};
+use laravel::prelude::Request;
 
+use crate::config::website_locales::WebsiteLocales;
 use crate::models::{Article, drop_blank};
 
-pub async fn show() -> laravel::Result<Page> {
-    let Some(article) = Article::home().first().await? else {
+pub async fn show(request: Request) -> laravel::Result<Page> {
+    let config = laravel::config();
+    let (locale, _) = config.section::<WebsiteLocales>().for_path(request.path());
+    let Some(text) = Article::home(locale).first().await? else {
         return Ok(coming_soon());
     };
 
-    let text = &article.translation;
     let subtitle = drop_blank(text.subtitle.as_deref());
     let description = drop_blank(text.description.as_deref());
 
