@@ -64,7 +64,7 @@ impl Article {
 
     pub fn children_of(parent_id: Option<u64>) -> Builder<Article> {
         Article::with_translation()
-            .filter(is_child_of(parent_id))
+            .filter(sits_under(parent_id))
             .order_by(Article::sort)
             .order_by(Article::id)
     }
@@ -73,7 +73,7 @@ impl Article {
         input.validate().await?;
 
         db::transaction(async |_| {
-            ancestors_from(input.parent_id).await?;
+            reject_missing_parent(input.parent_id).await?;
 
             let sort = match input.sort {
                 Some(sort) => sort,
@@ -116,6 +116,8 @@ impl Article {
         input.validate().await?;
 
         db::transaction(async |_| {
+            reject_missing_parent(input.parent_id).await?;
+
             if ancestors_from(input.parent_id).await?.contains(&self.id) {
                 return Err(rejected_parent(
                     "An Article cannot sit under itself or one of its descendants.",
@@ -163,7 +165,7 @@ pub struct ArticleHasChildren;
 
 impl Hooks for Article {
     async fn deleting(&self) -> laravel::Result<()> {
-        let has_children = Article::query().filter(is_child_of(Some(self.id))).exists().await?;
+        let has_children = Article::query().filter(sits_under(Some(self.id))).exists().await?;
 
         if has_children {
             return Err(ArticleHasChildren.into());
@@ -173,7 +175,7 @@ impl Hooks for Article {
     }
 }
 
-fn is_child_of(parent_id: Option<u64>) -> Condition {
+fn sits_under(parent_id: Option<u64>) -> Condition {
     match parent_id {
         Some(parent_id) => Article::parent_id.eq(parent_id),
         None => Article::parent_id.is_null(),
@@ -182,24 +184,33 @@ fn is_child_of(parent_id: Option<u64>) -> Condition {
 
 async fn sort_after_children_of(parent_id: Option<u64>) -> laravel::Result<i32> {
     let last: Option<i32> = Article::query()
-        .filter(is_child_of(parent_id))
+        .filter(sits_under(parent_id))
         .max(Article::sort)
         .await?;
 
     Ok(last.map_or(0, |sort| sort.saturating_add(1)))
 }
 
+async fn reject_missing_parent(parent_id: Option<u64>) -> laravel::Result<()> {
+    let Some(parent_id) = parent_id else {
+        return Ok(());
+    };
+
+    if Article::find(parent_id).await?.is_none() {
+        return Err(rejected_parent("The parent Article does not exist."));
+    }
+
+    Ok(())
+}
+
 async fn ancestors_from(parent_id: Option<u64>) -> laravel::Result<Vec<u64>> {
     let mut ancestors = Vec::new();
     let mut next = parent_id;
 
+    // A cycle already in the data must end the walk, not loop forever.
     while let Some(id) = next.filter(|id| !ancestors.contains(id)) {
-        let Some(ancestor) = Article::find(id).await? else {
-            return Err(rejected_parent("The parent Article does not exist."));
-        };
-
         ancestors.push(id);
-        next = ancestor.parent_id;
+        next = Article::find(id).await?.and_then(|ancestor| ancestor.parent_id);
     }
 
     Ok(ancestors)

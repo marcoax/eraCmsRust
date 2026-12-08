@@ -636,16 +636,16 @@ async fn a_new_article_goes_after_the_last_of_its_siblings(_app: Application) ->
 }
 
 #[laravel::test]
-async fn siblings_of_another_parent_do_not_affect_the_sort(_app: Application) -> laravel::Result<()> {
+async fn children_of_another_parent_do_not_affect_the_sort(_app: Application) -> laravel::Result<()> {
     let company = Article::compose(titled("Azienda")).await?;
     let products = Article::compose(titled("Prodotti")).await?;
     Article::compose(sorted_under(Some(&company), "Storia", 5)).await?;
-    let history = Article::compose(under(&company, "Sedi")).await?;
+    let offices = Article::compose(under(&company, "Sedi")).await?;
 
-    assert_eq!(history.sort, 6);
+    assert_eq!(offices.sort, 6);
     assert_eq!(Article::compose(under(&products, "Catalogo")).await?.sort, 0);
     assert_eq!(Article::compose(under(&products, "Novità")).await?.sort, 1);
-    assert_eq!(Article::compose(under(&history, "Milano")).await?.sort, 0);
+    assert_eq!(Article::compose(under(&offices, "Milano")).await?.sort, 0);
 
     Ok(())
 }
