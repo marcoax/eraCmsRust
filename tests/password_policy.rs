@@ -17,7 +17,7 @@ async fn is_accepted(password: &str) -> bool {
 }
 
 #[laravel::test]
-async fn a_password_needs_ten_characters_by_default(_app: Application) {
+async fn a_password_needs_ten_characters(_app: Application) {
     assert!(!is_accepted("Abcdef1!x").await);
     assert!(is_accepted("Abcdef1!xy").await);
 }
@@ -36,6 +36,17 @@ fn with_minimum_length(length: &str) -> Application {
     app::testing::configure()
         .with_env("ERACMS_PASSWORD_MIN_LENGTH", length)
         .create()
+}
+
+// An empty variable counts as unset...
+fn without_minimum_length() -> Application {
+    with_minimum_length("")
+}
+
+#[laravel::test(app = without_minimum_length)]
+async fn a_password_needs_ten_characters_without_the_variable(_app: Application) {
+    assert!(!is_accepted("Abcdef1!x").await);
+    assert!(is_accepted("Abcdef1!xy").await);
 }
 
 fn minimum_of_fourteen() -> Application {

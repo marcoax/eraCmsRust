@@ -24,12 +24,12 @@ fn assert_rejected(value: &str, rule: &str) {
 #[test]
 fn the_admin_path_is_admin_era_without_the_variable() {
     assert_eq!(read(Env::default()).as_deref(), Ok("admin-era"));
-    assert_eq!(read_value("admin-era").as_deref(), Ok("admin-era"));
 }
 
 #[test]
 fn a_valid_admin_path_replaces_the_default() {
     assert_eq!(read_value("pannello-2026").as_deref(), Ok("pannello-2026"));
+    assert_eq!(read_value("admin-era").as_deref(), Ok("admin-era"));
     assert_eq!(read_value("gestione").as_deref(), Ok("gestione"));
 }
 
