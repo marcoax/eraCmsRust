@@ -33,5 +33,5 @@ _Avoid_: Active, online, visible
 ## Website
 
 **Home**:
-The website's entry page, showing the latest published Articles.
+The website's entry page, showing the one Article whose slug is `home`. While that Article is missing or not Published, the entry page shows a "coming soon" notice instead.
 _Avoid_: Homepage, landing, index

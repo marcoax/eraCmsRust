@@ -1,0 +1,92 @@
+# Scaletta di implementazione
+
+Ordine in cui costruire la migrazione eraCms PHP → Rust. La fonte di verità per stato e blocchi resta GitHub: mappa [#1](https://github.com/marcoax/eraCmsRust/issues/1), spec dell'autenticazione [#21](https://github.com/marcoax/eraCmsRust/issues/21). Questo file va aggiornato a mano quando un ticket si chiude.
+
+Aggiornato al 2026-12-08.
+
+## 1. Modello Article — si parte da qui
+
+Branch `feat/article-model`. Spec [#27](https://github.com/marcoax/eraCmsRust/issues/27). Ogni ticket elenca i test da scrivere nella sezione "Test".
+
+Partibile subito:
+
+- [ ] [#28](https://github.com/marcoax/eraCmsRust/issues/28) Article con la sua traduzione `it`
+
+Dopo #28, in qualsiasi ordine:
+
+- [ ] [#29](https://github.com/marcoax/eraCmsRust/issues/29) Slug degli Article
+- [ ] [#30](https://github.com/marcoax/eraCmsRust/issues/30) Albero degli Article
+- [ ] [#31](https://github.com/marcoax/eraCmsRust/issues/31) Sanificazione dell'HTML di `abstract` e `description`
+
+Chiusi #28–#31:
+
+- [ ] [#11](https://github.com/marcoax/eraCmsRust/issues/11) Modello Article e traduzioni (ticket ombrello della mappa)
+
+## 2. Home
+
+Spec [#27](https://github.com/marcoax/eraCmsRust/issues/27). Si sblocca quando sono chiusi #28 e #31.
+
+- [ ] [#32](https://github.com/marcoax/eraCmsRust/issues/32) Home e coming soon
+
+## 3. Autenticazione admin
+
+Spec [#21](https://github.com/marcoax/eraCmsRust/issues/21). Indipendente dai passi 1 e 2: può procedere in parallelo.
+
+Partibili subito:
+
+- [ ] [#18](https://github.com/marcoax/eraCmsRust/issues/18) Admin User e ruolo su
+- [ ] [#19](https://github.com/marcoax/eraCmsRust/issues/19) Password Policy
+- [ ] [#22](https://github.com/marcoax/eraCmsRust/issues/22) Admin Path configurato e validato all'avvio
+
+Dopo #18 e #19:
+
+- [ ] [#20](https://github.com/marcoax/eraCmsRust/issues/20) First Administrator con `eracms:create-admin`
+
+Dopo #18 e #22:
+
+- [ ] [#23](https://github.com/marcoax/eraCmsRust/issues/23) Login admin e dashboard protetta
+
+Dopo #23, in qualsiasi ordine:
+
+- [ ] [#24](https://github.com/marcoax/eraCmsRust/issues/24) Logout admin
+- [ ] [#25](https://github.com/marcoax/eraCmsRust/issues/25) Admin User non attivo respinto
+- [ ] [#26](https://github.com/marcoax/eraCmsRust/issues/26) Limite ai tentativi di login admin
+
+Chiusi tutti i precedenti tranne #19 e #20:
+
+- [ ] [#12](https://github.com/marcoax/eraCmsRust/issues/12) Autenticazione admin (ticket ombrello della mappa)
+
+## 4. Decisioni ancora da prendere
+
+Servono prima del passo 5. Non richiedono codice.
+
+- [ ] [#9](https://github.com/marcoax/eraCmsRust/issues/9) Campi di Example e relazioni verso Article (grilling)
+- [ ] [#10](https://github.com/marcoax/eraCmsRust/issues/10) Forma di una Admin Section: lista e modifica in React (prototipo), compresa la scelta dell'editor HTML
+
+## 5. Admin Section Articles ed Examples
+
+Si sblocca quando sono chiusi #9, #10, #11 e #12.
+
+- [ ] [#13](https://github.com/marcoax/eraCmsRust/issues/13) Admin Section Articles ed Examples
+
+## 6. Dopo
+
+Non ancora specificato, vedi "Not yet specified" nella mappa #1:
+
+- Sezione AdminUsers, con la protezione dell'ultimo `su` attivo
+- Pagine degli Article: indirizzi, `/home`, collisione degli slug con l'Admin Path
+- Dati di installazione equivalenti a `db/era_install.sql`
+- Media e immagini, Domain e template, campi SEO
+- Ruoli e permessi completi
+- Reset password e "ricordami" per Admin User, controllo delle password compromesse
+
+## Fatto
+
+- [x] [#2](https://github.com/marcoax/eraCmsRust/issues/2) Ricerca: autenticazione a sessione per Admin User
+- [x] [#3](https://github.com/marcoax/eraCmsRust/issues/3) Ricerca: modelli con tabella `*_translations`
+- [x] [#4](https://github.com/marcoax/eraCmsRust/issues/4) Workspace teach
+- [x] [#5](https://github.com/marcoax/eraCmsRust/issues/5) Decisione: campi di Article e Published
+- [x] [#6](https://github.com/marcoax/eraCmsRust/issues/6) Decisione: Admin User, ruolo su, First Administrator, Password Policy
+- [x] [#7](https://github.com/marcoax/eraCmsRust/issues/7) Decisione: Admin Path e route admin
+- [x] [#8](https://github.com/marcoax/eraCmsRust/issues/8) Decisione: Home
+- [x] [#14](https://github.com/marcoax/eraCmsRust/issues/14) Decisione: sanificazione dell'HTML
