@@ -1,3 +1,4 @@
+pub mod admin_path;
 mod cors;
 mod database;
 pub(crate) mod password_policy;
