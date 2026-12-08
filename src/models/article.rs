@@ -9,7 +9,7 @@ use laravel::validation::{InvalidInput, Validate};
 
 pub const WEBSITE_LOCALE: &str = "it";
 
-const HOME_SLUG: &str = "home";
+pub const HOME_SLUG: &str = "home";
 
 const SLUG_MAX_LENGTH: usize = 255;
 
