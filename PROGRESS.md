@@ -22,9 +22,9 @@ Spec [#21](https://github.com/marcoax/eraCmsRust/issues/21). Indipendente dai pa
 
 Partibili subito:
 
-- [ ] [#18](https://github.com/marcoax/eraCmsRust/issues/18) Admin User e ruolo su
-- [ ] [#19](https://github.com/marcoax/eraCmsRust/issues/19) Password Policy
-- [ ] [#22](https://github.com/marcoax/eraCmsRust/issues/22) Admin Path configurato e validato all'avvio
+- [x] [#18](https://github.com/marcoax/eraCmsRust/issues/18) Admin User e ruolo su
+- [x] [#19](https://github.com/marcoax/eraCmsRust/issues/19) Password Policy
+- [x] [#22](https://github.com/marcoax/eraCmsRust/issues/22) Admin Path configurato e validato all'avvio
 
 Dopo #18 e #19:
 
