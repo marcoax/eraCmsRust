@@ -1,5 +1,6 @@
 use laravel::db::{self, Builder};
 use laravel::model::{BelongsTo, Faker, HasMany, HasOne, Hooks, IntoCreate, create, factory, model, update};
+use laravel::str::Str;
 use laravel::time::Timestamp;
 use laravel::validation::{InvalidInput, Validate};
 
@@ -43,6 +44,7 @@ pub struct ArticleInput {
     pub title: String,
     pub menu_title: Option<String>,
     pub subtitle: Option<String>,
+    #[validate(regex(r"\A[a-z0-9-]+\z"), max_length(255))]
     pub slug: Option<String>,
     pub r#abstract: Option<String>,
     pub description: Option<String>,
@@ -61,6 +63,11 @@ impl Article {
         input.validate().await?;
 
         db::transaction(async |_| {
+            let slug = match written_by_hand(input.slug) {
+                Some(slug) => slug,
+                None => slug_from_title(&input.title).await?,
+            };
+
             let article = create!(Article {
                 parent_id: input.parent_id,
                 template_id: input.template_id,
@@ -77,7 +84,7 @@ impl Article {
                 title: input.title,
                 menu_title: input.menu_title,
                 subtitle: input.subtitle,
-                slug: input.slug,
+                slug: slug,
                 r#abstract: input.r#abstract,
                 description: input.description,
             })
@@ -94,6 +101,10 @@ impl Article {
 
         db::transaction(async |_| {
             let sort = input.sort.unwrap_or(self.sort);
+            let slug = match written_by_hand(input.slug) {
+                Some(slug) => Some(slug),
+                None => self.translation().first_or_fail().await?.slug,
+            };
 
             update!(self {
                 parent_id: input.parent_id,
@@ -110,7 +121,7 @@ impl Article {
                 title: input.title,
                 menu_title: input.menu_title,
                 subtitle: input.subtitle,
-                slug: input.slug,
+                slug: slug,
                 r#abstract: input.r#abstract,
                 description: input.description,
             })
@@ -121,6 +132,37 @@ impl Article {
         })
         .await
     }
+}
+
+fn written_by_hand(slug: Option<String>) -> Option<String> {
+    slug.filter(|slug| !slug.trim().is_empty())
+}
+
+async fn slug_from_title(title: &str) -> laravel::Result<String> {
+    let base = title.ascii().slug();
+
+    if base.is_empty() {
+        return Err(InvalidInput::new()
+            .with("slug", "The slug cannot be generated from the title, please enter one.")
+            .into());
+    }
+
+    let mut slug = base.clone();
+    let mut suffix = 2;
+
+    while is_slug_taken(&slug).await? {
+        slug = format!("{base}-{suffix}");
+        suffix += 1;
+    }
+
+    Ok(slug)
+}
+
+async fn is_slug_taken(slug: &str) -> laravel::Result<bool> {
+    ArticleTranslation::query()
+        .filter(ArticleTranslation::locale.eq(WEBSITE_LOCALE) & ArticleTranslation::slug.eq(slug))
+        .exists()
+        .await
 }
 
 fn slug_taken(error: laravel::Error) -> laravel::Error {

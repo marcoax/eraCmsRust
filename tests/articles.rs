@@ -159,6 +159,158 @@ async fn two_articles_cannot_share_a_slug(_app: Application) -> laravel::Result<
     Ok(())
 }
 
+async fn slug_of(article: &Article) -> laravel::Result<Option<String>> {
+    let article = Article::with_translation().find_or_fail(article.id).await?;
+
+    Ok(article.translation.slug.clone())
+}
+
+#[laravel::test]
+async fn an_article_created_without_a_slug_gets_one_from_its_title(_app: Application) -> laravel::Result<()> {
+    let article = Article::compose(titled("Chi siamo")).await?;
+
+    assert_eq!(slug_of(&article).await?.as_deref(), Some("chi-siamo"));
+
+    for blank in ["", "  "] {
+        let article = Article::compose(with_slug("Dove siamo", blank)).await?;
+
+        assert!(
+            slug_of(&article)
+                .await?
+                .is_some_and(|slug| slug.starts_with("dove-siamo"))
+        );
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_generated_slug_has_only_lowercase_letters_digits_and_single_hyphens(
+    _app: Application,
+) -> laravel::Result<()> {
+    let titles = [
+        ("Perché è così: la Città!", "perche-e-cosi-la-citta"),
+        ("  Novità   2026  ", "novita-2026"),
+        ("CHI SIAMO", "chi-siamo"),
+        ("«Più» qualità, meno... prezzo?", "piu-qualita-meno-prezzo"),
+        ("Su - e -- giù", "su-e-giu"),
+    ];
+
+    for (title, slug) in titles {
+        let article = Article::compose(titled(title)).await?;
+
+        assert_eq!(slug_of(&article).await?.as_deref(), Some(slug), "{title}");
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn articles_with_the_same_title_get_numbered_slugs(_app: Application) -> laravel::Result<()> {
+    let first = Article::compose(titled("Chi siamo")).await?;
+    let second = Article::compose(titled("Chi siamo")).await?;
+    let third = Article::compose(titled("Chi siamo")).await?;
+
+    assert_eq!(slug_of(&first).await?.as_deref(), Some("chi-siamo"));
+    assert_eq!(slug_of(&second).await?.as_deref(), Some("chi-siamo-2"));
+    assert_eq!(slug_of(&third).await?.as_deref(), Some("chi-siamo-3"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn revising_the_title_keeps_the_slug(_app: Application) -> laravel::Result<()> {
+    let mut article = Article::compose(titled("Chi siamo")).await?;
+
+    article.revise(titled("La nostra storia")).await?;
+
+    assert_eq!(slug_of(&article).await?.as_deref(), Some("chi-siamo"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_slug_written_by_hand_is_saved_as_it_is(_app: Application) -> laravel::Result<()> {
+    let mut article = Article::compose(with_slug("Chi siamo", "la-nostra-storia")).await?;
+    assert_eq!(slug_of(&article).await?.as_deref(), Some("la-nostra-storia"));
+
+    article.revise(with_slug("Chi siamo", "storia-2026")).await?;
+    assert_eq!(slug_of(&article).await?.as_deref(), Some("storia-2026"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_slug_written_by_hand_is_rejected_outside_lowercase_letters_digits_and_hyphens(
+    _app: Application,
+) -> laravel::Result<()> {
+    let mut article = Article::compose(titled("Contatti")).await?;
+
+    for slug in [
+        "Chi-Siamo",
+        "chi siamo",
+        "chi_siamo",
+        "chi-siamo!",
+        "città",
+        "chi/siamo",
+        " chi-siamo",
+    ] {
+        let result = Article::compose(with_slug("Chi siamo", slug)).await;
+        assert_eq!(rejected_fields(result), ["slug"], "creating with {slug:?}");
+
+        let result = article.revise(with_slug("Contatti", slug)).await;
+        assert_eq!(rejected_fields(result), ["slug"], "revising to {slug:?}");
+    }
+
+    assert_eq!(slug_of(&article).await?.as_deref(), Some("contatti"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_slug_written_by_hand_is_rejected_when_another_article_has_it(_app: Application) -> laravel::Result<()> {
+    Article::compose(titled("Chi siamo")).await?;
+    let mut contacts = Article::compose(titled("Contatti")).await?;
+
+    let result = Article::compose(with_slug("Chi siamo, di nuovo", "chi-siamo")).await;
+    assert_eq!(rejected_fields(result), ["slug"]);
+
+    let result = contacts.revise(with_slug("Contatti", "chi-siamo")).await;
+    assert_eq!(rejected_fields(result), ["slug"]);
+
+    assert_eq!(slug_of(&contacts).await?.as_deref(), Some("contatti"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn revising_an_article_with_its_own_slug_is_accepted(_app: Application) -> laravel::Result<()> {
+    let mut article = Article::compose(titled("Chi siamo")).await?;
+
+    article.revise(with_slug("La nostra storia", "chi-siamo")).await?;
+
+    let article = Article::with_translation().find_or_fail(article.id).await?;
+    assert_eq!(article.translation.slug.as_deref(), Some("chi-siamo"));
+    assert_eq!(article.translation.title, "La nostra storia");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_title_with_no_usable_characters_asks_for_a_slug(app: Application) -> laravel::Result<()> {
+    for title in ["!!!", "«» — …", "???  ///"] {
+        let result = Article::compose(titled(title)).await;
+
+        assert_eq!(rejected_fields(result), ["slug"], "{title}");
+    }
+    app.assert_database_empty("articles").await;
+
+    let article = Article::compose(with_slug("!!!", "esclamazioni")).await?;
+    assert_eq!(slug_of(&article).await?.as_deref(), Some("esclamazioni"));
+
+    Ok(())
+}
+
 #[laravel::test]
 async fn a_failed_translation_leaves_no_article_behind(app: Application) -> laravel::Result<()> {
     Article::compose(with_slug("Chi siamo", "chi-siamo")).await?;
