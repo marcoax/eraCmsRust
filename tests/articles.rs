@@ -1,7 +1,7 @@
 use app::models::{Article, ArticleHasChildren, ArticleInput, ArticleTextInput, ArticleTranslation};
 use laravel::model::create;
 use laravel::testing::prelude::*;
-use laravel::validation::InvalidInput;
+use laravel::validation::{InvalidInput, Validate};
 
 fn titled(title: &str) -> ArticleInput {
     ArticleInput {
@@ -55,6 +55,28 @@ fn secondary_text(title: &str, slug: Option<&str>) -> ArticleTextInput {
         slug: slug.map(str::to_owned),
         ..Default::default()
     }
+}
+
+#[laravel::test]
+async fn article_input_reports_primary_and_other_validation_errors_together(app: Application) {
+    let input = ArticleInput {
+        color: Some("red".into()),
+        slug: Some("Invalid slug".into()),
+        secondary: Some(secondary_text("", Some("Non valido"))),
+        ..titled("")
+    };
+    let expected = ["color", "secondary.slug", "secondary.title", "slug", "title"];
+
+    let mut fields = rejected_fields(Article::compose(input.clone()).await);
+    fields.sort_unstable();
+    assert_eq!(fields, expected);
+
+    let mut fields = rejected_fields(input.validate().await.map_err(Into::into));
+    fields.sort_unstable();
+    assert_eq!(fields, expected);
+
+    app.assert_database_empty("articles").await;
+    app.assert_database_empty("article_translations").await;
 }
 
 #[laravel::test]

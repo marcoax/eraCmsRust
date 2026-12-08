@@ -51,9 +51,11 @@ pub struct ArticleInput {
     #[validate(min_value(0))]
     pub sort: Option<i32>,
     pub is_active: bool,
+    #[validate(required, max_length(255))]
     pub title: String,
     pub menu_title: Option<String>,
     pub subtitle: Option<String>,
+    #[validate(regex(r"\A[a-z0-9-]+\z"), max_length(255))]
     pub slug: Option<String>,
     pub r#abstract: Option<String>,
     pub description: Option<String>,
@@ -86,7 +88,6 @@ impl ArticleInput {
             r#abstract: self.r#abstract.take(),
             description: self.description.take(),
         };
-        primary.validate().await?;
 
         let mut texts = vec![(locales.primary.as_str(), primary)];
         if let Some(text) = self.secondary.take() {
