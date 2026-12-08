@@ -6,7 +6,7 @@ use laravel::testing::prelude::*;
 async fn the_development_seeder_makes_the_home_visible(app: Application) {
     app.seed(seeders::database).await;
 
-    app.get("/")
+    app.get("/en/")
         .await
         .assert_ok()
         .assert_inertia()
@@ -33,7 +33,7 @@ async fn running_the_development_seeder_twice_keeps_a_single_home_article(app: A
     let articles = Article::query().count().await?;
 
     assert_eq!(articles, 1);
-    app.get("/").await.assert_inertia().component("Home");
+    app.get("/en/").await.assert_inertia().component("Home");
 
     Ok(())
 }

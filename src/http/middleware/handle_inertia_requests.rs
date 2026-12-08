@@ -1,12 +1,46 @@
+use laravel::head::{self, Head};
 use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
+
+use crate::config::website_locales::WebsiteLocales;
 
 pub struct HandleInertiaRequests;
 
 impl inertia::Middleware for HandleInertiaRequests {
     async fn share(&self, request: &Request) -> laravel::Result<Props> {
+        let config = laravel::config();
+        let locales = config.section::<WebsiteLocales>();
+        let (locale, page_path) = locales.for_path(request.path());
+        let website_locales = if locales.is_multilingual() {
+            let origin = request.origin();
+            let query = request
+                .uri()
+                .query()
+                .map_or_else(String::new, |query| format!("?{query}"));
+            let mut head = Head::new();
+            let links: Vec<_> = locales
+                .locales
+                .iter()
+                .map(|code| {
+                    let href = format!("/{code}{page_path}{query}");
+                    if code != locale {
+                        head = std::mem::take(&mut head).alternate(code, format!("{origin}{href}"));
+                    }
+                    serde_json::json!({"locale": code, "href": href})
+                })
+                .collect();
+            head::merge(head);
+            Some(links)
+        } else {
+            None
+        };
+
         Ok(props! {
-            name => laravel::config().app.name.clone(),
+            name => config.app.name.clone(),
+            "websiteLocale" => inertia::always(locale),
+            if let Some(links) = website_locales {
+                "websiteLocales" => inertia::always(links),
+            }
             status => request.session().ok().and_then(|session| session.get::<String>("status")),
         })
     }

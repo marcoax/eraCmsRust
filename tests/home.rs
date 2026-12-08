@@ -23,7 +23,7 @@ fn published(text: ArticleInput) -> ArticleInput {
 async fn the_home_shows_the_published_home_article(app: Application) -> laravel::Result<()> {
     Article::compose(published(home_text())).await?;
 
-    app.get("/")
+    app.get("/en/")
         .await
         .assert_ok()
         .assert_inertia()
@@ -46,7 +46,7 @@ async fn the_home_does_not_receive_a_subtitle_the_article_lacks(app: Application
     }))
     .await?;
 
-    app.get("/")
+    app.get("/en/")
         .await
         .assert_inertia()
         .component("Home")
@@ -64,7 +64,7 @@ async fn the_home_does_not_receive_a_blank_subtitle(app: Application) -> laravel
     }))
     .await?;
 
-    app.get("/")
+    app.get("/en/")
         .await
         .assert_inertia()
         .component("Home")
@@ -79,7 +79,7 @@ async fn the_home_tab_title_is_the_article_title_followed_by_the_site_name(app: 
     Article::compose(published(home_text())).await?;
     let site_name = &laravel::config().app.name;
 
-    app.get("/")
+    app.get("/en/")
         .await
         .assert_head()
         .title(&format!("Benvenuti · {site_name}"));
@@ -92,7 +92,7 @@ async fn without_a_home_article_the_address_shows_coming_soon(app: Application) 
     let site_name = laravel::config().app.name.clone();
     app.travel_to("2031-06-15T12:00:00Z".parse::<Timestamp>()?);
 
-    app.get("/")
+    app.get("/en/")
         .await
         .assert_ok()
         .assert_inertia()
@@ -106,11 +106,11 @@ async fn without_a_home_article_the_address_shows_coming_soon(app: Application) 
 
 #[laravel::test]
 async fn coming_soon_asks_search_engines_not_to_index_and_the_home_does_not(app: Application) -> laravel::Result<()> {
-    app.get("/").await.assert_head().meta("robots", "noindex");
+    app.get("/en/").await.assert_head().meta("robots", "noindex");
 
     Article::compose(published(home_text())).await?;
 
-    app.get("/").await.assert_head().missing("robots");
+    app.get("/en/").await.assert_head().missing("robots");
 
     Ok(())
 }
@@ -119,7 +119,11 @@ async fn coming_soon_asks_search_engines_not_to_index_and_the_home_does_not(app:
 async fn an_unpublished_home_article_shows_coming_soon(app: Application) -> laravel::Result<()> {
     Article::compose(home_text()).await?;
 
-    app.get("/").await.assert_ok().assert_inertia().component("ComingSoon");
+    app.get("/en/")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("ComingSoon");
 
     Ok(())
 }
@@ -132,7 +136,7 @@ async fn a_published_article_with_another_slug_is_not_the_home(app: Application)
     }))
     .await?;
 
-    app.get("/")
+    app.get("/en/")
         .await
         .assert_ok()
         .assert_inertia()
@@ -146,11 +150,11 @@ async fn a_published_article_with_another_slug_is_not_the_home(app: Application)
 async fn publishing_the_home_article_replaces_coming_soon_at_the_same_address(app: Application) -> laravel::Result<()> {
     let mut article = Article::compose(home_text()).await?;
 
-    app.get("/").await.assert_inertia().component("ComingSoon");
+    app.get("/en/").await.assert_inertia().component("ComingSoon");
 
     article.revise(published(home_text())).await?;
 
-    app.get("/")
+    app.get("/en/")
         .await
         .assert_ok()
         .assert_inertia()
@@ -175,7 +179,7 @@ async fn the_home_receives_no_article_field_beyond_title_subtitle_and_descriptio
     .await?;
 
     // A scope fails on any prop left unasserted, so naming these three is what rules out the others...
-    app.get("/").await.assert_inertia().scope("article", |article| {
+    app.get("/en/").await.assert_inertia().scope("article", |article| {
         article.has("title").has("subtitle").has("description")
     });
 
@@ -200,7 +204,7 @@ async fn the_home_does_not_receive_a_description_the_article_lacks(app: Applicat
     }))
     .await?;
 
-    app.get("/")
+    app.get("/en/")
         .await
         .assert_inertia()
         .component("Home")
@@ -217,7 +221,7 @@ async fn the_home_does_not_receive_a_blank_description(app: Application) -> lara
     }))
     .await?;
 
-    app.get("/")
+    app.get("/en/")
         .await
         .assert_inertia()
         .component("Home")
