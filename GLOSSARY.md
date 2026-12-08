@@ -8,6 +8,14 @@ The Rust port of eraCms. Terms are adopted from the PHP eraCms glossary as they 
 An operator of the administration interface, an identity separate from any website user, with its own credentials and its own session.
 _Avoid_: Admin, backend user, User (alone)
 
+**First Administrator**:
+The initial Admin User of a new installation, created explicitly by whoever installs it, with the `su` role and credentials chosen at that moment. It exists only while no other Admin User does.
+_Avoid_: Default administrator, seeded administrator
+
+**Password Policy**:
+The single criterion every password must satisfy, wherever it is set. An installation may raise its minimum length, never below ten characters.
+_Avoid_: Password regex, password rules
+
 **Admin Path**:
 The installation-specific URL prefix through which the administration interface, including its login, is reached.
 _Avoid_: Admin URL, backend path
