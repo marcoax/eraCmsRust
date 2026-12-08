@@ -8,9 +8,8 @@ Aggiornato al 2026-12-08.
 
 Branch `feat/article-model`. Spec [#27](https://github.com/marcoax/eraCmsRust/issues/27). Ogni ticket elenca i test da scrivere nella sezione "Test".
 
-Partibili subito, in qualsiasi ordine (#28 è fatto, sul branch, da committare e chiudere):
+Partibili subito, in qualsiasi ordine (#28 e #29 sono fatti e committati sul branch; #28 è ancora da chiudere su GitHub):
 
-- [ ] [#29](https://github.com/marcoax/eraCmsRust/issues/29) Slug degli Article
 - [ ] [#30](https://github.com/marcoax/eraCmsRust/issues/30) Albero degli Article
 - [ ] [#31](https://github.com/marcoax/eraCmsRust/issues/31) Sanificazione dell'HTML di `abstract` e `description`
 
@@ -78,6 +77,7 @@ Non ancora specificato, vedi "Not yet specified" nella mappa #1:
 
 ## Fatto
 
+- [x] [#29](https://github.com/marcoax/eraCmsRust/issues/29) Slug degli Article: generato dal titolo in `Article::compose`, suffisso `-2`, `-3` in caso di collisione, stabile in `revise`, slug a mano validato su `[a-z0-9-]` e unicità. Test in `tests/articles.rs`
 - [x] [#28](https://github.com/marcoax/eraCmsRust/issues/28) Article con la sua traduzione `it`: `Article::compose`, `revise`, `published`, factory. Test in `tests/articles.rs`
 - [x] [#2](https://github.com/marcoax/eraCmsRust/issues/2) Ricerca: autenticazione a sessione per Admin User
 - [x] [#3](https://github.com/marcoax/eraCmsRust/issues/3) Ricerca: modelli con tabella `*_translations`
