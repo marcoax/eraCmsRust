@@ -14,9 +14,7 @@ Branch `feat/article-model`. Spec [#27](https://github.com/marcoax/eraCmsRust/is
 
 ## 2. Home
 
-Spec [#27](https://github.com/marcoax/eraCmsRust/issues/27). Partibile subito: #28 e #31 sono chiusi.
-
-- [ ] [#32](https://github.com/marcoax/eraCmsRust/issues/32) Home e coming soon
+Spec [#27](https://github.com/marcoax/eraCmsRust/issues/27). #32 è fatto, committato sul branch `feat/article-model`.
 
 ## 3. Autenticazione admin
 
@@ -72,6 +70,7 @@ Non ancora specificato, vedi "Not yet specified" nella mappa #1:
 
 ## Fatto
 
+- [x] [#32](https://github.com/marcoax/eraCmsRust/issues/32) Home e coming soon: `/` rende la pagina `Home` con l'Article letto da `Article::home` (Published, slug `home`), altrimenti `ComingSoon` con `noindex`. Il seeder di sviluppo crea l'Article `home` con `Article::compose` e si può rieseguire. Pagina di benvenuto del framework rimossa. Test in `tests/home.rs` e `tests/seeders.rs`
 - [x] [#31](https://github.com/marcoax/eraCmsRust/issues/31) Sanificazione dell'HTML: `abstract` e `description` puliti con `ammonia` (allowlist predefinita) negli hook `creating` e `updating` di `ArticleTranslation`, così vale per `compose`, `revise` e factory. Le scritture via query (`insert`, `upsert`, `update!` su query) saltano gli hook. Test in `tests/articles.rs`
 - [x] [#30](https://github.com/marcoax/eraCmsRust/issues/30) Albero degli Article: padre validato e cicli rifiutati in `Article::compose` e `revise`, `sort` in coda ai fratelli, `Article::children_of` per leggerli in ordine, `ArticleHasChildren` se si elimina un Article con figli. Test in `tests/articles.rs`
 - [x] [#29](https://github.com/marcoax/eraCmsRust/issues/29) Slug degli Article: generato dal titolo in `Article::compose`, suffisso `-2`, `-3` in caso di collisione, stabile in `revise`, slug a mano validato su `[a-z0-9-]` e unicità. Test in `tests/articles.rs`
