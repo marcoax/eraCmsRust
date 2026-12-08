@@ -17,7 +17,7 @@ export default function Home({ article }: Props) {
             </header>
 
             {article.description && (
-                // Sanitized when the Article is saved, so it is printed as it is.
+                // Sanitized when the Article is saved, so it is printed as it is...
                 <div className="article-body" dangerouslySetInnerHTML={{ __html: article.description }} />
             )}
         </main>
