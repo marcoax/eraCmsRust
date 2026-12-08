@@ -7,7 +7,7 @@ use laravel::str::Str;
 use laravel::time::Timestamp;
 use laravel::validation::{InvalidInput, Validate};
 
-pub const WEBSITE_LOCALE: &str = "it";
+pub const WEBSITE_LOCALE: &str = "en";
 
 pub const HOME_SLUG: &str = "home";
 

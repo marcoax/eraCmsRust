@@ -28,13 +28,13 @@ fn rejected_fields<T: std::fmt::Debug>(result: laravel::Result<T>) -> Vec<String
 }
 
 #[laravel::test]
-async fn an_article_created_with_only_a_title_has_its_italian_translation(_app: Application) -> laravel::Result<()> {
+async fn an_article_created_with_only_a_title_has_its_english_translation(_app: Application) -> laravel::Result<()> {
     let created = Article::compose(titled("Chi siamo")).await?;
 
     let article = Article::with_translation().find_or_fail(created.id).await?;
 
     assert_eq!(article.translation.title, "Chi siamo");
-    assert_eq!(article.translation.locale, "it");
+    assert_eq!(article.translation.locale, "en");
     assert!(!article.is_active);
 
     Ok(())
@@ -423,7 +423,7 @@ async fn an_article_cannot_have_two_translations_in_the_same_language(app: Appli
     let article = Article::compose(titled("Chi siamo")).await?;
 
     let second: laravel::Result<ArticleTranslation> = laravel::db::transaction(async |_| {
-        create!(article.translations() { locale: "it", title: "Chi siamo, di nuovo" }).await
+        create!(article.translations() { locale: "en", title: "Chi siamo, di nuovo" }).await
     })
     .await;
 
@@ -446,7 +446,7 @@ async fn deleting_an_article_removes_its_translation(app: Application) -> larave
 }
 
 #[laravel::test]
-async fn the_italian_translation_cannot_be_deleted_on_its_own(app: Application) -> laravel::Result<()> {
+async fn the_english_translation_cannot_be_deleted_on_its_own(app: Application) -> laravel::Result<()> {
     let created = Article::compose(titled("Chi siamo")).await?;
     let article = Article::with_translation().find_or_fail(created.id).await?;
     let translation: ArticleTranslation = (*article.translation).clone();
@@ -465,7 +465,7 @@ async fn the_factory_creates_an_article_with_its_translation(_app: Application) 
 
     let article = Article::with_translation().find_or_fail(created.id).await?;
 
-    assert_eq!(article.translation.locale, "it");
+    assert_eq!(article.translation.locale, "en");
     assert!(!article.translation.title.is_empty());
     assert!(!article.is_active);
 
@@ -900,17 +900,17 @@ async fn a_translation_created_outside_compose_is_cleaned(_app: Application) -> 
     let article = Article::factory().create().await?;
 
     let created = create!(article.translations() {
-        locale: "en",
-        title: "About us",
-        r#abstract: "<p>In short</p><script>alert(1)</script>",
-        description: r#"<p onclick="alert(1)">Welcome</p>"#,
+        locale: "it",
+        title: "Chi siamo",
+        r#abstract: "<p>In breve</p><script>alert(1)</script>",
+        description: r#"<p onclick="alert(1)">Benvenuti</p>"#,
     })
     .await?;
 
     let translation = ArticleTranslation::find_or_fail(created.id).await?;
 
-    assert_eq!(translation.r#abstract.as_deref(), Some("<p>In short</p>"));
-    assert_eq!(translation.description.as_deref(), Some("<p>Welcome</p>"));
+    assert_eq!(translation.r#abstract.as_deref(), Some("<p>In breve</p>"));
+    assert_eq!(translation.description.as_deref(), Some("<p>Benvenuti</p>"));
 
     Ok(())
 }

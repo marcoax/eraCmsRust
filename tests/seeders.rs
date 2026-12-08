@@ -13,13 +13,13 @@ async fn the_development_seeder_makes_the_home_visible(app: Application) {
         .component("Home")
         .scope("article", |article| {
             article
-                .equals("title", "Benvenuti in eraCms")
-                .equals("subtitle", "Il sito è pronto")
+                .equals("title", "Welcome to eraCms")
+                .equals("subtitle", "The site is ready")
                 .equals(
                     "description",
-                    "<p>Questa è la <strong>Home</strong> di esempio creata dal seeder di sviluppo.</p>\
-                     <p>Il testo arriva dall'Article con slug <code>home</code>: modificalo o toglilo dalla \
-                     pubblicazione per vedere la pagina cambiare.</p>",
+                    "<p>This is the sample <strong>Home</strong> created by the development seeder.</p>\
+                     <p>The text comes from the Article with slug <code>home</code>: edit it or unpublish it \
+                     to see the page change.</p>",
                 )
         });
 }

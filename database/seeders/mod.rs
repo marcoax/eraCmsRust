@@ -35,12 +35,12 @@ pub async fn home_article() -> laravel::Result<()> {
     Article::compose(ArticleInput {
         is_active: true,
         slug: Some(HOME_SLUG.into()),
-        title: "Benvenuti in eraCms".into(),
-        subtitle: Some("Il sito è pronto".into()),
+        title: "Welcome to eraCms".into(),
+        subtitle: Some("The site is ready".into()),
         description: Some(
-            "<p>Questa è la <strong>Home</strong> di esempio creata dal seeder di sviluppo.</p>\
-             <p>Il testo arriva dall'Article con slug <code>home</code>: modificalo o toglilo dalla pubblicazione \
-             per vedere la pagina cambiare.</p>"
+            "<p>This is the sample <strong>Home</strong> created by the development seeder.</p>\
+             <p>The text comes from the Article with slug <code>home</code>: edit it or unpublish it \
+             to see the page change.</p>"
                 .into(),
         ),
         ..Default::default()
