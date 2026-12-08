@@ -96,7 +96,7 @@ impl Article {
                 Some(sort) => sort,
                 None => sort_after_children_of(input.parent_id).await?,
             };
-            let slug = match drop_blank_slug(input.slug) {
+            let slug = match drop_blank(input.slug) {
                 Some(slug) => slug,
                 None => slug_from_title(&input.title).await?,
             };
@@ -146,7 +146,7 @@ impl Article {
 
             let sort = input.sort.unwrap_or(self.sort);
             let mut translation = self.translation().first_or_fail().await?;
-            let slug = drop_blank_slug(input.slug).or_else(|| translation.slug.clone());
+            let slug = drop_blank(input.slug).or_else(|| translation.slug.clone());
 
             update!(self {
                 parent_id: input.parent_id,
@@ -239,8 +239,9 @@ fn rejected_parent(message: &str) -> laravel::Error {
     InvalidInput::new().with("parent_id", message).into()
 }
 
-fn drop_blank_slug(slug: Option<String>) -> Option<String> {
-    slug.filter(|slug| !slug.trim().is_empty())
+/// Blank means absent: a text left empty or made only of spaces counts as not written.
+pub(crate) fn drop_blank<T: AsRef<str>>(text: Option<T>) -> Option<T> {
+    text.filter(|text| !text.as_ref().trim().is_empty())
 }
 
 async fn slug_from_title(title: &str) -> laravel::Result<String> {

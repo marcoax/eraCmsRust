@@ -208,3 +208,20 @@ async fn the_home_does_not_receive_a_description_the_article_lacks(app: Applicat
 
     Ok(())
 }
+
+#[laravel::test]
+async fn the_home_does_not_receive_a_blank_description(app: Application) -> laravel::Result<()> {
+    Article::compose(published(ArticleInput {
+        description: Some("  ".into()),
+        ..home_text()
+    }))
+    .await?;
+
+    app.get("/")
+        .await
+        .assert_inertia()
+        .component("Home")
+        .missing("article.description");
+
+    Ok(())
+}

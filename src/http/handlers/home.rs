@@ -1,7 +1,7 @@
 use laravel::head::{self, Head, Robots};
 use laravel::inertia::{self, Page, props};
 
-use crate::models::Article;
+use crate::models::{Article, drop_blank};
 
 pub async fn show() -> laravel::Result<Page> {
     let Some(article) = Article::home().first().await? else {
@@ -9,7 +9,8 @@ pub async fn show() -> laravel::Result<Page> {
     };
 
     let text = &article.translation;
-    let subtitle = text.subtitle.as_deref().filter(|subtitle| !subtitle.trim().is_empty());
+    let subtitle = drop_blank(text.subtitle.as_deref());
+    let description = drop_blank(text.description.as_deref());
 
     head::merge(Head::new().title(&text.title));
 
@@ -20,7 +21,7 @@ pub async fn show() -> laravel::Result<Page> {
             if let Some(subtitle) = subtitle {
                 "article.subtitle" => subtitle,
             }
-            if let Some(description) = &text.description {
+            if let Some(description) = description {
                 "article.description" => description,
             }
         },
