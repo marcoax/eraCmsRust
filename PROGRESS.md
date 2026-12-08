@@ -8,11 +8,7 @@ Aggiornato al 2026-12-08.
 
 Branch `feat/article-model`. Spec [#27](https://github.com/marcoax/eraCmsRust/issues/27). Ogni ticket elenca i test da scrivere nella sezione "Test".
 
-Partibile subito:
-
-- [ ] [#28](https://github.com/marcoax/eraCmsRust/issues/28) Article con la sua traduzione `it`
-
-Dopo #28, in qualsiasi ordine:
+Partibili subito, in qualsiasi ordine (#28 è fatto, sul branch, da committare e chiudere):
 
 - [ ] [#29](https://github.com/marcoax/eraCmsRust/issues/29) Slug degli Article
 - [ ] [#30](https://github.com/marcoax/eraCmsRust/issues/30) Albero degli Article
@@ -24,7 +20,7 @@ Chiusi #28–#31:
 
 ## 2. Home
 
-Spec [#27](https://github.com/marcoax/eraCmsRust/issues/27). Si sblocca quando sono chiusi #28 e #31.
+Spec [#27](https://github.com/marcoax/eraCmsRust/issues/27). Si sblocca quando è chiuso #31 (#28 è fatto).
 
 - [ ] [#32](https://github.com/marcoax/eraCmsRust/issues/32) Home e coming soon
 
@@ -82,6 +78,7 @@ Non ancora specificato, vedi "Not yet specified" nella mappa #1:
 
 ## Fatto
 
+- [x] [#28](https://github.com/marcoax/eraCmsRust/issues/28) Article con la sua traduzione `it`: `Article::compose`, `revise`, `published`, factory. Test in `tests/articles.rs`
 - [x] [#2](https://github.com/marcoax/eraCmsRust/issues/2) Ricerca: autenticazione a sessione per Admin User
 - [x] [#3](https://github.com/marcoax/eraCmsRust/issues/3) Ricerca: modelli con tabella `*_translations`
 - [x] [#4](https://github.com/marcoax/eraCmsRust/issues/4) Workspace teach

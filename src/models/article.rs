@@ -1,0 +1,177 @@
+use laravel::db::{self, Builder};
+use laravel::model::{BelongsTo, Faker, HasMany, HasOne, Hooks, IntoCreate, create, factory, model, update};
+use laravel::time::Timestamp;
+use laravel::validation::{InvalidInput, Validate};
+
+pub const WEBSITE_LOCALE: &str = "it";
+
+#[model]
+pub struct Article {
+    pub id: u64,
+    pub parent_id: Option<u64>,
+    pub template_id: Option<u64>,
+    pub color: Option<String>,
+    pub link: Option<String>,
+    pub video: Option<String>,
+    #[default]
+    pub sort: i32,
+    #[default]
+    pub is_active: bool,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+
+    #[has_many]
+    pub translations: HasMany<ArticleTranslation>,
+    #[has_one(filter = ArticleTranslation::locale.eq(WEBSITE_LOCALE))]
+    pub translation: HasOne<ArticleTranslation>,
+}
+
+#[derive(Debug, Default, Clone, Validate)]
+pub struct ArticleInput {
+    pub parent_id: Option<u64>,
+    pub template_id: Option<u64>,
+    #[validate(regex(r"\A#[0-9a-fA-F]{6}\z"))]
+    pub color: Option<String>,
+    #[validate(url)]
+    pub link: Option<String>,
+    #[validate(url)]
+    pub video: Option<String>,
+    #[validate(min_value(0))]
+    pub sort: Option<i32>,
+    pub is_active: bool,
+    #[validate(required, max_length(255))]
+    pub title: String,
+    pub menu_title: Option<String>,
+    pub subtitle: Option<String>,
+    pub slug: Option<String>,
+    pub r#abstract: Option<String>,
+    pub description: Option<String>,
+}
+
+impl Article {
+    pub fn with_translation() -> Builder<Article> {
+        Article::query().with(Article::translation)
+    }
+
+    pub fn published() -> Builder<Article> {
+        Article::with_translation().filter(Article::is_active.eq(true))
+    }
+
+    pub async fn compose(input: ArticleInput) -> laravel::Result<Article> {
+        input.validate().await?;
+
+        db::transaction(async |_| {
+            let article = create!(Article {
+                parent_id: input.parent_id,
+                template_id: input.template_id,
+                color: input.color,
+                link: input.link,
+                video: input.video,
+                sort: input.sort.unwrap_or(0),
+                is_active: input.is_active,
+            })
+            .await?;
+
+            create!(article.translations() {
+                locale: WEBSITE_LOCALE,
+                title: input.title,
+                menu_title: input.menu_title,
+                subtitle: input.subtitle,
+                slug: input.slug,
+                r#abstract: input.r#abstract,
+                description: input.description,
+            })
+            .await
+            .map_err(slug_taken)?;
+
+            Ok(article)
+        })
+        .await
+    }
+
+    pub async fn revise(&mut self, input: ArticleInput) -> laravel::Result<()> {
+        input.validate().await?;
+
+        db::transaction(async |_| {
+            let sort = input.sort.unwrap_or(self.sort);
+
+            update!(self {
+                parent_id: input.parent_id,
+                template_id: input.template_id,
+                color: input.color,
+                link: input.link,
+                video: input.video,
+                sort: sort,
+                is_active: input.is_active,
+            })
+            .await?;
+
+            update!(self.translation() {
+                title: input.title,
+                menu_title: input.menu_title,
+                subtitle: input.subtitle,
+                slug: input.slug,
+                r#abstract: input.r#abstract,
+                description: input.description,
+            })
+            .await
+            .map_err(slug_taken)?;
+
+            Ok(())
+        })
+        .await
+    }
+}
+
+fn slug_taken(error: laravel::Error) -> laravel::Error {
+    if !db::is_unique_violation(&error) {
+        return error;
+    }
+
+    InvalidInput::new()
+        .with("slug", "The slug has already been taken.")
+        .into()
+}
+
+#[factory(Article)]
+pub struct ArticleFactory;
+
+impl ArticleFactory {
+    fn definition(fake: &mut Faker) -> impl IntoCreate<Article> {
+        create!(Article {
+            translation: ArticleTranslation {
+                locale: WEBSITE_LOCALE,
+                title: fake.sentence(),
+                slug: fake.unique().slug(),
+            },
+        })
+    }
+
+    pub fn published(self) -> Self {
+        self.state(|article, _| article.is_active(true))
+    }
+}
+
+#[model(hooks)]
+pub struct ArticleTranslation {
+    pub id: u64,
+    pub article_id: u64,
+    pub locale: String,
+    pub title: String,
+    pub menu_title: Option<String>,
+    pub subtitle: Option<String>,
+    pub slug: Option<String>,
+    pub r#abstract: Option<String>,
+    pub description: Option<String>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+
+    #[belongs_to]
+    pub article: BelongsTo<Article>,
+}
+
+impl Hooks for ArticleTranslation {
+    async fn deleting(&self) -> laravel::Result<()> {
+        laravel::abort_if(self.locale == WEBSITE_LOCALE, 409)
+    }
+}
