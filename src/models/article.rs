@@ -1,4 +1,4 @@
-use laravel::db::{self, Builder, Condition};
+use laravel::db::{self, Builder, Condition, Driver};
 use laravel::errors::Status;
 use laravel::model::{
     BelongsTo, Changes, Draft, Faker, HasMany, HasOne, Hooks, IntoCreate, create, factory, model, update,
@@ -89,7 +89,9 @@ impl Article {
     pub async fn compose(input: ArticleInput) -> laravel::Result<Article> {
         input.validate().await?;
 
-        db::transaction(async |_| {
+        db::transaction_with_attempts(3, async |_| {
+            lock_article_writes().await?;
+            let input = input.clone();
             reject_missing_parent(input.parent_id).await?;
 
             let sort = match input.sort {
@@ -134,21 +136,25 @@ impl Article {
     /// Rejects a parent that is the Article itself or one of its descendants. The slug never follows the title.
     pub async fn revise(&mut self, input: ArticleInput) -> laravel::Result<()> {
         input.validate().await?;
+        let id = self.id;
 
-        db::transaction(async |_| {
+        let article = db::transaction_with_attempts(3, async |_| {
+            lock_article_writes().await?;
+            let input = input.clone();
             reject_missing_parent(input.parent_id).await?;
 
-            if ancestors_from(input.parent_id).await?.contains(&self.id) {
+            if ancestors_from(input.parent_id).await?.contains(&id) {
                 return Err(rejected_parent(
                     "An Article cannot sit under itself or one of its descendants.",
                 ));
             }
 
-            let sort = input.sort.unwrap_or(self.sort);
-            let mut translation = self.translation().first_or_fail().await?;
+            let mut article = Article::find_or_fail(id).await?;
+            let sort = input.sort.unwrap_or(article.sort);
+            let mut translation = article.translation().first_or_fail().await?;
             let slug = drop_blank(input.slug).or_else(|| translation.slug.clone());
 
-            update!(self {
+            update!(article {
                 parent_id: input.parent_id,
                 template_id: input.template_id,
                 color: input.color,
@@ -171,9 +177,12 @@ impl Article {
             .await
             .map_err(reject_taken_slug)?;
 
-            Ok(())
+            Article::with_translation().find_or_fail(id).await
         })
-        .await
+        .await?;
+
+        *self = article;
+        Ok(())
     }
 }
 
@@ -194,6 +203,22 @@ impl Hooks for Article {
     }
 }
 
+async fn lock_article_writes() -> laravel::Result<()> {
+    // Take the write lock before reading ancestors, sibling order, or available slugs...
+    if db::default_connection()?.driver() == Driver::Postgres {
+        db::query!("LOCK TABLE articles IN SHARE ROW EXCLUSIVE MODE")
+            .statement()
+            .await?;
+    } else {
+        // SQLite enters a write transaction even when the update matches no rows...
+        db::query!("UPDATE articles SET sort = sort WHERE 1 = 0")
+            .update()
+            .await?;
+    }
+
+    Ok(())
+}
+
 fn sits_under(parent_id: Option<u64>) -> Condition {
     match parent_id {
         Some(parent_id) => Article::parent_id.eq(parent_id),
@@ -207,7 +232,15 @@ async fn sort_after_children_of(parent_id: Option<u64>) -> laravel::Result<i32> 
         .max(Article::sort)
         .await?;
 
-    Ok(last.map_or(0, |sort| sort.saturating_add(1)))
+    let Some(last) = last else {
+        return Ok(0);
+    };
+
+    last.checked_add(1).ok_or_else(|| {
+        InvalidInput::new()
+            .with("sort", "No automatic sort value is available for these siblings.")
+            .into()
+    })
 }
 
 async fn reject_missing_parent(parent_id: Option<u64>) -> laravel::Result<()> {

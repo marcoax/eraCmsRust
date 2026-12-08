@@ -329,6 +329,35 @@ async fn a_slug_written_by_hand_is_rejected_when_another_article_has_it(_app: Ap
 }
 
 #[laravel::test]
+async fn retrying_a_revision_after_a_duplicate_slug_publishes_the_article(_app: Application) -> laravel::Result<()> {
+    Article::compose(titled("Chi siamo")).await?;
+    let mut article = Article::compose(titled("Bozza")).await?;
+
+    let result = article
+        .revise(ArticleInput {
+            is_active: true,
+            ..with_slug("Contatti", "chi-siamo")
+        })
+        .await;
+
+    assert_eq!(rejected_fields(result), ["slug"]);
+    assert!(!article.is_active);
+
+    article
+        .revise(ArticleInput {
+            is_active: true,
+            ..with_slug("Contatti", "contatti")
+        })
+        .await?;
+
+    let saved = Article::published().find_or_fail(article.id).await?;
+    assert_eq!(saved.translation.title, "Contatti");
+    assert_eq!(saved.translation.slug.as_deref(), Some("contatti"));
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn revising_an_article_with_its_own_slug_is_accepted(_app: Application) -> laravel::Result<()> {
     let mut article = Article::compose(titled("Chi siamo")).await?;
 
@@ -631,6 +660,18 @@ async fn a_new_article_goes_after_the_last_of_its_siblings(_app: Application) ->
     Article::compose(sorted_under(Some(&company), "Premi", 4)).await?;
 
     assert_eq!(Article::compose(under(&company, "Lavora con noi")).await?.sort, 10);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn automatic_sort_reports_when_siblings_have_no_larger_value(app: Application) -> laravel::Result<()> {
+    Article::compose(sorted_under(None, "Ultimo posto", i32::MAX)).await?;
+
+    let result = Article::compose(titled("Nuovo Article")).await;
+
+    assert_eq!(rejected_fields(result), ["sort"]);
+    app.assert_database_count("articles", 1).await;
 
     Ok(())
 }
