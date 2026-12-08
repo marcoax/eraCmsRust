@@ -38,6 +38,8 @@ pub struct Article {
 ///
 /// `sort` and `slug` left as `None` (or a blank slug) are filled in by `compose` and kept as they are by `revise`.
 /// `parent_id: None` moves an Article to the root; `secondary: None` leaves any secondary text unchanged on `revise`.
+///
+/// Validation reports Article, Primary Locale, and Secondary Locale field errors together.
 #[derive(Debug, Default, Clone, Validate)]
 pub struct ArticleInput {
     pub parent_id: Option<u64>,
@@ -51,15 +53,18 @@ pub struct ArticleInput {
     #[validate(min_value(0))]
     pub sort: Option<i32>,
     pub is_active: bool,
+    #[validate(required, max_length(255))]
     pub title: String,
     pub menu_title: Option<String>,
     pub subtitle: Option<String>,
+    #[validate(regex(r"\A[a-z0-9-]+\z"), max_length(255))]
     pub slug: Option<String>,
     pub r#abstract: Option<String>,
     pub description: Option<String>,
     pub secondary: Option<ArticleTextInput>,
 }
 
+/// Secondary Locale input uses the same title and slug validation rules as the Primary Locale fields on [`ArticleInput`].
 #[derive(Debug, Default, Clone, serde::Deserialize, Validate)]
 pub struct ArticleTextInput {
     #[validate(required, max_length(255))]
@@ -86,7 +91,6 @@ impl ArticleInput {
             r#abstract: self.r#abstract.take(),
             description: self.description.take(),
         };
-        primary.validate().await?;
 
         let mut texts = vec![(locales.primary.as_str(), primary)];
         if let Some(text) = self.secondary.take() {
