@@ -161,7 +161,9 @@ async fn publishing_the_home_article_replaces_coming_soon_at_the_same_address(ap
 }
 
 #[laravel::test]
-async fn the_home_exposes_only_the_fields_it_shows(app: Application) -> laravel::Result<()> {
+async fn the_home_receives_no_article_field_beyond_title_subtitle_and_description(
+    app: Application,
+) -> laravel::Result<()> {
     Article::compose(published(ArticleInput {
         menu_title: Some("Inizio".into()),
         r#abstract: Some("<p>In breve</p>".into()),
@@ -172,6 +174,7 @@ async fn the_home_exposes_only_the_fields_it_shows(app: Application) -> laravel:
     }))
     .await?;
 
+    // A scope fails on any prop left unasserted, so naming these three is what rules out the others...
     app.get("/").await.assert_inertia().scope("article", |article| {
         article.has("title").has("subtitle").has("description")
     });
