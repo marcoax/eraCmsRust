@@ -1,0 +1,20 @@
+{
+    "layout": {
+        "languageSelector": "Website language"
+    },
+    "home": {
+        "landmark": "Home"
+    },
+    "comingSoon": {
+        "title": "Coming soon",
+        "copyright": "© {{year}} {{name}}"
+    },
+    "error": {
+        "forbidden": "Access denied",
+        "notFound": "Page not found",
+        "methodNotAllowed": "Method not allowed",
+        "tooManyRequests": "Too many requests",
+        "serviceUnavailable": "Service unavailable",
+        "unexpected": "Something went wrong"
+    }
+}

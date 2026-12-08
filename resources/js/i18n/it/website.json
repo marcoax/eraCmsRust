@@ -1,0 +1,20 @@
+{
+    "layout": {
+        "languageSelector": "Lingua del sito"
+    },
+    "home": {
+        "landmark": "Pagina iniziale"
+    },
+    "comingSoon": {
+        "title": "Prossimamente",
+        "copyright": "© {{year}} {{name}}"
+    },
+    "error": {
+        "forbidden": "Accesso negato",
+        "notFound": "Pagina non trovata",
+        "methodNotAllowed": "Metodo non consentito",
+        "tooManyRequests": "Troppe richieste",
+        "serviceUnavailable": "Servizio non disponibile",
+        "unexpected": "Si è verificato un errore"
+    }
+}

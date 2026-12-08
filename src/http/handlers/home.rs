@@ -29,7 +29,7 @@ pub async fn show() -> laravel::Result<Page> {
 }
 
 fn coming_soon() -> Page {
-    head::merge(Head::new().robots([Robots::NoIndex]));
+    head::merge(Head::new().exact_title("").robots([Robots::NoIndex]));
 
     inertia::render("ComingSoon", props! { year => laravel::now().year() })
 }

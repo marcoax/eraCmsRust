@@ -1,4 +1,5 @@
 use laravel::foundation::ApplicationBuilder;
+use laravel::head::Head;
 use laravel::{Application, inertia, model};
 
 use crate::config::website_locales::WebsiteLocales;
@@ -23,6 +24,10 @@ pub fn configure() -> ApplicationBuilder {
                 .api(routes::api::routes)
                 .channels(routes::channels::routes)
                 .health("/up");
+        })
+        // Let the localized Inertia error page supply its title in SSR and on the client.
+        .with_head(|head, _| {
+            head.errors(Head::new().exact_title(""));
         })
         .with_middleware(|middleware, _| {
             middleware.web(|web| {

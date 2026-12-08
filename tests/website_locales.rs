@@ -26,6 +26,8 @@ async fn website_addresses_and_metadata_follow_the_url(app: Application) {
             .assert_inertia()
             .component("ComingSoon")
             .equals("websiteLocale", locale)
+            .equals("websitePrimaryLocale", "en")
+            .missing("labels")
             .equals(
                 "websiteLocales",
                 json!([{"locale": "en", "href": "/en/"}, {"locale": "it", "href": "/it/"}]),
@@ -85,6 +87,7 @@ async fn a_single_website_locale_keeps_unprefixed_addresses_without_alternates(a
         .assert_inertia()
         .component("ComingSoon")
         .equals("websiteLocale", "it")
+        .equals("websitePrimaryLocale", "it")
         .missing("websiteLocales");
     app.get("/it/").await.assert_not_found();
     app.get("/en/").await.assert_not_found();

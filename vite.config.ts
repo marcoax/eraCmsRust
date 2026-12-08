@@ -8,6 +8,30 @@ export default defineConfig({
     lint: {
         ignorePatterns: ['public/**', 'bootstrap/ssr/**', 'storage/**', 'target/**'],
         options: { denyWarnings: true, typeAware: true, typeCheck: true },
+        overrides: [
+            {
+                files: ['resources/js/pages/**', 'resources/js/components/**', 'resources/js/layouts/**'],
+                plugins: ['react'],
+                rules: {
+                    'react/jsx-no-literals': [
+                        'error',
+                        {
+                            noStrings: true,
+                            ignoreProps: true,
+
+                            restrictedAttributes: [
+                                'alt',
+                                'aria-description',
+                                'aria-label',
+                                'label',
+                                'placeholder',
+                                'title',
+                            ],
+                        },
+                    ],
+                },
+            },
+        ],
     },
     fmt: {
         printWidth: 120,

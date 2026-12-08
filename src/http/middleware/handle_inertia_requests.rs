@@ -38,6 +38,7 @@ impl inertia::Middleware for HandleInertiaRequests {
         Ok(props! {
             name => config.app.name.clone(),
             "websiteLocale" => inertia::always(locale),
+            "websitePrimaryLocale" => inertia::always(&locales.primary),
             if let Some(links) = website_locales {
                 "websiteLocales" => inertia::always(links),
             }
