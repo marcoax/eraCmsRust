@@ -9,6 +9,8 @@ use laravel::validation::{InvalidInput, Validate};
 
 pub const WEBSITE_LOCALE: &str = "it";
 
+const HOME_SLUG: &str = "home";
+
 const SLUG_MAX_LENGTH: usize = 255;
 
 #[model(hooks)]
@@ -66,6 +68,11 @@ impl Article {
 
     pub fn published() -> Builder<Article> {
         Article::with_translation().filter(Article::is_active.eq(true))
+    }
+
+    /// The Article the Home shows: the Published one whose text in the website locale has the slug `home`.
+    pub fn home() -> Builder<Article> {
+        Article::published().has_where(Article::translation, ArticleTranslation::slug.eq(HOME_SLUG))
     }
 
     /// Siblings in reading order: by `sort`, then by `id`. `None` reads the root Articles, those without a parent.
