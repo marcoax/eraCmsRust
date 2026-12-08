@@ -38,6 +38,8 @@ pub struct Article {
 ///
 /// `sort` and `slug` left as `None` (or a blank slug) are filled in by `compose` and kept as they are by `revise`.
 /// `parent_id: None` moves an Article to the root; `secondary: None` leaves any secondary text unchanged on `revise`.
+///
+/// Validation reports Article, Primary Locale, and Secondary Locale field errors together.
 #[derive(Debug, Default, Clone, Validate)]
 pub struct ArticleInput {
     pub parent_id: Option<u64>,
@@ -62,6 +64,7 @@ pub struct ArticleInput {
     pub secondary: Option<ArticleTextInput>,
 }
 
+/// Secondary Locale input uses the same title and slug validation rules as the Primary Locale fields on [`ArticleInput`].
 #[derive(Debug, Default, Clone, serde::Deserialize, Validate)]
 pub struct ArticleTextInput {
     #[validate(required, max_length(255))]
