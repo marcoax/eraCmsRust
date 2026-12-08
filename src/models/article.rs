@@ -6,6 +6,8 @@ use laravel::validation::{InvalidInput, Validate};
 
 pub const WEBSITE_LOCALE: &str = "it";
 
+const SLUG_MAX_LENGTH: usize = 255;
+
 #[model]
 pub struct Article {
     pub id: u64,
@@ -63,7 +65,7 @@ impl Article {
         input.validate().await?;
 
         db::transaction(async |_| {
-            let slug = match written_by_hand(input.slug) {
+            let slug = match drop_blank_slug(input.slug) {
                 Some(slug) => slug,
                 None => slug_from_title(&input.title).await?,
             };
@@ -89,7 +91,7 @@ impl Article {
                 description: input.description,
             })
             .await
-            .map_err(slug_taken)?;
+            .map_err(reject_taken_slug)?;
 
             Ok(article)
         })
@@ -101,7 +103,7 @@ impl Article {
 
         db::transaction(async |_| {
             let sort = input.sort.unwrap_or(self.sort);
-            let slug = match written_by_hand(input.slug) {
+            let slug = match drop_blank_slug(input.slug) {
                 Some(slug) => Some(slug),
                 None => self.translation().first_or_fail().await?.slug,
             };
@@ -126,7 +128,7 @@ impl Article {
                 description: input.description,
             })
             .await
-            .map_err(slug_taken)?;
+            .map_err(reject_taken_slug)?;
 
             Ok(())
         })
@@ -134,12 +136,13 @@ impl Article {
     }
 }
 
-fn written_by_hand(slug: Option<String>) -> Option<String> {
+fn drop_blank_slug(slug: Option<String>) -> Option<String> {
     slug.filter(|slug| !slug.trim().is_empty())
 }
 
 async fn slug_from_title(title: &str) -> laravel::Result<String> {
-    let base = title.ascii().slug();
+    let slug = title.ascii().slug();
+    let base = shorten_slug(&slug, SLUG_MAX_LENGTH);
 
     if base.is_empty() {
         return Err(InvalidInput::new()
@@ -147,15 +150,25 @@ async fn slug_from_title(title: &str) -> laravel::Result<String> {
             .into());
     }
 
-    let mut slug = base.clone();
-    let mut suffix = 2;
+    let mut slug = base.to_string();
+    let mut number = 2;
 
     while is_slug_taken(&slug).await? {
-        slug = format!("{base}-{suffix}");
-        suffix += 1;
+        let suffix = format!("-{number}");
+        slug = format!("{}{suffix}", shorten_slug(base, SLUG_MAX_LENGTH - suffix.len()));
+        number += 1;
     }
 
     Ok(slug)
+}
+
+fn shorten_slug(slug: &str, max_length: usize) -> &str {
+    let end = slug
+        .char_indices()
+        .nth(max_length)
+        .map_or(slug.len(), |(index, _)| index);
+
+    slug[..end].trim_end_matches('-')
 }
 
 async fn is_slug_taken(slug: &str) -> laravel::Result<bool> {
@@ -165,7 +178,7 @@ async fn is_slug_taken(slug: &str) -> laravel::Result<bool> {
         .await
 }
 
-fn slug_taken(error: laravel::Error) -> laravel::Error {
+fn reject_taken_slug(error: laravel::Error) -> laravel::Error {
     if !db::is_unique_violation(&error) {
         return error;
     }

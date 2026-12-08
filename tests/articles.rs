@@ -10,13 +10,21 @@ fn titled(title: &str) -> ArticleInput {
     }
 }
 
-fn rejected_fields<T: std::fmt::Debug>(result: laravel::Result<T>) -> Vec<String> {
+fn rejections<T: std::fmt::Debug>(result: laravel::Result<T>) -> Vec<(String, Vec<String>)> {
     let error = result.expect_err("the input should be rejected");
     let invalid = error
         .downcast_ref::<InvalidInput>()
         .unwrap_or_else(|| panic!("expected a validation error, got: {error}"));
 
-    invalid.errors().keys().cloned().collect()
+    invalid
+        .errors()
+        .iter()
+        .map(|(field, messages)| (field.clone(), messages.clone()))
+        .collect()
+}
+
+fn rejected_fields<T: std::fmt::Debug>(result: laravel::Result<T>) -> Vec<String> {
+    rejections(result).into_iter().map(|(field, _)| field).collect()
 }
 
 #[laravel::test]
@@ -171,14 +179,10 @@ async fn an_article_created_without_a_slug_gets_one_from_its_title(_app: Applica
 
     assert_eq!(slug_of(&article).await?.as_deref(), Some("chi-siamo"));
 
-    for blank in ["", "  "] {
-        let article = Article::compose(with_slug("Dove siamo", blank)).await?;
+    for (title, blank, slug) in [("Dove siamo", "", "dove-siamo"), ("Contatti", "  ", "contatti")] {
+        let article = Article::compose(with_slug(title, blank)).await?;
 
-        assert!(
-            slug_of(&article)
-                .await?
-                .is_some_and(|slug| slug.starts_with("dove-siamo"))
-        );
+        assert_eq!(slug_of(&article).await?.as_deref(), Some(slug), "{blank:?}");
     }
 
     Ok(())
@@ -214,6 +218,47 @@ async fn articles_with_the_same_title_get_numbered_slugs(_app: Application) -> l
     assert_eq!(slug_of(&first).await?.as_deref(), Some("chi-siamo"));
     assert_eq!(slug_of(&second).await?.as_deref(), Some("chi-siamo-2"));
     assert_eq!(slug_of(&third).await?.as_deref(), Some("chi-siamo-3"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_generated_slug_skips_a_number_taken_by_a_slug_written_by_hand(_app: Application) -> laravel::Result<()> {
+    Article::compose(titled("Chi siamo")).await?;
+    Article::compose(with_slug("La nostra storia", "chi-siamo-2")).await?;
+
+    let article = Article::compose(titled("Chi siamo")).await?;
+
+    assert_eq!(slug_of(&article).await?.as_deref(), Some("chi-siamo-3"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn articles_with_the_same_255_character_title_get_distinct_slugs_that_fit(
+    _app: Application,
+) -> laravel::Result<()> {
+    let title = "a".repeat(255);
+
+    let first = Article::compose(titled(&title)).await?;
+    let second = Article::compose(titled(&title)).await?;
+
+    assert_eq!(slug_of(&first).await?, Some(title.clone()));
+    assert_eq!(slug_of(&second).await?, Some(format!("{}-2", "a".repeat(253))));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_slug_shortened_to_fit_its_number_does_not_end_its_base_with_a_hyphen(
+    _app: Application,
+) -> laravel::Result<()> {
+    let title = format!("{} bc", "a".repeat(252));
+
+    Article::compose(titled(&title)).await?;
+    let second = Article::compose(titled(&title)).await?;
+
+    assert_eq!(slug_of(&second).await?, Some(format!("{}-2", "a".repeat(252))));
 
     Ok(())
 }
@@ -301,7 +346,14 @@ async fn a_title_with_no_usable_characters_asks_for_a_slug(app: Application) -> 
     for title in ["!!!", "«» — …", "???  ///"] {
         let result = Article::compose(titled(title)).await;
 
-        assert_eq!(rejected_fields(result), ["slug"], "{title}");
+        assert_eq!(
+            rejections(result),
+            [(
+                "slug".to_string(),
+                vec!["The slug cannot be generated from the title, please enter one.".to_string()]
+            )],
+            "{title}"
+        );
     }
     app.assert_database_empty("articles").await;
 
