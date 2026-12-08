@@ -20,7 +20,9 @@ pub async fn show() -> laravel::Result<Page> {
             if let Some(subtitle) = subtitle {
                 "article.subtitle" => subtitle,
             }
-            "article.description" => &text.description,
+            if let Some(description) = &text.description {
+                "article.description" => description,
+            }
         },
     ))
 }

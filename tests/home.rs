@@ -190,3 +190,20 @@ async fn an_address_that_does_not_exist_is_not_found(app: Application) -> larave
 
     Ok(())
 }
+
+#[laravel::test]
+async fn the_home_does_not_receive_a_description_the_article_lacks(app: Application) -> laravel::Result<()> {
+    published_article(ArticleInput {
+        description: None,
+        ..home_text()
+    })
+    .await?;
+
+    app.get("/")
+        .await
+        .assert_inertia()
+        .component("Home")
+        .missing("article.description");
+
+    Ok(())
+}

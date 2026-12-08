@@ -2,7 +2,7 @@ interface Props {
     article: {
         title: string;
         subtitle?: string;
-        description: string;
+        description?: string;
     };
 }
 
@@ -16,8 +16,10 @@ export default function Home({ article }: Props) {
                 <h1 className="font-serif text-5xl">{article.title}</h1>
             </header>
 
-            {/* Sanitized when the Article is saved, so it is printed as it is. */}
-            <div className="article-body" dangerouslySetInnerHTML={{ __html: article.description }} />
+            {article.description && (
+                // Sanitized when the Article is saved, so it is printed as it is.
+                <div className="article-body" dangerouslySetInnerHTML={{ __html: article.description }} />
+            )}
         </main>
     );
 }
