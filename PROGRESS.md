@@ -8,7 +8,7 @@ Aggiornato al 2026-12-08.
 
 Branch `feat/article-model`. Spec [#27](https://github.com/marcoax/eraCmsRust/issues/27). Ogni ticket elenca i test da scrivere nella sezione "Test".
 
-Partibili subito, in qualsiasi ordine (#28 e #29 sono fatti e committati sul branch; #28 è ancora da chiudere su GitHub):
+Partibili subito, in qualsiasi ordine (#28 e #29 sono chiusi, committati sul branch):
 
 - [ ] [#30](https://github.com/marcoax/eraCmsRust/issues/30) Albero degli Article
 - [ ] [#31](https://github.com/marcoax/eraCmsRust/issues/31) Sanificazione dell'HTML di `abstract` e `description`
@@ -19,7 +19,7 @@ Chiusi #28–#31:
 
 ## 2. Home
 
-Spec [#27](https://github.com/marcoax/eraCmsRust/issues/27). Si sblocca quando è chiuso #31 (#28 è fatto).
+Spec [#27](https://github.com/marcoax/eraCmsRust/issues/27). Si sblocca quando è chiuso #31 (#28 è chiuso).
 
 - [ ] [#32](https://github.com/marcoax/eraCmsRust/issues/32) Home e coming soon
 

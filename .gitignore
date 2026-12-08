@@ -16,3 +16,6 @@
 .env
 /.cargo/config.local.toml
 /.idea
+
+# Claude Code
+/.claude/worktrees/
