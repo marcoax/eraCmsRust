@@ -1,6 +1,6 @@
 skills:
-  project/eracms-rust-implement-spec:
-    path: .agents/skills/eracms-rust-implement-spec/SKILL.md
-    categories: [implementation]
-    use_when:
-      - Implementing an eraCmsRust ticket or bounded specification with evidence for each acceptance criterion
+    project/eracms-rust-implement-spec:
+        path: .agents/skills/eracms-rust-implement-spec/SKILL.md
+        categories: [implementation]
+        use_when:
+            - Implementing an eraCmsRust ticket or bounded specification with evidence for each acceptance criterion
