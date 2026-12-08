@@ -2,6 +2,7 @@ use laravel::foundation::ApplicationBuilder;
 use laravel::head::Head;
 use laravel::{Application, inertia, model};
 
+use crate::config::password_policy::PasswordPolicy;
 use crate::config::website_locales::WebsiteLocales;
 use crate::http::middleware::{HandleInertiaRequests, example_middleware};
 use crate::models::User;
@@ -17,6 +18,10 @@ pub fn configure() -> ApplicationBuilder {
             auth.session::<model::Users<User>>();
         })
         .with_config(|config, _| config.section::<WebsiteLocales>().validate())
+        .with_services(|app| {
+            let password_rule = app.config().section::<PasswordPolicy>().rule();
+            app.instance(password_rule);
+        })
         .with_routing(|routing, config| {
             let locales = config.section::<WebsiteLocales>().clone();
             routing
