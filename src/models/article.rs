@@ -312,9 +312,9 @@ pub struct ArticleTranslation {
 
 impl Hooks for ArticleTranslation {
     async fn creating(translation: &mut Draft<Self>) -> laravel::Result<()> {
-        for html in [ArticleTranslation::r#abstract, ArticleTranslation::description] {
-            if let Some(cleaned) = translation.get(html).map(clean_html) {
-                translation.set(html, cleaned);
+        for column in [ArticleTranslation::r#abstract, ArticleTranslation::description] {
+            if let Some(cleaned) = translation.get(column).map(clean_html) {
+                translation.set(column, cleaned);
             }
         }
 

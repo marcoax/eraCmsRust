@@ -809,15 +809,25 @@ async fn the_titles_are_plain_text_saved_as_they_are_written(_app: Application) 
     };
     let mut created = Article::compose(written.clone()).await?;
 
-    for _ in 0..2 {
-        let article = Article::with_translation().find_or_fail(created.id).await?;
+    let article = Article::with_translation().find_or_fail(created.id).await?;
 
-        assert_eq!(article.translation.title, written.title);
-        assert_eq!(article.translation.menu_title, written.menu_title);
-        assert_eq!(article.translation.subtitle, written.subtitle);
+    assert_eq!(article.translation.title, written.title);
+    assert_eq!(article.translation.menu_title, written.menu_title);
+    assert_eq!(article.translation.subtitle, written.subtitle);
 
-        created.revise(written.clone()).await?;
-    }
+    let rewritten = ArticleInput {
+        title: r#"<i>Dove</i> siamo <iframe src="https://example.com/"></iframe>"#.into(),
+        menu_title: Some(r#"<img src="x" onerror="alert(1)">Dove siamo"#.into()),
+        subtitle: Some(r#"<p style="position:fixed">Dal 1990</p>"#.into()),
+        ..written
+    };
+    created.revise(rewritten.clone()).await?;
+
+    let article = Article::with_translation().find_or_fail(created.id).await?;
+
+    assert_eq!(article.translation.title, rewritten.title);
+    assert_eq!(article.translation.menu_title, rewritten.menu_title);
+    assert_eq!(article.translation.subtitle, rewritten.subtitle);
 
     Ok(())
 }
@@ -856,16 +866,31 @@ async fn revising_an_article_cleans_its_abstract_and_description(_app: Applicati
 #[laravel::test]
 async fn saving_cleaned_text_again_does_not_change_it(_app: Application) -> laravel::Result<()> {
     let written = format!(r#"{FORMATTED_TEXT}<a href="https://example.com/" onclick="alert(1)">Sito</a>"#);
-    let mut article = Article::compose(described(&written)).await?;
-    let cleaned = description_of(&article)
-        .await?
-        .expect("the description should be saved");
+    let mut article = Article::compose(ArticleInput {
+        r#abstract: Some(written.clone()),
+        ..described(&written)
+    })
+    .await?;
+    let cleaned = Article::with_translation().find_or_fail(article.id).await?.translation;
+    let cleaned_again = |title: &str| ArticleInput {
+        r#abstract: cleaned.r#abstract.clone(),
+        description: cleaned.description.clone(),
+        ..titled(title)
+    };
 
-    article.revise(described(&cleaned)).await?;
-    assert_eq!(description_of(&article).await?.as_deref(), Some(cleaned.as_str()));
+    // An update where nothing changed runs no hook, so the title changes...
+    article.revise(cleaned_again("Dove siamo")).await?;
+    let revised = Article::with_translation().find_or_fail(article.id).await?;
 
-    let again = Article::compose(described(&cleaned)).await?;
-    assert_eq!(description_of(&again).await?.as_deref(), Some(cleaned.as_str()));
+    assert_eq!(revised.translation.title, "Dove siamo");
+    assert_eq!(revised.translation.r#abstract, cleaned.r#abstract);
+    assert_eq!(revised.translation.description, cleaned.description);
+
+    let composed = Article::compose(cleaned_again("Contatti")).await?;
+    let composed = Article::with_translation().find_or_fail(composed.id).await?;
+
+    assert_eq!(composed.translation.r#abstract, cleaned.r#abstract);
+    assert_eq!(composed.translation.description, cleaned.description);
 
     Ok(())
 }
