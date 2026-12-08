@@ -8,17 +8,13 @@ Aggiornato al 2026-12-08.
 
 Branch `feat/article-model`. Spec [#27](https://github.com/marcoax/eraCmsRust/issues/27). Ogni ticket elenca i test da scrivere nella sezione "Test".
 
-Partibile subito (#28, #29 e #30 sono chiusi, committati sul branch):
-
-- [ ] [#31](https://github.com/marcoax/eraCmsRust/issues/31) Sanificazione dell'HTML di `abstract` e `description`
-
-Chiusi #28–#31:
+#28–#31 sono chiusi, committati sul branch. Partibile subito:
 
 - [ ] [#11](https://github.com/marcoax/eraCmsRust/issues/11) Modello Article e traduzioni (ticket ombrello della mappa)
 
 ## 2. Home
 
-Spec [#27](https://github.com/marcoax/eraCmsRust/issues/27). Si sblocca quando è chiuso #31 (#28 è chiuso).
+Spec [#27](https://github.com/marcoax/eraCmsRust/issues/27). Partibile subito: #28 e #31 sono chiusi.
 
 - [ ] [#32](https://github.com/marcoax/eraCmsRust/issues/32) Home e coming soon
 
@@ -76,6 +72,7 @@ Non ancora specificato, vedi "Not yet specified" nella mappa #1:
 
 ## Fatto
 
+- [x] [#31](https://github.com/marcoax/eraCmsRust/issues/31) Sanificazione dell'HTML: `abstract` e `description` puliti con `ammonia` (allowlist predefinita) negli hook `creating` e `updating` di `ArticleTranslation`, così vale per `compose`, `revise` e factory. Le scritture via query (`insert`, `upsert`, `update!` su query) saltano gli hook. Test in `tests/articles.rs`
 - [x] [#30](https://github.com/marcoax/eraCmsRust/issues/30) Albero degli Article: padre validato e cicli rifiutati in `Article::compose` e `revise`, `sort` in coda ai fratelli, `Article::children_of` per leggerli in ordine, `ArticleHasChildren` se si elimina un Article con figli. Test in `tests/articles.rs`
 - [x] [#29](https://github.com/marcoax/eraCmsRust/issues/29) Slug degli Article: generato dal titolo in `Article::compose`, suffisso `-2`, `-3` in caso di collisione, stabile in `revise`, slug a mano validato su `[a-z0-9-]` e unicità. Test in `tests/articles.rs`
 - [x] [#28](https://github.com/marcoax/eraCmsRust/issues/28) Article con la sua traduzione `it`: `Article::compose`, `revise`, `published`, factory. Test in `tests/articles.rs`
