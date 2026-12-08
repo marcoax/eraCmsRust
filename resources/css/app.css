@@ -11,4 +11,71 @@
         'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
     --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
+
+    --color-ink: #1b1b18;
+    --color-ink-muted: #706f6c;
+}
+
+/* The HTML an Admin User writes in an Article: Tailwind's reset leaves it without formatting. */
+.article-body {
+    line-height: 1.7;
+
+    & > * + * {
+        margin-top: 1em;
+    }
+
+    & :is(h1, h2, h3, h4, h5, h6) {
+        font-family: var(--font-serif);
+        line-height: 1.2;
+    }
+
+    & h1 {
+        font-size: 2.25rem;
+    }
+
+    & h2 {
+        font-size: 1.875rem;
+    }
+
+    & h3 {
+        font-size: 1.5rem;
+    }
+
+    & :is(h4, h5, h6) {
+        font-size: 1.25rem;
+    }
+
+    & a {
+        text-decoration: underline;
+        text-underline-offset: 4px;
+    }
+
+    & :is(ul, ol) {
+        padding-left: 1.5em;
+    }
+
+    & ul {
+        list-style: disc;
+    }
+
+    & ol {
+        list-style: decimal;
+    }
+
+    & blockquote {
+        border-left: 2px solid currentColor;
+        padding-left: 1em;
+        font-style: italic;
+    }
+
+    & :is(th, td) {
+        border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+        padding: 0.5em 0.75em;
+        text-align: left;
+    }
+
+    & img {
+        max-width: 100%;
+        height: auto;
+    }
 }

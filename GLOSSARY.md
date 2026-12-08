@@ -8,6 +8,14 @@ The Rust port of eraCms. Terms are adopted from the PHP eraCms glossary as they 
 An operator of the administration interface, an identity separate from any website user, with its own credentials and its own session.
 _Avoid_: Admin, backend user, User (alone)
 
+**First Administrator**:
+The initial Admin User of a new installation, created explicitly by whoever installs it, with the `su` role and credentials chosen at that moment. It exists only while no other Admin User does.
+_Avoid_: Default administrator, seeded administrator
+
+**Password Policy**:
+The single criterion every password must satisfy, wherever it is set. An installation may raise its minimum length, never below ten characters.
+_Avoid_: Password regex, password rules
+
 **Admin Path**:
 The installation-specific URL prefix through which the administration interface, including its login, is reached.
 _Avoid_: Admin URL, backend path
@@ -15,7 +23,7 @@ _Avoid_: Admin URL, backend path
 ## Content
 
 **Article**:
-A page of website content, always carrying its text in the website language. An Article may sit under another Article, forming a hierarchy without cycles; an Article with children cannot be deleted.
+A page of website content, always carrying its text in the Primary Locale and optionally in each Secondary Locale. An Article may sit under another Article, forming a hierarchy without cycles; an Article with children cannot be deleted.
 _Avoid_: Page, post
 
 **Published**:
@@ -25,5 +33,27 @@ _Avoid_: Active, online, visible
 ## Website
 
 **Home**:
-The website's entry page, showing the latest published Articles.
+The website's entry page in a Website Locale, showing the one Article whose slug in that locale is `home`. While that Article is missing, not Published, or has no text in that locale, the entry page shows a "coming soon" notice instead.
 _Avoid_: Homepage, landing, index
+
+## Locales
+
+**Label**:
+A text of the interface written by whoever develops the application, never by an operator: a button, a notice, an error message. It exists in every locale the interface can be shown in.
+_Avoid_: String, translation, text
+
+**Website Locale**:
+A language the website is offered in to its visitors. An installation declares one or more; with more than one, every address of the website carries its own.
+_Avoid_: Site language, supported language
+
+**Primary Locale**:
+The Website Locale every Article always has its text in, and the one the root of the website leads to.
+_Avoid_: Default locale, main language
+
+**Secondary Locale**:
+Any Website Locale other than the Primary Locale. An Article's text in a Secondary Locale is optional: where it is missing, the Article does not exist in that locale.
+_Avoid_: Extra language, non-default locale, translation language
+
+**Admin Locale**:
+The language the administration interface is shown in to an Admin User, chosen for each one and independent of the Website Locales.
+_Avoid_: Backend language, user locale

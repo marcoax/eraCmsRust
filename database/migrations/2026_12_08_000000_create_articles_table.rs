@@ -1,0 +1,39 @@
+use laravel::db::Transaction;
+
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
+    tx.schema()
+        .create("articles", |table| {
+            table.id();
+            table
+                .foreign_id("parent_id")
+                .nullable()
+                .references("articles")
+                .restrict_on_delete();
+            table.big_integer("template_id").nullable();
+            table.string("color").length(7).nullable();
+            table.string("link").nullable();
+            table.string("video").nullable();
+            table.integer("sort").default(0);
+            table.boolean("is_active").default(false);
+            table.timestamps();
+        })
+        .await?;
+
+    tx.schema()
+        .create("article_translations", |table| {
+            table.id();
+            table.foreign_id("article_id").constrained().cascade_on_delete();
+            table.string("locale").length(10);
+            table.string("title");
+            table.string("menu_title").nullable();
+            table.string("subtitle").nullable();
+            table.string("slug").nullable();
+            table.text("abstract").nullable();
+            table.text("description").nullable();
+            table.timestamps();
+
+            table.unique(["article_id", "locale"]);
+            table.unique(["locale", "slug"]);
+        })
+        .await
+}
