@@ -33,6 +33,15 @@ impl WebsiteLocales {
             .map(String::as_str)
     }
 
+    /// A website address in this Website Locale: with more than one, every address carries its own.
+    pub fn address(&self, locale: &str, path: &str) -> String {
+        if self.is_multilingual() {
+            format!("/{locale}/{path}")
+        } else {
+            format!("/{path}")
+        }
+    }
+
     pub fn for_path<'a>(&'a self, path: &'a str) -> (&'a str, &'a str) {
         if self.is_multilingual()
             && let Some(path) = path.strip_prefix('/')

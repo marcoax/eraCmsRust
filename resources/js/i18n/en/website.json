@@ -5,6 +5,10 @@
     "home": {
         "landmark": "Home"
     },
+    "article": {
+        "breadcrumb": "Breadcrumb",
+        "home": "Home"
+    },
     "comingSoon": {
         "title": "Coming soon",
         "copyright": "© {{year}} {{name}}"

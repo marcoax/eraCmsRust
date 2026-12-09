@@ -155,8 +155,18 @@ impl Article {
 
     /// The Home text in this Website Locale, without content fallback.
     pub fn home(locale: &str) -> Builder<ArticleTranslation> {
+        Article::page(locale, HOME_SLUG)
+    }
+
+    /// The text with this slug in this Website Locale of a Published Article, without content fallback.
+    pub fn page(locale: &str, slug: &str) -> Builder<ArticleTranslation> {
+        Article::published_texts(locale).filter(ArticleTranslation::slug.eq(slug))
+    }
+
+    /// The texts in this Website Locale of the Published Articles: an Article without one does not exist in that locale.
+    pub fn published_texts(locale: &str) -> Builder<ArticleTranslation> {
         ArticleTranslation::query()
-            .filter(ArticleTranslation::locale.eq(locale) & ArticleTranslation::slug.eq(HOME_SLUG))
+            .filter(ArticleTranslation::locale.eq(locale))
             .has_where(ArticleTranslation::article, Article::is_active.eq(true))
     }
 
@@ -493,6 +503,20 @@ pub struct ArticleTranslation {
 
     #[belongs_to]
     pub article: BelongsTo<Article>,
+}
+
+impl ArticleTranslation {
+    /// The address of this text's page on the website, Home sitting at the root of its Website Locale.
+    pub fn page_path(&self) -> Option<String> {
+        let slug = self.slug.as_deref()?;
+        let path = if slug == HOME_SLUG { "" } else { slug };
+
+        Some(
+            laravel::config()
+                .section::<WebsiteLocales>()
+                .address(&self.locale, path),
+        )
+    }
 }
 
 /// HTML sanitization of `abstract` and `description` happens here, on every create and update of a translation.

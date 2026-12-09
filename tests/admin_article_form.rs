@@ -1159,3 +1159,32 @@ async fn the_form_never_writes_the_template(app: Application) -> laravel::Result
 
     Ok(())
 }
+
+#[laravel::test]
+async fn the_page_preview_opens_the_website_page_of_an_article_other_than_home(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let about = Article::compose(ArticleInput {
+        is_active: true,
+        slug: Some("chi-siamo".into()),
+        ..article("Chi siamo", 0)
+    })
+    .await?;
+
+    app.get(edit(about.id))
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .component("Admin/Edit")
+        .equals("pageUrl", absolute("/en/chi-siamo"));
+
+    app.get("/en/chi-siamo")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Article")
+        .equals("article.title", "Chi siamo");
+
+    Ok(())
+}

@@ -10,7 +10,7 @@ use serde::Serialize;
 use crate::admin_form;
 use crate::config::website_locales::WebsiteLocales;
 use crate::http::handlers::admin::{Notice, article_list_changes, article_selections};
-use crate::models::{Article, ArticleHasChildren, ArticleInput, ArticleTranslation, HOME_SLUG};
+use crate::models::{Article, ArticleHasChildren, ArticleInput, ArticleTranslation};
 
 /// The page sizes of the eraCms PHP list: any other asks for the default.
 const PAGE_SIZES: [u64; 6] = [5, 25, 50, 100, 250, 500];
@@ -225,17 +225,9 @@ fn list_query(request: &Request) -> String {
 
 /// The Article's page on the website in the Primary Locale, as eraCms PHP `ma_get_admin_preview_url`.
 fn website_page_url(article: &Article) -> Option<String> {
-    let config = laravel::config();
-    let locales = config.section::<WebsiteLocales>();
-    let slug = article.translation.slug.as_deref()?;
-    let path = if slug == HOME_SLUG { "" } else { slug };
-    let prefix = if locales.is_multilingual() {
-        format!("/{}", locales.primary)
-    } else {
-        String::new()
-    };
+    let path = article.translation.page_path()?;
 
-    Some(format!("{}{prefix}/{path}", config.app.url))
+    Some(format!("{}{path}", laravel::config().app.url))
 }
 
 impl ArticleListQuery {
