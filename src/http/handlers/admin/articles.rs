@@ -2,14 +2,12 @@ use laravel::db::Builder;
 use laravel::head::{self, Head};
 use laravel::http::Response;
 use laravel::inertia::{self, props};
-use laravel::model::update;
 use laravel::pagination::Paginator;
 use laravel::prelude::*;
-use laravel::validation::invalid;
 use serde::Serialize;
 
 use crate::config::website_locales::WebsiteLocales;
-use crate::http::handlers::admin::{Notice, article_selections};
+use crate::http::handlers::admin::{Notice, article_list_changes, article_selections};
 use crate::models::{Article, ArticleHasChildren, ArticleTranslation};
 
 /// The page sizes of the eraCms PHP list: any other asks for the default.
@@ -118,32 +116,6 @@ pub async fn index(Query(query): Query<ArticleListQuery>, request: Request) -> l
         },
     )
     .into_response())
-}
-
-/// What the list changes in a row: `is_active` from the switch, `sort` from its input.
-#[laravel::input]
-#[validate(anyone)]
-pub struct ArticleListChange {
-    is_active: Option<bool>,
-    #[validate(regex(r"\A[0-9]+\z").message("list.sortInvalid"))]
-    sort: Option<String>,
-}
-
-pub async fn update(mut article: Article, Valid(change): Valid<ArticleListChange>) -> laravel::Result<Redirect> {
-    match (change.is_active, change.sort) {
-        (Some(is_active), _) => update!(article { is_active: is_active }).await?,
-        (None, Some(sort)) => {
-            let Ok(sort) = sort.parse::<i32>() else {
-                invalid!(sort => "list.sortInvalid");
-            };
-            update!(article { sort: sort }).await?
-        }
-        (None, None) => invalid!(sort => "list.sortInvalid"),
-    };
-
-    Notice::success("message.dataUpdated").flash()?;
-
-    Ok(Redirect::back())
 }
 
 pub async fn destroy(article: Article) -> laravel::Result<Redirect> {
@@ -289,7 +261,7 @@ impl ArticleRow {
             sort: article.sort,
             created_at: article.created_at.in_tz(TIME_ZONE)?.format(DATE_FORMAT).to_string(),
             updated_at: article.updated_at.in_tz(TIME_ZONE)?.format(DATE_FORMAT).to_string(),
-            url: route!(update, article.id)?,
+            url: route!(article_list_changes::update, article.id)?,
         })
     }
 }
