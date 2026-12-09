@@ -6,14 +6,14 @@ const resources = { en: { admin: en }, it: { admin: it } };
 
 export type AdminLocale = keyof typeof resources;
 
-// The Admin Locale has no behaviour yet (spec #21): the admin speaks Italian, as the PHP admin does.
-export function createAdminI18n(locale: AdminLocale = 'it') {
+// The Admin Locale has no behaviour yet (spec #21): the admin speaks English, the PHP admin's default `APP_LOCALE`.
+export function createAdminI18n(locale: AdminLocale = 'en') {
     const instance = createInstance();
     // Bundled Labels must be ready on the first render, including SSR.
     void instance.init({
         resources,
         lng: locale,
-        fallbackLng: 'it',
+        fallbackLng: 'en',
         ns: ['admin'],
         defaultNS: 'admin',
         initAsync: false,

@@ -2,7 +2,7 @@
     "title": "eraCms",
     "footer": "© {{year}} Era Cms",
     "login": {
-        "signIn": "Sign in",
+        "signIn": "Sign In",
         "email": "Email",
         "password": "Password",
         "failed": "These credentials do not match our records.",
