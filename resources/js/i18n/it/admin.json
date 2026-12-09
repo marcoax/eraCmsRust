@@ -2,7 +2,13 @@
     "title": "eraCms",
     "footer": "© {{year}} Era Cms",
     "label": {
-        "logout": "Logout"
+        "logout": "Logout",
+        "goToSite": "Vai al sito",
+        "dashboard": "Dashboard",
+        "toggleTheme": "Tema chiaro o scuro",
+        "menu": "Menu",
+        "collapseSidebar": "Riduci la barra laterale",
+        "expandSidebar": "Espandi la barra laterale"
     },
     "login": {
         "signIn": "Accedi",
@@ -15,6 +21,14 @@
         "passwordRequired": "Il campo password è richiesto."
     },
     "dashboard": {
-        "title": "Dashboard"
+        "filterMessage": "Digita una parola per cercare ...",
+        "all": "Tutte",
+        "filterBySection": "Filtra per sezione",
+        "noMatch": "Nessuna sezione corrisponde",
+        "website": "Website",
+        "seeWebsite": "See website"
+    },
+    "sidebar": {
+        "footer": "eraCms · Rust"
     }
 }

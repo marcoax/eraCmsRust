@@ -210,6 +210,21 @@ async fn the_dashboard_receives_only_the_name_and_initials_of_the_admin_user(app
 }
 
 #[laravel::test]
+async fn the_dashboard_carries_no_password_or_remember_token(app: Application) -> laravel::Result<()> {
+    let ada = ada().await?;
+    let login = log_in(&app, "ada@example.com", PASSWORD).await;
+
+    app.get(DASHBOARD)
+        .with_cookies_from(&login)
+        .await
+        .assert_ok()
+        .assert_dont_see_html(ada.password.as_str())
+        .assert_dont_see_html("remember_token");
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_website_user_has_no_access_to_the_admin_dashboard(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
 

@@ -7,6 +7,7 @@
 @source not '../../target';
 @source not '../js/pages/Admin';
 @source not '../js/layouts/AdminLayout.tsx';
+@source not '../js/components/admin';
 
 @theme {
     --font-sans:

@@ -3,6 +3,7 @@
  * Only the imports and the @source lines differ: the files the PHP admin pages use are added as they are needed.
  */
 @import 'tailwindcss' source(none);
+@import 'tw-animate-css';
 @import '@fortawesome/fontawesome-free/css/all.css';
 @import './theme.css';
 @import './button.css';

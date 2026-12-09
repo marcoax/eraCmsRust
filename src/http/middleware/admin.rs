@@ -29,6 +29,7 @@ pub async fn authenticate_admin(
             initials => admin_user.initials(),
         },
     )?;
+    inertia::share("adminDashboardUrl", route!(dashboard::show)?)?;
     inertia::share("adminLogoutUrl", route!(sessions::destroy)?)?;
 
     Ok(next.run(request).await)

@@ -40,7 +40,8 @@ async fn the_dashboard_offers_the_logout(app: Application) -> laravel::Result<()
         .await
         .assert_inertia()
         .component("Admin/Dashboard")
-        .equals("adminLogoutUrl", format!("{}{LOGOUT}", laravel::config().app.url));
+        .equals("adminLogoutUrl", format!("{}{LOGOUT}", laravel::config().app.url))
+        .equals("adminDashboardUrl", format!("{}{DASHBOARD}", laravel::config().app.url));
 
     Ok(())
 }
