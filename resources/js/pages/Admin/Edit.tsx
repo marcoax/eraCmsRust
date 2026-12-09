@@ -34,12 +34,26 @@ const SIDE_BAR_LINK =
 const BREADCRUMB_SEPARATOR = '/';
 const SQUARE_BUTTON = 'btn btn-outline w-[38px] px-0 any-pointer-coarse:w-[44px]';
 
-/** A save that succeeds brings the saved values: the form starts again from them, while a refused one keeps the input. */
+/** Each save that succeeds brings the saved values, such as a slug generated again: the form starts again from them, while
+ * a refused one keeps the input. */
 export default function Edit(props: Props) {
-    return <EditForm key={`${props.action}|${JSON.stringify(props.values)}`} {...props} />;
+    const [saves, setSaves] = useState(0);
+    return <EditForm key={`${props.action}|${saves}`} {...props} onSaved={() => setSaves((count) => count + 1)} />;
 }
 
-function EditForm({ section, title, fields, values, method, action, listUrl, createUrl, pageUrl, locales }: Props) {
+function EditForm({
+    section,
+    title,
+    fields,
+    values,
+    method,
+    action,
+    listUrl,
+    createUrl,
+    pageUrl,
+    locales,
+    onSaved,
+}: Props & { onSaved: () => void }) {
     const { t } = useTranslation('admin');
     const form = useForm<AdminFormValues>(values);
     const [locale, setLocale] = useState(locales[0]);
@@ -49,11 +63,13 @@ function EditForm({ section, title, fields, values, method, action, listUrl, cre
         event.preventDefault();
         form.submit(method, action, {
             preserveScroll: true,
+            onSuccess: onSaved,
             onError: (errors) => {
-                const first = firstError(fields, locales, errors, locale);
+                const first = firstError(fields, locales, errors);
                 if (!first) return;
+                const { locale: panel } = first;
                 // The panel must be shown before its field can take the focus.
-                flushSync(() => setLocale(first.locale));
+                if (panel) flushSync(() => setLocale(panel));
                 document.getElementById(first.id)?.focus();
             },
         });

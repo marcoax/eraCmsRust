@@ -11,7 +11,8 @@ export type FormField = {
     width: string | null;
     /** The control's grid width in a modal form. */
     modalWidth: string | null;
-    rowItem: 'start' | 'stop' | null;
+    /** Opens, continues or closes a row shared with its neighbours; `null` is a row of its own. */
+    rowItem: 'start' | 'column' | 'stop' | null;
     /** The entries of a `parentTree` field. */
     options?: TreeOption[];
 };

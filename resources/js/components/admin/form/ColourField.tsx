@@ -6,11 +6,15 @@ import { controlAttributes, text, type FieldProps } from './types';
 
 const isHexColor = (color: string) => /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(color);
 
-/** `<input type="color">` only takes `#rrggbb` and cannot be empty, so it falls back to black. */
-function nativeColor(color: string): string {
-    if (!isHexColor(color)) return '#000000';
+/** The `#rrggbb` form of a hex colour, the only one the Article keeps: `#abc` is typed as in PHP, then saved as `#aabbcc`. */
+function sixDigits(color: string): string {
     const digits = color.slice(1).toLowerCase();
     return digits.length === 3 ? `#${digits.replace(/./g, '$&$&')}` : `#${digits}`;
+}
+
+/** `<input type="color">` only takes `#rrggbb` and cannot be empty, so it falls back to black. */
+function nativeColor(color: string): string {
+    return isHexColor(color) ? sixDigits(color) : '#000000';
 }
 
 export default function ColourField(props: FieldProps) {
@@ -23,7 +27,8 @@ export default function ColourField(props: FieldProps) {
     function onText(event: ChangeEvent<HTMLInputElement>) {
         const color = event.target.value;
         setTyped(color);
-        if (color.trim() === '' || isHexColor(color.trim())) props.onChange(color.trim());
+        if (color.trim() === '') props.onChange('');
+        else if (isHexColor(color.trim())) props.onChange(sixDigits(color.trim()));
     }
 
     function commit(color: string) {
@@ -42,7 +47,7 @@ export default function ColourField(props: FieldProps) {
                     aria-invalid={props.invalid || isTypedInvalid || undefined}
                     value={typed}
                     onChange={onText}
-                    onBlur={() => isTypedInvalid && setTyped(value)}
+                    onBlur={() => setTyped(value)}
                 />
                 <span
                     className="input-group-text color-field-preview w-[44px]"

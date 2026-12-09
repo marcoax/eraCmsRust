@@ -73,17 +73,18 @@ function valueAt(values: AdminFormValues, name: string): FieldValue {
     return value !== null && typeof value === 'object' ? (value[nested] ?? null) : null;
 }
 
-/** Fields sharing a row: all but a closing field open one, all but an opening field close it, as the container does. */
+/** Fields sharing a row, as the container does: a field opens one unless it continues (`column`) or closes (`stop`) the
+ * open one, and closes it unless it opens or continues it. */
 function rowsOf(fields: FormField[]): FormField[][] {
     const rows: FormField[][] = [];
     let open: FormField[] | null = null;
     for (const field of fields) {
-        if (open === null || field.rowItem !== 'stop') {
+        if (open === null || (field.rowItem !== 'stop' && field.rowItem !== 'column')) {
             open = [];
             rows.push(open);
         }
         open.push(field);
-        if (field.rowItem !== 'start') open = null;
+        if (field.rowItem !== 'start' && field.rowItem !== 'column') open = null;
     }
     return rows;
 }
@@ -147,22 +148,17 @@ function placedIn(parts: Part[]): Placed[] {
 }
 
 /**
- * Where a refused save sends the Admin User: the panel holding an error becomes the active one when the active one
- * holds none, and the first error then in sight takes the focus, as eraCms PHP `revealField` in admin/field-errors.ts.
+ * Where a refused save sends the Admin User, as eraCms PHP `showFieldErrors` with `revealField` in admin/field-errors.ts:
+ * the first refused field in page order takes the focus, its locale panel shown first when it sits in one.
  */
 export function firstError(
     fields: FormField[],
     locales: string[],
     errors: Errors,
-    active: string,
-): { locale: string; id: string } | null {
-    const refused = placedIn(partsOf(fields, locales)).filter((placed) => errors[placed.name]);
-    const inPanels = refused.filter((placed) => placed.locale !== null);
-    const locale =
-        inPanels.length === 0 || inPanels.some((placed) => placed.locale === active) ? active : inPanels[0].locale!;
-    const first = refused.find((placed) => placed.locale === null || placed.locale === locale);
+): { locale: string | null; id: string } | null {
+    const first = placedIn(partsOf(fields, locales)).find((placed) => errors[placed.name]);
 
-    return first ? { locale, id: `field-${first.name}` } : null;
+    return first ? { locale: first.locale, id: `field-${first.name}` } : null;
 }
 
 export default function AdminForm({

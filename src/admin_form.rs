@@ -29,7 +29,7 @@ pub struct FormField {
     pub width: Option<&'static str>,
     /// The grid width of the control in a modal form (`cssClassElementModal`).
     pub modal_width: Option<&'static str>,
-    /// Whether the field opens or closes a row shared with its neighbours; `None` is a row of its own.
+    /// Whether the field opens, continues or closes a row shared with its neighbours; `None` is a row of its own.
     pub row_item: Option<RowItem>,
     /// Shown only for a record already saved, as `saved_record_only` in PHP.
     #[serde(skip)]
@@ -75,6 +75,8 @@ pub struct TreeNode {
 #[serde(rename_all = "camelCase")]
 pub enum RowItem {
     Start,
+    /// A field between the opening and the closing one, PHP's `column` row item.
+    Column,
     Stop,
 }
 
@@ -125,6 +127,15 @@ impl FormField {
 
     pub fn start_row(self) -> Self {
         self.row(RowItem::Start)
+    }
+
+    /// `DataTypeFactory::addRowItem`, which gives no modal width of its own.
+    pub fn in_row(self) -> Self {
+        Self {
+            width: self.width.or(Some(ROW_ITEM_WIDTH)),
+            row_item: Some(RowItem::Column),
+            ..self
+        }
     }
 
     pub fn stop_row(self) -> Self {
