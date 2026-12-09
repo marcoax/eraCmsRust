@@ -1,5 +1,5 @@
 use app::models::{AdminUser, User};
-use laravel::model::create;
+use laravel::model::{create, update};
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 
@@ -86,10 +86,18 @@ async fn the_email_may_differ_in_case_and_carry_surrounding_spaces(app: Applicat
 }
 
 #[laravel::test]
-async fn a_wrong_password_and_an_unknown_email_fail_with_the_same_message(app: Application) -> laravel::Result<()> {
+async fn invalid_credentials_and_an_inactive_admin_user_fail_with_the_same_message(
+    app: Application,
+) -> laravel::Result<()> {
     ada().await?;
 
-    for (email, password) in [("ada@example.com", "Wr0ng!Passw0rd"), ("nobody@example.com", PASSWORD)] {
+    let inactive = AdminUser::factory().inactive().create().await?;
+
+    for (email, password) in [
+        ("ada@example.com", "Wr0ng!Passw0rd"),
+        ("nobody@example.com", PASSWORD),
+        (inactive.email.as_str(), "password"),
+    ] {
         let response = log_in(&app, email, password).await;
 
         response.assert_redirect_to(LOGIN);
@@ -274,4 +282,54 @@ async fn admin_pages_carry_no_website_locales(app: Application) {
         .assert_dont_see_html("rel=\"alternate\"")
         .assert_inertia()
         .missing("websiteLocales");
+}
+
+#[laravel::test]
+async fn deactivating_a_logged_in_admin_user_makes_the_session_a_guest(app: Application) -> laravel::Result<()> {
+    let mut admin_user = AdminUser::factory().create().await?;
+    let login = log_in(&app, &admin_user.email, "password").await;
+    login.assert_redirect_to(DASHBOARD);
+    app.get(DASHBOARD).with_cookies_from(&login).await.assert_ok();
+
+    update!(admin_user { is_active: false }).await?;
+
+    app.get(DASHBOARD)
+        .with_cookies_from(&login)
+        .await
+        .assert_redirect_to(LOGIN);
+    app.get(DASHBOARD)
+        .with_cookies_from(&login)
+        .header("accept", "application/json")
+        .await
+        .assert_status(401);
+    app.get(LOGIN)
+        .with_cookies_from(&login)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Admin/Login");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_reactivated_admin_user_can_log_in_again(app: Application) -> laravel::Result<()> {
+    let mut admin_user = AdminUser::factory().inactive().create().await?;
+    assert!(!admin_user.is_active);
+    log_in(&app, &admin_user.email, "password")
+        .await
+        .assert_redirect_to(LOGIN);
+
+    update!(admin_user { is_active: true }).await?;
+
+    let login = log_in(&app, &admin_user.email, "password").await;
+    login.assert_redirect_to(DASHBOARD);
+    app.get(DASHBOARD)
+        .with_cookies_from(&login)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Admin/Dashboard");
+
+    Ok(())
 }

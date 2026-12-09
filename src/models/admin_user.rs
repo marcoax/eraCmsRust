@@ -29,6 +29,10 @@ pub struct AdminUser {
 }
 
 impl AdminUser {
+    pub fn active() -> Builder<AdminUser> {
+        AdminUser::query().filter(AdminUser::is_active.eq(true))
+    }
+
     pub fn with_roles() -> Builder<AdminUser> {
         AdminUser::query().with(AdminUser::roles)
     }
@@ -46,14 +50,14 @@ impl AdminUser {
         email.trim().to_lowercase()
     }
 
-    /// The Admin User the email and password belong to, without its roles.
+    /// The active Admin User the email and password belong to, without its roles.
     ///
     /// A missing email does the same database work and takes as long as a wrong password,
     /// so the time to fail doesn't reveal which emails exist.
     /// The stored email is normalized in the query too, for rows written without the hooks.
     pub async fn find_by_credentials(email: &str, password: &str) -> laravel::Result<Option<AdminUser>> {
         let email = AdminUser::normalize_email(email);
-        let admin_user = AdminUser::query()
+        let admin_user = AdminUser::active()
             .filter(db::raw!("lower(trim(email)) = {email}"))
             .first()
             .await?;
@@ -111,6 +115,10 @@ impl AdminUserFactory {
             email: fake.unique().email(),
             password: "password",
         })
+    }
+
+    pub fn inactive(self) -> Self {
+        self.state(|admin_user, _| admin_user.is_active(false))
     }
 
     pub fn su(self) -> Self {
