@@ -31,6 +31,7 @@ const FIELD_KINDS: Record<FieldKind, KindDrawing> = {
 };
 
 const REQUIRED_MARK = '*';
+const SPACE = ' ';
 const inParentheses = (text: string) => `(${text})`;
 
 const LABEL_CLASS =
@@ -81,6 +82,7 @@ export default function AdminForm({
                     <div key={`${field.key}-label`} className={LABEL_CLASS}>
                         <label id={`${id}-label`} htmlFor={labelFor ? id : undefined} className="form-label sm:mb-0">
                             {label}
+                            {field.required && SPACE}
                             {field.required && <mark aria-hidden="true">{REQUIRED_MARK}</mark>}
                             {hint && (
                                 <>

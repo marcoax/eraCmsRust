@@ -24,6 +24,9 @@
 @source '../../js/pages/Admin';
 @source '../../js/layouts/AdminLayout.tsx';
 @source '../../js/components/admin';
+/* The grid widths Admin Sections declare for their form fields. */
+@source '../../../src/admin_form.rs';
+@source '../../../src/models';
 
 @theme inline {
     --color-background: var(--background);
