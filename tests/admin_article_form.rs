@@ -868,6 +868,28 @@ async fn an_empty_secondary_locale_panel_on_update_deletes_the_secondary_text(ap
 }
 
 #[laravel::test]
+async fn an_empty_secondary_locale_panel_on_store_creates_the_article_only_in_the_primary_locale(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+
+    app.post(CREATE)
+        .from(CREATE)
+        .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+        .form(with_secondary_panel(EMPTY_SECONDARY_PANEL))
+        .await
+        .assert_redirect();
+
+    let created = Article::query().first().await?.expect("the Article was created");
+    assert!(created.translation_in("it").await?.is_none());
+    assert_eq!(title_of(created.id).await?, "Chi siamo davvero");
+    app.assert_database_count("article_translations", 1).await;
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn an_update_that_does_not_send_the_secondary_locale_panel_keeps_the_secondary_text(
     app: Application,
 ) -> laravel::Result<()> {
