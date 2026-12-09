@@ -42,8 +42,9 @@ pub struct Article {
 
 /// What `Article::compose` and `Article::revise` take: the Article's own fields and its required Primary Locale text, plus optional Secondary Locale text.
 ///
-/// `sort` and `slug` left as `None` (or a blank slug) are filled in by `compose` and kept as they are by `revise`.
-/// `parent_id: None` moves an Article to the root; `secondary: None` leaves any secondary text unchanged on `revise`.
+/// A `slug` left as `None` (or blank) is generated from the title by both `compose` and `revise`; `sort` left as `None` is filled in by `compose` and kept by `revise`.
+/// `parent_id: None` moves an Article to the root.
+/// `secondary: None` leaves any Secondary Locale text unchanged on `revise`, while an entirely blank `secondary` means the Article has no text in that locale: `revise` deletes it.
 ///
 /// Validation reports Article, Primary Locale, and Secondary Locale field errors together.
 /// Any Admin User may submit it: the admin routes taking it already require the admin login.
@@ -73,12 +74,13 @@ pub struct ArticleInput {
     pub secondary: Option<ArticleTextInput>,
 }
 
-/// Secondary Locale input uses the same title and slug validation rules as the Primary Locale fields on [`ArticleInput`].
+/// Secondary Locale input uses the same title and slug validation rules as the Primary Locale fields on [`ArticleInput`],
+/// except that a text left entirely blank needs no title: it stands for no text in that locale.
 #[laravel::input]
 #[derive(Debug, Default, Clone)]
 pub struct ArticleTextInput {
-    #[validate(required, max_length(255))]
-    pub title: String,
+    #[validate(required_with(menu_title, subtitle, slug, r#abstract, description), max_length(255))]
+    pub title: Option<String>,
     pub menu_title: Option<String>,
     pub subtitle: Option<String>,
     #[validate(regex(r"\A[a-z0-9-]+\z"), max_length(255))]
@@ -87,14 +89,32 @@ pub struct ArticleTextInput {
     pub description: Option<String>,
 }
 
+/// The texts an [`ArticleInput`] writes, each with its locale, and the Secondary Locale whose text it removes.
+struct Texts<'a> {
+    written: Vec<(&'a str, ArticleTextInput)>,
+    removed: Option<&'a str>,
+}
+
+impl ArticleTextInput {
+    fn is_blank(&self) -> bool {
+        [
+            &self.title,
+            &self.menu_title,
+            &self.subtitle,
+            &self.slug,
+            &self.r#abstract,
+            &self.description,
+        ]
+        .into_iter()
+        .all(|field| drop_blank(field.as_deref()).is_none())
+    }
+}
+
 impl ArticleInput {
-    async fn take_validated_texts<'a>(
-        &mut self,
-        locales: &'a WebsiteLocales,
-    ) -> laravel::Result<Vec<(&'a str, ArticleTextInput)>> {
+    async fn take_validated_texts<'a>(&mut self, locales: &'a WebsiteLocales) -> laravel::Result<Texts<'a>> {
         self.validate().await?;
         let primary = ArticleTextInput {
-            title: std::mem::take(&mut self.title),
+            title: Some(std::mem::take(&mut self.title)),
             menu_title: self.menu_title.take(),
             subtitle: self.subtitle.take(),
             slug: self.slug.take(),
@@ -102,12 +122,19 @@ impl ArticleInput {
             description: self.description.take(),
         };
 
-        let mut texts = vec![(locales.primary.as_str(), primary)];
-        if let Some(text) = self.secondary.take() {
-            let locale = locales
-                .secondary()
-                .ok_or_else(|| InvalidInput::new().with("secondary", "No Secondary Locale is configured."))?;
-            texts.push((locale, text));
+        let mut texts = Texts {
+            written: vec![(locales.primary.as_str(), primary)],
+            removed: None,
+        };
+        match self.secondary.take() {
+            None => {}
+            Some(text) if text.is_blank() => texts.removed = locales.secondary(),
+            Some(text) => {
+                let locale = locales
+                    .secondary()
+                    .ok_or_else(|| InvalidInput::new().with("secondary", "No Secondary Locale is configured."))?;
+                texts.written.push((locale, text));
+            }
         }
         Ok(texts)
     }
@@ -171,7 +198,7 @@ impl Article {
             })
             .await?;
 
-            for (locale, text) in &texts {
+            for (locale, text) in &texts.written {
                 save_text(&article, locale, text.clone(), None).await?;
             }
 
@@ -182,7 +209,8 @@ impl Article {
 
     /// Updates an Article and its text together: the only way to save changes to its text.
     ///
-    /// Rejects a parent that is the Article itself or one of its descendants. The slug never follows the title.
+    /// Rejects a parent that is the Article itself or one of its descendants.
+    /// The slug never follows a changed title: only a blank one is generated again, from the current title.
     pub async fn revise(&mut self, mut input: ArticleInput) -> laravel::Result<()> {
         let config = laravel::config();
         let texts = input.take_validated_texts(config.section::<WebsiteLocales>()).await?;
@@ -213,9 +241,14 @@ impl Article {
             })
             .await?;
 
-            for (locale, text) in &texts {
+            for (locale, text) in &texts.written {
                 let translation = article.translation_in(locale).await?;
                 save_text(&article, locale, text.clone(), translation).await?;
+            }
+            if let Some(locale) = texts.removed
+                && let Some(translation) = article.translation_in(locale).await?
+            {
+                translation.delete().await?;
             }
 
             Article::with_translation().find_or_fail(id).await
@@ -255,19 +288,19 @@ async fn save_text(
     } else {
         "secondary.slug"
     };
-    let slug = match (drop_blank(text.slug), &translation) {
-        (Some(slug), _) => Some(slug),
-        (None, Some(translation)) => translation.slug.clone(),
-        (None, None) => Some(slug_from_title(locale, &text.title, slug_field).await?),
+    let title = text.title.unwrap_or_default();
+    let slug = match drop_blank(text.slug) {
+        Some(slug) => slug,
+        None => slug_from_title(locale, &title, slug_field, translation.as_ref()).await?,
     };
 
     // Both model writes must run the ArticleTranslation HTML sanitization hooks.
     if let Some(mut translation) = translation {
         update!(translation {
-            title: text.title,
+            title: title,
             menu_title: text.menu_title,
             subtitle: text.subtitle,
-            slug: slug,
+            slug: Some(slug),
             r#abstract: text.r#abstract,
             description: text.description,
         })
@@ -276,10 +309,10 @@ async fn save_text(
     } else {
         create!(article.translations() {
             locale: locale,
-            title: text.title,
+            title: title,
             menu_title: text.menu_title,
             subtitle: text.subtitle,
-            slug: slug,
+            slug: Some(slug),
             r#abstract: text.r#abstract,
             description: text.description,
         })
@@ -363,7 +396,13 @@ pub(crate) fn drop_blank<T: AsRef<str>>(text: Option<T>) -> Option<T> {
     text.filter(|text| !text.as_ref().trim().is_empty())
 }
 
-async fn slug_from_title(locale: &str, title: &str, slug_field: &str) -> laravel::Result<String> {
+/// `own` is the text being revised: the slug it holds now is free for it to take again.
+async fn slug_from_title(
+    locale: &str,
+    title: &str,
+    slug_field: &str,
+    own: Option<&ArticleTranslation>,
+) -> laravel::Result<String> {
     let slug = title.ascii().slug();
     let base = shorten_slug(&slug, SLUG_MAX_LENGTH);
 
@@ -379,7 +418,7 @@ async fn slug_from_title(locale: &str, title: &str, slug_field: &str) -> laravel
     let mut slug = base.to_string();
     let mut number = 2;
 
-    while is_slug_taken(locale, &slug).await? {
+    while is_slug_taken(locale, &slug, own).await? {
         let suffix = format!("-{number}");
         slug = format!("{}{suffix}", shorten_slug(base, SLUG_MAX_LENGTH - suffix.len()));
         number += 1;
@@ -397,9 +436,10 @@ fn shorten_slug(slug: &str, max_length: usize) -> &str {
     slug[..end].trim_end_matches('-')
 }
 
-async fn is_slug_taken(locale: &str, slug: &str) -> laravel::Result<bool> {
+async fn is_slug_taken(locale: &str, slug: &str, own: Option<&ArticleTranslation>) -> laravel::Result<bool> {
     ArticleTranslation::query()
         .filter(ArticleTranslation::locale.eq(locale) & ArticleTranslation::slug.eq(slug))
+        .filter(own.map(|own| ArticleTranslation::id.ne(own.id)))
         .exists()
         .await
 }

@@ -237,7 +237,7 @@ async fn each_home_uses_the_published_article_with_home_slug_in_its_website_loca
     Article::compose(published(ArticleInput {
         title: "Welcome".into(),
         secondary: Some(ArticleTextInput {
-            title: "Altra pagina".into(),
+            title: Some("Altra pagina".into()),
             slug: Some("altra-pagina".into()),
             ..Default::default()
         }),
@@ -248,7 +248,7 @@ async fn each_home_uses_the_published_article_with_home_slug_in_its_website_loca
         slug: Some("another-page".into()),
         title: "Another page".into(),
         secondary: Some(ArticleTextInput {
-            title: "Benvenuti".into(),
+            title: Some("Benvenuti".into()),
             slug: Some("home".into()),
             ..Default::default()
         }),
@@ -277,7 +277,7 @@ async fn the_secondary_home_never_falls_back_to_primary_content(app: Application
         is_active,
         title: "Another page".into(),
         secondary: Some(ArticleTextInput {
-            title: "Testo secondario".into(),
+            title: Some("Testo secondario".into()),
             slug: Some(slug.into()),
             ..Default::default()
         }),

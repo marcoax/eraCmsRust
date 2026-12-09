@@ -188,7 +188,8 @@ async fn form_page(article: Option<&Article>, request: &Request) -> laravel::Res
             section => "articles",
             title => article.map(|article| article.translation.title.clone()),
             fields => admin_form::shown(Article::form_fields(article).await?, article.is_some()),
-            values => Article::form_values(article),
+            values => Article::form_values(article).await?,
+            locales => website_locales(),
             method => if article.is_some() { "put" } else { "post" },
             action => request.full_url(),
             "listUrl" => format!("{}{query}", route!(index)?),
@@ -197,6 +198,17 @@ async fn form_page(article: Option<&Article>, request: &Request) -> laravel::Res
         },
     )
     .into_response())
+}
+
+/// The Website Locales, the Primary Locale first: the form has a panel for each when there is more than one.
+fn website_locales() -> Vec<String> {
+    let config = laravel::config();
+    let locales = config.section::<WebsiteLocales>();
+
+    std::iter::once(locales.primary.as_str())
+        .chain(locales.secondary())
+        .map(str::to_owned)
+        .collect()
 }
 
 fn list_query(request: &Request) -> String {

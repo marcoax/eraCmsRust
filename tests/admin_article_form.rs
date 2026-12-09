@@ -340,6 +340,17 @@ async fn the_edit_page_shows_the_read_only_id_and_the_saved_values(app: Applicat
                 .equals("is_active", true)
                 .equals("abstract", "<ul><li>Uno</li></ul>")
                 .equals("description", "<p>Testo <strong>in grassetto</strong></p>")
+                .equals(
+                    "secondary",
+                    json!({
+                        "title": null,
+                        "menu_title": null,
+                        "subtitle": null,
+                        "slug": null,
+                        "abstract": null,
+                        "description": null,
+                    }),
+                )
         });
 
     Ok(())
@@ -582,7 +593,7 @@ async fn tree() -> laravel::Result<Tree> {
     let company = Article::compose(article("Azienda", 1)).await?;
     let contacts = Article::compose(ArticleInput {
         secondary: Some(ArticleTextInput {
-            title: "Contacts".into(),
+            title: Some("Contacts".into()),
             ..Default::default()
         }),
         ..article("Contatti", 0)
@@ -754,6 +765,272 @@ async fn a_cyclic_parent_posted_anyway_is_refused_on_the_parent_field(app: Appli
     let team = Article::with_translation().find_or_fail(team.id).await?;
     assert_eq!(team.parent_id, Some(company.id));
     assert_eq!(team.translation.title, "Team");
+
+    Ok(())
+}
+
+/// About us, with its text in the Secondary Locale as well.
+async fn bilingual() -> laravel::Result<Article> {
+    Article::compose(ArticleInput {
+        slug: Some("about-us".into()),
+        secondary: Some(ArticleTextInput {
+            title: Some("Chi siamo".into()),
+            menu_title: Some("Noi".into()),
+            subtitle: Some("La storia".into()),
+            slug: Some("chi-siamo".into()),
+            r#abstract: Some("<p>In breve</p>".into()),
+            description: Some("<p>Testo</p>".into()),
+        }),
+        ..article("About us", 0)
+    })
+    .await
+}
+
+/// The page's own fields as filled in, with the Secondary Locale panel as given.
+fn with_secondary_panel(panel: [(&'static str, &str); 6]) -> Vec<(&'static str, String)> {
+    let mut input = filled_in();
+    input.extend(panel.map(|(name, value)| (name, value.to_owned())));
+    input
+}
+
+const EMPTY_SECONDARY_PANEL: [(&str, &str); 6] = [
+    ("secondary[title]", ""),
+    ("secondary[menu_title]", ""),
+    ("secondary[subtitle]", ""),
+    ("secondary[slug]", ""),
+    ("secondary[abstract]", ""),
+    ("secondary[description]", ""),
+];
+
+#[laravel::test]
+async fn on_a_multilingual_installation_the_form_carries_the_secondary_locale_values(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let about = bilingual().await?;
+
+    app.get(CREATE)
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("locales", json!(["en", "it"]))
+        .equals(
+            "values.secondary",
+            json!({
+                "title": null,
+                "menu_title": null,
+                "subtitle": null,
+                "slug": null,
+                "abstract": null,
+                "description": null,
+            }),
+        );
+
+    app.get(edit(about.id))
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("locales", json!(["en", "it"]))
+        .equals("values.title", "About us")
+        .equals(
+            "values.secondary",
+            json!({
+                "title": "Chi siamo",
+                "menu_title": "Noi",
+                "subtitle": "La storia",
+                "slug": "chi-siamo",
+                "abstract": "<p>In breve</p>",
+                "description": "<p>Testo</p>",
+            }),
+        );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_empty_secondary_locale_panel_on_update_deletes_the_secondary_text(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let about = bilingual().await?;
+
+    app.put(edit(about.id))
+        .from(&edit(about.id))
+        .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+        .form(with_secondary_panel(EMPTY_SECONDARY_PANEL))
+        .await
+        .assert_redirect_to(absolute(&edit(about.id)));
+
+    assert!(about.translation_in("it").await?.is_none());
+    assert_eq!(title_of(about.id).await?, "Chi siamo davvero");
+    app.assert_database_count("article_translations", 1).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_update_that_does_not_send_the_secondary_locale_panel_keeps_the_secondary_text(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let about = bilingual().await?;
+
+    app.put(edit(about.id))
+        .from(&edit(about.id))
+        .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+        .form(filled_in())
+        .await
+        .assert_redirect_to(absolute(&edit(about.id)));
+
+    let kept = about.translation_in("it").await?.expect("Secondary Locale text kept");
+    assert_eq!(kept.title, "Chi siamo");
+    assert_eq!(kept.description.as_deref(), Some("<p>Testo</p>"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_secondary_locale_panel_filled_in_without_a_title_is_refused_on_its_title(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let about = bilingual().await?;
+    let mut partial = EMPTY_SECONDARY_PANEL;
+    partial[5] = ("secondary[description]", "<p>Solo il testo</p>");
+
+    for (url, request) in [
+        (CREATE.to_owned(), app.post(CREATE)),
+        (edit(about.id), app.put(edit(about.id))),
+    ] {
+        request
+            .from(&url)
+            .with_cookies_from(&login)
+            .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+            .form(with_secondary_panel(partial))
+            .await
+            .assert_redirect_back_with_errors(&["secondary.title"])
+            .assert_session_has_input("secondary.description", "<p>Solo il testo</p>");
+    }
+
+    assert_eq!(Article::query().count().await?, 1);
+    let kept = about.translation_in("it").await?.expect("Secondary Locale text kept");
+    assert_eq!(kept.description.as_deref(), Some("<p>Testo</p>"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_filled_secondary_locale_panel_is_saved_on_store_and_update(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let panel = [
+        ("secondary[title]", "Chi siamo"),
+        ("secondary[menu_title]", "Noi"),
+        ("secondary[subtitle]", ""),
+        ("secondary[slug]", ""),
+        ("secondary[abstract]", ""),
+        ("secondary[description]", "<p>Testo</p>"),
+    ];
+
+    app.post(CREATE)
+        .from(CREATE)
+        .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+        .form(with_secondary_panel(panel))
+        .await
+        .assert_redirect();
+    let created = Article::query().first().await?.expect("the Article was created");
+    let text = created.translation_in("it").await?.expect("Secondary Locale text");
+    assert_eq!(text.title, "Chi siamo");
+    assert_eq!(text.menu_title.as_deref(), Some("Noi"));
+    assert_eq!(text.slug.as_deref(), Some("chi-siamo"));
+    assert_eq!(text.description.as_deref(), Some("<p>Testo</p>"));
+
+    let mut revised = panel;
+    revised[0] = ("secondary[title]", "La nostra storia");
+    revised[3] = ("secondary[slug]", "chi-siamo");
+    app.put(edit(created.id))
+        .from(&edit(created.id))
+        .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+        .form(with_secondary_panel(revised))
+        .await
+        .assert_redirect_to(absolute(&edit(created.id)));
+    let text = created.translation_in("it").await?.expect("Secondary Locale text");
+    assert_eq!(text.title, "La nostra storia");
+    assert_eq!(text.slug.as_deref(), Some("chi-siamo"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn on_update_an_empty_slug_is_generated_again_from_the_title_and_a_changed_title_keeps_the_slug(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let about = bilingual().await?;
+    let put = |input: Vec<(&'static str, String)>| {
+        app.put(edit(about.id))
+            .from(&edit(about.id))
+            .with_cookies_from(&login)
+            .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+            .form(input)
+    };
+    let slugs = async || -> laravel::Result<(Option<String>, Option<String>)> {
+        Ok((
+            about.translation_in("en").await?.unwrap().slug,
+            about.translation_in("it").await?.unwrap().slug,
+        ))
+    };
+
+    let mut changed_titles = with_secondary_panel([
+        ("secondary[title]", "La nostra storia"),
+        ("secondary[menu_title]", ""),
+        ("secondary[subtitle]", ""),
+        ("secondary[slug]", "chi-siamo"),
+        ("secondary[abstract]", ""),
+        ("secondary[description]", ""),
+    ]);
+    changed_titles.retain(|(name, _)| *name != "slug");
+    changed_titles.push(("slug", "about-us".to_owned()));
+    put(changed_titles).await.assert_redirect();
+    assert_eq!(slugs().await?, (Some("about-us".into()), Some("chi-siamo".into())));
+
+    let mut emptied_slugs = with_secondary_panel([
+        ("secondary[title]", "La nostra storia"),
+        ("secondary[menu_title]", ""),
+        ("secondary[subtitle]", ""),
+        ("secondary[slug]", ""),
+        ("secondary[abstract]", ""),
+        ("secondary[description]", ""),
+    ]);
+    emptied_slugs.retain(|(name, _)| *name != "slug");
+    emptied_slugs.push(("slug", String::new()));
+    put(emptied_slugs).await.assert_redirect();
+    assert_eq!(
+        slugs().await?,
+        (Some("chi-siamo-davvero".into()), Some("la-nostra-storia".into()))
+    );
+
+    Ok(())
+}
+
+fn single_website_locale() -> Application {
+    app::testing::configure().with_env("WEBSITE_LOCALES", "en").create()
+}
+
+#[laravel::test(app = single_website_locale)]
+async fn with_a_single_website_locale_the_form_has_no_secondary_locale_panel(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let about = Article::compose(article("About us", 0)).await?;
+
+    for page in [CREATE.to_owned(), edit(about.id)] {
+        app.get(page)
+            .with_cookies_from(&login)
+            .await
+            .assert_inertia()
+            .equals("locales", json!(["en"]))
+            .missing("values.secondary");
+    }
 
     Ok(())
 }

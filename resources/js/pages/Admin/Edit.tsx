@@ -2,9 +2,10 @@
 // common/side_bar_action.blade.php and common/form_submit_button.blade.php: the create and edit page of any Admin Section,
 // its fields drawn from the section's declaration. Only the Content tab: Blocks, SEO and Media have no fields yet.
 import { Link, useForm } from '@inertiajs/react';
-import type { FormEvent, ReactNode } from 'react';
+import { type FormEvent, type ReactNode, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import AdminForm, { type AdminFormValues } from '../../components/admin/form/AdminForm';
+import AdminForm, { type AdminFormValues, firstError } from '../../components/admin/form/AdminForm';
 import type { FormField } from '../../components/admin/form/types';
 import AdminLayout from '../../layouts/AdminLayout';
 
@@ -22,6 +23,8 @@ type Props = {
     createUrl: string;
     /** The record's website page; `null` while creating. */
     pageUrl: string | null;
+    /** The Website Locales, the Primary Locale first. */
+    locales: string[];
 };
 
 const TAB_TRIGGER =
@@ -36,9 +39,10 @@ export default function Edit(props: Props) {
     return <EditForm key={`${props.action}|${JSON.stringify(props.values)}`} {...props} />;
 }
 
-function EditForm({ section, title, fields, values, method, action, listUrl, createUrl, pageUrl }: Props) {
+function EditForm({ section, title, fields, values, method, action, listUrl, createUrl, pageUrl, locales }: Props) {
     const { t } = useTranslation('admin');
     const form = useForm<AdminFormValues>(values);
+    const [locale, setLocale] = useState(locales[0]);
     const recordName = title || t('form.new');
 
     function submit(event: FormEvent) {
@@ -46,8 +50,11 @@ function EditForm({ section, title, fields, values, method, action, listUrl, cre
         form.submit(method, action, {
             preserveScroll: true,
             onError: (errors) => {
-                const first = fields.find((field) => errors[field.key]);
-                if (first) document.getElementById(`field-${first.key}`)?.focus();
+                const first = firstError(fields, locales, errors, locale);
+                if (!first) return;
+                // The panel must be shown before its field can take the focus.
+                flushSync(() => setLocale(first.locale));
+                document.getElementById(first.id)?.focus();
             },
         });
     }
@@ -131,7 +138,10 @@ function EditForm({ section, title, fields, values, method, action, listUrl, cre
                                             fields={fields}
                                             values={form.data}
                                             errors={form.errors}
-                                            onChange={(key, value) => form.setData(key, value)}
+                                            locales={locales}
+                                            active={locale}
+                                            onLocaleChange={setLocale}
+                                            onChange={(name, value) => form.setData(name, value)}
                                         />
                                     </div>
                                 </div>

@@ -125,6 +125,7 @@
         "clear": "Svuota",
         "yes": "Sì",
         "no": "No",
-        "linkHelp": "Id articolo o url completo"
+        "linkHelp": "Id articolo o url completo",
+        "locale": "Lingua"
     }
 }

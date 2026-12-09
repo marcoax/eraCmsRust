@@ -68,8 +68,22 @@ impl Article {
 
     /// What the form starts from: every field of `ArticleInput`, including those it does not show yet, so saving keeps them.
     ///
-    /// Per-locale fields hold the Primary Locale text: `translation` must be loaded.
-    pub fn form_values(article: Option<&Article>) -> Value {
+    /// Per-locale fields hold the Primary Locale text (`translation` must be loaded) and, on a multilingual installation,
+    /// `secondary` holds the Secondary Locale text, blank when the Article has none: the form always posts it back.
+    pub async fn form_values(article: Option<&Article>) -> laravel::Result<Value> {
+        let config = laravel::config();
+        let mut values = Article::own_form_values(article);
+        if let Some(locale) = config.section::<WebsiteLocales>().secondary() {
+            let text = match article {
+                Some(article) => article.translation_in(locale).await?,
+                None => None,
+            };
+            values["secondary"] = secondary_form_values(text.as_ref());
+        }
+        Ok(values)
+    }
+
+    fn own_form_values(article: Option<&Article>) -> Value {
         let Some(article) = article else {
             return json!({
                 "parent_id": null,
@@ -106,4 +120,15 @@ impl Article {
             "is_active": article.is_active,
         })
     }
+}
+
+fn secondary_form_values(text: Option<&ArticleTranslation>) -> Value {
+    json!({
+        "title": text.map(|text| &text.title),
+        "menu_title": text.and_then(|text| text.menu_title.as_ref()),
+        "subtitle": text.and_then(|text| text.subtitle.as_ref()),
+        "slug": text.and_then(|text| text.slug.as_ref()),
+        "abstract": text.and_then(|text| text.r#abstract.as_ref()),
+        "description": text.and_then(|text| text.description.as_ref()),
+    })
 }

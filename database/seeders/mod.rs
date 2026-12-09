@@ -38,7 +38,7 @@ pub async fn home_article() -> laravel::Result<()> {
     Article::compose(ArticleInput {
         is_active: true,
         slug: primary.slug,
-        title: primary.title,
+        title: primary.title.unwrap_or_default(),
         subtitle: primary.subtitle,
         description: primary.description,
         secondary,
@@ -76,7 +76,7 @@ fn sample_home_text(locale: &str) -> ArticleTextInput {
     };
     ArticleTextInput {
         slug: Some(HOME_SLUG.into()),
-        title: title.into(),
+        title: Some(title.into()),
         subtitle: Some(subtitle.into()),
         description: Some(description.into()),
         ..Default::default()

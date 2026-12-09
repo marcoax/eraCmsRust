@@ -125,6 +125,7 @@
         "clear": "Clear",
         "yes": "Yes",
         "no": "No",
-        "linkHelp": "Article id or full Url"
+        "linkHelp": "Article id or full Url",
+        "locale": "Language"
     }
 }
