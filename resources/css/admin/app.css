@@ -8,6 +8,7 @@
 @import './button.css';
 @import './form.css';
 @import './alert.css';
+@import './dropdown.css';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -18,6 +19,7 @@
 
 @source '../../js/pages/Admin';
 @source '../../js/layouts/AdminLayout.tsx';
+@source '../../js/components/admin';
 
 @theme inline {
     --color-background: var(--background);

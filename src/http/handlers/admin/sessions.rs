@@ -47,6 +47,14 @@ pub async fn store(session: Session, login: ValidRequest<AdminLogin>) -> laravel
     Ok(redirect!(dashboard::show))
 }
 
+/// Forgets only the Admin User, so that a website User logged in on the same browser stays logged in.
+pub async fn destroy(session: Session) -> laravel::Result<Redirect> {
+    session.forget(ADMIN_USER_KEY);
+    session.regenerate()?;
+
+    Ok(redirect!(create))
+}
+
 #[derive(Serialize, Deserialize)]
 struct FailedLoginWindow {
     failures: u8,
