@@ -1,0 +1,217 @@
+//! The fields an Admin Section's form shows, declared next to its model and drawn by the generic `Admin/Edit` page.
+//!
+//! In the spirit of eraCms PHP `getFieldSpec` and `DataTypeFactory`: a field declares how it is shown, never how it is
+//! validated (the typed input of the model does that).
+
+use std::collections::HashMap;
+
+use serde::Serialize;
+
+/// The width of a row item without its own, as `DataTypeFactory::addStartItem` gives it.
+const ROW_ITEM_WIDTH: &str = "col-span-12 md:col-span-4";
+const ROW_ITEM_MODAL_WIDTH: &str = "col-span-12 md:col-span-6";
+/// eraCms PHP `config/eraCms/admin/option.php` `sort.form-class`.
+const SORT_WIDTH: &str = "col-span-4 sm:col-span-2 lg:col-span-1";
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FormField {
+    pub key: &'static str,
+    #[serde(flatten)]
+    pub kind: FieldKind,
+    /// The Label key of its caption, translated by the page.
+    pub label: &'static str,
+    /// Draws the asterisk only: the model's input decides what is required.
+    pub required: bool,
+    /// Holds text in each Website Locale.
+    pub per_locale: bool,
+    /// The grid width of the control on the page (`cssClassElement`); `None` takes the whole row after the label.
+    pub width: Option<&'static str>,
+    /// The grid width of the control in a modal form (`cssClassElementModal`).
+    pub modal_width: Option<&'static str>,
+    /// Whether the field opens, continues or closes a row shared with its neighbours; `None` is a row of its own.
+    pub row_item: Option<RowItem>,
+    /// Shown only for a record already saved, as `saved_record_only` in PHP.
+    #[serde(skip)]
+    pub saved_record_only: bool,
+}
+
+/// A kind of field an admin form can show: each has one React component in `resources/js/components/admin/form`.
+#[derive(Debug, Clone, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum FieldKind {
+    ReadOnly,
+    Input,
+    ClearableInput,
+    Colour,
+    Link,
+    Sort,
+    Checkbox,
+    /// HTML written in a rich text editor with the toolbar of eraCms PHP; the model sanitizes what it saves.
+    RichText,
+    /// A select of every record of the section placed in its tree, as eraCms PHP `RelationTreeComponent`.
+    ParentTree {
+        options: Vec<TreeOption>,
+    },
+}
+
+/// An entry of the parent tree: `value: None` is the empty entry that puts the record at the root.
+#[derive(Debug, Clone, Serialize)]
+pub struct TreeOption {
+    pub value: Option<u64>,
+    pub label: String,
+    pub disabled: bool,
+}
+
+/// A record as the parent tree places it.
+pub struct TreeNode {
+    pub id: u64,
+    pub parent_id: Option<u64>,
+    pub sort: i32,
+    pub title: String,
+}
+
+#[derive(Debug, Clone, Copy, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum RowItem {
+    Start,
+    /// A field between the opening and the closing one, PHP's `column` row item.
+    Column,
+    Stop,
+}
+
+impl FormField {
+    pub fn new(key: &'static str, label: &'static str, kind: FieldKind) -> Self {
+        let width = match kind {
+            FieldKind::Sort => Some(SORT_WIDTH),
+            _ => None,
+        };
+
+        Self {
+            key,
+            kind,
+            label,
+            required: false,
+            per_locale: false,
+            width,
+            modal_width: width,
+            row_item: None,
+            saved_record_only: false,
+        }
+    }
+
+    pub fn required(self) -> Self {
+        Self { required: true, ..self }
+    }
+
+    pub fn per_locale(self) -> Self {
+        Self {
+            per_locale: true,
+            ..self
+        }
+    }
+
+    pub fn saved_record_only(self) -> Self {
+        Self {
+            saved_record_only: true,
+            ..self
+        }
+    }
+
+    pub fn width(self, width: &'static str) -> Self {
+        Self {
+            width: Some(width),
+            ..self
+        }
+    }
+
+    pub fn start_row(self) -> Self {
+        self.row(RowItem::Start)
+    }
+
+    /// `DataTypeFactory::addRowItem`, which gives no modal width of its own.
+    pub fn in_row(self) -> Self {
+        Self {
+            width: self.width.or(Some(ROW_ITEM_WIDTH)),
+            row_item: Some(RowItem::Column),
+            ..self
+        }
+    }
+
+    pub fn stop_row(self) -> Self {
+        self.row(RowItem::Stop)
+    }
+
+    fn row(self, row_item: RowItem) -> Self {
+        Self {
+            width: self.width.or(Some(ROW_ITEM_WIDTH)),
+            modal_width: self.modal_width.or(Some(ROW_ITEM_MODAL_WIDTH)),
+            row_item: Some(row_item),
+            ..self
+        }
+    }
+}
+
+/// The fields a form shows for a new record, or for a saved one.
+pub fn shown(fields: Vec<FormField>, is_saved: bool) -> Vec<FormField> {
+    fields
+        .into_iter()
+        .filter(|field| is_saved || !field.saved_record_only)
+        .collect()
+}
+
+/// The parent tree of a section's records, as eraCms PHP `AdminTree`: the empty root entry, then each record followed by
+/// its children by sort, indented by level.
+///
+/// The `record` being edited and its descendants stay listed but disabled, so that no cycle can be picked.
+pub fn parent_tree(mut nodes: Vec<TreeNode>, record: Option<u64>) -> FieldKind {
+    nodes.sort_by_key(|node| (node.sort, node.id));
+    let mut children: HashMap<Option<u64>, Vec<&TreeNode>> = HashMap::new();
+    for node in &nodes {
+        children.entry(node.parent_id).or_default().push(node);
+    }
+
+    let mut options = vec![TreeOption {
+        value: None,
+        label: String::new(),
+        disabled: false,
+    }];
+    // Iterative, so that a deep hierarchy cannot overflow the stack.
+    let mut pending: Vec<(&TreeNode, usize, bool)> = children
+        .get(&None)
+        .into_iter()
+        .flatten()
+        .rev()
+        .map(|node| (*node, 1, false))
+        .collect();
+    while let Some((node, level, disabled)) = pending.pop() {
+        let disabled = disabled || record == Some(node.id);
+        options.push(TreeOption {
+            value: Some(node.id),
+            label: format!("{}{}", tree_separator(level), node.title),
+            disabled,
+        });
+        pending.extend(
+            children
+                .get(&Some(node.id))
+                .into_iter()
+                .flatten()
+                .rev()
+                .map(|child| (*child, level + 1, disabled)),
+        );
+    }
+
+    FieldKind::ParentTree { options }
+}
+
+/// Deeper levels share the deepest indent, so a long chain cannot make the labels grow quadratically.
+const MAX_INDENT_LEVEL: usize = 20;
+
+/// `AdminTree::createSeparator`: nothing for a root, then a bar and two underscores per level.
+fn tree_separator(level: usize) -> String {
+    if level > 1 {
+        format!("|{}", "__".repeat(level.min(MAX_INDENT_LEVEL)))
+    } else {
+        String::new()
+    }
+}

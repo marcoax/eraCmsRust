@@ -4,7 +4,7 @@ use laravel::prelude::*;
 
 use crate::config::admin_path::Prefix;
 use crate::http::guards::AdminSession;
-use crate::http::handlers::admin::{article_selections, articles, dashboard, sessions};
+use crate::http::handlers::admin::{article_list_changes, article_selections, articles, dashboard, sessions};
 use crate::http::middleware::{authenticate_admin, redirect_authenticated_admin, require_csrf_token};
 
 pub(crate) fn routes(route: &mut Router, prefix: &Prefix) {
@@ -21,13 +21,17 @@ pub(crate) fn routes(route: &mut Router, prefix: &Prefix) {
                 route.post("/logout", sessions::destroy);
 
                 route.get("/list/articles", articles::index);
+                route.get("/create/articles", articles::create);
+                route.get("/edit/articles/{article}", articles::edit);
                 route
                     .without_middleware::<PreventRequestForgery>()
                     .middleware(require_csrf_token)
                     .group(|route| {
                         route.delete("/list/articles", article_selections::destroy);
-                        route.patch("/list/articles/{article}", articles::update);
+                        route.patch("/list/articles/{article}", article_list_changes::update);
                         route.delete("/list/articles/{article}", articles::destroy);
+                        route.post("/create/articles", articles::store);
+                        route.put("/edit/articles/{article}", articles::update);
                     });
             });
     });

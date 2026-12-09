@@ -153,7 +153,7 @@ async fn each_row_keeps_its_article_id_when_translation_ids_differ(app: Applicat
     let login = logged_in(&app).await?;
     let bilingual = Article::compose(ArticleInput {
         secondary: Some(app::models::ArticleTextInput {
-            title: "Chi siamo".into(),
+            title: Some("Chi siamo".into()),
             ..Default::default()
         }),
         ..article("About us", 0)

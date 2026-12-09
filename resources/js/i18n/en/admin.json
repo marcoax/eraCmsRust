@@ -92,6 +92,40 @@
     },
     "message": {
         "dataUpdated": "Data has been updated",
-        "requestFailed": "Something went wrong"
+        "requestFailed": "Something went wrong",
+        "itemCreated": "The item \"{{record}}\" has been created!"
+    },
+    "field": {
+        "id": "ID",
+        "parent": "Parent",
+        "color": "Color",
+        "menuTitle": "Menu title",
+        "title": "Title",
+        "subtitle": "Subtitle",
+        "slug": "Slug",
+        "description": "Description",
+        "additional": "Additional text",
+        "extUrl": "External url",
+        "video": "Video ID Youtube",
+        "sort": "Sort",
+        "isActive": "Active"
+    },
+    "form": {
+        "content": "Content",
+        "save": "Save",
+        "actions": "Actions",
+        "addNewItem": "Add new item",
+        "backToList": "Back to the items list",
+        "viewPage": "Preview Page",
+        "preview": "Preview",
+        "create": "Create a new item",
+        "new": "New",
+        "edit": "Edit",
+        "breadcrumb": "Breadcrumb",
+        "clear": "Clear",
+        "yes": "Yes",
+        "no": "No",
+        "linkHelp": "Full Url, such as https://example.com",
+        "locale": "Language"
     }
 }

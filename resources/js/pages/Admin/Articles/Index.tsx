@@ -1,7 +1,8 @@
 // Port of eraCmsPhp resources/views/admin/list.blade.php and components/admin/AdminList*.vue for the "articles" section
 // (config/eraCms/admin/list.php). The server filters, sorts and pages: the page only builds the addresses that ask for it.
-// "Nuovo", "Esporta", "Modifica" and "Copia" are drawn as in the PHP list but stay disabled until the edit page and the export exist.
-import { router, usePage } from '@inertiajs/react';
+// "Esporta" and "Copia" are drawn as in the PHP list but stay disabled until the export and the copy exist.
+// "Nuovo" and "Modifica" carry the list's query string, for the form's "Torna alla lista" to come back to it.
+import { Link, router, usePage } from '@inertiajs/react';
 import { useState, type CSSProperties, type FormEvent, type KeyboardEvent, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { notifyAdmin, useAdminConfirm } from '../../../components/admin/AdminNotifier';
@@ -17,6 +18,7 @@ type ArticleRow = {
     createdAt: string;
     updatedAt: string;
     url: string;
+    editUrl: string;
 };
 
 type Paginated<T> = {
@@ -48,6 +50,7 @@ type Props = {
     pageSizes: number[];
     parents: { value: number; label: string }[];
     listUrl: string;
+    createUrl: string;
     selectionUrl: string;
 };
 
@@ -72,7 +75,17 @@ function pagesWindow(currentPage: number, lastPage: number): (number | '…')[] 
     return [1, 2, '…', ...range(currentPage - 3, currentPage + 3), '…', lastPage - 1, lastPage];
 }
 
-export default function Index({ articles, filters, sorts, perPage, pageSizes, parents, listUrl, selectionUrl }: Props) {
+export default function Index({
+    articles,
+    filters,
+    sorts,
+    perPage,
+    pageSizes,
+    parents,
+    listUrl,
+    createUrl,
+    selectionUrl,
+}: Props) {
     const { t } = useTranslation('admin');
     const confirm = useAdminConfirm();
     const page = usePage();
@@ -321,15 +334,14 @@ export default function Index({ articles, filters, sorts, perPage, pageSizes, pa
                                     <span className="max-md:sr-only">{t('list.export')}</span>
                                 </button>
                             </div>
-                            <button
-                                type="button"
+                            <Link
+                                href={createUrl + appliedUrl.search}
                                 className="btn btn-primary btn-new"
                                 aria-label={t('list.new')}
-                                disabled
                             >
                                 <i className="fa-solid fa-plus" aria-hidden="true" />
                                 <span className="max-md:sr-only">{t('list.new')}</span>
-                            </button>
+                            </Link>
                         </div>
                     </div>
 
@@ -597,17 +609,16 @@ export default function Index({ articles, filters, sorts, perPage, pageSizes, pa
                                                     ))}
                                                     <td className="list-actions">
                                                         <div className="inline-flex items-center gap-0.5">
-                                                            <button
-                                                                type="button"
+                                                            <Link
+                                                                href={row.editUrl + appliedUrl.search}
                                                                 className="btn btn-outline"
                                                                 aria-label={t('list.recordAction', {
                                                                     action: t('list.edit'),
                                                                     record: row.title,
                                                                 })}
-                                                                disabled
                                                             >
                                                                 <i className="fa-solid fa-edit" aria-hidden="true" />
-                                                            </button>
+                                                            </Link>
                                                             <button
                                                                 type="button"
                                                                 className="btn btn-outline"

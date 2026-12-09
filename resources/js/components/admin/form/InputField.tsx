@@ -1,0 +1,15 @@
+// Port of eraCmsPhp resources/views/admin/inputs/input.blade.php as StringComponent draws it.
+import { controlAttributes, text, type FieldProps } from './types';
+
+export default function InputField(props: FieldProps) {
+    return (
+        <input
+            type="text"
+            className="form-control"
+            autoComplete="off"
+            {...controlAttributes(props)}
+            value={text(props.value)}
+            onChange={(event) => props.onChange(event.target.value)}
+        />
+    );
+}

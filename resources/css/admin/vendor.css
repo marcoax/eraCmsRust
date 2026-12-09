@@ -1,0 +1,89 @@
+/* Library themes stay compiled; their admin palette follows theme.css.
+   html:root outranks CKEditor's injected :root, including aliases resolved there. */
+html:root {
+    /* Root tokens also reach CKEditor's portalled panels. */
+    --ck-border-radius: var(--radius);
+    --ck-font-face: var(--font-sans);
+    --ck-color-base-background: var(--card);
+    --ck-color-base-foreground: var(--muted);
+    --ck-color-base-border: var(--input);
+    --ck-color-base-text: var(--foreground);
+    --ck-color-base-action: var(--success);
+    --ck-color-base-active: var(--accent);
+    --ck-color-base-active-focus: var(--accent);
+    --ck-color-base-focus: var(--ring);
+    --ck-color-base-error: var(--destructive);
+    --ck-color-focus-border: var(--ring);
+    --ck-color-focus-outer-shadow: var(--ring);
+    --ck-color-focus-disabled-shadow: var(--muted);
+    --ck-color-focus-error-shadow: var(--destructive);
+    --ck-color-button-default-hover-background: var(--secondary);
+    --ck-color-button-default-active-background: var(--secondary);
+    --ck-color-button-on-background: var(--secondary);
+    --ck-color-button-on-hover-background: var(--secondary);
+    --ck-color-button-on-active-background: var(--secondary);
+    --ck-color-button-on-disabled-background: var(--muted);
+    --ck-color-button-on-color: var(--accent);
+    --ck-color-button-action-hover-background: var(--success);
+    --ck-color-button-action-active-background: var(--success);
+    --ck-color-button-action-disabled-background: var(--success-soft);
+    --ck-color-button-action-text: var(--success-foreground);
+    --ck-color-button-save: var(--success);
+    --ck-color-button-cancel: var(--destructive);
+    --ck-color-input-disabled-background: var(--muted);
+    --ck-color-input-disabled-text: var(--muted-foreground);
+    --ck-color-engine-placeholder-text: var(--muted-foreground);
+    --ck-color-link-default: var(--info);
+    --ck-color-split-button-hover-background: var(--secondary);
+    --ck-color-split-button-hover-border: var(--ring);
+    --ck-color-switch-button-off-background: var(--muted-foreground);
+    --ck-color-switch-button-off-hover-background: var(--foreground);
+    --ck-color-switch-button-on-hover-background: var(--success);
+}
+
+/* eraCmsPhp ModalWysiwygField.vue: the editing area's height. */
+.ck-editor__editable {
+    min-height: 150px;
+}
+
+/* The place of an editor while its chunk loads: its toolbar and editing area. */
+.rich-text-loading {
+    min-height: 190px;
+    border: 1px solid var(--input);
+    border-radius: var(--radius);
+}
+
+/* PHP's page editor writes in an iframe, out of reach of Tailwind's preflight: here the text keeps its formatting. */
+.ck-content {
+    :is(ul, ol) {
+        padding-left: 1.5em;
+    }
+
+    ul {
+        list-style: disc;
+    }
+
+    ol {
+        list-style: decimal;
+    }
+
+    h2 {
+        font-size: 1.5em;
+        font-weight: 600;
+    }
+
+    h3 {
+        font-size: 1.25em;
+        font-weight: 600;
+    }
+
+    h4 {
+        font-size: 1.1em;
+        font-weight: 600;
+    }
+
+    a {
+        color: var(--ck-color-link-default);
+        text-decoration: underline;
+    }
+}

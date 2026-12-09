@@ -8,7 +8,12 @@ import { Toaster, toast } from 'sonner';
 /** What a write flashes: a Label key with its parameters, see `Notice` in src/http/handlers/admin/mod.rs. */
 export type AdminNotice = {
     kind: 'success' | 'error';
-    label: 'message.dataUpdated' | 'dialog.deletedItems' | 'dialog.deletedPartially' | 'list.hasChildren';
+    label:
+        | 'message.dataUpdated'
+        | 'message.itemCreated'
+        | 'dialog.deletedItems'
+        | 'dialog.deletedPartially'
+        | 'list.hasChildren';
     params: Record<string, string | number>;
 };
 
