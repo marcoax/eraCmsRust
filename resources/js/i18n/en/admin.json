@@ -7,7 +7,8 @@
         "password": "Password",
         "failed": "These credentials do not match our records.",
         "emailRequired": "The email field is required.",
-        "throttle": "Too many login attempts. Please try again later.",
+        "throttle_one": "Too many login attempts. Please try again in {{count}} second.",
+        "throttle_other": "Too many login attempts. Please try again in {{count}} seconds.",
         "passwordRequired": "The password field is required."
     },
     "dashboard": {
