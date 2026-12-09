@@ -4,6 +4,7 @@ import { usePage } from '@inertiajs/react';
 import { useMemo, type ReactNode } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import AdminNavbar from '../components/admin/AdminNavbar';
+import AdminNotifier from '../components/admin/AdminNotifier';
 import AdminSidebar from '../components/admin/AdminSidebar';
 import { AdminSidebarContext, useAdminSidebarState } from '../components/admin/useAdminSidebar';
 import { createAdminI18n } from '../i18n/admin';
@@ -22,13 +23,15 @@ function AdminShell({ children }: { children: ReactNode }) {
 
     return (
         <AdminSidebarContext value={sidebar}>
-            <div className="lg:grid lg:grid-cols-[auto_minmax(0,1fr)]">
-                <AdminSidebar />
-                <div className="flex min-w-0 flex-col">
-                    <AdminNavbar />
-                    {children}
+            <AdminNotifier>
+                <div className="lg:grid lg:grid-cols-[auto_minmax(0,1fr)]">
+                    <AdminSidebar />
+                    <div className="flex min-w-0 flex-col">
+                        <AdminNavbar />
+                        {children}
+                    </div>
                 </div>
-            </div>
+            </AdminNotifier>
         </AdminSidebarContext>
     );
 }

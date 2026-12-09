@@ -3,7 +3,7 @@ use laravel::prelude::*;
 
 use crate::config::admin_path::Prefix;
 use crate::http::guards::AdminSession;
-use crate::http::handlers::admin::{dashboard, sessions};
+use crate::http::handlers::admin::{article_selections, articles, dashboard, sessions};
 use crate::http::middleware::{authenticate_admin, redirect_authenticated_admin};
 
 pub(crate) fn routes(route: &mut Router, prefix: &Prefix) {
@@ -18,6 +18,11 @@ pub(crate) fn routes(route: &mut Router, prefix: &Prefix) {
             .group(|route| {
                 route.get("/", dashboard::show);
                 route.post("/logout", sessions::destroy);
+
+                route.get("/list/articles", articles::index);
+                route.delete("/list/articles", article_selections::destroy);
+                route.patch("/list/articles/{article}", articles::update);
+                route.delete("/list/articles/{article}", articles::destroy);
             });
     });
 }

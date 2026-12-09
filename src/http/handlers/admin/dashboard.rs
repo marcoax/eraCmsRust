@@ -1,8 +1,13 @@
 use laravel::head::{self, Head};
-use laravel::inertia::{self, Page};
+use laravel::inertia::{self, Page, props};
 
-pub async fn show() -> Page {
+use crate::models::Article;
+
+pub async fn show() -> laravel::Result<Page> {
     head::merge(Head::new().exact_title("Dashboard · eraCms"));
 
-    inertia::render("Admin/Dashboard", ())
+    Ok(inertia::render(
+        "Admin/Dashboard",
+        props! { "articleCount" => Article::query().count().await? },
+    ))
 }

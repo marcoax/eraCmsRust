@@ -30,5 +30,68 @@
     },
     "sidebar": {
         "footer": "eraCms · Rust"
+    },
+    "section": {
+        "articles": "Pages"
+    },
+    "group": {
+        "cms": "Cms"
+    },
+    "column": {
+        "id": "ID",
+        "parent": "Parent",
+        "title": "Title",
+        "slug": "Slug",
+        "isActive": "Status",
+        "sort": "Sort",
+        "createdAt": "Created at",
+        "updatedAt": "Updated at"
+    },
+    "list": {
+        "actions": "Actions",
+        "delete": "Delete",
+        "cancel": "Cancel",
+        "search": "Search",
+        "yes": "Yes",
+        "no": "No",
+        "loading": "Loading…",
+        "pagination": "Pagination Navigation",
+        "recordAction": "{{action}} «{{record}}»",
+        "selectRecord": "Select «{{record}}»",
+        "selectAll": "Select all rows on this page",
+        "selectedRows": "Selected: ",
+        "pageRange": "Showing {{from}} to {{to}} of {{total}} results",
+        "previous": "Previous",
+        "next": "Next",
+        "goToPage": "Go to page {{page}}",
+        "pageSize": "Items per page",
+        "itemsPerPage": "{{items}} per page",
+        "filters": "Filters",
+        "activeFilters": "Active filters: {{count}}",
+        "sortBy": "Sort by",
+        "sortAscending": "Sort by {{column}}, ascending",
+        "sortDescending": "Sort by {{column}}, descending",
+        "sortClear": "Clear sort by {{column}}, default order",
+        "sortRemove": "Remove {{column}} from the sort",
+        "sortPriority": "priority {{rank}}",
+        "noItemFound": "No item found",
+        "hasChildren": "«{{record}}» has child pages and cannot be deleted.",
+        "sortInvalid": "The sort must be a whole number of 0 or more.",
+        "close": "Close",
+        "new": "New",
+        "export": "Export",
+        "edit": "Edit",
+        "copy": "Copy"
+    },
+    "dialog": {
+        "deleteItem": "Delete item",
+        "deleteItems": "Delete items",
+        "deleteItemsCount": "Delete the selected items ({{count}})?",
+        "deletedItems": "Items deleted: {{count}}",
+        "deletedPartially": "{{deleted}} deleted, {{failed}} not deleted"
+    },
+    "message": {
+        "dataUpdated": "Data has been updated",
+        "requestFailed": "Something went wrong"
     }
 }
