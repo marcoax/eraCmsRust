@@ -14,8 +14,9 @@ struct FirstAdministrator {
     last_name: String,
     #[validate(required, email, max_length(255))]
     email: String,
-    #[validate(required, password)]
+    #[validate(required, password, confirmed)]
     password: Password,
+    password_confirmation: Password,
 }
 
 const ALREADY_EXISTS: &str = "An Admin User already exists.";
@@ -33,12 +34,8 @@ async fn create_admin(console: &mut Console) -> laravel::Result<u8> {
         last_name: console.ask("Last name").await?.trim().to_owned(),
         email: AdminUser::normalize_email(&console.ask("Email").await?),
         password: console.password("Password").await?.into(),
+        password_confirmation: console.password("Confirm password").await?.into(),
     };
-    let confirmation = console.password("Confirm password").await?;
-    if input.password.as_ref() != confirmation {
-        console.error("The password confirmation does not match.");
-        return Ok(1);
-    }
 
     match input.validate().await {
         Ok(()) => {}
@@ -64,6 +61,8 @@ async fn create_admin(console: &mut Console) -> laravel::Result<u8> {
             last_name: &input.last_name,
             email: &input.email,
             password: input.password.as_ref(),
+            is_active: true,
+            locale: "it",
         })
         .await?;
         admin_user.roles().attach(&su).await?;
