@@ -1,3 +1,4 @@
+pub mod admin_form;
 mod app;
 pub mod config;
 mod console;

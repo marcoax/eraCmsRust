@@ -9,6 +9,8 @@ use laravel::validation::{InvalidInput, Validate};
 
 use crate::config::website_locales::WebsiteLocales;
 
+mod form;
+
 pub const HOME_SLUG: &str = "home";
 
 const SLUG_MAX_LENGTH: usize = 255;
@@ -44,7 +46,10 @@ pub struct Article {
 /// `parent_id: None` moves an Article to the root; `secondary: None` leaves any secondary text unchanged on `revise`.
 ///
 /// Validation reports Article, Primary Locale, and Secondary Locale field errors together.
-#[derive(Debug, Default, Clone, Validate)]
+/// Any Admin User may submit it: the admin routes taking it already require the admin login.
+#[laravel::input]
+#[validate(anyone)]
+#[derive(Debug, Default, Clone)]
 pub struct ArticleInput {
     pub parent_id: Option<u64>,
     pub template_id: Option<u64>,
@@ -69,7 +74,8 @@ pub struct ArticleInput {
 }
 
 /// Secondary Locale input uses the same title and slug validation rules as the Primary Locale fields on [`ArticleInput`].
-#[derive(Debug, Default, Clone, serde::Deserialize, Validate)]
+#[laravel::input]
+#[derive(Debug, Default, Clone)]
 pub struct ArticleTextInput {
     #[validate(required, max_length(255))]
     pub title: String,

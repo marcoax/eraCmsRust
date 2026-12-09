@@ -21,6 +21,8 @@ pub(crate) fn routes(route: &mut Router, prefix: &Prefix) {
                 route.post("/logout", sessions::destroy);
 
                 route.get("/list/articles", articles::index);
+                route.get("/create/articles", articles::create);
+                route.get("/edit/articles/{article}", articles::edit);
                 route
                     .without_middleware::<PreventRequestForgery>()
                     .middleware(require_csrf_token)
@@ -28,6 +30,8 @@ pub(crate) fn routes(route: &mut Router, prefix: &Prefix) {
                         route.delete("/list/articles", article_selections::destroy);
                         route.patch("/list/articles/{article}", article_list_changes::update);
                         route.delete("/list/articles/{article}", articles::destroy);
+                        route.post("/create/articles", articles::store);
+                        route.put("/edit/articles/{article}", articles::update);
                     });
             });
     });

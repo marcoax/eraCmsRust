@@ -1,0 +1,474 @@
+use app::models::{AdminUser, Article, ArticleInput};
+use laravel::model::create;
+use laravel::testing::TestResponse;
+use laravel::testing::prelude::*;
+use serde_json::Value;
+
+const LOGIN: &str = "/admin-era/login";
+const LIST: &str = "/admin-era/list/articles";
+const CREATE: &str = "/admin-era/create/articles";
+const PASSWORD: &str = "Str0ng!Passw0rd";
+
+async fn logged_in(app: &Application) -> laravel::Result<TestResponse> {
+    create!(AdminUser {
+        first_name: "Ada",
+        last_name: "Lovelace",
+        email: "ada@example.com",
+        password: PASSWORD,
+    })
+    .await?;
+
+    Ok(app
+        .post(LOGIN)
+        .from(LOGIN)
+        .form([("email", "ada@example.com"), ("password", PASSWORD)])
+        .await)
+}
+
+fn edit(id: u64) -> String {
+    format!("/admin-era/edit/articles/{id}")
+}
+
+fn absolute(path: &str) -> String {
+    format!("{}{path}", laravel::config().app.url)
+}
+
+fn article(title: &str, sort: i32) -> ArticleInput {
+    ArticleInput {
+        title: title.into(),
+        sort: Some(sort),
+        ..Default::default()
+    }
+}
+
+/// What the page posts when every field is filled in correctly.
+fn filled_in() -> Vec<(&'static str, String)> {
+    [
+        ("color", "#1a2b3c"),
+        ("menu_title", "Chi siamo"),
+        ("title", "Chi siamo davvero"),
+        ("subtitle", "La nostra storia"),
+        ("slug", "chi-siamo"),
+        ("link", "https://example.com/storia"),
+        ("video", "https://www.youtube.com/watch?v=abc"),
+        ("sort", "7"),
+        ("is_active", "1"),
+    ]
+    .map(|(name, value)| (name, value.to_owned()))
+    .into()
+}
+
+async fn title_of(id: u64) -> laravel::Result<String> {
+    Ok(Article::with_translation()
+        .find_or_fail(id)
+        .await?
+        .translation
+        .title
+        .clone())
+}
+
+fn without(key: &str) -> Vec<(&'static str, String)> {
+    filled_in().into_iter().filter(|(name, _)| *name != key).collect()
+}
+
+#[laravel::test]
+async fn a_guest_is_sent_to_the_admin_login_for_the_form_and_its_writes(app: Application) -> laravel::Result<()> {
+    let contacts = Article::compose(article("Contatti", 0)).await?;
+
+    app.get(CREATE).await.assert_redirect_to(LOGIN);
+    app.post(CREATE).form(filled_in()).await.assert_redirect_to(LOGIN);
+    app.get(edit(contacts.id)).await.assert_redirect_to(LOGIN);
+    app.put(edit(contacts.id))
+        .form(filled_in())
+        .await
+        .assert_redirect_to(LOGIN);
+
+    assert_eq!(Article::query().count().await?, 1);
+    assert_eq!(title_of(contacts.id).await?, "Contatti");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn form_writes_without_a_valid_csrf_token_are_refused(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let contacts = Article::compose(article("Contatti", 0)).await?;
+
+    for token in [None, Some("forged")] {
+        for request in [app.post(CREATE), app.put(edit(contacts.id))] {
+            let request = request
+                .form(filled_in())
+                .with_cookies_from(&login)
+                .header("sec-fetch-site", "same-origin");
+            let request = match token {
+                Some(token) => request.header("X-CSRF-TOKEN", token),
+                None => request,
+            };
+            request.await.assert_forbidden();
+        }
+    }
+
+    assert_eq!(Article::query().count().await?, 1);
+    assert_eq!(title_of(contacts.id).await?, "Contatti");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_create_page_draws_the_declared_fields_without_the_id(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+
+    app.get(format!("{CREATE}?title=chi&page=2"))
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .component("Admin/Edit")
+        .equals("section", "articles")
+        .equals("title", Value::Null)
+        .equals("method", "post")
+        .equals("action", absolute(&format!("{CREATE}?title=chi&page=2")))
+        .equals("listUrl", absolute(&format!("{LIST}?title=chi&page=2")))
+        .equals("createUrl", absolute(&format!("{CREATE}?title=chi&page=2")))
+        .equals("pageUrl", Value::Null)
+        .satisfies("fields", |fields: Vec<Value>| {
+            let keys: Vec<&str> = fields.iter().map(|field| field["key"].as_str().unwrap()).collect();
+            keys == [
+                "color",
+                "menu_title",
+                "title",
+                "subtitle",
+                "slug",
+                "link",
+                "video",
+                "sort",
+                "is_active",
+            ]
+        })
+        .contains(
+            "fields",
+            json!({
+                "key": "color",
+                "kind": "colour",
+                "label": "field.color",
+                "required": false,
+                "perLocale": false,
+                "width": null,
+                "modalWidth": null,
+                "rowItem": null,
+            }),
+        )
+        .contains(
+            "fields",
+            json!({
+                "key": "title",
+                "kind": "input",
+                "label": "field.title",
+                "required": true,
+                "perLocale": true,
+                "width": null,
+                "modalWidth": null,
+                "rowItem": null,
+            }),
+        )
+        .contains(
+            "fields",
+            json!({
+                "key": "subtitle",
+                "kind": "input",
+                "label": "field.subtitle",
+                "required": false,
+                "perLocale": true,
+                "width": "col-span-12 md:col-span-4",
+                "modalWidth": "col-span-12 md:col-span-6",
+                "rowItem": "start",
+            }),
+        )
+        .contains(
+            "fields",
+            json!({
+                "key": "slug",
+                "kind": "clearableInput",
+                "label": "field.slug",
+                "required": false,
+                "perLocale": true,
+                "width": "col-span-12 md:col-span-4",
+                "modalWidth": "col-span-12 md:col-span-6",
+                "rowItem": "stop",
+            }),
+        )
+        .contains(
+            "fields",
+            json!({
+                "key": "link",
+                "kind": "link",
+                "label": "field.extUrl",
+                "required": false,
+                "perLocale": false,
+                "width": null,
+                "modalWidth": null,
+                "rowItem": null,
+            }),
+        )
+        .contains(
+            "fields",
+            json!({
+                "key": "sort",
+                "kind": "sort",
+                "label": "field.sort",
+                "required": false,
+                "perLocale": false,
+                "width": "col-span-4 sm:col-span-2 lg:col-span-1",
+                "modalWidth": "col-span-4 sm:col-span-2 lg:col-span-1",
+                "rowItem": "start",
+            }),
+        )
+        .contains(
+            "fields",
+            json!({
+                "key": "is_active",
+                "kind": "checkbox",
+                "label": "field.isActive",
+                "required": false,
+                "perLocale": false,
+                "width": "col-span-12 md:col-span-2 justify-end",
+                "modalWidth": "col-span-12 md:col-span-6",
+                "rowItem": "stop",
+            }),
+        )
+        .equals("values.title", "")
+        .equals("values.is_active", false)
+        .equals("values.sort", Value::Null);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_edit_page_shows_the_read_only_id_and_the_saved_values(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let company = Article::compose(article("Azienda", 0)).await?;
+    let history = Article::compose(ArticleInput {
+        parent_id: Some(company.id),
+        color: Some("#00ff00".into()),
+        link: Some("https://example.com".into()),
+        video: Some("https://youtu.be/abc".into()),
+        is_active: true,
+        menu_title: Some("Storia breve".into()),
+        subtitle: Some("Dal 1990".into()),
+        slug: Some("storia".into()),
+        description: Some("<p>Testo</p>".into()),
+        ..article("Storia", 4)
+    })
+    .await?;
+
+    app.get(format!("{}?page=3", edit(history.id)))
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .component("Admin/Edit")
+        .equals("title", "Storia")
+        .equals("method", "put")
+        .equals("action", absolute(&format!("{}?page=3", edit(history.id))))
+        .equals("listUrl", absolute(&format!("{LIST}?page=3")))
+        .equals("createUrl", absolute(&format!("{CREATE}?page=3")))
+        .equals("pageUrl", absolute("/en/storia"))
+        .first("fields", |field| {
+            field
+                .equals("key", "id")
+                .equals("kind", "readOnly")
+                .equals("label", "field.id")
+                .equals("required", false)
+                .equals("perLocale", false)
+                .etc()
+        })
+        .scope("values", |values| {
+            values
+                .equals("id", history.id)
+                .equals("parent_id", company.id)
+                .equals("template_id", Value::Null)
+                .equals("color", "#00ff00")
+                .equals("menu_title", "Storia breve")
+                .equals("title", "Storia")
+                .equals("subtitle", "Dal 1990")
+                .equals("slug", "storia")
+                .equals("link", "https://example.com")
+                .equals("video", "https://youtu.be/abc")
+                .equals("sort", 4)
+                .equals("is_active", true)
+                .equals("abstract", Value::Null)
+                .equals("description", "<p>Testo</p>")
+        });
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_missing_article_has_no_edit_page(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+
+    app.get(edit(999)).with_cookies_from(&login).await.assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn store_creates_the_article_and_leads_to_its_edit_page(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+
+    let response = app
+        .post(format!("{CREATE}?page=2"))
+        .from(CREATE)
+        .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+        .form(filled_in())
+        .await;
+
+    let article = Article::with_translation()
+        .first()
+        .await?
+        .expect("the Article was created");
+    response.assert_redirect_to(absolute(&format!("{}?page=2", edit(article.id))));
+    assert_eq!(article.color.as_deref(), Some("#1a2b3c"));
+    assert_eq!(article.link.as_deref(), Some("https://example.com/storia"));
+    assert_eq!(article.video.as_deref(), Some("https://www.youtube.com/watch?v=abc"));
+    assert_eq!(article.sort, 7);
+    assert!(article.is_active);
+    assert_eq!(article.translation.title, "Chi siamo davvero");
+    assert_eq!(article.translation.menu_title.as_deref(), Some("Chi siamo"));
+    assert_eq!(article.translation.subtitle.as_deref(), Some("La nostra storia"));
+    assert_eq!(article.translation.slug.as_deref(), Some("chi-siamo"));
+
+    app.get(edit(article.id))
+        .with_cookies_from(&response)
+        .await
+        .assert_inertia()
+        .flash(
+            "notice",
+            json!({ "kind": "success", "label": "message.itemCreated", "params": { "record": "Chi siamo davvero" } }),
+        );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn update_saves_and_stays_on_the_edit_page_with_the_notice(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let company = Article::compose(article("Azienda", 0)).await?;
+    let history = Article::compose(ArticleInput {
+        parent_id: Some(company.id),
+        description: Some("<p>Testo</p>".into()),
+        ..article("Storia", 4)
+    })
+    .await?;
+    let page = format!("{}?title=sto", edit(history.id));
+
+    let mut input = filled_in();
+    input.push(("parent_id", company.id.to_string()));
+    input.push(("description", "<p>Testo</p>".to_owned()));
+    app.put(&page)
+        .from(&page)
+        .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+        .form(input)
+        .follow_redirects()
+        .await
+        .assert_inertia()
+        .component("Admin/Edit")
+        .url(&page)
+        .flash(
+            "notice",
+            json!({ "kind": "success", "label": "message.dataUpdated", "params": {} }),
+        )
+        .equals("values.title", "Chi siamo davvero");
+
+    let history = Article::with_translation().find_or_fail(history.id).await?;
+    assert_eq!(history.parent_id, Some(company.id));
+    assert_eq!(history.sort, 7);
+    assert!(history.is_active);
+    assert_eq!(history.translation.title, "Chi siamo davvero");
+    assert_eq!(history.translation.slug.as_deref(), Some("chi-siamo"));
+    assert_eq!(history.translation.description.as_deref(), Some("<p>Testo</p>"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn validation_errors_come_back_keyed_by_field_with_the_input(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let contacts = Article::compose(article("Contatti", 0)).await?;
+
+    for (url, request) in [
+        (CREATE.to_owned(), app.post(CREATE)),
+        (edit(contacts.id), app.put(edit(contacts.id))),
+    ] {
+        let mut input = without("title");
+        input.retain(|(name, _)| !matches!(*name, "color" | "link"));
+        input.extend(
+            [("title", ""), ("color", "verde"), ("link", "not a url")].map(|(name, value)| (name, value.to_owned())),
+        );
+
+        request
+            .from(&url)
+            .with_cookies_from(&login)
+            .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+            .form(input)
+            .await
+            .assert_redirect_back_with_errors(&["title", "color", "link"])
+            .assert_session_has_input("subtitle", "La nostra storia")
+            .assert_session_has_input("color", "verde");
+    }
+
+    assert_eq!(Article::query().count().await?, 1);
+    assert_eq!(title_of(contacts.id).await?, "Contatti");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn every_field_declared_required_is_refused_when_missing(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let mut required: Vec<String> = Vec::new();
+    app.get(CREATE)
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .satisfies("fields", |fields: Vec<Value>| {
+            required = fields
+                .iter()
+                .filter(|field| field["required"] == true)
+                .map(|field| field["key"].as_str().unwrap().to_owned())
+                .collect();
+            true
+        });
+    assert!(!required.is_empty());
+
+    for key in &required {
+        app.post(CREATE)
+            .from(CREATE)
+            .with_cookies_from(&login)
+            .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+            .form(without(key))
+            .await
+            .assert_redirect_back_with_errors(&[key.as_str()]);
+    }
+
+    assert_eq!(Article::query().count().await?, 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_list_leads_to_the_create_and_edit_pages(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let contacts = Article::compose(article("Contatti", 0)).await?;
+
+    app.get(LIST)
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("createUrl", absolute(CREATE))
+        .first("articles.data", |row| {
+            row.equals("editUrl", absolute(&edit(contacts.id))).etc()
+        });
+
+    Ok(())
+}

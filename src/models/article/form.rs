@@ -1,0 +1,74 @@
+//! The Article's admin form, after eraCms PHP `Article::getFieldSpec`: fields in the same order and rows.
+
+use serde_json::{Value, json};
+
+use super::Article;
+use crate::admin_form::{FieldKind, FormField};
+
+impl Article {
+    pub fn form_fields() -> Vec<FormField> {
+        vec![
+            FormField::new("id", "field.id", FieldKind::ReadOnly).saved_record_only(),
+            FormField::new("color", "field.color", FieldKind::Colour),
+            FormField::new("menu_title", "field.menuTitle", FieldKind::Input).per_locale(),
+            FormField::new("title", "field.title", FieldKind::Input)
+                .required()
+                .per_locale(),
+            FormField::new("subtitle", "field.subtitle", FieldKind::Input)
+                .per_locale()
+                .width("col-span-12 md:col-span-4")
+                .start_row(),
+            FormField::new("slug", "field.slug", FieldKind::ClearableInput)
+                .per_locale()
+                .stop_row()
+                .width("col-span-12 md:col-span-4"),
+            FormField::new("link", "field.extUrl", FieldKind::Link),
+            FormField::new("video", "field.video", FieldKind::Input),
+            FormField::new("sort", "field.sort", FieldKind::Sort).start_row(),
+            FormField::new("is_active", "field.isActive", FieldKind::Checkbox)
+                .width("col-span-12 md:col-span-2 justify-end")
+                .stop_row(),
+        ]
+    }
+
+    /// What the form starts from: every field of `ArticleInput`, including those it does not show yet, so saving keeps them.
+    ///
+    /// Per-locale fields hold the Primary Locale text: `translation` must be loaded.
+    pub fn form_values(article: Option<&Article>) -> Value {
+        let Some(article) = article else {
+            return json!({
+                "parent_id": null,
+                "template_id": null,
+                "color": null,
+                "menu_title": null,
+                "title": "",
+                "subtitle": null,
+                "slug": null,
+                "abstract": null,
+                "description": null,
+                "link": null,
+                "video": null,
+                "sort": null,
+                "is_active": false,
+            });
+        };
+        let text = &article.translation;
+
+        json!({
+            "id": article.id,
+            "parent_id": article.parent_id,
+            "template_id": article.template_id,
+            "color": article.color,
+            "menu_title": text.menu_title,
+            "title": text.title,
+            "subtitle": text.subtitle,
+            "slug": text.slug,
+            "abstract": text.r#abstract,
+            "description": text.description,
+            "link": article.link,
+            "video": article.video,
+            "sort": article.sort,
+            "is_active": article.is_active,
+        })
+    }
+}

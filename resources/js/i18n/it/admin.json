@@ -92,6 +92,36 @@
     },
     "message": {
         "dataUpdated": "Dati aggiornati",
-        "requestFailed": "Si è verificato un errore."
+        "requestFailed": "Si è verificato un errore.",
+        "itemCreated": "L'elemento \"{{record}}\" è stato creato!"
+    },
+    "field": {
+        "id": "ID",
+        "color": "Colore",
+        "menuTitle": "Titolo menu",
+        "title": "Titolo",
+        "subtitle": "Sottotitolo",
+        "slug": "Slug",
+        "extUrl": "Url esterno",
+        "video": "Video ID Youtube",
+        "sort": "Ordinamento",
+        "isActive": "Pubblico"
+    },
+    "form": {
+        "content": "Contenuto",
+        "save": "Salva",
+        "actions": "Azioni",
+        "addNewItem": "Aggiungi Nuovo elemento",
+        "backToList": "Torna alla lista",
+        "viewPage": "Anteprima Pagina",
+        "preview": "Anteprima",
+        "create": "Crea un nuovo elemento",
+        "new": "Nuovo",
+        "edit": "Modifica",
+        "breadcrumb": "Percorso",
+        "clear": "Svuota",
+        "yes": "Sì",
+        "no": "No",
+        "linkHelp": "Id articolo o url completo"
     }
 }
