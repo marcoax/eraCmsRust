@@ -17,6 +17,7 @@ pub(crate) fn routes(route: &mut Router, prefix: &Prefix) {
             .middleware((authenticate_admin, Authenticate::via::<AdminSession>()))
             .group(|route| {
                 route.get("/", dashboard::show);
+                route.post("/logout", sessions::destroy);
             });
     });
 }

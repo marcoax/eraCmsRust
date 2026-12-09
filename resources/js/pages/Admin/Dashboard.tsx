@@ -1,14 +1,15 @@
 // Port of eraCmsPhp resources/views/admin/master.blade.php, common/navbar.blade.php and home.blade.php.
-// The sidebar, the Admin User menu, the theme toggle and the dashboard cards arrive with #42, and with the
+// The sidebar, the theme toggle and the dashboard cards arrive with #42, and with the
 // sidebar the master's `lg:grid lg:grid-cols-[auto_minmax(0,1fr)]` wrapper: alone, the content would fill only its auto column.
 import { usePage } from '@inertiajs/react';
 import { useTranslation } from 'react-i18next';
+import AdminUserMenu from '../../components/admin/AdminUserMenu';
 import AdminLayout, { type AdminUser } from '../../layouts/AdminLayout';
 
 export default function Dashboard() {
     const { t } = useTranslation('admin');
-    const { url, props } = usePage<{ adminUser: AdminUser }>();
-    const { adminUser } = props;
+    const { url, props } = usePage<{ adminUser: AdminUser; adminLogoutUrl: string }>();
+    const { adminUser, adminLogoutUrl } = props;
 
     return (
         <div className="flex min-w-0 flex-col">
@@ -23,15 +24,7 @@ export default function Dashboard() {
                 </a>
 
                 <div className="ml-auto flex items-center gap-[4px]">
-                    <div className="flex min-h-[44px] min-w-[44px] items-center justify-center gap-[10px] rounded-md lg:min-h-[38px] lg:px-[8px]">
-                        <span
-                            className="flex size-[32px] shrink-0 items-center justify-center rounded-full bg-accent text-[12px] font-semibold text-primary"
-                            aria-hidden="true"
-                        >
-                            {adminUser.initials}
-                        </span>
-                        <span className="hidden font-medium lg:inline">{adminUser.fullName}</span>
-                    </div>
+                    <AdminUserMenu adminUser={adminUser} logoutUrl={adminLogoutUrl} />
                 </div>
             </header>
             <main id="home-buttons" className="px-page pt-[18px] pb-[28px] md:pt-[28px] md:pb-[40px]">
