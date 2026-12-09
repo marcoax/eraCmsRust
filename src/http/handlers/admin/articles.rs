@@ -125,7 +125,7 @@ pub async fn index(Query(query): Query<ArticleListQuery>, request: Request) -> l
 #[validate(anyone)]
 pub struct ArticleListChange {
     is_active: Option<bool>,
-    #[validate(regex(r"\A[0-9]{1,9}\z").message("list.sortInvalid"))]
+    #[validate(regex(r"\A[0-9]+\z").message("list.sortInvalid"))]
     sort: Option<String>,
 }
 
@@ -133,7 +133,9 @@ pub async fn update(mut article: Article, Valid(change): Valid<ArticleListChange
     match (change.is_active, change.sort) {
         (Some(is_active), _) => update!(article { is_active: is_active }).await?,
         (None, Some(sort)) => {
-            let sort: i32 = sort.parse()?;
+            let Ok(sort) = sort.parse::<i32>() else {
+                invalid!(sort => "list.sortInvalid");
+            };
             update!(article { sort: sort }).await?
         }
         (None, None) => invalid!(sort => "list.sortInvalid"),

@@ -42,7 +42,7 @@
         "parent": "Parent",
         "title": "Title",
         "slug": "Slug",
-        "isActive": "Status",
+        "isActive": "Active",
         "sort": "Sort",
         "createdAt": "Created at",
         "updatedAt": "Updated at"
@@ -76,7 +76,7 @@
         "sortPriority": "priority {{rank}}",
         "noItemFound": "No item found",
         "hasChildren": "«{{record}}» has child pages and cannot be deleted.",
-        "sortInvalid": "The sort must be a whole number of 0 or more.",
+        "sortInvalid": "The sort must be a whole number from 0 to 2,147,483,647.",
         "close": "Close",
         "new": "New",
         "export": "Export",

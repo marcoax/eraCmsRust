@@ -399,6 +399,7 @@ async fn the_switch_publishes_and_unpublishes_an_article_and_the_home_follows(ap
     app.patch(row(home.id))
         .from(LIST)
         .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
         .form([("is_active", "true")])
         .await
         .assert_redirect_to(LIST);
@@ -408,6 +409,7 @@ async fn the_switch_publishes_and_unpublishes_an_article_and_the_home_follows(ap
     app.patch(row(home.id))
         .from(LIST)
         .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
         .form([("is_active", "false")])
         .follow_redirects()
         .await
@@ -423,31 +425,35 @@ async fn the_switch_publishes_and_unpublishes_an_article_and_the_home_follows(ap
 }
 
 #[laravel::test]
-async fn a_new_sort_is_saved(app: Application) -> laravel::Result<()> {
+async fn supported_sort_boundaries_are_saved(app: Application) -> laravel::Result<()> {
     let login = logged_in(&app).await?;
     let contacts = Article::compose(article("Contatti", 3)).await?;
 
-    app.patch(row(contacts.id))
-        .from(LIST)
-        .with_cookies_from(&login)
-        .form([("sort", "12")])
-        .await
-        .assert_redirect_to(LIST);
+    for sort in [0, 1_000_000_000, i32::MAX] {
+        app.patch(row(contacts.id))
+            .from(LIST)
+            .with_cookies_from(&login)
+            .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+            .form([("sort", &sort.to_string())])
+            .await
+            .assert_redirect_to(LIST);
 
-    assert_eq!(Article::find_or_fail(contacts.id).await?.sort, 12);
+        assert_eq!(Article::find_or_fail(contacts.id).await?.sort, sort);
+    }
 
     Ok(())
 }
 
 #[laravel::test]
-async fn a_negative_or_non_numeric_sort_is_refused(app: Application) -> laravel::Result<()> {
+async fn invalid_and_out_of_range_sorts_are_refused(app: Application) -> laravel::Result<()> {
     let login = logged_in(&app).await?;
     let contacts = Article::compose(article("Contatti", 3)).await?;
 
-    for sort in ["-1", "abc", "1.5", ""] {
+    for sort in ["-1", "abc", "1.5", "", "2147483648", "99999999999"] {
         app.patch(row(contacts.id))
             .from(LIST)
             .with_cookies_from(&login)
+            .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
             .form([("sort", sort)])
             .await
             .assert_redirect_to(LIST)
@@ -467,6 +473,7 @@ async fn deleting_an_article_removes_it(app: Application) -> laravel::Result<()>
     app.delete(row(contacts.id))
         .from(LIST)
         .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
         .follow_redirects()
         .await
         .assert_inertia()
@@ -492,6 +499,7 @@ async fn an_article_with_children_is_not_deleted_and_the_admin_user_is_told_why(
     app.delete(row(company.id))
         .from(LIST)
         .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
         .follow_redirects()
         .await
         .assert_inertia()
@@ -516,6 +524,7 @@ async fn deleting_a_selection_removes_every_selected_article(app: Application) -
     app.delete(LIST)
         .from(LIST)
         .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
         .form([
             ("ids[]", company.id.to_string()),
             ("ids[]", history.id.to_string()),
@@ -547,6 +556,7 @@ async fn a_selection_deletes_a_whole_branch_whatever_the_order_of_its_ids(app: A
     app.delete(LIST)
         .from(LIST)
         .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
         .form([
             ("ids[]", company.id.to_string()),
             ("ids[]", founders.id.to_string()),
@@ -575,6 +585,7 @@ async fn a_repeated_or_already_deleted_id_is_not_reported_as_refused(app: Applic
     app.delete(LIST)
         .from(LIST)
         .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
         .form([
             ("ids[]", contacts.id.to_string()),
             ("ids[]", contacts.id.to_string()),
@@ -603,6 +614,7 @@ async fn a_selection_only_partly_deletable_reports_both_counts(app: Application)
     app.delete(LIST)
         .from(LIST)
         .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
         .form([("ids[]", company.id.to_string()), ("ids[]", contacts.id.to_string())])
         .follow_redirects()
         .await
@@ -624,24 +636,22 @@ async fn every_write_without_a_valid_csrf_token_is_refused(app: Application) -> 
     let contacts = Article::compose(article("Contatti", 4)).await?;
     let id = contacts.id.to_string();
 
-    app.patch(row(contacts.id))
-        .with_cookies_from(&login)
-        .header("sec-fetch-site", "cross-site")
-        .form([("_token", "forged"), ("sort", "9")])
-        .await
-        .assert_forbidden();
-    app.delete(row(contacts.id))
-        .with_cookies_from(&login)
-        .header("sec-fetch-site", "cross-site")
-        .form([("_token", "forged")])
-        .await
-        .assert_forbidden();
-    app.delete(LIST)
-        .with_cookies_from(&login)
-        .header("sec-fetch-site", "cross-site")
-        .form([("_token", "forged"), ("ids[]", id.as_str())])
-        .await
-        .assert_forbidden();
+    for token in [None, Some("forged")] {
+        for request in [
+            app.patch(row(contacts.id)).form([("sort", "9")]),
+            app.delete(row(contacts.id)),
+            app.delete(LIST).form([("ids[]", id.as_str())]),
+        ] {
+            let request = request
+                .with_cookies_from(&login)
+                .header("sec-fetch-site", "same-origin");
+            let request = match token {
+                Some(token) => request.header("X-CSRF-TOKEN", token),
+                None => request,
+            };
+            request.await.assert_forbidden();
+        }
+    }
 
     assert_eq!(Article::find_or_fail(contacts.id).await?.sort, 4);
 

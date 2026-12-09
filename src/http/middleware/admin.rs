@@ -1,4 +1,5 @@
 use laravel::auth::RequestGuard;
+use laravel::http::middleware::PreventRequestForgery;
 use laravel::http::{Next, Response, middleware};
 use laravel::inertia::{self, props};
 use laravel::prelude::*;
@@ -47,4 +48,11 @@ pub async fn redirect_authenticated_admin(
     }
 
     Ok(next.run(request).await)
+}
+
+#[middleware]
+pub async fn require_csrf_token(mut request: Request, next: Next) -> laravel::Result<Response> {
+    // Force the framework's session-token check even for same-origin writes...
+    request.headers_mut().remove("sec-fetch-site");
+    PreventRequestForgery::new().handle(request, next).await
 }
