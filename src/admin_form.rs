@@ -176,34 +176,41 @@ pub fn parent_tree(mut nodes: Vec<TreeNode>, record: Option<u64>) -> FieldKind {
         label: String::new(),
         disabled: false,
     }];
-    place_children(&children, None, 1, false, record, &mut options);
-
-    FieldKind::ParentTree { options }
-}
-
-fn place_children(
-    children: &HashMap<Option<u64>, Vec<&TreeNode>>,
-    parent_id: Option<u64>,
-    level: usize,
-    disabled: bool,
-    record: Option<u64>,
-    options: &mut Vec<TreeOption>,
-) {
-    for node in children.get(&parent_id).into_iter().flatten() {
+    // Iterative, so that a deep hierarchy cannot overflow the stack.
+    let mut pending: Vec<(&TreeNode, usize, bool)> = children
+        .get(&None)
+        .into_iter()
+        .flatten()
+        .rev()
+        .map(|node| (*node, 1, false))
+        .collect();
+    while let Some((node, level, disabled)) = pending.pop() {
         let disabled = disabled || record == Some(node.id);
         options.push(TreeOption {
             value: Some(node.id),
             label: format!("{}{}", tree_separator(level), node.title),
             disabled,
         });
-        place_children(children, Some(node.id), level + 1, disabled, record, options);
+        pending.extend(
+            children
+                .get(&Some(node.id))
+                .into_iter()
+                .flatten()
+                .rev()
+                .map(|child| (*child, level + 1, disabled)),
+        );
     }
+
+    FieldKind::ParentTree { options }
 }
+
+/// Deeper levels share the deepest indent, so a long chain cannot make the labels grow quadratically.
+const MAX_INDENT_LEVEL: usize = 20;
 
 /// `AdminTree::createSeparator`: nothing for a root, then a bar and two underscores per level.
 fn tree_separator(level: usize) -> String {
     if level > 1 {
-        format!("|{}", "__".repeat(level))
+        format!("|{}", "__".repeat(level.min(MAX_INDENT_LEVEL)))
     } else {
         String::new()
     }
