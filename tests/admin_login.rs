@@ -209,3 +209,69 @@ async fn a_website_user_has_no_access_to_the_admin_dashboard(app: Application) -
 
     Ok(())
 }
+
+#[laravel::test]
+async fn repeated_failures_lock_the_login_for_that_email_and_address(app: Application) -> laravel::Result<()> {
+    ada().await?;
+    for _ in 0..5 {
+        log_in(&app, "ada@example.com", "Wr0ng!Passw0rd").await;
+    }
+
+    let response = log_in(&app, "ADA@example.com", PASSWORD).await;
+
+    response.assert_redirect_to(LOGIN);
+    app.get(LOGIN)
+        .with_cookies_from(&response)
+        .await
+        .assert_inertia()
+        .equals("errors", json!({ "email": "login.throttle" }));
+
+    app.travel(1.minutes());
+
+    log_in(&app, "ada@example.com", PASSWORD)
+        .await
+        .assert_redirect_to(DASHBOARD);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_lock_leaves_other_addresses_free_to_log_in(app: Application) -> laravel::Result<()> {
+    ada().await?;
+    for _ in 0..5 {
+        log_in(&app, "ada@example.com", "Wr0ng!Passw0rd").await;
+    }
+
+    app.post(LOGIN)
+        .from(LOGIN)
+        .with_ip([203, 0, 113, 7])
+        .form([("email", "ada@example.com"), ("password", PASSWORD)])
+        .await
+        .assert_redirect_to(DASHBOARD);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_stored_email_that_was_never_normalized_still_logs_in(app: Application) -> laravel::Result<()> {
+    let ada = ada().await?;
+    laravel::db::table("admin_users")
+        .filter(laravel::db::col("id").eq(ada.id))
+        .update(laravel::db::values! { email: " Ada@Example.com" })
+        .await?;
+
+    log_in(&app, "ada@example.com", PASSWORD)
+        .await
+        .assert_redirect_to(DASHBOARD);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn admin_pages_carry_no_website_locales(app: Application) {
+    app.get(LOGIN)
+        .await
+        .assert_dont_see_html("rel=\"alternate\"")
+        .assert_inertia()
+        .missing("websiteLocales");
+}

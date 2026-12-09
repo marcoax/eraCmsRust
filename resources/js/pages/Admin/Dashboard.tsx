@@ -3,7 +3,7 @@
 // sidebar the master's `lg:grid lg:grid-cols-[auto_minmax(0,1fr)]` wrapper: alone, the content would fill only its auto column.
 import { usePage } from '@inertiajs/react';
 import { useTranslation } from 'react-i18next';
-import type { AdminUser } from '../../layouts/AdminLayout';
+import AdminLayout, { type AdminUser } from '../../layouts/AdminLayout';
 
 export default function Dashboard() {
     const { t } = useTranslation('admin');
@@ -40,3 +40,5 @@ export default function Dashboard() {
         </div>
     );
 }
+
+Dashboard.layout = AdminLayout;

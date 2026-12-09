@@ -1,11 +1,11 @@
 import { createInertiaApp, router } from '@inertiajs/react';
-import AdminLayout from './layouts/AdminLayout';
 import WebsiteLayout from './layouts/WebsiteLayout';
 
 void createInertiaApp({
     serverHead: true,
+    // Admin pages bring their own layout, so the admin code stays out of this entry.
     // Each side has its own stylesheet, chosen by the root view: see HandleInertiaRequests::root_view...
-    layout: (name) => (name.startsWith('Admin/') ? AdminLayout : WebsiteLayout),
+    layout: () => WebsiteLayout,
     progress: {
         color: '#F53003',
     },

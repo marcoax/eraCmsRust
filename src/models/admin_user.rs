@@ -1,5 +1,5 @@
 use laravel::auth::{Authenticatable, RememberToken};
-use laravel::db::Builder;
+use laravel::db::{self, Builder};
 use laravel::hash::{self, PasswordHash};
 use laravel::model::{BelongsToMany, Changes, Draft, Faker, Hooks, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
@@ -46,12 +46,15 @@ impl AdminUser {
         email.trim().to_lowercase()
     }
 
-    /// The Admin User the email and password belong to, with its roles.
+    /// The Admin User the email and password belong to, without its roles.
     ///
-    /// A missing email takes as long as a wrong password, so the time to fail doesn't reveal which emails exist.
+    /// A missing email does the same database work and takes as long as a wrong password,
+    /// so the time to fail doesn't reveal which emails exist.
+    /// The stored email is normalized in the query too, for rows written without the hooks.
     pub async fn find_by_credentials(email: &str, password: &str) -> laravel::Result<Option<AdminUser>> {
-        let admin_user = AdminUser::with_roles()
-            .filter(AdminUser::email.eq(AdminUser::normalize_email(email)))
+        let email = AdminUser::normalize_email(email);
+        let admin_user = AdminUser::query()
+            .filter(db::raw!("lower(trim(email)) = {email}"))
             .first()
             .await?;
         let Some(admin_user) = admin_user else {

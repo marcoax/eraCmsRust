@@ -2,6 +2,7 @@
 import { useForm, usePage } from '@inertiajs/react';
 import { useState, type CSSProperties, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import AdminLayout from '../../layouts/AdminLayout';
 
 // eraCmsPhp config/eraCms/admin/option.php `login-mosaic`.
 const MOSAIC_ICONS = [
@@ -183,3 +184,5 @@ function PasswordField(props: { label: string; value: string; onChange: (value: 
         </>
     );
 }
+
+Login.layout = AdminLayout;

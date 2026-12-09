@@ -19,6 +19,10 @@ impl RequestGuard for AdminSession {
             return Ok(None);
         };
 
-        AdminUser::with_roles().filter(AdminUser::id.eq(id)).first().await
+        // The admin middleware and `Authenticate::via` both ask, so the request queries once.
+        laravel::once_for(id, async |id| {
+            AdminUser::with_roles().filter(AdminUser::id.eq(id)).first().await
+        })
+        .await
     }
 }

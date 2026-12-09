@@ -3,6 +3,7 @@ use laravel::inertia::{self, Props, RootPage, props};
 use laravel::prelude::*;
 use laravel::view::Html;
 
+use crate::config::admin_path::AdminPath;
 use crate::config::website_locales::WebsiteLocales;
 
 pub struct HandleInertiaRequests;
@@ -12,7 +13,9 @@ impl inertia::Middleware for HandleInertiaRequests {
         let config = laravel::config();
         let locales = config.section::<WebsiteLocales>();
         let (locale, page_path) = locales.for_path(request.path());
-        let website_locales = if locales.is_multilingual() {
+        // Admin pages have no localized addresses to point to.
+        let is_admin = config.section::<AdminPath>().prefix.contains(request.path());
+        let website_locales = if locales.is_multilingual() && !is_admin {
             let origin = request.origin();
             let query = request
                 .uri()

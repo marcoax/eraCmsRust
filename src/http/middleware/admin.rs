@@ -8,7 +8,7 @@ use crate::http::handlers::admin::{dashboard, sessions};
 
 /// Sends a guest to the admin login instead of the website login that `Authenticate` would choose.
 ///
-/// `Authenticate::via::<AdminSession>()` runs after it and looks the Admin User up again, for `Authenticated<AdminUser>`...
+/// `Authenticate::via::<AdminSession>()` runs after it and reads the same Admin User, for `Authenticated<AdminUser>`...
 #[middleware]
 pub async fn authenticate_admin(
     admin_session: Inject<AdminSession>,

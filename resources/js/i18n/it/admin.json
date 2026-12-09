@@ -7,6 +7,7 @@
         "password": "Password",
         "failed": "Nessun Record trovato con le tue  credenziali.",
         "emailRequired": "Il campo email è richiesto.",
+        "throttle": "Troppi tentativi di login, riprova più tardi.",
         "passwordRequired": "Il campo password è richiesto."
     },
     "dashboard": {
