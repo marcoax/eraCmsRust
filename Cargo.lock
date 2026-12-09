@@ -1306,6 +1306,7 @@ dependencies = [
  "hex",
  "laravel-rust",
  "mimalloc",
+ "percent-encoding",
  "serde",
  "serde_json",
  "sha2",

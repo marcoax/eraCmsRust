@@ -304,8 +304,10 @@ async fn save_text(
         "secondary.slug"
     };
     let title = text.title.unwrap_or_default();
+    let stored_slug = translation.as_ref().and_then(|translation| translation.slug.as_deref());
     let slug = match drop_blank(text.slug) {
-        Some(slug) if is_reserved_slug(&slug) => {
+        // A slug saved before reserved slugs were refused stays: with several Website Locales its page still resolves.
+        Some(slug) if is_reserved_slug(&slug) && stored_slug != Some(slug.as_str()) => {
             return Err(InvalidInput::new()
                 .with(slug_field, "The slug is the address of another part of the website.")
                 .into());
@@ -519,16 +521,18 @@ pub struct ArticleTranslation {
 impl ArticleTranslation {
     /// The address of this text's page on the website, Home sitting at the root of its Website Locale.
     ///
-    /// Saving rejects the slugs that other website addresses own, so the address leads to this page once Published.
+    /// `None` without a slug, and with a single Website Locale for a reserved slug saved before such slugs were
+    /// refused: that address belongs to another part of the website. The page itself shows only once Published.
     pub fn page_path(&self) -> Option<String> {
         let slug = self.slug.as_deref()?;
+        let config = laravel::config();
+        let locales = config.section::<WebsiteLocales>();
+        if !locales.is_multilingual() && is_reserved_slug(slug) {
+            return None;
+        }
         let path = if slug == HOME_SLUG { "" } else { slug };
 
-        Some(
-            laravel::config()
-                .section::<WebsiteLocales>()
-                .address(&self.locale, path),
-        )
+        Some(locales.address(&self.locale, path))
     }
 }
 

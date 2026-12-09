@@ -356,3 +356,40 @@ async fn a_single_website_locale_keeps_serving_the_public_files(app: Application
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_percent_encoded_address_leads_to_the_article_page(app: Application) -> laravel::Result<()> {
+    Article::compose(about_us()).await?;
+
+    app.get("/en/%61bout-us")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("article.title", "About us");
+    app.get("/en/about%2Fus").await.assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test(app = only_italian)]
+async fn with_a_single_website_locale_a_percent_encoded_address_leads_to_the_article_page(
+    app: Application,
+) -> laravel::Result<()> {
+    Article::compose(ArticleInput {
+        slug: Some("chi-siamo".into()),
+        title: "Chi siamo".into(),
+        ..about_us()
+    })
+    .await?;
+
+    app.get("/chi-%73iamo")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("article.title", "Chi siamo");
+    app.get("/%68ome").await.assert_not_found();
+    app.get("/chi%2Fsiamo").await.assert_not_found();
+    app.get("/%FF").await.assert_not_found();
+
+    Ok(())
+}

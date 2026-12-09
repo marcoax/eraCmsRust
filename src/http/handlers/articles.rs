@@ -1,6 +1,9 @@
+use std::borrow::Cow;
+
 use laravel::head::{self, Head};
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
+use percent_encoding::percent_decode_str;
 
 use crate::config::website_locales::WebsiteLocales;
 use crate::http::middleware::language_links;
@@ -10,14 +13,18 @@ use crate::models::{Article, ArticleTranslation, HOME_SLUG, drop_blank};
 /// template, not yet its theme.
 ///
 /// Home has its own address, the root of the Website Locale, so its slug is not a page of its own.
-/// With a single Website Locale this is the web fallback, so the page address is read from the path.
+/// With a single Website Locale this is the web fallback, which has no `{slug}` parameter, so the slug is the whole
+/// path, percent-decoded as route parameters are.
 pub async fn show(request: Request) -> laravel::Result<Page> {
     let config = laravel::config();
     let locales = config.section::<WebsiteLocales>();
     let (locale, path) = locales.for_path(request.path());
-    let slug = path.trim_start_matches('/');
-    laravel::abort_if(slug == HOME_SLUG || slug.contains('/'), 404)?;
-    let text = Article::page(locale, slug)
+    let slug = match request.route("slug") {
+        Some(slug) => Cow::Borrowed(slug),
+        None => fallback_slug(path)?,
+    };
+    laravel::abort_if(slug == HOME_SLUG, 404)?;
+    let text = Article::page(locale, &slug)
         .with(ArticleTranslation::article)
         .first()
         .await?
@@ -83,4 +90,13 @@ async fn parent_crumb(parent_id: Option<u64>, locale: &str) -> laravel::Result<O
     }
 
     Ok(parent.page_path().map(|url| (parent.title, url)))
+}
+
+/// A path of one segment, as the route parameter `{slug}` matches one; a path that is no UTF-8 is no page, as for
+/// route parameters.
+fn fallback_slug(path: &str) -> laravel::Result<Cow<'_, str>> {
+    let segment = path.trim_start_matches('/');
+    laravel::abort_if(segment.contains('/'), 404)?;
+
+    percent_decode_str(segment).decode_utf8().ok().or_abort(404)
 }
