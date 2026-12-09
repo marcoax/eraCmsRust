@@ -128,9 +128,11 @@ pub async fn create(request: Request) -> laravel::Result<Response> {
     form_page(None, &request).await
 }
 
+/// The template is not part of the form yet: whatever template id is posted is ignored.
 pub async fn store(input: ValidRequest<ArticleInput>) -> laravel::Result<Redirect> {
-    let (input, request) = input.into_parts();
+    let (mut input, request) = input.into_parts();
     let title = input.title.clone();
+    input.template_id = None;
 
     let article = Article::compose(input).await?;
 
@@ -147,8 +149,11 @@ pub async fn edit(article: Article, request: Request) -> laravel::Result<Respons
 }
 
 /// Saves and stays on the edit page, keeping the list's query string it carries.
+///
+/// The template is not part of the form yet: the Article keeps its own whatever is posted.
 pub async fn update(mut article: Article, input: ValidRequest<ArticleInput>) -> laravel::Result<Redirect> {
-    let (input, request) = input.into_parts();
+    let (mut input, request) = input.into_parts();
+    input.template_id = article.template_id;
 
     article.revise(input).await?;
 

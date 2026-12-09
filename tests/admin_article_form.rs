@@ -328,7 +328,6 @@ async fn the_edit_page_shows_the_read_only_id_and_the_saved_values(app: Applicat
             values
                 .equals("id", history.id)
                 .equals("parent_id", company.id)
-                .equals("template_id", Value::Null)
                 .equals("color", "#00ff00")
                 .equals("menu_title", "Storia breve")
                 .equals("title", "Storia")
@@ -1053,6 +1052,110 @@ async fn with_a_single_website_locale_the_form_has_no_secondary_locale_panel(app
             .equals("locales", json!(["en"]))
             .missing("values.secondary");
     }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn text_longer_than_its_column_is_refused_on_its_field_in_both_locales(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let about = bilingual().await?;
+    let long = "a".repeat(256);
+
+    for (url, request) in [
+        (CREATE.to_owned(), app.post(CREATE)),
+        (edit(about.id), app.put(edit(about.id))),
+    ] {
+        let mut input = with_secondary_panel([
+            ("secondary[title]", "Chi siamo"),
+            ("secondary[menu_title]", &long),
+            ("secondary[subtitle]", &long),
+            ("secondary[slug]", ""),
+            ("secondary[abstract]", ""),
+            ("secondary[description]", ""),
+        ]);
+        input.retain(|(name, _)| !matches!(*name, "menu_title" | "subtitle"));
+        input.extend([("menu_title", long.clone()), ("subtitle", long.clone())]);
+        request
+            .from(&url)
+            .with_cookies_from(&login)
+            .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+            .form(input)
+            .await
+            .assert_redirect_back_with_errors(&[
+                "menu_title",
+                "subtitle",
+                "secondary.menu_title",
+                "secondary.subtitle",
+            ]);
+    }
+
+    for (url, request) in [
+        (CREATE.to_owned(), app.post(CREATE)),
+        (edit(about.id), app.put(edit(about.id))),
+    ] {
+        let long_url = format!("https://example.com/{}", "a".repeat(250));
+        let mut input = without("link");
+        input.retain(|(name, _)| *name != "video");
+        input.extend([("link", long_url.clone()), ("video", long_url)]);
+
+        request
+            .from(&url)
+            .with_cookies_from(&login)
+            .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+            .form(input)
+            .await
+            .assert_redirect_back_with_errors(&["link", "video"]);
+    }
+
+    assert_eq!(Article::query().count().await?, 1);
+    assert_eq!(title_of(about.id).await?, "About us");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_form_never_writes_the_template(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let about = Article::compose(ArticleInput {
+        template_id: Some(3),
+        ..article("About us", 0)
+    })
+    .await?;
+
+    app.get(edit(about.id))
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .missing("values.template_id");
+
+    let mut changed = filled_in();
+    changed.push(("template_id", "9".to_owned()));
+    for input in [changed.clone(), filled_in()] {
+        app.put(edit(about.id))
+            .from(&edit(about.id))
+            .with_cookies_from(&login)
+            .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+            .form(input)
+            .await
+            .assert_redirect_to(absolute(&edit(about.id)));
+        assert_eq!(Article::find_or_fail(about.id).await?.template_id, Some(3));
+    }
+
+    changed.retain(|(name, _)| *name != "slug");
+    app.post(CREATE)
+        .from(CREATE)
+        .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+        .form(changed)
+        .await
+        .assert_redirect();
+    let created = Article::query()
+        .filter(Article::id.ne(about.id))
+        .first()
+        .await?
+        .expect("the Article was created");
+    assert_eq!(created.template_id, None);
 
     Ok(())
 }

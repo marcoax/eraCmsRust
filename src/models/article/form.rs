@@ -66,7 +66,7 @@ impl Article {
         Ok(admin_form::parent_tree(nodes, article.map(|article| article.id)))
     }
 
-    /// What the form starts from: every field of `ArticleInput`, including those it does not show yet, so saving keeps them.
+    /// What the form starts from: every field of `ArticleInput` but `template_id`, which the form never writes.
     ///
     /// Per-locale fields hold the Primary Locale text (`translation` must be loaded) and, on a multilingual installation,
     /// `secondary` holds the Secondary Locale text, blank when the Article has none: the form always posts it back.
@@ -87,7 +87,6 @@ impl Article {
         let Some(article) = article else {
             return json!({
                 "parent_id": null,
-                "template_id": null,
                 "color": null,
                 "menu_title": null,
                 "title": "",
@@ -106,7 +105,6 @@ impl Article {
         json!({
             "id": article.id,
             "parent_id": article.parent_id,
-            "template_id": article.template_id,
             "color": article.color,
             "menu_title": text.menu_title,
             "title": text.title,

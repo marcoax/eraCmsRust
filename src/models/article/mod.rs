@@ -56,16 +56,18 @@ pub struct ArticleInput {
     pub template_id: Option<u64>,
     #[validate(regex(r"\A#[0-9a-fA-F]{6}\z"))]
     pub color: Option<String>,
-    #[validate(url)]
+    #[validate(url, max_length(255))]
     pub link: Option<String>,
-    #[validate(url)]
+    #[validate(url, max_length(255))]
     pub video: Option<String>,
     #[validate(min_value(0))]
     pub sort: Option<i32>,
     pub is_active: bool,
     #[validate(required, max_length(255))]
     pub title: String,
+    #[validate(max_length(255))]
     pub menu_title: Option<String>,
+    #[validate(max_length(255))]
     pub subtitle: Option<String>,
     #[validate(regex(r"\A[a-z0-9-]+\z"), max_length(255))]
     pub slug: Option<String>,
@@ -74,14 +76,16 @@ pub struct ArticleInput {
     pub secondary: Option<ArticleTextInput>,
 }
 
-/// Secondary Locale input uses the same title and slug validation rules as the Primary Locale fields on [`ArticleInput`],
+/// Secondary Locale input uses the same text validation rules as the Primary Locale fields on [`ArticleInput`],
 /// except that a text left entirely blank needs no title: it stands for no text in that locale.
 #[laravel::input]
 #[derive(Debug, Default, Clone)]
 pub struct ArticleTextInput {
     #[validate(required_with(menu_title, subtitle, slug, r#abstract, description), max_length(255))]
     pub title: Option<String>,
+    #[validate(max_length(255))]
     pub menu_title: Option<String>,
+    #[validate(max_length(255))]
     pub subtitle: Option<String>,
     #[validate(regex(r"\A[a-z0-9-]+\z"), max_length(255))]
     pub slug: Option<String>,
