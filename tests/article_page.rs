@@ -1,4 +1,5 @@
 use app::models::{Article, ArticleInput, ArticleTextInput};
+use laravel::model::update;
 use laravel::testing::prelude::*;
 
 fn about_us() -> ArticleInput {
@@ -390,6 +391,51 @@ async fn with_a_single_website_locale_a_percent_encoded_address_leads_to_the_art
     app.get("/%68ome").await.assert_not_found();
     app.get("/chi%2Fsiamo").await.assert_not_found();
     app.get("/%FF").await.assert_not_found();
+    app.get("//chi-%73iamo").await.assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test(app = only_italian)]
+async fn with_a_single_website_locale_a_slash_in_the_encoded_address_is_no_page(
+    app: Application,
+) -> laravel::Result<()> {
+    let article = Article::compose(about_us()).await?;
+    let mut text = article.translation_in("it").await?.unwrap();
+    update!(text { slug: "chi/siamo" }).await?;
+
+    app.get("/chi%2Fsiamo").await.assert_not_found();
+
+    Ok(())
+}
+
+/// An Article saved before reserved slugs were refused, its stored slug an address another route owns.
+async fn saved_with_the_reserved_slug_up(locale: &str) -> laravel::Result<()> {
+    let article = Article::compose(about_us()).await?;
+    let mut text = article.translation_in(locale).await?.unwrap();
+    update!(text { slug: "up" }).await?;
+
+    Ok(())
+}
+
+#[laravel::test(app = only_italian)]
+async fn with_a_single_website_locale_an_encoded_reserved_slug_is_no_page(app: Application) -> laravel::Result<()> {
+    saved_with_the_reserved_slug_up("it").await?;
+
+    app.get("/%75p").await.assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn with_several_website_locales_a_stored_reserved_slug_keeps_its_page(app: Application) -> laravel::Result<()> {
+    saved_with_the_reserved_slug_up("en").await?;
+
+    app.get("/en/%75p")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("article.title", "About us");
 
     Ok(())
 }
