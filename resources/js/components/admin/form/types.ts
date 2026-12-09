@@ -12,14 +12,33 @@ export type FormField = {
     /** The control's grid width in a modal form. */
     modalWidth: string | null;
     rowItem: 'start' | 'stop' | null;
+    /** The entries of a `parentTree` field. */
+    options?: TreeOption[];
 };
 
-export type FieldKind = 'readOnly' | 'input' | 'clearableInput' | 'colour' | 'link' | 'sort' | 'checkbox';
+export type FieldKind =
+    | 'readOnly'
+    | 'input'
+    | 'clearableInput'
+    | 'colour'
+    | 'link'
+    | 'sort'
+    | 'checkbox'
+    | 'parentTree';
+
+/** An entry of the parent tree, its label already indented; `value: null` puts the record at the root. */
+export type TreeOption = {
+    value: number | null;
+    label: string;
+    disabled: boolean;
+};
 
 export type FieldValue = string | number | boolean | null;
 
 /** What every Field Kind component receives: the ids tie it to its label and error, as `AdminForm::accessibilityIds` in PHP. */
 export type FieldProps = {
+    /** The declaration the control draws, with its kind-specific options. */
+    field: FormField;
     name: string;
     id: string;
     labelId: string;

@@ -1,4 +1,4 @@
-use app::models::{AdminUser, Article, ArticleInput};
+use app::models::{AdminUser, Article, ArticleInput, ArticleTextInput};
 use laravel::model::create;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -133,6 +133,7 @@ async fn the_create_page_draws_the_declared_fields_without_the_id(app: Applicati
         .satisfies("fields", |fields: Vec<Value>| {
             let keys: Vec<&str> = fields.iter().map(|field| field["key"].as_str().unwrap()).collect();
             keys == [
+                "parent_id",
                 "color",
                 "menu_title",
                 "title",
@@ -143,6 +144,17 @@ async fn the_create_page_draws_the_declared_fields_without_the_id(app: Applicati
                 "sort",
                 "is_active",
             ]
+        })
+        .first("fields", |field| {
+            field
+                .equals("key", "parent_id")
+                .equals("kind", "parentTree")
+                .equals("label", "field.parent")
+                .equals("required", false)
+                .equals("perLocale", false)
+                .equals("width", Value::Null)
+                .equals("rowItem", Value::Null)
+                .etc()
         })
         .contains(
             "fields",
@@ -271,6 +283,9 @@ async fn the_edit_page_shows_the_read_only_id_and_the_saved_values(app: Applicat
         .equals("listUrl", absolute(&format!("{LIST}?page=3")))
         .equals("createUrl", absolute(&format!("{CREATE}?page=3")))
         .equals("pageUrl", absolute("/en/storia"))
+        .satisfies("fields", |fields: Vec<Value>| {
+            fields[0]["key"] == "id" && fields[1]["key"] == "parent_id"
+        })
         .first("fields", |field| {
             field
                 .equals("key", "id")
@@ -469,6 +484,195 @@ async fn the_list_leads_to_the_create_and_edit_pages(app: Application) -> larave
         .first("articles.data", |row| {
             row.equals("editUrl", absolute(&edit(contacts.id))).etc()
         });
+
+    Ok(())
+}
+
+/// Azienda (sort 1) holds Storia (2) and Team (1), Team holds Persone; Contatti (0) is a root of its own.
+struct Tree {
+    company: Article,
+    contacts: Article,
+    history: Article,
+    team: Article,
+    people: Article,
+}
+
+async fn tree() -> laravel::Result<Tree> {
+    let company = Article::compose(article("Azienda", 1)).await?;
+    let contacts = Article::compose(ArticleInput {
+        secondary: Some(ArticleTextInput {
+            title: "Contacts".into(),
+            ..Default::default()
+        }),
+        ..article("Contatti", 0)
+    })
+    .await?;
+    let under = |parent: &Article, title: &str, sort: i32| ArticleInput {
+        parent_id: Some(parent.id),
+        ..article(title, sort)
+    };
+    let history = Article::compose(under(&company, "Storia", 2)).await?;
+    let team = Article::compose(under(&company, "Team", 1)).await?;
+    let people = Article::compose(under(&team, "Persone", 0)).await?;
+
+    Ok(Tree {
+        company,
+        contacts,
+        history,
+        team,
+        people,
+    })
+}
+
+fn parent_options(fields: &[Value]) -> Vec<Value> {
+    let parent = fields
+        .iter()
+        .find(|field| field["key"] == "parent_id")
+        .expect("the form declares the parent");
+    parent["options"]
+        .as_array()
+        .expect("the parent carries its options")
+        .clone()
+}
+
+#[laravel::test]
+async fn the_parent_options_come_in_tree_order_by_sort_indented_with_an_empty_root_entry(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let Tree {
+        company,
+        contacts,
+        history,
+        team,
+        people,
+    } = tree().await?;
+
+    app.get(CREATE)
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .satisfies("fields", |fields: Vec<Value>| {
+            parent_options(&fields)
+                == [
+                    json!({ "value": null, "label": "", "disabled": false }),
+                    json!({ "value": contacts.id, "label": "Contatti", "disabled": false }),
+                    json!({ "value": company.id, "label": "Azienda", "disabled": false }),
+                    json!({ "value": team.id, "label": "|____Team", "disabled": false }),
+                    json!({ "value": people.id, "label": "|______Persone", "disabled": false }),
+                    json!({ "value": history.id, "label": "|____Storia", "disabled": false }),
+                ]
+        });
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn on_edit_the_article_and_its_descendants_are_disabled_in_the_parent_options(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let Tree {
+        company,
+        contacts,
+        history,
+        team,
+        people,
+    } = tree().await?;
+
+    app.get(edit(team.id))
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("values.parent_id", company.id)
+        .satisfies("fields", |fields: Vec<Value>| {
+            let disabled: Vec<(u64, bool)> = parent_options(&fields)
+                .iter()
+                .skip(1)
+                .map(|option| (option["value"].as_u64().unwrap(), option["disabled"] == true))
+                .collect();
+            disabled
+                == [
+                    (contacts.id, false),
+                    (company.id, false),
+                    (team.id, true),
+                    (people.id, true),
+                    (history.id, false),
+                ]
+        });
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn store_and_update_save_the_chosen_parent_or_the_root(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let Tree { company, team, .. } = tree().await?;
+    let token = login.cookie("XSRF-TOKEN").unwrap();
+
+    let mut input = filled_in();
+    input.push(("parent_id", team.id.to_string()));
+    app.post(CREATE)
+        .from(CREATE)
+        .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", token.clone())
+        .form(input)
+        .await
+        .assert_redirect();
+    let created = Article::query()
+        .order_by(Article::id.desc())
+        .first()
+        .await?
+        .expect("the Article was created");
+    assert_eq!(created.parent_id, Some(team.id));
+
+    let mut input = filled_in();
+    input.push(("parent_id", company.id.to_string()));
+    app.put(edit(created.id))
+        .from(&edit(created.id))
+        .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", token.clone())
+        .form(input)
+        .await
+        .assert_redirect_to(absolute(&edit(created.id)));
+    assert_eq!(Article::find_or_fail(created.id).await?.parent_id, Some(company.id));
+
+    let mut input = filled_in();
+    input.push(("parent_id", String::new()));
+    app.put(edit(created.id))
+        .from(&edit(created.id))
+        .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", token)
+        .form(input)
+        .await
+        .assert_redirect_to(absolute(&edit(created.id)));
+    assert_eq!(Article::find_or_fail(created.id).await?.parent_id, None);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_cyclic_parent_posted_anyway_is_refused_on_the_parent_field(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let Tree {
+        company, team, people, ..
+    } = tree().await?;
+
+    for parent in [&team, &people] {
+        let mut input = filled_in();
+        input.push(("parent_id", parent.id.to_string()));
+        app.put(edit(team.id))
+            .from(&edit(team.id))
+            .with_cookies_from(&login)
+            .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+            .form(input)
+            .await
+            .assert_redirect_back_with_errors(&["parent_id"]);
+    }
+
+    let team = Article::with_translation().find_or_fail(team.id).await?;
+    assert_eq!(team.parent_id, Some(company.id));
+    assert_eq!(team.translation.title, "Team");
 
     Ok(())
 }

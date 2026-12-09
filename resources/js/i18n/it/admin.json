@@ -97,6 +97,7 @@
     },
     "field": {
         "id": "ID",
+        "parent": "Genitore",
         "color": "Colore",
         "menuTitle": "Titolo menu",
         "title": "Titolo",

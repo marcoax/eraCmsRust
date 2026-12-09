@@ -3,6 +3,8 @@
 //! In the spirit of eraCms PHP `getFieldSpec` and `DataTypeFactory`: a field declares how it is shown, never how it is
 //! validated (the typed input of the model does that).
 
+use std::collections::HashMap;
+
 use serde::Serialize;
 
 /// The width of a row item without its own, as `DataTypeFactory::addStartItem` gives it.
@@ -45,6 +47,26 @@ pub enum FieldKind {
     Link,
     Sort,
     Checkbox,
+    /// A select of every record of the section placed in its tree, as eraCms PHP `RelationTreeComponent`.
+    ParentTree {
+        options: Vec<TreeOption>,
+    },
+}
+
+/// An entry of the parent tree: `value: None` is the empty entry that puts the record at the root.
+#[derive(Debug, Clone, Serialize)]
+pub struct TreeOption {
+    pub value: Option<u64>,
+    pub label: String,
+    pub disabled: bool,
+}
+
+/// A record as the parent tree places it.
+pub struct TreeNode {
+    pub id: u64,
+    pub parent_id: Option<u64>,
+    pub sort: i32,
+    pub title: String,
 }
 
 #[derive(Debug, Clone, Copy, Serialize)]
@@ -123,4 +145,53 @@ pub fn shown(fields: Vec<FormField>, is_saved: bool) -> Vec<FormField> {
         .into_iter()
         .filter(|field| is_saved || !field.saved_record_only)
         .collect()
+}
+
+/// The parent tree of a section's records, as eraCms PHP `AdminTree`: the empty root entry, then each record followed by
+/// its children by sort, indented by level.
+///
+/// The `record` being edited and its descendants stay listed but disabled, so that no cycle can be picked.
+pub fn parent_tree(mut nodes: Vec<TreeNode>, record: Option<u64>) -> FieldKind {
+    nodes.sort_by_key(|node| (node.sort, node.id));
+    let mut children: HashMap<Option<u64>, Vec<&TreeNode>> = HashMap::new();
+    for node in &nodes {
+        children.entry(node.parent_id).or_default().push(node);
+    }
+
+    let mut options = vec![TreeOption {
+        value: None,
+        label: String::new(),
+        disabled: false,
+    }];
+    place_children(&children, None, 1, false, record, &mut options);
+
+    FieldKind::ParentTree { options }
+}
+
+fn place_children(
+    children: &HashMap<Option<u64>, Vec<&TreeNode>>,
+    parent_id: Option<u64>,
+    level: usize,
+    disabled: bool,
+    record: Option<u64>,
+    options: &mut Vec<TreeOption>,
+) {
+    for node in children.get(&parent_id).into_iter().flatten() {
+        let disabled = disabled || record == Some(node.id);
+        options.push(TreeOption {
+            value: Some(node.id),
+            label: format!("{}{}", tree_separator(level), node.title),
+            disabled,
+        });
+        place_children(children, Some(node.id), level + 1, disabled, record, options);
+    }
+}
+
+/// `AdminTree::createSeparator`: nothing for a root, then a bar and two underscores per level.
+fn tree_separator(level: usize) -> String {
+    if level > 1 {
+        format!("|{}", "__".repeat(level))
+    } else {
+        String::new()
+    }
 }

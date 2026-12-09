@@ -7,6 +7,7 @@ import ClearableInputField from './ClearableInputField';
 import ColourField from './ColourField';
 import InputField from './InputField';
 import LinkField from './LinkField';
+import ParentTreeField from './ParentTreeField';
 import ReadOnlyField from './ReadOnlyField';
 import SortField from './SortField';
 import type { FieldKind, FieldProps, FieldValue, FormField } from './types';
@@ -28,6 +29,7 @@ const FIELD_KINDS: Record<FieldKind, KindDrawing> = {
     link: { component: LinkField, labelFor: true, hint: 'form.linkHelp' },
     sort: { component: SortField, labelFor: true },
     checkbox: { component: CheckboxField, labelFor: false },
+    parentTree: { component: ParentTreeField, labelFor: true },
 };
 
 const REQUIRED_MARK = '*';
@@ -94,6 +96,7 @@ export default function AdminForm({
                     </div>,
                     <div key={`${field.key}-control`} className={field.width ?? CONTROL_CLASS}>
                         <Field
+                            field={field}
                             name={field.key}
                             id={id}
                             labelId={`${id}-label`}

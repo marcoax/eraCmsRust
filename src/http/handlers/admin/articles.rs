@@ -125,7 +125,7 @@ pub async fn index(Query(query): Query<ArticleListQuery>, request: Request) -> l
 pub async fn create(request: Request) -> laravel::Result<Response> {
     head::merge(Head::new().exact_title("New · Pages · eraCms"));
 
-    form_page(None, &request)
+    form_page(None, &request).await
 }
 
 pub async fn store(input: ValidRequest<ArticleInput>) -> laravel::Result<Redirect> {
@@ -143,7 +143,7 @@ pub async fn edit(article: Article, request: Request) -> laravel::Result<Respons
     let article = Article::with_translation().find_or_fail(article.id).await?;
     head::merge(Head::new().exact_title(format!("{} · Pages · eraCms", article.translation.title)));
 
-    form_page(Some(&article), &request)
+    form_page(Some(&article), &request).await
 }
 
 /// Saves and stays on the edit page, keeping the list's query string it carries.
@@ -179,7 +179,7 @@ pub async fn destroy(article: Article) -> laravel::Result<Redirect> {
 /// The generic admin form page drawing the Article's form declaration, as eraCms PHP `admin/edit.blade.php`.
 ///
 /// The page's own query string is the list's, carried along to come back to the same filters, order and page.
-fn form_page(article: Option<&Article>, request: &Request) -> laravel::Result<Response> {
+async fn form_page(article: Option<&Article>, request: &Request) -> laravel::Result<Response> {
     let query = list_query(request);
 
     Ok(inertia::render(
@@ -187,7 +187,7 @@ fn form_page(article: Option<&Article>, request: &Request) -> laravel::Result<Re
         props! {
             section => "articles",
             title => article.map(|article| article.translation.title.clone()),
-            fields => admin_form::shown(Article::form_fields(), article.is_some()),
+            fields => admin_form::shown(Article::form_fields(article).await?, article.is_some()),
             values => Article::form_values(article),
             method => if article.is_some() { "put" } else { "post" },
             action => request.full_url(),

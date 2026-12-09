@@ -97,6 +97,7 @@
     },
     "field": {
         "id": "ID",
+        "parent": "Parent",
         "color": "Color",
         "menuTitle": "Menu title",
         "title": "Title",

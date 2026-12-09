@@ -1,14 +1,19 @@
 //! The Article's admin form, after eraCms PHP `Article::getFieldSpec`: fields in the same order and rows.
 
+use std::collections::HashMap;
+
 use serde_json::{Value, json};
 
-use super::Article;
-use crate::admin_form::{FieldKind, FormField};
+use super::{Article, ArticleTranslation};
+use crate::admin_form::{self, FieldKind, FormField, TreeNode};
+use crate::config::website_locales::WebsiteLocales;
 
 impl Article {
-    pub fn form_fields() -> Vec<FormField> {
-        vec![
+    /// The form of a new Article, or of the saved `article`.
+    pub async fn form_fields(article: Option<&Article>) -> laravel::Result<Vec<FormField>> {
+        Ok(vec![
             FormField::new("id", "field.id", FieldKind::ReadOnly).saved_record_only(),
+            FormField::new("parent_id", "field.parent", Article::parent_tree(article).await?),
             FormField::new("color", "field.color", FieldKind::Colour),
             FormField::new("menu_title", "field.menuTitle", FieldKind::Input).per_locale(),
             FormField::new("title", "field.title", FieldKind::Input)
@@ -28,7 +33,35 @@ impl Article {
             FormField::new("is_active", "field.isActive", FieldKind::Checkbox)
                 .width("col-span-12 md:col-span-2 justify-end")
                 .stop_row(),
-        ]
+        ])
+    }
+
+    /// Every Article titled in the Primary Locale, read with two queries whatever the size of the tree.
+    ///
+    /// Titles are matched here rather than eager loaded: `with(Article::translation)` grew quadratically past a thousand Articles...
+    async fn parent_tree(article: Option<&Article>) -> laravel::Result<FieldKind> {
+        let config = laravel::config();
+        let primary = &config.section::<WebsiteLocales>().primary;
+        let mut titles: HashMap<u64, String> = ArticleTranslation::query()
+            .filter(ArticleTranslation::locale.eq(primary))
+            .get()
+            .await?
+            .into_iter()
+            .map(|text| (text.article_id, text.title))
+            .collect();
+        let nodes = Article::query()
+            .get()
+            .await?
+            .into_iter()
+            .map(|node| TreeNode {
+                id: node.id,
+                parent_id: node.parent_id,
+                sort: node.sort,
+                title: titles.remove(&node.id).unwrap_or_default(),
+            })
+            .collect();
+
+        Ok(admin_form::parent_tree(nodes, article.map(|article| article.id)))
     }
 
     /// What the form starts from: every field of `ArticleInput`, including those it does not show yet, so saving keeps them.
