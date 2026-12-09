@@ -13,6 +13,7 @@
 @import './alert.css';
 @import './table.css';
 @import './dropdown.css';
+@import './vendor.css';
 
 @custom-variant dark (&:where(.dark, .dark *));
 

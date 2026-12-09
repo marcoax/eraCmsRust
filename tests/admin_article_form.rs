@@ -139,6 +139,8 @@ async fn the_create_page_draws_the_declared_fields_without_the_id(app: Applicati
                 "title",
                 "subtitle",
                 "slug",
+                "description",
+                "abstract",
                 "link",
                 "video",
                 "sort",
@@ -211,6 +213,32 @@ async fn the_create_page_draws_the_declared_fields_without_the_id(app: Applicati
         .contains(
             "fields",
             json!({
+                "key": "description",
+                "kind": "richText",
+                "label": "field.description",
+                "required": false,
+                "perLocale": true,
+                "width": null,
+                "modalWidth": null,
+                "rowItem": null,
+            }),
+        )
+        .contains(
+            "fields",
+            json!({
+                "key": "abstract",
+                "kind": "richText",
+                "label": "field.additional",
+                "required": false,
+                "perLocale": true,
+                "width": null,
+                "modalWidth": null,
+                "rowItem": null,
+            }),
+        )
+        .contains(
+            "fields",
+            json!({
                 "key": "link",
                 "kind": "link",
                 "label": "field.extUrl",
@@ -267,7 +295,8 @@ async fn the_edit_page_shows_the_read_only_id_and_the_saved_values(app: Applicat
         menu_title: Some("Storia breve".into()),
         subtitle: Some("Dal 1990".into()),
         slug: Some("storia".into()),
-        description: Some("<p>Testo</p>".into()),
+        description: Some("<p>Testo <strong>in grassetto</strong></p>".into()),
+        r#abstract: Some("<ul><li>Uno</li></ul>".into()),
         ..article("Storia", 4)
     })
     .await?;
@@ -309,8 +338,8 @@ async fn the_edit_page_shows_the_read_only_id_and_the_saved_values(app: Applicat
                 .equals("video", "https://youtu.be/abc")
                 .equals("sort", 4)
                 .equals("is_active", true)
-                .equals("abstract", Value::Null)
-                .equals("description", "<p>Testo</p>")
+                .equals("abstract", "<ul><li>Uno</li></ul>")
+                .equals("description", "<p>Testo <strong>in grassetto</strong></p>")
         });
 
     Ok(())
@@ -402,6 +431,58 @@ async fn update_saves_and_stays_on_the_edit_page_with_the_notice(app: Applicatio
     assert_eq!(history.translation.title, "Chi siamo davvero");
     assert_eq!(history.translation.slug.as_deref(), Some("chi-siamo"));
     assert_eq!(history.translation.description.as_deref(), Some("<p>Testo</p>"));
+
+    Ok(())
+}
+
+/// What the rich text editor posts, with what an Admin User could paste through its source view.
+const RICH_TEXT: &str = concat!(
+    r#"<h2>Storia</h2><p><strong>Dal</strong> <i>1990</i> <a href="https://example.com">sito</a></p>"#,
+    r#"<ol><li>Uno</li></ol><script>alert(1)</script><p onclick="steal()">Fine</p>"#,
+);
+/// The same text as the translation hooks keep it: formatting stays, scripts and handlers go.
+const RICH_TEXT_CLEANED: &str = concat!(
+    r#"<h2>Storia</h2><p><strong>Dal</strong> <i>1990</i> <a href="https://example.com" rel="noopener noreferrer">sito</a></p>"#,
+    r#"<ol><li>Uno</li></ol><p>Fine</p>"#,
+);
+
+#[laravel::test]
+async fn store_and_update_save_the_rich_text_cleaned_by_the_translation_hooks(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let mut input = filled_in();
+    input.push(("description", RICH_TEXT.to_owned()));
+    input.push(("abstract", "<p>Breve</p>".to_owned()));
+
+    app.post(CREATE)
+        .from(CREATE)
+        .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+        .form(input)
+        .await
+        .assert_redirect();
+    let stored = Article::with_translation()
+        .first()
+        .await?
+        .expect("the Article was created");
+    assert_eq!(stored.translation.description.as_deref(), Some(RICH_TEXT_CLEANED));
+    assert_eq!(stored.translation.r#abstract.as_deref(), Some("<p>Breve</p>"));
+
+    let mut input = filled_in();
+    input.push(("description", "<p>Nuova <em>descrizione</em></p>".to_owned()));
+    input.push(("abstract", RICH_TEXT.to_owned()));
+    app.put(edit(stored.id))
+        .from(&edit(stored.id))
+        .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+        .form(input)
+        .await
+        .assert_redirect();
+    let updated = Article::with_translation().find_or_fail(stored.id).await?;
+    assert_eq!(
+        updated.translation.description.as_deref(),
+        Some("<p>Nuova <em>descrizione</em></p>")
+    );
+    assert_eq!(updated.translation.r#abstract.as_deref(), Some(RICH_TEXT_CLEANED));
 
     Ok(())
 }

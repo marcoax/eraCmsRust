@@ -24,7 +24,8 @@ export type FieldKind =
     | 'link'
     | 'sort'
     | 'checkbox'
-    | 'parentTree';
+    | 'parentTree'
+    | 'richText';
 
 /** An entry of the parent tree, its label already indented; `value: null` puts the record at the root. */
 export type TreeOption = {

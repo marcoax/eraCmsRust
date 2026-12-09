@@ -9,6 +9,7 @@ import InputField from './InputField';
 import LinkField from './LinkField';
 import ParentTreeField from './ParentTreeField';
 import ReadOnlyField from './ReadOnlyField';
+import RichTextField from './RichTextField';
 import SortField from './SortField';
 import type { FieldKind, FieldProps, FieldValue, FormField } from './types';
 
@@ -30,6 +31,7 @@ const FIELD_KINDS: Record<FieldKind, KindDrawing> = {
     sort: { component: SortField, labelFor: true },
     checkbox: { component: CheckboxField, labelFor: false },
     parentTree: { component: ParentTreeField, labelFor: true },
+    richText: { component: RichTextField, labelFor: false },
 };
 
 const REQUIRED_MARK = '*';

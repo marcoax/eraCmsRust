@@ -103,6 +103,8 @@
         "title": "Title",
         "subtitle": "Subtitle",
         "slug": "Slug",
+        "description": "Description",
+        "additional": "Additional text",
         "extUrl": "External url",
         "video": "Video ID Youtube",
         "sort": "Sort",

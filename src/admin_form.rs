@@ -47,6 +47,8 @@ pub enum FieldKind {
     Link,
     Sort,
     Checkbox,
+    /// HTML written in a rich text editor with the toolbar of eraCms PHP; the model sanitizes what it saves.
+    RichText,
     /// A select of every record of the section placed in its tree, as eraCms PHP `RelationTreeComponent`.
     ParentTree {
         options: Vec<TreeOption>,

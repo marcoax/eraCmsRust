@@ -27,6 +27,8 @@ impl Article {
                 .per_locale()
                 .stop_row()
                 .width("col-span-12 md:col-span-4"),
+            FormField::new("description", "field.description", FieldKind::RichText).per_locale(),
+            FormField::new("abstract", "field.additional", FieldKind::RichText).per_locale(),
             FormField::new("link", "field.extUrl", FieldKind::Link),
             FormField::new("video", "field.video", FieldKind::Input),
             FormField::new("sort", "field.sort", FieldKind::Sort).start_row(),
