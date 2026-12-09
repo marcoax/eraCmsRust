@@ -15,6 +15,7 @@ use crate::models::{Article, ArticleTranslation, HOME_SLUG, drop_blank, is_reser
 /// Home has its own address, the root of the Website Locale, so its slug is not a page of its own.
 /// With a single Website Locale this is the web fallback, which has no `{slug}` parameter, so the slug is the whole
 /// path, percent-decoded as route parameters are. A reserved slug belongs to another route there, even encoded.
+/// A decoded NUL is no slug: PostgreSQL refuses it in text, so it never reaches the lookup.
 pub async fn show(request: Request) -> laravel::Result<Page> {
     let config = laravel::config();
     let locales = config.section::<WebsiteLocales>();
@@ -23,7 +24,7 @@ pub async fn show(request: Request) -> laravel::Result<Page> {
         Some(slug) => Cow::Borrowed(slug),
         None => fallback_slug(path)?,
     };
-    laravel::abort_if(slug == HOME_SLUG, 404)?;
+    laravel::abort_if(slug == HOME_SLUG || slug.contains('\0'), 404)?;
     let text = Article::page(locale, &slug)
         .with(ArticleTranslation::article)
         .first()

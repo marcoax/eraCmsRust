@@ -439,3 +439,17 @@ async fn with_several_website_locales_a_stored_reserved_slug_keeps_its_page(app:
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_nul_in_the_encoded_address_is_no_page(app: Application) -> laravel::Result<()> {
+    app.get("/en/a%00b").await.assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test(app = only_italian)]
+async fn with_a_single_website_locale_a_nul_in_the_encoded_address_is_no_page(app: Application) -> laravel::Result<()> {
+    app.get("/a%00b").await.assert_not_found();
+
+    Ok(())
+}
