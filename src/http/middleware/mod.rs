@@ -4,7 +4,7 @@ mod handle_inertia_requests;
 use laravel::http::{Next, middleware};
 use laravel::prelude::*;
 
-pub use admin::{authenticate_admin, redirect_authenticated_admin};
+pub use admin::{authenticate_admin, redirect_authenticated_admin, require_csrf_token};
 pub use handle_inertia_requests::HandleInertiaRequests;
 
 #[middleware]

@@ -94,10 +94,11 @@ export default function AdminNotifier({ children }: { children: ReactNode }) {
 
 function ConfirmDialog({ dialog }: { dialog: PendingConfirmation }) {
     const content = useRef<HTMLDivElement>(null);
+    const cancel = useRef<HTMLButtonElement>(null);
 
     useEffect(() => {
         const opener = document.activeElement as HTMLElement | null;
-        content.current?.querySelector<HTMLElement>('button')?.focus();
+        cancel.current?.focus();
 
         return () => opener?.focus();
     }, []);
@@ -149,6 +150,7 @@ function ConfirmDialog({ dialog }: { dialog: PendingConfirmation }) {
                     </button>
                     <button
                         type="button"
+                        ref={cancel}
                         className="btn btn-secondary notifier-action"
                         onClick={() => dialog.settle(false)}
                     >
