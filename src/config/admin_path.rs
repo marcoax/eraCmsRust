@@ -21,6 +21,12 @@ impl Prefix {
     pub fn as_str(&self) -> &str {
         &self.0
     }
+
+    pub fn contains(&self, path: &str) -> bool {
+        path.strip_prefix('/')
+            .and_then(|path| path.strip_prefix(self.as_str()))
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+    }
 }
 
 impl fmt::Display for Prefix {

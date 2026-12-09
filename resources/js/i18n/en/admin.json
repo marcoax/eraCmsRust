@@ -1,1 +1,16 @@
-{}
+{
+    "title": "eraCms",
+    "footer": "© {{year}} Era Cms",
+    "login": {
+        "signIn": "Sign In",
+        "email": "Email",
+        "password": "Password",
+        "failed": "These credentials do not match our records.",
+        "emailRequired": "The email field is required.",
+        "throttle": "Too many login attempts. Please try again later.",
+        "passwordRequired": "The password field is required."
+    },
+    "dashboard": {
+        "title": "Dashboard"
+    }
+}

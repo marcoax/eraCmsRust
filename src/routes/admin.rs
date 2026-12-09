@@ -1,0 +1,22 @@
+use laravel::auth::Authenticate;
+use laravel::prelude::*;
+
+use crate::config::admin_path::Prefix;
+use crate::http::guards::AdminSession;
+use crate::http::handlers::admin::{dashboard, sessions};
+use crate::http::middleware::{authenticate_admin, redirect_authenticated_admin};
+
+pub(crate) fn routes(route: &mut Router, prefix: &Prefix) {
+    route.prefix(&format!("/{prefix}")).group(|route| {
+        route.middleware(redirect_authenticated_admin).group(|route| {
+            route.get("/login", sessions::create);
+            route.post("/login", sessions::store);
+        });
+
+        route
+            .middleware((authenticate_admin, Authenticate::via::<AdminSession>()))
+            .group(|route| {
+                route.get("/", dashboard::show);
+            });
+    });
+}
