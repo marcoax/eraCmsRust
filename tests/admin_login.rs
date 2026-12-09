@@ -289,6 +289,8 @@ async fn the_lock_leaves_other_emails_and_addresses_free_to_log_in(app: Applicat
     for _ in 0..5 {
         log_in(&app, "ada@example.com", "wrong").await;
     }
+    let response = log_in(&app, "ada@example.com", PASSWORD).await;
+    assert_login_error(&app, &response, "login.throttle", Some(60)).await;
 
     log_in(&app, &other.email, "password")
         .await
