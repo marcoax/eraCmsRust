@@ -29,11 +29,17 @@ const MOSAIC_ICONS = [
 ];
 const TILE_SECONDS = 1.6;
 
-export default function Login({ year }: { year: number }) {
+export default function Login({ year, retryAfter }: { year: number; retryAfter: number | null }) {
     const { t } = useTranslation('admin');
     const { url } = usePage();
     const form = useForm({ email: '', password: '' });
     const errors = Object.values(form.errors);
+
+    function label(error: string) {
+        return error === 'login.throttle' && retryAfter !== null
+            ? t('login.throttle', { count: retryAfter })
+            : t(error as 'login.failed');
+    }
 
     function submit(event: FormEvent) {
         event.preventDefault();
@@ -79,7 +85,7 @@ export default function Login({ year }: { year: number }) {
                                 <i className="fa-solid fa-times-circle shrink-0" aria-hidden="true" />
                                 <div className="wrap-anywhere">
                                     {errors.map((error) => (
-                                        <p key={error}>{label(t, error)}</p>
+                                        <p key={error}>{label(error)}</p>
                                     ))}
                                 </div>
                             </div>
@@ -102,7 +108,7 @@ export default function Login({ year }: { year: number }) {
                                 />
                                 {form.errors.email && (
                                     <p id="email-error" className="mt-1 text-destructive">
-                                        {label(t, form.errors.email)}
+                                        {label(form.errors.email)}
                                     </p>
                                 )}
                             </div>
@@ -111,7 +117,7 @@ export default function Login({ year }: { year: number }) {
                                     label={t('login.password')}
                                     value={form.data.password}
                                     onChange={(password) => form.setData('password', password)}
-                                    error={form.errors.password && label(t, form.errors.password)}
+                                    error={form.errors.password && label(form.errors.password)}
                                 />
                             </div>
                             <button type="submit" className="btn btn-login group" disabled={form.processing}>
@@ -132,13 +138,6 @@ export default function Login({ year }: { year: number }) {
             </main>
         </div>
     );
-}
-
-type Translate = ReturnType<typeof useTranslation<'admin'>>['t'];
-
-// The server sends each error as the key of its Label...
-function label(t: Translate, error: string) {
-    return t(error as 'login.failed');
 }
 
 function PasswordField(props: { label: string; value: string; onChange: (value: string) => void; error?: string }) {

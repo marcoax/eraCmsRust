@@ -218,38 +218,81 @@ async fn a_website_user_has_no_access_to_the_admin_dashboard(app: Application) -
     Ok(())
 }
 
-#[laravel::test]
-async fn repeated_failures_lock_the_login_for_that_email_and_address(app: Application) -> laravel::Result<()> {
-    ada().await?;
-    for _ in 0..5 {
-        log_in(&app, "ada@example.com", "Wr0ng!Passw0rd").await;
-    }
-
-    let response = log_in(&app, "ADA@example.com", PASSWORD).await;
-
+async fn assert_login_error(app: &Application, response: &TestResponse, label: &str, retry_after: Option<u64>) {
     response.assert_redirect_to(LOGIN);
     app.get(LOGIN)
-        .with_cookies_from(&response)
+        .with_cookies_from(response)
         .await
         .assert_inertia()
-        .equals("errors", json!({ "email": "login.throttle" }));
+        .component("Admin/Login")
+        .equals("errors.email", label)
+        .equals("retryAfter", json!(retry_after));
+}
 
-    app.travel(1.minutes());
+#[laravel::test]
+async fn five_failures_lock_registered_and_unknown_emails_until_the_first_failure_expires(
+    app: Application,
+) -> laravel::Result<()> {
+    ada().await?;
+    app.freeze_second();
+    let emails = ["ADA@example.com", "UNKNOWN@example.com"];
+    for attempt in 0..5 {
+        for email in emails {
+            let response = log_in(&app, email, "wrong").await;
+            assert_login_error(&app, &response, "login.failed", None).await;
+        }
+        if attempt == 0 {
+            app.travel(8.seconds());
+        }
+    }
 
+    for (elapsed, remaining, password) in [(2, 50, "wrong"), (2, 48, PASSWORD), (47, 1, PASSWORD)] {
+        app.travel(elapsed.seconds());
+        for email in emails {
+            let response = log_in(&app, &email.to_lowercase(), password).await;
+            assert_login_error(&app, &response, "login.throttle", Some(remaining)).await;
+            app.get(DASHBOARD)
+                .with_cookies_from(&response)
+                .await
+                .assert_redirect_to(LOGIN);
+        }
+    }
+
+    app.travel(1.second());
     log_in(&app, "ada@example.com", PASSWORD)
         .await
         .assert_redirect_to(DASHBOARD);
-
     Ok(())
 }
 
 #[laravel::test]
-async fn the_lock_leaves_other_addresses_free_to_log_in(app: Application) -> laravel::Result<()> {
+async fn a_successful_login_clears_previous_failures(app: Application) -> laravel::Result<()> {
     ada().await?;
+    app.freeze_second();
+    for _ in 0..2 {
+        for _ in 0..4 {
+            let response = log_in(&app, "ada@example.com", "wrong").await;
+            assert_login_error(&app, &response, "login.failed", None).await;
+        }
+        log_in(&app, "ada@example.com", PASSWORD)
+            .await
+            .assert_redirect_to(DASHBOARD);
+    }
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_lock_leaves_other_emails_and_addresses_free_to_log_in(app: Application) -> laravel::Result<()> {
+    ada().await?;
+    let other = AdminUser::factory().create().await?;
+    app.freeze_second();
     for _ in 0..5 {
-        log_in(&app, "ada@example.com", "Wr0ng!Passw0rd").await;
+        log_in(&app, "ada@example.com", "wrong").await;
     }
 
+    log_in(&app, &other.email, "password")
+        .await
+        .assert_redirect_to(DASHBOARD);
     app.post(LOGIN)
         .from(LOGIN)
         .with_ip([203, 0, 113, 7])

@@ -7,7 +7,8 @@
         "password": "Password",
         "failed": "Nessun Record trovato con le tue  credenziali.",
         "emailRequired": "Il campo email è richiesto.",
-        "throttle": "Troppi tentativi di login, riprova più tardi.",
+        "throttle_one": "Troppi tentativi di login. Riprova tra {{count}} secondo.",
+        "throttle_other": "Troppi tentativi di login. Riprova tra {{count}} secondi.",
         "passwordRequired": "Il campo password è richiesto."
     },
     "dashboard": {
