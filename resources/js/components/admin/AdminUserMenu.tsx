@@ -61,7 +61,7 @@ export default function AdminUserMenu({ adminUser, logoutUrl }: { adminUser: Adm
                     <Form action={logoutUrl} method="post">
                         <button type="submit" role="menuitem" className="dropdown-item max-lg:min-h-[44px]">
                             <i className={`fa-solid fa-sign-out-alt ${MENU_ICON_CLASS}`} aria-hidden="true" />
-                            {t('logout')}
+                            {t('label.logout')}
                         </button>
                     </Form>
                 </div>

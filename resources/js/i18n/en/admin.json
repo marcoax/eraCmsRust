@@ -1,7 +1,9 @@
 {
     "title": "eraCms",
     "footer": "© {{year}} Era Cms",
-    "logout": "Logout",
+    "label": {
+        "logout": "Logout"
+    },
     "login": {
         "signIn": "Sign In",
         "email": "Email",

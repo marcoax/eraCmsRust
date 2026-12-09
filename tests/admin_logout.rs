@@ -66,7 +66,7 @@ async fn a_get_to_the_logout_address_leaves_the_admin_user_logged_in(app: Applic
 
     let response = app.get(LOGOUT).with_cookies_from(&login).await;
 
-    assert_ne!(response.status(), 302);
+    assert_eq!(response.status(), 405);
     app.get(DASHBOARD).with_cookies_from(&login).await.assert_ok();
 
     Ok(())
