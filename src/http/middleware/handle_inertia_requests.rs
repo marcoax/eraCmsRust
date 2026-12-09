@@ -1,6 +1,7 @@
 use laravel::head::{self, Head};
-use laravel::inertia::{self, Props, props};
+use laravel::inertia::{self, Props, RootPage, props};
 use laravel::prelude::*;
+use laravel::view::Html;
 
 use crate::config::website_locales::WebsiteLocales;
 
@@ -44,6 +45,17 @@ impl inertia::Middleware for HandleInertiaRequests {
             }
             status => request.session().ok().and_then(|session| session.get::<String>("status")),
         })
+    }
+
+    /// Admin pages load the admin stylesheet, and website pages the website's: neither reaches the other.
+    fn root_view(&self, page: &RootPage<'_>) -> laravel::Result<Html> {
+        let view = if page.page().component.starts_with("Admin/") {
+            "admin"
+        } else {
+            "app"
+        };
+
+        page.view(view).render()
     }
 
     fn error_page(&self) -> Option<&str> {

@@ -1,1 +1,15 @@
-{}
+{
+    "title": "eraCms",
+    "footer": "© {{year}} Era Cms",
+    "login": {
+        "signIn": "Accedi",
+        "email": "Email",
+        "password": "Password",
+        "failed": "Nessun Record trovato con le tue  credenziali.",
+        "emailRequired": "Il campo email è richiesto.",
+        "passwordRequired": "Il campo password è richiesto."
+    },
+    "dashboard": {
+        "title": "Dashboard"
+    }
+}

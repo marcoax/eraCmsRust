@@ -2,6 +2,7 @@ use laravel::foundation::ApplicationBuilder;
 use laravel::head::Head;
 use laravel::{Application, inertia, model};
 
+use crate::config::admin_path::AdminPath;
 use crate::config::password_policy::PasswordPolicy;
 use crate::config::website_locales::WebsiteLocales;
 use crate::http::middleware::{HandleInertiaRequests, example_middleware};
@@ -24,8 +25,9 @@ pub fn configure() -> ApplicationBuilder {
         })
         .with_routing(|routing, config| {
             let locales = config.section::<WebsiteLocales>().clone();
+            let admin_path = config.section::<AdminPath>().clone();
             routing
-                .web(move |route| routes::web::routes(route, &locales))
+                .web(move |route| routes::web::routes(route, &locales, &admin_path))
                 .api(routes::api::routes)
                 .channels(routes::channels::routes)
                 .health("/up");
