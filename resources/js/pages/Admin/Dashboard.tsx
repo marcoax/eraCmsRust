@@ -1,5 +1,6 @@
 // Port of eraCmsPhp resources/views/admin/home.blade.php, resources/js/components/admin/Dashboard/*.vue
 // and repository/DashboardRepository.js, with the cards of app/eraCms/Admin/DashBoardComponent.php.
+import { usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import AdminLayout from '../../layouts/AdminLayout';
@@ -19,6 +20,7 @@ type DashboardCard = {
 
 export default function Dashboard() {
     const { t } = useTranslation('admin');
+    const { props } = usePage<{ articleCount: number; adminArticlesUrl: string }>();
     const [section, setSection] = useState('');
     const [searchText, setSearchText] = useState('');
 
@@ -31,6 +33,14 @@ export default function Dashboard() {
             target: '_new',
             section: 'website',
             sectionLabel: t('dashboard.seeWebsite'),
+        },
+        {
+            title: t('section.articles'),
+            url: props.adminArticlesUrl,
+            iconClass: 'fas fa-newspaper',
+            section: 'cms',
+            sectionLabel: t('group.cms'),
+            meta: String(props.articleCount),
         },
     ];
 

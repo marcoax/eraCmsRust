@@ -1,0 +1,293 @@
+use laravel::db::Builder;
+use laravel::head::{self, Head};
+use laravel::http::Response;
+use laravel::inertia::{self, props};
+use laravel::model::update;
+use laravel::pagination::Paginator;
+use laravel::prelude::*;
+use laravel::validation::invalid;
+use serde::Serialize;
+
+use crate::config::website_locales::WebsiteLocales;
+use crate::http::handlers::admin::{Notice, article_selections};
+use crate::models::{Article, ArticleHasChildren, ArticleTranslation};
+
+/// The page sizes of the eraCms PHP list: any other asks for the default.
+const PAGE_SIZES: [u64; 6] = [5, 25, 50, 100, 250, 500];
+const DEFAULT_PAGE_SIZE: u64 = 25;
+const DATE_FORMAT: &str = "%d/%m/%Y";
+/// The timezone of the eraCms PHP admin, whose dates the list shows.
+const TIME_ZONE: &str = "Europe/Rome";
+
+/// The list's filters, order, and page size, as the query string carries them.
+#[laravel::query]
+#[derive(Serialize)]
+pub struct ArticleListQuery {
+    parent_id: Option<u64>,
+    #[validate(max_value(1))]
+    is_active: Option<u8>,
+    #[validate(max_length(255))]
+    title: Option<String>,
+    #[validate(max_length(255))]
+    slug: Option<String>,
+    sort: Option<i32>,
+    per_page: Option<u64>,
+    #[default]
+    order_by: Vec<String>,
+    #[default]
+    order_type: Vec<String>,
+}
+
+#[derive(Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum SortColumn {
+    Id,
+    Title,
+    Slug,
+    IsActive,
+    Sort,
+    CreatedAt,
+    UpdatedAt,
+}
+
+#[derive(Clone, Copy, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Direction {
+    Asc,
+    Desc,
+}
+
+#[derive(Serialize)]
+struct ListSort {
+    key: SortColumn,
+    direction: Direction,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ArticleRow {
+    id: u64,
+    parent: Option<String>,
+    title: String,
+    slug: Option<String>,
+    is_active: bool,
+    sort: i32,
+    created_at: String,
+    updated_at: String,
+    url: String,
+}
+
+#[derive(Serialize)]
+struct ParentOption {
+    value: u64,
+    label: String,
+}
+
+pub async fn index(Query(query): Query<ArticleListQuery>, request: Request) -> laravel::Result<Response> {
+    let sorts = query.sorts();
+    let per_page = query
+        .per_page
+        .filter(|size| PAGE_SIZES.contains(size))
+        .unwrap_or(DEFAULT_PAGE_SIZE);
+
+    let articles = ordered(filtered(&query), &sorts).paginate(per_page).await?;
+    if articles.items().is_empty() && articles.total() > 0 {
+        let last_page = articles.last_page().to_string();
+        return Ok(Redirect::to(request.full_url_with_query([("page", last_page.as_str())])).into_response());
+    }
+    let rows = articles
+        .items()
+        .iter()
+        .map(ArticleRow::new)
+        .collect::<laravel::Result<Vec<_>>>()?;
+    let articles = Paginator::new(rows, articles.total(), per_page, articles.current_page());
+
+    head::merge(Head::new().exact_title("Pages · eraCms"));
+
+    Ok(inertia::render(
+        "Admin/Articles/Index",
+        props! {
+            articles,
+            filters => &query,
+            sorts,
+            "perPage" => per_page,
+            "pageSizes" => PAGE_SIZES,
+            parents => parent_options().await?,
+            "listUrl" => route!(index)?,
+            "selectionUrl" => route!(article_selections::destroy)?,
+        },
+    )
+    .into_response())
+}
+
+/// What the list changes in a row: `is_active` from the switch, `sort` from its input.
+#[laravel::input]
+#[validate(anyone)]
+pub struct ArticleListChange {
+    is_active: Option<bool>,
+    #[validate(regex(r"\A[0-9]{1,9}\z").message("list.sortInvalid"))]
+    sort: Option<String>,
+}
+
+pub async fn update(mut article: Article, Valid(change): Valid<ArticleListChange>) -> laravel::Result<Redirect> {
+    match (change.is_active, change.sort) {
+        (Some(is_active), _) => update!(article { is_active: is_active }).await?,
+        (None, Some(sort)) => {
+            let sort: i32 = sort.parse()?;
+            update!(article { sort: sort }).await?
+        }
+        (None, None) => invalid!(sort => "list.sortInvalid"),
+    };
+
+    Notice::success("message.dataUpdated").flash()?;
+
+    Ok(Redirect::back())
+}
+
+pub async fn destroy(article: Article) -> laravel::Result<Redirect> {
+    let id = article.id;
+
+    match article.delete().await {
+        Ok(_) => Notice::success("dialog.deletedItems").with("count", 1).flash()?,
+        Err(error) if error.is::<ArticleHasChildren>() => {
+            let title = Article::with_translation()
+                .find_or_fail(id)
+                .await?
+                .translation
+                .title
+                .clone();
+            Notice::error("list.hasChildren").with("record", title).flash()?
+        }
+        Err(error) => return Err(error),
+    }
+
+    Ok(Redirect::back())
+}
+
+impl ArticleListQuery {
+    /// The order the Admin User asked for, keeping only known columns and the first mention of each.
+    fn sorts(&self) -> Vec<ListSort> {
+        let mut sorts: Vec<ListSort> = Vec::new();
+
+        for (index, key) in self.order_by.iter().enumerate() {
+            let Some(key) = SortColumn::named(key) else {
+                continue;
+            };
+            if sorts.iter().any(|sort| sort.key == key) {
+                continue;
+            }
+            let direction = match self.order_type.get(index).map(String::as_str) {
+                Some("desc") => Direction::Desc,
+                _ => Direction::Asc,
+            };
+            sorts.push(ListSort { key, direction });
+        }
+
+        sorts
+    }
+}
+
+impl SortColumn {
+    fn named(key: &str) -> Option<Self> {
+        Some(match key {
+            "id" => Self::Id,
+            "title" => Self::Title,
+            "slug" => Self::Slug,
+            "is_active" => Self::IsActive,
+            "sort" => Self::Sort,
+            "created_at" => Self::CreatedAt,
+            "updated_at" => Self::UpdatedAt,
+            _ => return None,
+        })
+    }
+}
+
+fn filtered(query: &ArticleListQuery) -> Builder<Article> {
+    let config = laravel::config();
+    let primary = config.section::<WebsiteLocales>().primary.clone();
+
+    Article::query()
+        .join(
+            "article_translations",
+            ArticleTranslation::article_id.eq(Article::id) & ArticleTranslation::locale.eq(primary),
+        )
+        .with((Article::translation, Article::parent.with(Article::translation)))
+        .filter(query.parent_id.map(|parent_id| Article::parent_id.eq(parent_id)))
+        .filter(query.is_active.map(|is_active| Article::is_active.eq(is_active == 1)))
+        .filter(
+            query
+                .title
+                .as_deref()
+                .map(|title| ArticleTranslation::title.contains(title)),
+        )
+        .filter(
+            query
+                .slug
+                .as_deref()
+                .map(|slug| ArticleTranslation::slug.contains(slug)),
+        )
+        .filter(query.sort.map(|sort| Article::sort.eq(sort)))
+}
+
+/// Without a choice the list reads by sort and then by title, as the PHP section's default order.
+fn ordered(query: Builder<Article>, sorts: &[ListSort]) -> Builder<Article> {
+    if sorts.is_empty() {
+        return query
+            .order_by(Article::sort)
+            .order_by(ArticleTranslation::title)
+            .order_by(Article::id);
+    }
+
+    macro_rules! by {
+        ($query:expr, $column:expr, $direction:expr) => {
+            match $direction {
+                Direction::Asc => $query.order_by($column.asc()),
+                Direction::Desc => $query.order_by($column.desc()),
+            }
+        };
+    }
+
+    sorts
+        .iter()
+        .fold(query, |query, sort| match sort.key {
+            SortColumn::Id => by!(query, Article::id, sort.direction),
+            SortColumn::Title => by!(query, ArticleTranslation::title, sort.direction),
+            SortColumn::Slug => by!(query, ArticleTranslation::slug, sort.direction),
+            SortColumn::IsActive => by!(query, Article::is_active, sort.direction),
+            SortColumn::Sort => by!(query, Article::sort, sort.direction),
+            SortColumn::CreatedAt => by!(query, Article::created_at, sort.direction),
+            SortColumn::UpdatedAt => by!(query, Article::updated_at, sort.direction),
+        })
+        .order_by(Article::id)
+}
+
+/// Only the Articles that have children can be chosen as the parent filter.
+async fn parent_options() -> laravel::Result<Vec<ParentOption>> {
+    let parents = Article::with_translation().has(Article::children).get().await?;
+    let mut options: Vec<ParentOption> = parents
+        .into_iter()
+        .map(|parent| ParentOption {
+            value: parent.id,
+            label: parent.translation.title.clone(),
+        })
+        .collect();
+    options.sort_by(|first, second| first.label.cmp(&second.label));
+
+    Ok(options)
+}
+
+impl ArticleRow {
+    fn new(article: &Article) -> laravel::Result<Self> {
+        Ok(Self {
+            id: article.id,
+            parent: article.parent.as_ref().map(|parent| parent.translation.title.clone()),
+            title: article.translation.title.clone(),
+            slug: article.translation.slug.clone(),
+            is_active: article.is_active,
+            sort: article.sort,
+            created_at: article.created_at.in_tz(TIME_ZONE)?.format(DATE_FORMAT).to_string(),
+            updated_at: article.updated_at.in_tz(TIME_ZONE)?.format(DATE_FORMAT).to_string(),
+            url: route!(update, article.id)?,
+        })
+    }
+}

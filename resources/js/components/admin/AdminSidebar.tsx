@@ -1,8 +1,8 @@
 // Port of eraCmsPhp resources/views/admin/common/sidebar.blade.php, resources/js/components/admin/AdminSidebar.vue,
 // SideBarLink.vue, SideBarToggle.vue and ui/sheet/SheetContent.vue.
-// Section groups (SideBar.vue, SideBarItems.vue) arrive with the first Admin Section.
+// Section groups port SideBarItems.vue: a group opens on the page of one of its sections.
 import { Link, usePage } from '@inertiajs/react';
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import AdminLogo from './AdminLogo';
 import { useAdminTooltip } from './AdminTooltip';
@@ -31,7 +31,7 @@ export default function AdminSidebar() {
 
 function SidebarContent() {
     const { t } = useTranslation('admin');
-    const { component, props } = usePage<{ adminDashboardUrl: string }>();
+    const { component, props } = usePage<{ adminDashboardUrl: string; adminArticlesUrl: string }>();
 
     return (
         <>
@@ -50,6 +50,18 @@ function SidebarContent() {
                         label={t('label.dashboard')}
                         active={component === 'Admin/Dashboard'}
                     />
+                    <SideBarGroup
+                        label={t('group.cms')}
+                        icon="fas fa-newspaper"
+                        startsOpen={component.startsWith('Admin/Articles/')}
+                    >
+                        <SideBarLink
+                            href={props.adminArticlesUrl}
+                            icon="fas fa-newspaper"
+                            label={t('section.articles')}
+                            active={component.startsWith('Admin/Articles/')}
+                        />
+                    </SideBarGroup>
                 </ul>
             </nav>
             <div className="mt-auto shrink-0 px-[10px] pt-[20px] text-[12px] whitespace-nowrap text-muted-foreground group-data-[collapsed]/sidebar:hidden">
@@ -136,6 +148,35 @@ function SidebarDrawer() {
                 <SidebarContent />
             </div>
         </>
+    );
+}
+
+/** A group of sections behind a toggle, as a Dashboard Group in the PHP sidebar. */
+function SideBarGroup(props: { label: string; icon: string; startsOpen: boolean; children: ReactNode }) {
+    const { isIconOnly } = useAdminSidebar();
+    const { triggerProps, tooltip } = useAdminTooltip(props.label, !isIconOnly);
+    const [isOpen, setOpen] = useState(props.startsOpen);
+
+    return (
+        <li>
+            <button
+                type="button"
+                className={sidebarItemClass(false, isIconOnly)}
+                aria-expanded={isOpen}
+                onClick={() => setOpen(!isOpen)}
+                {...triggerProps}
+            >
+                <i className={`${props.icon} w-[16px] shrink-0 text-center text-muted-foreground`} />
+                <span className={isIconOnly ? 'sr-only' : undefined}>{props.label}</span>
+                {!isIconOnly && (
+                    <i
+                        className={`fas fa-chevron-down ml-auto text-[10px] text-muted-foreground transition-transform ${isOpen ? 'rotate-180' : ''}`}
+                    />
+                )}
+            </button>
+            {tooltip}
+            {isOpen && <ul className={`flex flex-col gap-[2px] ${isIconOnly ? '' : 'ps-[16px]'}`}>{props.children}</ul>}
+        </li>
     );
 }
 

@@ -30,5 +30,68 @@
     },
     "sidebar": {
         "footer": "eraCms · Rust"
+    },
+    "section": {
+        "articles": "Pagine"
+    },
+    "group": {
+        "cms": "Cms"
+    },
+    "column": {
+        "id": "ID",
+        "parent": "Genitore",
+        "title": "Titolo",
+        "slug": "Slug",
+        "isActive": "Pubblico",
+        "sort": "Ordinamento",
+        "createdAt": "Creato il",
+        "updatedAt": "Aggiornato il"
+    },
+    "list": {
+        "actions": "Azioni",
+        "delete": "Elimina",
+        "cancel": "Annulla",
+        "search": "Cerca",
+        "yes": "Sì",
+        "no": "No",
+        "loading": "Caricamento…",
+        "pagination": "Navigazione paginazione",
+        "recordAction": "{{action}} «{{record}}»",
+        "selectRecord": "Seleziona «{{record}}»",
+        "selectAll": "Seleziona tutte le righe di questa pagina",
+        "selectedRows": "Selezionati: ",
+        "pageRange": "Mostra da {{from}} a {{to}} di {{total}} risultati",
+        "previous": "Precedente",
+        "next": "Successiva",
+        "goToPage": "Vai alla pagina {{page}}",
+        "pageSize": "Elementi per pagina",
+        "itemsPerPage": "{{items}} per pagina",
+        "filters": "Filtri",
+        "activeFilters": "Filtri attivi: {{count}}",
+        "sortBy": "Ordina per",
+        "sortAscending": "Ordina per {{column}}, crescente",
+        "sortDescending": "Ordina per {{column}}, decrescente",
+        "sortClear": "Rimuovi ordinamento per {{column}}, ordine predefinito",
+        "sortRemove": "Togli {{column}} dall'ordinamento",
+        "sortPriority": "priorità {{rank}}",
+        "noItemFound": "Nessun elemento trovato",
+        "hasChildren": "«{{record}}» ha delle pagine figlie e non può essere eliminato.",
+        "sortInvalid": "L'ordinamento deve essere un numero intero da 0 in su.",
+        "close": "Chiudi",
+        "new": "Nuovo",
+        "export": "Esporta",
+        "edit": "Modifica",
+        "copy": "Copia"
+    },
+    "dialog": {
+        "deleteItem": "Elimina elemento",
+        "deleteItems": "Elimina elementi",
+        "deleteItemsCount": "Eliminare gli elementi selezionati ({{count}})?",
+        "deletedItems": "Elementi eliminati: {{count}}",
+        "deletedPartially": "{{deleted}} eliminati, {{failed}} non eliminati"
+    },
+    "message": {
+        "dataUpdated": "Dati aggiornati",
+        "requestFailed": "Si è verificato un errore."
     }
 }

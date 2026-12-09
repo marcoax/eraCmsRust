@@ -8,7 +8,9 @@
 @import './theme.css';
 @import './button.css';
 @import './form.css';
+@import './badge.css';
 @import './alert.css';
+@import './table.css';
 @import './dropdown.css';
 
 @custom-variant dark (&:where(.dark, .dark *));
@@ -136,4 +138,28 @@
     mark {
         @apply inline bg-transparent p-0 text-highlight;
     }
+}
+
+/* The notifier dialog's buttons (NotifierHost.vue, scoped style there). */
+.notifier-action {
+    min-width: 80px;
+    min-height: 44px;
+    height: auto;
+    padding: 0.625rem 1.5rem;
+    border-radius: 4px;
+    font-size: 1rem;
+    font-weight: 500;
+    line-height: 1.5;
+    letter-spacing: normal;
+    text-transform: none;
+}
+
+/* The toaster's close button (AppToaster.vue, global style there). */
+.app-toaster[data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-close-button] {
+    width: 24px;
+    height: 24px;
+}
+
+.app-toaster[data-sonner-toaster] [data-close-button] svg {
+    stroke-width: 3;
 }
