@@ -60,6 +60,14 @@ _Avoid_: Backend language, user locale
 
 ## Administration
 
+**Admin Section**:
+The part of the administration interface devoted to one kind of record: its list and its form, the form opening as a page or as a modal depending on the section.
+_Avoid_: Module, section (alone), CRUD
+
+**Field Kind**:
+A kind of field an admin form can show, such as plain text, rich text, the parent tree, a checkbox, or the sort position, reusable in every Admin Section.
+_Avoid_: Input type, widget, data type
+
 **Example**:
-The showcase of the administration interface: a record with no page on the website, whose form carries one field for every kind of input an admin form can have. A new kind of input enters Example in the same change that introduces it. An Example can always be deleted.
+The showcase of the administration interface: a record with no page on the website, whose form carries one field of every Field Kind. A new Field Kind enters Example in the same change that introduces it. An Example can always be deleted.
 _Avoid_: Demo, sample, kitchen sink
