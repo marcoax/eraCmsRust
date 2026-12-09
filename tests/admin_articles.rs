@@ -130,6 +130,25 @@ async fn the_list_shows_the_columns_of_each_article(app: Application) -> laravel
 }
 
 #[laravel::test]
+async fn the_dates_are_shown_in_the_admin_timezone(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    app.travel_to("2026-03-04T23:30:00Z".parse::<Timestamp>()?);
+    Article::compose(article("Azienda", 0)).await?;
+
+    app.get(LIST)
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .first("articles.data", |row| {
+            row.equals("createdAt", "05/03/2026")
+                .equals("updatedAt", "05/03/2026")
+                .etc()
+        });
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn each_row_keeps_its_article_id_when_translation_ids_differ(app: Application) -> laravel::Result<()> {
     let login = logged_in(&app).await?;
     let bilingual = Article::compose(ArticleInput {
@@ -514,6 +533,62 @@ async fn deleting_a_selection_removes_every_selected_article(app: Application) -
         assert!(!exists(id).await?);
     }
     assert!(exists(kept.id).await?);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_selection_deletes_a_whole_branch_whatever_the_order_of_its_ids(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let company = Article::compose(article("Azienda", 0)).await?;
+    let history = Article::compose(under(&company, "Storia", 0)).await?;
+    let founders = Article::compose(under(&history, "Fondatori", 0)).await?;
+
+    app.delete(LIST)
+        .from(LIST)
+        .with_cookies_from(&login)
+        .form([
+            ("ids[]", company.id.to_string()),
+            ("ids[]", founders.id.to_string()),
+            ("ids[]", history.id.to_string()),
+        ])
+        .follow_redirects()
+        .await
+        .assert_inertia()
+        .flash(
+            "notice",
+            json!({ "kind": "success", "label": "dialog.deletedItems", "params": { "count": 3 } }),
+        );
+
+    for id in [company.id, history.id, founders.id] {
+        assert!(!exists(id).await?);
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_repeated_or_already_deleted_id_is_not_reported_as_refused(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let contacts = Article::compose(article("Contatti", 0)).await?;
+
+    app.delete(LIST)
+        .from(LIST)
+        .with_cookies_from(&login)
+        .form([
+            ("ids[]", contacts.id.to_string()),
+            ("ids[]", contacts.id.to_string()),
+            ("ids[]", (contacts.id + 1000).to_string()),
+        ])
+        .follow_redirects()
+        .await
+        .assert_inertia()
+        .flash(
+            "notice",
+            json!({ "kind": "success", "label": "dialog.deletedItems", "params": { "count": 1 } }),
+        );
+
+    assert!(!exists(contacts.id).await?);
 
     Ok(())
 }

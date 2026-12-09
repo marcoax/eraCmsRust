@@ -3,6 +3,7 @@ use laravel::head::{self, Head};
 use laravel::http::Response;
 use laravel::inertia::{self, props};
 use laravel::model::update;
+use laravel::pagination::Paginator;
 use laravel::prelude::*;
 use laravel::validation::invalid;
 use serde::Serialize;
@@ -15,6 +16,8 @@ use crate::models::{Article, ArticleHasChildren, ArticleTranslation};
 const PAGE_SIZES: [u64; 6] = [5, 25, 50, 100, 250, 500];
 const DEFAULT_PAGE_SIZE: u64 = 25;
 const DATE_FORMAT: &str = "%d/%m/%Y";
+/// The timezone of the eraCms PHP admin, whose dates the list shows.
+const TIME_ZONE: &str = "Europe/Rome";
 
 /// The list's filters, order, and page size, as the query string carries them.
 #[laravel::query]
@@ -92,7 +95,12 @@ pub async fn index(Query(query): Query<ArticleListQuery>, request: Request) -> l
         let last_page = articles.last_page().to_string();
         return Ok(Redirect::to(request.full_url_with_query([("page", last_page.as_str())])).into_response());
     }
-    let articles = articles.map(ArticleRow::from);
+    let rows = articles
+        .items()
+        .iter()
+        .map(ArticleRow::new)
+        .collect::<laravel::Result<Vec<_>>>()?;
+    let articles = Paginator::new(rows, articles.total(), per_page, articles.current_page());
 
     head::merge(Head::new().exact_title("Pages · eraCms"));
 
@@ -137,16 +145,17 @@ pub async fn update(mut article: Article, Valid(change): Valid<ArticleListChange
 }
 
 pub async fn destroy(article: Article) -> laravel::Result<Redirect> {
-    let title = Article::with_translation()
-        .find_or_fail(article.id)
-        .await?
-        .translation
-        .title
-        .clone();
+    let id = article.id;
 
     match article.delete().await {
         Ok(_) => Notice::success("dialog.deletedItems").with("count", 1).flash()?,
         Err(error) if error.is::<ArticleHasChildren>() => {
+            let title = Article::with_translation()
+                .find_or_fail(id)
+                .await?
+                .translation
+                .title
+                .clone();
             Notice::error("list.hasChildren").with("record", title).flash()?
         }
         Err(error) => return Err(error),
@@ -267,18 +276,18 @@ async fn parent_options() -> laravel::Result<Vec<ParentOption>> {
     Ok(options)
 }
 
-impl From<Article> for ArticleRow {
-    fn from(article: Article) -> Self {
-        Self {
+impl ArticleRow {
+    fn new(article: &Article) -> laravel::Result<Self> {
+        Ok(Self {
             id: article.id,
             parent: article.parent.as_ref().map(|parent| parent.translation.title.clone()),
             title: article.translation.title.clone(),
             slug: article.translation.slug.clone(),
             is_active: article.is_active,
             sort: article.sort,
-            created_at: article.created_at.format(DATE_FORMAT).to_string(),
-            updated_at: article.updated_at.format(DATE_FORMAT).to_string(),
-            url: route!(update, article.id).unwrap_or_default(),
-        }
+            created_at: article.created_at.in_tz(TIME_ZONE)?.format(DATE_FORMAT).to_string(),
+            updated_at: article.updated_at.in_tz(TIME_ZONE)?.format(DATE_FORMAT).to_string(),
+            url: route!(update, article.id)?,
+        })
     }
 }

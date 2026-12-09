@@ -176,8 +176,6 @@ impl Article {
 
     /// Updates an Article and its text together: the only way to save changes to its text.
     ///
-    /// The admin list also writes `is_active` and `sort` alone, which have no rule beyond their type and `sort` from zero.
-    ///
     /// Rejects a parent that is the Article itself or one of its descendants. The slug never follows the title.
     pub async fn revise(&mut self, mut input: ArticleInput) -> laravel::Result<()> {
         let config = laravel::config();

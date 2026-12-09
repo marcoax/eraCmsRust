@@ -1,3 +1,6 @@
+use std::cmp::Reverse;
+use std::collections::HashMap;
+
 use laravel::prelude::*;
 
 use crate::http::handlers::admin::Notice;
@@ -12,28 +15,22 @@ pub struct ArticleSelection {
 }
 
 /// Deletes every selected Article that can be deleted, children before their parents.
+///
+/// An id that no longer exists is already gone, so it counts neither as deleted nor as refused.
 pub async fn destroy(Valid(selection): Valid<ArticleSelection>) -> laravel::Result<Redirect> {
-    let mut pending = Article::query().filter(Article::id.is_in(&selection.ids)).get().await?;
+    let articles = Article::query().filter(Article::id.is_in(&selection.ids)).get().await?;
+    let found = articles.len();
     let mut deleted = 0;
 
-    // A parent becomes deletable once its selected children are gone, so retry until a round deletes nothing...
-    loop {
-        let before = pending.len();
-        let mut kept = Vec::new();
-        for article in pending {
-            match article.clone().delete().await {
-                Ok(_) => deleted += 1,
-                Err(error) if error.is::<ArticleHasChildren>() => kept.push(article),
-                Err(error) => return Err(error),
-            }
-        }
-        pending = kept;
-        if pending.is_empty() || pending.len() == before {
-            break;
+    for article in children_first(articles) {
+        match article.delete().await {
+            Ok(_) => deleted += 1,
+            Err(error) if error.is::<ArticleHasChildren>() => {}
+            Err(error) => return Err(error),
         }
     }
 
-    let failed = selection.ids.len() - deleted;
+    let failed = found - deleted;
     if failed == 0 {
         Notice::success("dialog.deletedItems").with("count", deleted).flash()?;
     } else {
@@ -44,4 +41,24 @@ pub async fn destroy(Valid(selection): Valid<ArticleSelection>) -> laravel::Resu
     }
 
     Ok(Redirect::back())
+}
+
+/// Orders the selection deepest first, counting only selected ancestors, so each parent comes after its selected children.
+fn children_first(mut articles: Vec<Article>) -> Vec<Article> {
+    let parents: HashMap<u64, Option<u64>> = articles.iter().map(|article| (article.id, article.parent_id)).collect();
+    let depth = |mut id: u64| {
+        let mut depth = 0;
+        while let Some(Some(parent_id)) = parents.get(&id) {
+            if !parents.contains_key(parent_id) || depth >= parents.len() {
+                break;
+            }
+            depth += 1;
+            id = *parent_id;
+        }
+        depth
+    };
+
+    articles.sort_by_cached_key(|article| Reverse(depth(article.id)));
+
+    articles
 }
