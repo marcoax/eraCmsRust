@@ -150,7 +150,8 @@ async fn an_unknown_slug_is_not_found_and_the_home_keeps_its_own_address(app: Ap
         .await
         .assert_not_found()
         .assert_inertia()
-        .component("Error");
+        .component("Error")
+        .missing("websiteLocales");
     app.get("/en/home").await.assert_not_found();
     app.get("/en/")
         .await
@@ -234,6 +235,84 @@ async fn the_breadcrumb_skips_a_parent_without_a_page(app: Application) -> larav
     Ok(())
 }
 
+#[laravel::test]
+async fn the_breadcrumb_skips_a_published_parent_without_text_in_the_website_locale(
+    app: Application,
+) -> laravel::Result<()> {
+    let company = Article::compose(about_us()).await?;
+    Article::compose(ArticleInput {
+        is_active: true,
+        parent_id: Some(company.id),
+        slug: Some("history".into()),
+        title: "History".into(),
+        secondary: italian("Storia", "storia"),
+        ..Default::default()
+    })
+    .await?;
+
+    app.get("/it/storia")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Article")
+        .missing("parent");
+    app.get("/en/history")
+        .await
+        .assert_inertia()
+        .equals("parent.url", "/en/about-us");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_language_links_lead_to_the_same_article_in_each_website_locale(app: Application) -> laravel::Result<()> {
+    Article::compose(ArticleInput {
+        secondary: italian("Chi siamo", "chi-siamo"),
+        ..about_us()
+    })
+    .await?;
+    Article::compose(ArticleInput {
+        is_active: true,
+        slug: Some("chi-siamo".into()),
+        title: "Another page".into(),
+        ..Default::default()
+    })
+    .await?;
+    let origin = &laravel::config().app.url;
+    let links = json!([
+        {"locale": "en", "href": "/en/about-us"},
+        {"locale": "it", "href": "/it/chi-siamo"}
+    ]);
+
+    for (path, other) in [("/en/about-us", "/it/chi-siamo"), ("/it/chi-siamo", "/en/about-us")] {
+        let response = app.get(path).await;
+        response.assert_head().link("alternate", &format!("{origin}{other}"));
+        response
+            .assert_ok()
+            .assert_inertia()
+            .component("Article")
+            .equals("websiteLocales", links.clone());
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_language_links_leave_out_a_website_locale_without_the_article_page(
+    app: Application,
+) -> laravel::Result<()> {
+    Article::compose(about_us()).await?;
+
+    let response = app.get("/en/about-us?tab=2").await;
+    response.assert_dont_see_html("rel=\"alternate\"");
+    response
+        .assert_ok()
+        .assert_inertia()
+        .equals("websiteLocales", json!([{"locale": "en", "href": "/en/about-us"}]));
+
+    Ok(())
+}
+
 fn only_italian() -> Application {
     app::testing::configure()
         .with_envs([("WEBSITE_LOCALES", "it"), ("WEBSITE_PRIMARY_LOCALE", "it")])
@@ -258,6 +337,22 @@ async fn a_single_website_locale_serves_the_page_without_a_locale_prefix(app: Ap
         .equals("article.title", "Chi siamo");
     app.get("/it/chi-siamo").await.assert_not_found();
     app.get("/home").await.assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test(app = only_italian)]
+async fn a_single_website_locale_keeps_serving_the_public_files(app: Application) -> laravel::Result<()> {
+    Article::compose(ArticleInput {
+        slug: Some("chi-siamo".into()),
+        title: "Chi siamo".into(),
+        ..about_us()
+    })
+    .await?;
+
+    app.get("/favicon.ico").await.assert_ok();
+    app.get("/chi-siamo/storia").await.assert_not_found();
+    app.get("/chi-siamo").await.assert_ok();
 
     Ok(())
 }

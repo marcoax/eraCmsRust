@@ -14,10 +14,10 @@ pub(crate) fn routes(route: &mut Router, locales: &WebsiteLocales, admin_path: &
             route.get(&format!("/{locale}/"), home::show);
             route.get(&format!("/{locale}/{{slug}}"), articles::show);
         }
+        route.fallback(async || laravel::abort(404));
     } else {
         route.get("/", home::show);
-        route.get("/{slug}", articles::show);
+        // As the fallback, the Article lookup comes after the files in `public/`, which share its root.
+        route.fallback(articles::show);
     }
-
-    route.fallback(async || laravel::abort(404));
 }

@@ -223,7 +223,8 @@ fn list_query(request: &Request) -> String {
         .map_or_else(String::new, |query| format!("?{query}"))
 }
 
-/// The Article's page on the website in the Primary Locale, as eraCms PHP `ma_get_admin_preview_url`.
+/// The Article's page on the website in the Primary Locale, as eraCms PHP `ma_get_admin_preview_url` but always
+/// at `/{slug}`: PHP's permalink also carries the parent's slug.
 fn website_page_url(article: &Article) -> Option<String> {
     let path = article.translation.page_path()?;
 

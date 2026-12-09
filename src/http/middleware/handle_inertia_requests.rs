@@ -5,6 +5,7 @@ use laravel::view::Html;
 
 use crate::config::admin_path::AdminPath;
 use crate::config::website_locales::WebsiteLocales;
+use crate::http::handlers::articles;
 
 pub struct HandleInertiaRequests;
 
@@ -15,26 +16,17 @@ impl inertia::Middleware for HandleInertiaRequests {
         let (locale, page_path) = locales.for_path(request.path());
         // Admin pages have no localized addresses to point to.
         let is_admin = config.section::<AdminPath>().prefix.contains(request.path());
-        let website_locales = if locales.is_multilingual() && !is_admin {
-            let origin = request.origin();
+        // An Article page shares the addresses of the same Article instead.
+        let website_locales = if locales.is_multilingual() && !is_admin && !request.route_is(articles::show) {
             let query = request
                 .uri()
                 .query()
                 .map_or_else(String::new, |query| format!("?{query}"));
-            let mut head = Head::new();
-            let links: Vec<_> = locales
+            let pages = locales
                 .locales
                 .iter()
-                .map(|code| {
-                    let href = format!("/{code}{page_path}{query}");
-                    if code != locale {
-                        head = std::mem::take(&mut head).alternate(code, format!("{origin}{href}"));
-                    }
-                    serde_json::json!({"locale": code, "href": href})
-                })
-                .collect();
-            head::merge(head);
-            Some(links)
+                .map(|code| (code.as_str(), format!("/{code}{page_path}{query}")));
+            Some(language_links(request, locale, pages))
         } else {
             None
         };
@@ -64,4 +56,25 @@ impl inertia::Middleware for HandleInertiaRequests {
     fn error_page(&self) -> Option<&str> {
         Some("Error")
     }
+}
+
+/// The language selector's links, one per Website Locale that has this page, the other locales' also as head alternates.
+pub(crate) fn language_links<'a>(
+    request: &Request,
+    current: &str,
+    pages: impl IntoIterator<Item = (&'a str, String)>,
+) -> Vec<serde_json::Value> {
+    let origin = request.origin();
+    let mut head = Head::new();
+    let links = pages
+        .into_iter()
+        .map(|(code, href)| {
+            if code != current {
+                head = std::mem::take(&mut head).alternate(code, format!("{origin}{href}"));
+            }
+            serde_json::json!({"locale": code, "href": href})
+        })
+        .collect();
+    head::merge(head);
+    links
 }

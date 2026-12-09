@@ -44,7 +44,7 @@ async fn website_addresses_and_metadata_follow_the_url(app: Application) {
 
 #[laravel::test]
 async fn alternate_addresses_keep_the_rest_of_the_page_url(app: Application) {
-    app.get("/it/missing?tab=2")
+    app.get("/it/missing/page?tab=2")
         .await
         .assert_not_found()
         .assert_inertia()
@@ -53,8 +53,8 @@ async fn alternate_addresses_keep_the_rest_of_the_page_url(app: Application) {
         .equals(
             "websiteLocales",
             json!([
-                {"locale": "en", "href": "/en/missing?tab=2"},
-                {"locale": "it", "href": "/it/missing?tab=2"}
+                {"locale": "en", "href": "/en/missing/page?tab=2"},
+                {"locale": "it", "href": "/it/missing/page?tab=2"}
             ]),
         );
 }

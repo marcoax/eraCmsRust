@@ -7,6 +7,7 @@ use laravel::str::Str;
 use laravel::time::Timestamp;
 use laravel::validation::{InvalidInput, Validate};
 
+use crate::config::admin_path::{AdminPath, RESERVED_PREFIXES};
 use crate::config::website_locales::WebsiteLocales;
 
 mod form;
@@ -304,6 +305,11 @@ async fn save_text(
     };
     let title = text.title.unwrap_or_default();
     let slug = match drop_blank(text.slug) {
+        Some(slug) if is_reserved_slug(&slug) => {
+            return Err(InvalidInput::new()
+                .with(slug_field, "The slug is the address of another part of the website.")
+                .into());
+        }
         Some(slug) => slug,
         None => slug_from_title(locale, &title, slug_field, translation.as_ref()).await?,
     };
@@ -432,7 +438,7 @@ async fn slug_from_title(
     let mut slug = base.to_string();
     let mut number = 2;
 
-    while is_slug_taken(locale, &slug, own).await? {
+    while is_reserved_slug(&slug) || is_slug_taken(locale, &slug, own).await? {
         let suffix = format!("-{number}");
         slug = format!("{}{suffix}", shorten_slug(base, SLUG_MAX_LENGTH - suffix.len()));
         number += 1;
@@ -448,6 +454,11 @@ fn shorten_slug(slug: &str, max_length: usize) -> &str {
         .map_or(slug.len(), |(index, _)| index);
 
     slug[..end].trim_end_matches('-')
+}
+
+/// With a single Website Locale, pages sit at `/{slug}` beside the application's own first path segments, which win.
+fn is_reserved_slug(slug: &str) -> bool {
+    RESERVED_PREFIXES.contains(&slug) || laravel::config().section::<AdminPath>().prefix.as_str() == slug
 }
 
 async fn is_slug_taken(locale: &str, slug: &str, own: Option<&ArticleTranslation>) -> laravel::Result<bool> {
@@ -507,6 +518,8 @@ pub struct ArticleTranslation {
 
 impl ArticleTranslation {
     /// The address of this text's page on the website, Home sitting at the root of its Website Locale.
+    ///
+    /// Saving rejects the slugs that other website addresses own, so the address leads to this page once Published.
     pub fn page_path(&self) -> Option<String> {
         let slug = self.slug.as_deref()?;
         let path = if slug == HOME_SLUG { "" } else { slug };

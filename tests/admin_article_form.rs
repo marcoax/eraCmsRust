@@ -1242,3 +1242,42 @@ async fn with_a_single_website_locale_the_page_preview_opens_the_page_without_a_
 
     Ok(())
 }
+
+#[laravel::test(app = single_website_locale)]
+async fn with_a_single_website_locale_a_slug_owned_by_another_address_is_refused(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+
+    for slug in ["admin-era", "up", "api", "build", "storage"] {
+        let mut input = without("slug");
+        input.push(("slug", slug.to_owned()));
+        app.post(CREATE)
+            .from(CREATE)
+            .with_cookies_from(&login)
+            .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+            .form(input)
+            .await
+            .assert_redirect_back_with_errors(&["slug"]);
+    }
+    assert_eq!(Article::query().count().await?, 0);
+
+    let mut input = without("slug");
+    input.retain(|(name, _)| *name != "title");
+    input.push(("title", "Up".to_owned()));
+    app.post(CREATE)
+        .from(CREATE)
+        .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+        .form(input)
+        .await
+        .assert_redirect();
+    app.get("/up-2")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Article")
+        .equals("article.title", "Up");
+
+    Ok(())
+}

@@ -3,22 +3,36 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
 use crate::config::website_locales::WebsiteLocales;
+use crate::http::middleware::language_links;
 use crate::models::{Article, ArticleTranslation, HOME_SLUG, drop_blank};
 
-/// An Article's page on the website, as eraCms PHP `ArticleViewModel::show` with the `website.normal` template.
+/// An Article's page on the website, the content of eraCms PHP `ArticleViewModel::show` with the `website.normal`
+/// template, not yet its theme.
 ///
 /// Home has its own address, the root of the Website Locale, so its slug is not a page of its own.
-pub async fn show(Params(slug): Params<String>, request: Request) -> laravel::Result<Page> {
+/// With a single Website Locale this is the web fallback, so the page address is read from the path.
+pub async fn show(request: Request) -> laravel::Result<Page> {
     let config = laravel::config();
     let locales = config.section::<WebsiteLocales>();
-    let (locale, _) = locales.for_path(request.path());
-    laravel::abort_if(slug == HOME_SLUG, 404)?;
-    let text = Article::page(locale, &slug)
+    let (locale, path) = locales.for_path(request.path());
+    let slug = path.trim_start_matches('/');
+    laravel::abort_if(slug == HOME_SLUG || slug.contains('/'), 404)?;
+    let text = Article::page(locale, slug)
         .with(ArticleTranslation::article)
         .first()
         .await?
         .or_abort(404)?;
     let parent = parent_crumb(text.article.parent_id, locale).await?;
+    let website_locales = if locales.is_multilingual() {
+        let texts = text.article.translations().get().await?;
+        let pages = locales.locales.iter().filter_map(|code| {
+            let page = texts.iter().find(|text| &text.locale == code)?.page_path()?;
+            Some((code.as_str(), page))
+        });
+        Some(language_links(&request, locale, pages))
+    } else {
+        None
+    };
 
     head::merge(Head::new().title(&text.title));
 
@@ -26,6 +40,9 @@ pub async fn show(Params(slug): Params<String>, request: Request) -> laravel::Re
         "Article",
         props! {
             "homeUrl" => locales.address(locale, ""),
+            if let Some(links) = website_locales {
+                "websiteLocales" => inertia::always(links),
+            }
             if let Some((title, url)) = parent {
                 "parent.title" => title,
                 "parent.url" => url,
