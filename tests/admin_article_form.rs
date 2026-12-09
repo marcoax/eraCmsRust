@@ -1188,3 +1188,57 @@ async fn the_page_preview_opens_the_website_page_of_an_article_other_than_home(
 
     Ok(())
 }
+
+#[laravel::test]
+async fn the_page_preview_of_the_home_opens_the_home(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let home = Article::compose(ArticleInput {
+        is_active: true,
+        slug: Some("home".into()),
+        ..article("Benvenuti", 0)
+    })
+    .await?;
+
+    app.get(edit(home.id))
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("pageUrl", absolute("/en/"));
+
+    app.get("/en/")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Home")
+        .equals("article.title", "Benvenuti");
+
+    Ok(())
+}
+
+#[laravel::test(app = single_website_locale)]
+async fn with_a_single_website_locale_the_page_preview_opens_the_page_without_a_locale_prefix(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let about = Article::compose(ArticleInput {
+        is_active: true,
+        slug: Some("about-us".into()),
+        ..article("About us", 0)
+    })
+    .await?;
+
+    app.get(edit(about.id))
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("pageUrl", absolute("/about-us"));
+
+    app.get("/about-us")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Article")
+        .equals("article.title", "About us");
+
+    Ok(())
+}

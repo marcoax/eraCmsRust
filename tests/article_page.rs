@@ -65,7 +65,11 @@ async fn the_page_does_not_receive_blank_or_missing_text(app: Application) -> la
         .await
         .assert_inertia()
         .component("Article")
-        .scope("article", |article| article.has("title"));
+        .equals("article.title", "About us")
+        .missing("article.menuTitle")
+        .missing("article.subtitle")
+        .missing("article.abstract")
+        .missing("article.description");
 
     Ok(())
 }
