@@ -1,12 +1,13 @@
-use laravel::auth::RememberToken;
-use laravel::db::Builder;
-use laravel::hash::PasswordHash;
+use laravel::auth::{Authenticatable, RememberToken};
+use laravel::db::{self, Builder};
+use laravel::hash::{self, PasswordHash};
 use laravel::model::{BelongsToMany, Changes, Draft, Faker, Hooks, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
 use crate::models::Role;
 
 #[model(hooks)]
+#[derive(Authenticatable)]
 pub struct AdminUser {
     pub id: u64,
     pub first_name: String,
@@ -43,6 +44,37 @@ impl AdminUser {
 
     pub fn normalize_email(email: &str) -> String {
         email.trim().to_lowercase()
+    }
+
+    /// The Admin User the email and password belong to, without its roles.
+    ///
+    /// A missing email does the same database work and takes as long as a wrong password,
+    /// so the time to fail doesn't reveal which emails exist.
+    /// The stored email is normalized in the query too, for rows written without the hooks.
+    pub async fn find_by_credentials(email: &str, password: &str) -> laravel::Result<Option<AdminUser>> {
+        let email = AdminUser::normalize_email(email);
+        let admin_user = AdminUser::query()
+            .filter(db::raw!("lower(trim(email)) = {email}"))
+            .first()
+            .await?;
+        let Some(admin_user) = admin_user else {
+            hash::make(password).await?;
+            return Ok(None);
+        };
+
+        Ok(hash::check(password, &admin_user.password).await.then_some(admin_user))
+    }
+
+    pub fn full_name(&self) -> String {
+        format!("{} {}", self.first_name, self.last_name)
+    }
+
+    pub fn initials(&self) -> String {
+        [&self.first_name, &self.last_name]
+            .iter()
+            .filter_map(|name| name.chars().next())
+            .flat_map(char::to_uppercase)
+            .collect()
     }
 }
 

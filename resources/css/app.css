@@ -5,6 +5,8 @@
 @source not '../../src';
 @source not '../../storage';
 @source not '../../target';
+@source not '../js/pages/Admin';
+@source not '../js/layouts/AdminLayout.tsx';
 
 @theme {
     --font-sans:
