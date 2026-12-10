@@ -20,7 +20,12 @@ type DashboardCard = {
 
 export default function Dashboard() {
     const { t } = useTranslation('admin');
-    const { props } = usePage<{ articleCount: number; adminArticlesUrl: string }>();
+    const { props } = usePage<{
+        articleCount: number;
+        adminArticlesUrl: string;
+        adminExamplesUrl: string;
+        exampleCount: number;
+    }>();
     const [section, setSection] = useState('');
     const [searchText, setSearchText] = useState('');
 
@@ -41,6 +46,14 @@ export default function Dashboard() {
             section: 'cms',
             sectionLabel: t('group.cms'),
             meta: String(props.articleCount),
+        },
+        {
+            title: t('section.examples'),
+            url: props.adminExamplesUrl,
+            iconClass: 'fas fa-graduation-cap',
+            section: 'cms',
+            sectionLabel: t('group.cms'),
+            meta: String(props.exampleCount),
         },
     ];
 

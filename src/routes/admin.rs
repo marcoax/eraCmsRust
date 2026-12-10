@@ -4,7 +4,9 @@ use laravel::prelude::*;
 
 use crate::config::admin_path::Prefix;
 use crate::http::guards::AdminSession;
-use crate::http::handlers::admin::{article_list_changes, article_selections, articles, dashboard, media, sessions};
+use crate::http::handlers::admin::{
+    article_list_changes, article_selections, articles, dashboard, examples, media, sessions,
+};
 use crate::http::middleware::{authenticate_admin, redirect_authenticated_admin, require_csrf_token};
 
 pub(crate) fn routes(route: &mut Router, prefix: &Prefix) {
@@ -19,6 +21,9 @@ pub(crate) fn routes(route: &mut Router, prefix: &Prefix) {
             .group(|route| {
                 route.get("/", dashboard::show);
 
+                route.get("/list/examples", examples::index);
+                route.get("/create/examples", examples::create);
+                route.get("/edit/examples/{example}", examples::edit);
                 route.get("/list/articles", articles::index);
                 route.get("/create/articles", articles::create);
                 route.get("/edit/articles/{article}", articles::edit);
@@ -26,6 +31,9 @@ pub(crate) fn routes(route: &mut Router, prefix: &Prefix) {
                     .without_middleware::<PreventRequestForgery>()
                     .middleware(require_csrf_token)
                     .group(|route| {
+                        route.post("/create/examples", examples::store);
+                        route.put("/edit/examples/{example}", examples::update);
+                        route.delete("/list/examples/{example}", examples::destroy);
                         route.post("/logout", sessions::destroy);
                         route.delete("/list/articles", article_selections::destroy);
                         route.patch("/list/articles/{article}", article_list_changes::update);

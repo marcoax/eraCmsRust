@@ -2,6 +2,7 @@ pub mod article_list_changes;
 pub mod article_selections;
 pub mod articles;
 pub mod dashboard;
+pub mod examples;
 pub mod media;
 pub mod sessions;
 
@@ -40,4 +41,22 @@ impl Notice {
     pub fn flash(self) -> laravel::Result<()> {
         laravel::inertia::flash("notice", self)
     }
+}
+
+/// The Website Locales, the Primary Locale first: the form has a panel for each when there is more than one.
+pub(super) fn website_locales() -> Vec<String> {
+    let config = laravel::config();
+    let locales = config.section::<crate::config::website_locales::WebsiteLocales>();
+
+    std::iter::once(locales.primary.as_str())
+        .chain(locales.secondary())
+        .map(str::to_owned)
+        .collect()
+}
+
+pub(super) fn list_query(request: &laravel::http::Request) -> String {
+    request
+        .uri()
+        .query()
+        .map_or_else(String::new, |query| format!("?{query}"))
 }

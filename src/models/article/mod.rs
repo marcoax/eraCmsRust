@@ -1,24 +1,22 @@
+use super::slug::slug_from_title;
 use laravel::db::{self, Builder, Condition, Driver};
 use laravel::errors::Status;
 use laravel::http::Request;
 use laravel::model::{
     BelongsTo, Changes, Draft, Faker, HasMany, HasOne, Hooks, IntoCreate, create, factory, model, update,
 };
-use laravel::str::Str;
 use laravel::time::Timestamp;
-use laravel::validation::{DatabaseRules, InvalidInput, Rule, Rules, Validate, ValidatesRequest};
+use laravel::validation::{InvalidInput, Rule, Rules, Validate, ValidatesRequest};
 use serde_json::{Map, Value, json};
 
+use super::media::delete_unless_kept;
 use crate::config::admin_path::{AdminPath, RESERVED_PREFIXES};
 use crate::config::website_locales::WebsiteLocales;
-use crate::models::{DOCS, IMAGES, Media};
 
 mod form;
 mod rich_text;
 
 pub const HOME_SLUG: &str = "home";
-
-const SLUG_MAX_LENGTH: usize = 255;
 
 #[model(hooks)]
 pub struct Article {
@@ -252,6 +250,7 @@ impl Article {
 
         db::transaction_with_attempts(3, async |_| {
             lock_article_writes().await?;
+            super::media::validate_attachment_owners(input.image_media_id, input.doc_media_id, None, None).await?;
             let input = input.clone();
             reject_missing_parent(input.parent_id).await?;
 
@@ -292,6 +291,7 @@ impl Article {
 
         let article = db::transaction_with_attempts(3, async |_| {
             lock_article_writes().await?;
+            super::media::validate_attachment_owners(input.image_media_id, input.doc_media_id, Some(id), None).await?;
             let input = input.clone();
             reject_missing_parent(input.parent_id).await?;
 
@@ -346,46 +346,9 @@ impl ValidatesRequest for ArticleInput {
         Ok(true)
     }
 
-    /// The image and the document posted must be uploads of their collection that no other Article holds.
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
-        let article: Option<u64> = request.route("article").and_then(|id| id.parse().ok());
-
-        Ok(rules
-            .field(
-                "image_media_id",
-                (
-                    Rule::exists(Media::id)
-                        .filter(Media::collection_name.eq(IMAGES))
-                        .message("media.missing"),
-                    Rule::unique(Article::image_media_id)
-                        .ignore(article)
-                        .message("media.taken"),
-                ),
-            )
-            .field(
-                "doc_media_id",
-                (
-                    Rule::exists(Media::id)
-                        .filter(Media::collection_name.eq(DOCS))
-                        .message("media.missing"),
-                    Rule::unique(Article::doc_media_id)
-                        .ignore(article)
-                        .message("media.taken"),
-                ),
-            ))
+        super::media::attachment_rules(request, rules)
     }
-}
-
-/// A stored media the save replaced or removed loses its row, and its file once the save commits.
-async fn delete_unless_kept(stored: Option<u64>, kept: Option<u64>) -> laravel::Result<()> {
-    let Some(stored) = stored.filter(|stored| Some(*stored) != kept) else {
-        return Ok(());
-    };
-    if let Some(media) = Media::find(stored).await? {
-        media.delete().await?;
-    }
-
-    Ok(())
 }
 
 #[derive(Debug, thiserror::Error, Status)]
@@ -418,6 +381,7 @@ async fn save_text(
     };
     let title = text.title.take().unwrap_or_default();
     let stored_slug = translation.as_ref().and_then(|translation| translation.slug.as_deref());
+    let own = translation.as_ref();
     let slug = match drop_blank(text.slug.take()) {
         // A slug saved before reserved slugs were refused stays: with several Website Locales its page still resolves.
         Some(slug) if is_reserved_slug(&slug) && stored_slug != Some(slug.as_str()) => {
@@ -426,7 +390,12 @@ async fn save_text(
                 .into());
         }
         Some(slug) => slug,
-        None => slug_from_title(locale, &title, slug_field, translation.as_ref()).await?,
+        None => {
+            slug_from_title(&title, slug_field, |slug| async move {
+                Ok(is_reserved_slug(&slug) || is_slug_taken(locale, &slug, own).await?)
+            })
+            .await?
+        }
     };
 
     text.seo_title = drop_blank(text.seo_title);
@@ -448,7 +417,7 @@ async fn save_text(
     .map_err(|error| reject_taken_slug(error, slug_field))
 }
 
-async fn lock_article_writes() -> laravel::Result<()> {
+pub(super) async fn lock_article_writes() -> laravel::Result<()> {
     // Take the write lock before reading ancestors, sibling order, or available slugs...
     if db::default_connection()?.driver() == Driver::Postgres {
         db::query!("LOCK TABLE articles IN SHARE ROW EXCLUSIVE MODE")
@@ -522,46 +491,6 @@ pub(crate) fn drop_blank<T: AsRef<str>>(text: Option<T>) -> Option<T> {
     text.filter(|text| !text.as_ref().trim().is_empty())
 }
 
-/// `own` is the text being revised: the slug it holds now is free for it to take again.
-async fn slug_from_title(
-    locale: &str,
-    title: &str,
-    slug_field: &str,
-    own: Option<&ArticleTranslation>,
-) -> laravel::Result<String> {
-    let slug = title.ascii().slug();
-    let base = shorten_slug(&slug, SLUG_MAX_LENGTH);
-
-    if base.is_empty() {
-        return Err(InvalidInput::new()
-            .with(
-                slug_field,
-                "The slug cannot be generated from the title, please enter one.",
-            )
-            .into());
-    }
-
-    let mut slug = base.to_string();
-    let mut number = 2;
-
-    while is_reserved_slug(&slug) || is_slug_taken(locale, &slug, own).await? {
-        let suffix = format!("-{number}");
-        slug = format!("{}{suffix}", shorten_slug(base, SLUG_MAX_LENGTH - suffix.len()));
-        number += 1;
-    }
-
-    Ok(slug)
-}
-
-fn shorten_slug(slug: &str, max_length: usize) -> &str {
-    let end = slug
-        .char_indices()
-        .nth(max_length)
-        .map_or(slug.len(), |(index, _)| index);
-
-    slug[..end].trim_end_matches('-')
-}
-
 /// With a single Website Locale, pages sit at `/{slug}` beside the application's own first path segments, which win.
 pub(crate) fn is_reserved_slug(slug: &str) -> bool {
     RESERVED_PREFIXES.contains(&slug) || laravel::config().section::<AdminPath>().prefix.as_str() == slug
@@ -575,7 +504,7 @@ async fn is_slug_taken(locale: &str, slug: &str, own: Option<&ArticleTranslation
         .await
 }
 
-fn reject_taken_slug(error: laravel::Error, slug_field: &str) -> laravel::Error {
+pub(super) fn reject_taken_slug(error: laravel::Error, slug_field: &str) -> laravel::Error {
     if !db::is_unique_violation(&error) {
         return error;
     }
@@ -651,6 +580,6 @@ impl Hooks for ArticleTranslation {
     }
 }
 
-fn clean_html(html: &Option<String>) -> Option<String> {
+pub(super) fn clean_html(html: &Option<String>) -> Option<String> {
     html.as_deref().map(rich_text::clean)
 }

@@ -1,6 +1,9 @@
 mod admin_user;
 mod article;
+mod example;
 mod media;
+mod slug;
+pub use example::{Example, ExampleFactory, ExampleInput, ExampleTranslation};
 mod role;
 mod user;
 
