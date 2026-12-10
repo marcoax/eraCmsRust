@@ -497,6 +497,93 @@ async fn store_and_update_save_the_rich_text_cleaned_by_the_translation_hooks(ap
     Ok(())
 }
 
+/// What each entry of the rich text toolbar's Formats menu, its indent and its page break write, as the editor posts it.
+const TOOLBAR_MARKUP: &str = concat!(
+    r#"<h1>Uno</h1><h6>Sei</h6>"#,
+    r#"<p><u>sotto</u> <s>barrato</s> x<sup>2</sup> H<sub>2</sub>O <code>codice</code></p>"#,
+    r#"<blockquote><p>Citazione</p></blockquote><div>Blocco</div><pre>a  b</pre>"#,
+    r#"<p style="text-align:left;">S</p><p style="text-align:center;">C</p>"#,
+    r#"<p style="text-align:right;">D</p><h2 style="text-align:justify;">G</h2>"#,
+    r#"<p style="padding-left:30px;">Rientro</p><p style="padding-left:60px;text-align:center;">Due</p>"#,
+    r#"<!-- pagebreak --><p>Seconda pagina</p>"#,
+);
+/// The same markup as eraCms PHP's TinyMCE wrote it.
+const TINYMCE_MARKUP: &str = concat!(
+    r#"<p style="padding-left: 30px;">Rientro</p><p style="text-align: center; padding-left: 60px;">Due</p>"#,
+    r#"<p><!-- pagebreak --></p><p>Seconda pagina</p>"#,
+);
+
+#[laravel::test]
+async fn the_rich_text_toolbar_markup_is_kept_on_store_and_update(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let mut input = filled_in();
+    input.push(("description", TOOLBAR_MARKUP.to_owned()));
+    input.push(("abstract", TINYMCE_MARKUP.to_owned()));
+    app.post(CREATE)
+        .from(CREATE)
+        .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+        .form(input)
+        .await
+        .assert_redirect();
+    let stored = Article::with_translation()
+        .first()
+        .await?
+        .expect("the Article was created");
+    assert_eq!(stored.translation.description.as_deref(), Some(TOOLBAR_MARKUP));
+    assert_eq!(stored.translation.r#abstract.as_deref(), Some(TINYMCE_MARKUP));
+
+    let mut input = filled_in();
+    input.push(("description", TINYMCE_MARKUP.to_owned()));
+    input.push(("abstract", TOOLBAR_MARKUP.to_owned()));
+    app.put(edit(stored.id))
+        .from(&edit(stored.id))
+        .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+        .form(input)
+        .await
+        .assert_redirect();
+    let updated = Article::with_translation().find_or_fail(stored.id).await?;
+    assert_eq!(updated.translation.description.as_deref(), Some(TINYMCE_MARKUP));
+    assert_eq!(updated.translation.r#abstract.as_deref(), Some(TOOLBAR_MARKUP));
+
+    Ok(())
+}
+
+/// Styles and comments the toolbar does not write, as an Admin User could paste them through the source view.
+const FOREIGN_MARKUP: &str = concat!(
+    r#"<p style="color:red;padding-left:30px;">A</p><p style="text-align:center;background:url(https://evil.test/x)">B</p>"#,
+    r#"<p style="padding-left:calc(100% - 1px)">C</p><span style="text-align:center;">D</span>"#,
+    r#"<!-- note --><!--pagebreak--><p title="<!-- pagebreak -->">E</p>"#,
+);
+/// What the translation hooks keep of it: only the toolbar's declarations on blocks, and only the page break comment.
+const FOREIGN_MARKUP_CLEANED: &str = concat!(
+    r#"<p style="padding-left:30px;">A</p><p style="text-align:center;">B</p>"#,
+    r#"<p>C</p><span>D</span>"#,
+    r#"<p title="&lt;!-- pagebreak --&gt;">E</p>"#,
+);
+
+#[laravel::test]
+async fn styles_and_comments_the_toolbar_does_not_write_are_dropped(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let mut input = filled_in();
+    input.push(("description", FOREIGN_MARKUP.to_owned()));
+    app.post(CREATE)
+        .from(CREATE)
+        .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+        .form(input)
+        .await
+        .assert_redirect();
+    let stored = Article::with_translation()
+        .first()
+        .await?
+        .expect("the Article was created");
+    assert_eq!(stored.translation.description.as_deref(), Some(FOREIGN_MARKUP_CLEANED));
+
+    Ok(())
+}
+
 #[laravel::test]
 async fn validation_errors_come_back_keyed_by_field_with_the_input(app: Application) -> laravel::Result<()> {
     let login = logged_in(&app).await?;

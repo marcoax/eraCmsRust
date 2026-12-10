@@ -7,6 +7,7 @@ import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import AdminForm, { type AdminFormValues, firstError } from '../../components/admin/form/AdminForm';
 import type { FormField } from '../../components/admin/form/types';
+import { sameValues, useUnsavedChangesWarning } from '../../components/admin/form/useUnsavedChangesWarning';
 import AdminLayout from '../../layouts/AdminLayout';
 
 type Props = {
@@ -58,11 +59,14 @@ function EditForm({
     const form = useForm<AdminFormValues>(values);
     const [locale, setLocale] = useState(locales[0]);
     const recordName = title || t('form.new');
+    const setSaving = useUnsavedChangesWarning(!sameValues(form.data, values), t('form.unsavedChanges'));
 
     function submit(event: FormEvent) {
         event.preventDefault();
         form.submit(method, action, {
             preserveScroll: true,
+            onBefore: () => setSaving(true),
+            onFinish: () => setSaving(false),
             onSuccess: onSaved,
             onError: (errors) => {
                 const first = firstError(fields, locales, errors);
