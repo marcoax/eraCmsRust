@@ -1,7 +1,7 @@
 // CKEditor 5 with the toolbar of the eraCms PHP Article page (admin/cms.js TinyMCE `toolbar`), loaded by RichTextField.
 import { CKEditor } from '@ckeditor/ckeditor5-react';
 import {
-    Alignment,
+    AlignmentEditing,
     AutoLink,
     BlockQuote,
     Bold,
@@ -63,11 +63,22 @@ const TOOLBAR = [
     '|',
     'pageBreak',
 ];
+const TEXT_ALIGNMENT = /^(left|center|right|justify)$/i;
+const ALIGNABLE_TEXT_BLOCKS = /^(p|h[1-6]|div|pre)$/;
 
 type Format = { label: string; apply: (editor: Editor) => void };
 const command = (name: string, value?: string) => (editor: Editor) => {
     editor.execute(name, value === undefined ? undefined : { value });
 };
+
+const alignLeft = ({ model }: Editor) =>
+    model.change((writer) => {
+        for (const selected of model.document.selection.getSelectedBlocks()) {
+            if (model.schema.checkAttribute(selected, 'alignment')) {
+                writer.setAttribute('alignment', 'left', selected);
+            }
+        }
+    });
 
 /** Turns the selected blocks into the General HTML Support block of `model`, for the formats with no feature of their own. */
 const block = (model: string) => (editor: Editor) =>
@@ -114,7 +125,7 @@ const FORMATS: { menu: string; items: Record<string, Format> }[] = [
     {
         menu: 'Alignment',
         items: {
-            alignleft: { label: 'Left', apply: command('alignment', 'left') },
+            alignleft: { label: 'Left', apply: alignLeft },
             aligncenter: { label: 'Center', apply: command('alignment', 'center') },
             alignright: { label: 'Right', apply: command('alignment', 'right') },
             alignjustify: { label: 'Justify', apply: command('alignment', 'justify') },
@@ -131,11 +142,29 @@ const FORMATS_MENU: DropdownMenuDefinition = FORMATS.map(({ menu, items }) => ({
 /** The toolbar's `formats` dropdown, PHP's `styleselect`: one nested menu per group of FORMATS. */
 class Formats extends Plugin {
     static get requires() {
-        return [Heading, Underline, Strikethrough, Superscript, Subscript, Code, BlockQuote, Alignment];
+        return [Heading, Underline, Strikethrough, Superscript, Subscript, Code, BlockQuote, AlignmentEditing];
     }
 
     init() {
         const editor = this.editor;
+        // TinyMCE stores left explicitly. Limit conversion to text blocks so General HTML Support can keep list item styles
+        // on the <li> itself and blockquote styles on the quote.
+        editor.conversion.for('upcast').attributeToAttribute({
+            view: { name: ALIGNABLE_TEXT_BLOCKS, styles: { 'text-align': TEXT_ALIGNMENT } },
+            model: {
+                key: 'alignment',
+                value: (element: ViewElement) => element.getStyle('text-align')?.toLowerCase(),
+            },
+        });
+        editor.conversion.for('upcast').attributeToAttribute({
+            view: { key: 'align', value: /^(center|right|justify)$/ },
+            model: { key: 'alignment', value: (element: ViewElement) => element.getAttribute('align') },
+        });
+        editor.conversion.for('downcast').attributeToAttribute({
+            model: 'alignment',
+            view: (alignment) =>
+                typeof alignment === 'string' ? { key: 'style', value: { 'text-align': alignment } } : null,
+        });
         editor.ui.componentFactory.add('formats', (locale) => {
             const dropdown = createDropdown(locale);
             dropdown.buttonView.set({ label: 'Formats', withText: true, tooltip: true });
@@ -153,6 +182,7 @@ class Formats extends Plugin {
 /** TinyMCE's indent step: `padding-left` in steps of 30px, where CKEditor writes `margin-left`. */
 const INDENT_STEP = { offset: 30, unit: 'px' };
 const INDENTED_BLOCKS = ['paragraph', 'heading1', 'heading2', 'heading3', 'heading4', 'heading5', 'heading6'];
+const PADDING_LEFT = /^\d+px$/i;
 
 class PaddingIndent extends Plugin {
     static get requires() {
@@ -169,7 +199,7 @@ class PaddingIndent extends Plugin {
             });
         }
         conversion.for('upcast').attributeToAttribute({
-            view: { key: 'style', value: { 'padding-left': /^\d+px$/ } },
+            view: { name: /^(p|h[1-6])$/, styles: { 'padding-left': PADDING_LEFT } },
             model: {
                 key: 'blockIndent',
                 value: (viewElement: ViewElement) => viewElement.getStyle('padding-left'),
@@ -275,6 +305,11 @@ const SANITIZER_URL = new RegExp(
 const HTML_SUPPORT = {
     allow: [
         { name: SANITIZER_TAGS, attributes: ['lang', 'title'] },
+        // Keep toolbar styles on elements without native alignment or block indent support, such as a blockquote.
+        {
+            name: /^(p|h[1-6]|div|blockquote|pre|li)$/,
+            styles: { 'text-align': TEXT_ALIGNMENT, 'padding-left': PADDING_LEFT },
+        },
         ...Object.entries(SANITIZER_ATTRIBUTES).map(([name, attributes]) => ({ name, attributes })),
         ...Object.entries(SANITIZER_URL_ATTRIBUTES).map(([name, key]) => ({
             name,
@@ -365,6 +400,8 @@ export default function RichTextEditor({
             licenseKey: 'GPL',
             plugins: PLUGINS,
             toolbar: { items: TOOLBAR, shouldNotGroupWhenFull: true },
+            // Formats registers the converters for these styles.
+            alignment: { options: [] },
             htmlSupport: HTML_SUPPORT,
             heading: {
                 options: [
