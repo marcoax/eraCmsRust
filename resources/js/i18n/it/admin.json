@@ -126,6 +126,7 @@
         "yes": "Sì",
         "no": "No",
         "linkHelp": "Url completo, come https://example.com",
-        "locale": "Lingua"
+        "locale": "Lingua",
+        "unsavedChanges": "Ci sono modifiche non salvate. Uscire dalla pagina?"
     }
 }

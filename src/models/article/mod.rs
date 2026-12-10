@@ -11,6 +11,7 @@ use crate::config::admin_path::{AdminPath, RESERVED_PREFIXES};
 use crate::config::website_locales::WebsiteLocales;
 
 mod form;
+mod rich_text;
 
 pub const HOME_SLUG: &str = "home";
 
@@ -565,7 +566,6 @@ impl Hooks for ArticleTranslation {
     }
 }
 
-/// Sanitizes HTML written by an Admin User with ammonia's default allowlist, so it can be printed as it is.
 fn clean_html(html: &Option<String>) -> Option<String> {
-    html.as_deref().map(ammonia::clean)
+    html.as_deref().map(rich_text::clean)
 }

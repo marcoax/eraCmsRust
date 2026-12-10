@@ -126,6 +126,7 @@
         "yes": "Yes",
         "no": "No",
         "linkHelp": "Full Url, such as https://example.com",
-        "locale": "Language"
+        "locale": "Language",
+        "unsavedChanges": "You have unsaved changes. Leave this page?"
     }
 }

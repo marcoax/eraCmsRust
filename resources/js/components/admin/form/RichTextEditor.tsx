@@ -1,36 +1,53 @@
 // CKEditor 5 with the toolbar of the eraCms PHP Article page (admin/cms.js TinyMCE `toolbar`), loaded by RichTextField.
 import { CKEditor } from '@ckeditor/ckeditor5-react';
 import {
+    AlignmentEditing,
     AutoLink,
+    BlockQuote,
     Bold,
     ClassicEditor,
+    Code,
     DataFilter,
     DataSchema,
     Essentials,
     GeneralHtmlSupport,
     Heading,
+    HtmlDataProcessor,
     Indent,
+    IndentBlock,
     Italic,
     Link,
     List,
+    PageBreak,
     Paragraph,
     Plugin,
     SourceEditing,
+    Strikethrough,
+    Subscript,
+    Superscript,
+    Underline,
+    addMenuToDropdown,
+    createDropdown,
+    type DropdownMenuDefinition,
+    type Editor,
     type EditorConfig,
     type HtmlSupportDataSchemaInlineElementDefinition,
+    type ModelElement,
     type UpcastElementEvent,
+    type ViewDocumentFragment,
+    type ViewElement,
 } from 'ckeditor5';
 import 'ckeditor5/ckeditor5.css';
 import { useEffect, useMemo, useState } from 'react';
 import { text, type FieldProps } from './types';
 
-/** `undo redo | styleselect | bold italic | bullist numlist outdent indent | link | code`; PHP's `insertfile` and
- * `pagebreak` have no counterpart here: uploads come with Media, and the sanitizer drops a page break's markup. */
+/** `undo redo | styleselect | bold italic | bullist numlist outdent indent | link | code | pagebreak`; PHP's `insertfile` has
+ * no counterpart here: uploads come with Media. */
 const TOOLBAR = [
     'undo',
     'redo',
     '|',
-    'heading',
+    'formats',
     '|',
     'bold',
     'italic',
@@ -43,9 +60,185 @@ const TOOLBAR = [
     'link',
     '|',
     'sourceEditing',
+    '|',
+    'pageBreak',
 ];
+const TEXT_ALIGNMENT = /^(left|center|right|justify)$/i;
+const ALIGNABLE_TEXT_BLOCKS = /^(p|h[1-6]|div|pre)$/;
 
-/** What the Article sanitizer (ammonia's default allowlist) keeps, so the editor keeps it too, such as the images and tables of
+type Format = { label: string; apply: (editor: Editor) => void };
+const command = (name: string, value?: string) => (editor: Editor) => {
+    editor.execute(name, value === undefined ? undefined : { value });
+};
+
+const alignLeft = ({ model }: Editor) =>
+    model.change((writer) => {
+        for (const selected of model.document.selection.getSelectedBlocks()) {
+            if (model.schema.checkAttribute(selected, 'alignment')) {
+                writer.setAttribute('alignment', 'left', selected);
+            }
+        }
+    });
+
+/** Turns the selected blocks into the General HTML Support block of `model`, for the formats with no feature of their own. */
+const block = (model: string) => (editor: Editor) =>
+    editor.model.change((writer) => {
+        for (const selected of editor.model.document.selection.getSelectedBlocks()) {
+            if (selected.name !== model && editor.model.schema.checkChild(selected.parent as ModelElement, model)) {
+                writer.rename(selected, model);
+            }
+        }
+    });
+
+/** TinyMCE 4's default `style_formats`, the menu of the PHP toolbar's `styleselect`, with its labels and order. */
+const FORMATS: { menu: string; items: Record<string, Format> }[] = [
+    {
+        menu: 'Headings',
+        items: Object.fromEntries(
+            [1, 2, 3, 4, 5, 6].map((level) => [
+                `h${level}`,
+                { label: `Heading ${level}`, apply: command('heading', `heading${level}`) },
+            ]),
+        ),
+    },
+    {
+        menu: 'Inline',
+        items: {
+            bold: { label: 'Bold', apply: command('bold') },
+            italic: { label: 'Italic', apply: command('italic') },
+            underline: { label: 'Underline', apply: command('underline') },
+            strikethrough: { label: 'Strikethrough', apply: command('strikethrough') },
+            superscript: { label: 'Superscript', apply: command('superscript') },
+            subscript: { label: 'Subscript', apply: command('subscript') },
+            code: { label: 'Code', apply: command('code') },
+        },
+    },
+    {
+        menu: 'Blocks',
+        items: {
+            p: { label: 'Paragraph', apply: command('paragraph') },
+            blockquote: { label: 'Blockquote', apply: command('blockQuote') },
+            div: { label: 'Div', apply: block('htmlDivParagraph') },
+            pre: { label: 'Pre', apply: block('htmlPre') },
+        },
+    },
+    {
+        menu: 'Alignment',
+        items: {
+            alignleft: { label: 'Left', apply: alignLeft },
+            aligncenter: { label: 'Center', apply: command('alignment', 'center') },
+            alignright: { label: 'Right', apply: command('alignment', 'right') },
+            alignjustify: { label: 'Justify', apply: command('alignment', 'justify') },
+        },
+    },
+];
+const FORMAT_BY_ID: Record<string, Format> = Object.assign({}, ...FORMATS.map((group) => group.items));
+const FORMATS_MENU: DropdownMenuDefinition = FORMATS.map(({ menu, items }) => ({
+    id: menu,
+    menu,
+    children: Object.entries(items).map(([id, { label }]) => ({ id, label })),
+}));
+
+/** The toolbar's `formats` dropdown, PHP's `styleselect`: one nested menu per group of FORMATS. */
+class Formats extends Plugin {
+    static get requires() {
+        return [Heading, Underline, Strikethrough, Superscript, Subscript, Code, BlockQuote, AlignmentEditing];
+    }
+
+    init() {
+        const editor = this.editor;
+        // TinyMCE stores left explicitly. Limit conversion to text blocks so General HTML Support can keep list item styles
+        // on the <li> itself and blockquote styles on the quote.
+        editor.conversion.for('upcast').attributeToAttribute({
+            view: { name: ALIGNABLE_TEXT_BLOCKS, styles: { 'text-align': TEXT_ALIGNMENT } },
+            model: {
+                key: 'alignment',
+                value: (element: ViewElement) => element.getStyle('text-align')?.toLowerCase(),
+            },
+        });
+        editor.conversion.for('upcast').attributeToAttribute({
+            view: { key: 'align', value: /^(center|right|justify)$/ },
+            model: { key: 'alignment', value: (element: ViewElement) => element.getAttribute('align') },
+        });
+        editor.conversion.for('downcast').attributeToAttribute({
+            model: 'alignment',
+            view: (alignment) =>
+                typeof alignment === 'string' ? { key: 'style', value: { 'text-align': alignment } } : null,
+        });
+        editor.ui.componentFactory.add('formats', (locale) => {
+            const dropdown = createDropdown(locale);
+            dropdown.buttonView.set({ label: 'Formats', withText: true, tooltip: true });
+            addMenuToDropdown(dropdown, editor.ui.view.body, FORMATS_MENU, { ariaLabel: 'Formats' });
+            dropdown.on('execute', (event) => {
+                const { id } = event.source as unknown as { id: string };
+                FORMAT_BY_ID[id]?.apply(editor);
+                editor.editing.view.focus();
+            });
+            return dropdown;
+        });
+    }
+}
+
+/** TinyMCE's indent step: `padding-left` in steps of 30px, where CKEditor writes `margin-left`. */
+const INDENT_STEP = { offset: 30, unit: 'px' };
+const INDENTED_BLOCKS = ['paragraph', 'heading1', 'heading2', 'heading3', 'heading4', 'heading5', 'heading6'];
+const PADDING_LEFT = /^\d+px$/i;
+
+class PaddingIndent extends Plugin {
+    static get requires() {
+        return [IndentBlock];
+    }
+
+    init() {
+        const { conversion } = this.editor;
+        for (const name of INDENTED_BLOCKS) {
+            conversion.for('downcast').attributeToAttribute({
+                model: { name, key: 'blockIndent' },
+                view: (indent: string) => ({ key: 'style', value: { 'padding-left': indent } }),
+                converterPriority: 'high',
+            });
+        }
+        conversion.for('upcast').attributeToAttribute({
+            view: { name: /^(p|h[1-6])$/, styles: { 'padding-left': PADDING_LEFT } },
+            model: {
+                key: 'blockIndent',
+                value: (viewElement: ViewElement) => viewElement.getStyle('padding-left'),
+            },
+        });
+    }
+}
+
+/** The page break as eraCms PHP stores it and the website splits the page on, alone or in the paragraph TinyMCE wrapped it in. */
+const PAGE_BREAK = '<!-- pagebreak -->';
+const STORED_PAGE_BREAK = /<p>\s*<!-- pagebreak -->\s*<\/p>|<!-- pagebreak -->/g;
+/** What CKEditor's PageBreak reads and writes. */
+const EDITOR_PAGE_BREAK =
+    '<div class="page-break" style="page-break-after:always;"><span style="display:none;">&nbsp;</span></div>';
+
+class PageBreakComment extends HtmlDataProcessor {
+    override toView(data: string): ViewDocumentFragment {
+        return super.toView(data.replace(STORED_PAGE_BREAK, EDITOR_PAGE_BREAK));
+    }
+
+    override toData(fragment: ViewDocumentFragment): string {
+        return super.toData(fragment).replaceAll(EDITOR_PAGE_BREAK, PAGE_BREAK);
+    }
+}
+
+/** Swaps the data processor before the other plugins register their raw content on it. */
+class StoredPageBreak extends Plugin {
+    static get requires() {
+        return [PageBreak];
+    }
+
+    constructor(editor: Editor) {
+        super(editor);
+        editor.data.processor = new PageBreakComment(editor.data.viewDocument);
+    }
+}
+
+/** What the Article sanitizer (src/models/article/rich_text.rs: ammonia's default allowlist, with the alignment, indent and page
+ * break above) keeps, so the editor keeps it too, such as the images and tables of
  * texts written with TinyMCE: the toolbar has no button for them, but editing around them no longer drops them. */
 const SANITIZER_TAGS =
     /^(a|abbr|acronym|area|article|aside|b|bdi|bdo|blockquote|br|caption|center|cite|code|col|colgroup|data|dd|del|details|dfn|div|dl|dt|em|figcaption|figure|footer|h[1-6]|header|hgroup|hr|i|img|ins|kbd|li|map|mark|nav|ol|p|pre|q|rp|rt|rtc|ruby|s|samp|small|span|strike|strong|sub|summary|sup|table|tbody|td|th|thead|time|tr|tt|u|ul|var|wbr)$/;
@@ -112,6 +305,11 @@ const SANITIZER_URL = new RegExp(
 const HTML_SUPPORT = {
     allow: [
         { name: SANITIZER_TAGS, attributes: ['lang', 'title'] },
+        // Keep toolbar styles on elements without native alignment or block indent support, such as a blockquote.
+        {
+            name: /^(p|h[1-6]|div|blockquote|pre|li)$/,
+            styles: { 'text-align': TEXT_ALIGNMENT, 'padding-left': PADDING_LEFT },
+        },
         ...Object.entries(SANITIZER_ATTRIBUTES).map(([name, attributes]) => ({ name, attributes })),
         ...Object.entries(SANITIZER_URL_ATTRIBUTES).map(([name, key]) => ({
             name,
@@ -169,13 +367,15 @@ class SanitizerHtml extends Plugin {
 }
 
 const PLUGINS = [
+    StoredPageBreak,
     Essentials,
     Paragraph,
-    Heading,
     Bold,
     Italic,
+    Formats,
     List,
     Indent,
+    PaddingIndent,
     Link,
     AutoLink,
     SourceEditing,
@@ -200,7 +400,21 @@ export default function RichTextEditor({
             licenseKey: 'GPL',
             plugins: PLUGINS,
             toolbar: { items: TOOLBAR, shouldNotGroupWhenFull: true },
+            // Formats registers the converters for these styles.
+            alignment: { options: [] },
             htmlSupport: HTML_SUPPORT,
+            heading: {
+                options: [
+                    { model: 'paragraph', title: 'Paragraph', class: '' },
+                    ...([1, 2, 3, 4, 5, 6] as const).map((level) => ({
+                        model: `heading${level}` as const,
+                        view: `h${level}`,
+                        title: `Heading ${level}`,
+                        class: '',
+                    })),
+                ],
+            },
+            indentBlock: INDENT_STEP,
             root: { label },
         }),
         [label],
