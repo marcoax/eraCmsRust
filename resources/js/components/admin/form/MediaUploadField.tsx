@@ -3,7 +3,7 @@
 // the stored file below. An upload is stored at once and its media id goes into the form; the stored file stays shown
 // until the save, and nothing is deleted before it. An image field previews the upload in the dropzone and, on a phone,
 // offers the camera button of AdminFileUpload.vue; its stored image shows its thumbnail, and the thumbnail and the eye
-// preview it in a dialog. A stored file without thumbnail shows as a document, opened in a new tab.
+// preview it in a dialog. Documents open in a new tab.
 import 'filepond/dist/filepond.min.css';
 import 'filepond-plugin-image-preview/dist/filepond-plugin-image-preview.min.css';
 import type { ProcessServerConfigFunction } from 'filepond';
@@ -196,7 +196,7 @@ export default function MediaUploadField({ field, id, labelId, value, onChange, 
             </div>
             {stored && (
                 <div className="media-field-saved">
-                    {stored.thumbnail ? (
+                    {stored.thumbnail && stored.url ? (
                         <AdminImagePreview
                             src={stored.url}
                             thumbnail={stored.thumbnail}
@@ -214,14 +214,14 @@ export default function MediaUploadField({ field, id, labelId, value, onChange, 
                     )}
                     <div className="min-w-0 flex-1 truncate font-medium">{stored.name}</div>
                     <div className="media-actions">
-                        {stored.thumbnail ? (
+                        {stored.thumbnail && stored.url ? (
                             <AdminImagePreview
                                 src={stored.url}
                                 title={stored.name}
                                 label={t('media.view')}
                                 closeLabel={t('media.close')}
                             />
-                        ) : (
+                        ) : stored.url ? (
                             <a
                                 href={stored.url}
                                 target="_blank"
@@ -231,7 +231,7 @@ export default function MediaUploadField({ field, id, labelId, value, onChange, 
                             >
                                 <i className="fa-solid fa-eye" aria-hidden="true" />
                             </a>
-                        )}
+                        ) : null}
                         <button
                             type="button"
                             data-clear-file

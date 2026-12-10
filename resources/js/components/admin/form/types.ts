@@ -40,7 +40,7 @@ export type FormField = {
  * A file a record holds, as eraCmsPhp saved-file.blade.php shows it. With a `thumbnail` it is an image whose `url` is
  * its preview; without one `url` is the file itself.
  */
-export type StoredFile = { name: string; url: string; thumbnail: string | null };
+export type StoredFile = { name: string; url: string | null; thumbnail: string | null };
 
 export type FormTab = 'content' | 'seo';
 

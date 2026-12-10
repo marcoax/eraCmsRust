@@ -371,7 +371,7 @@ async fn the_edit_page_makes_the_variants_once_and_reuses_them(app: Application)
 }
 
 #[laravel::test]
-async fn a_broken_image_shows_as_a_document(app: Application) -> laravel::Result<()> {
+async fn a_broken_image_has_no_preview_link(app: Application) -> laravel::Result<()> {
     let disk = storage::fake("media")?;
     let login = logged_in(&app).await?;
     let image = upload(&app, &login, "foto.png").await;
@@ -384,7 +384,7 @@ async fn a_broken_image_shows_as_a_document(app: Application) -> laravel::Result
 
     assert_eq!(
         field["stored"],
-        json!({ "name": "foto.png", "url": absolute("/media/images/articles/foto.png"), "thumbnail": null })
+        json!({ "name": "foto.png", "url": null, "thumbnail": null })
     );
     disk.assert_missing(&variant("foto", image, "admin")).await;
 
@@ -392,7 +392,7 @@ async fn a_broken_image_shows_as_a_document(app: Application) -> laravel::Result
 }
 
 #[laravel::test]
-async fn a_variant_that_cannot_be_cached_shows_the_image_as_a_document(app: Application) -> laravel::Result<()> {
+async fn a_variant_that_cannot_be_cached_has_no_preview_link(app: Application) -> laravel::Result<()> {
     storage::fake("media")?;
     let login = logged_in(&app).await?;
     let image = upload(&app, &login, "foto.png").await;
@@ -405,7 +405,7 @@ async fn a_variant_that_cannot_be_cached_shows_the_image_as_a_document(app: Appl
 
     assert_eq!(
         field["stored"],
-        json!({ "name": "foto.png", "url": absolute("/media/images/articles/foto.png"), "thumbnail": null })
+        json!({ "name": "foto.png", "url": null, "thumbnail": null })
     );
 
     Ok(())

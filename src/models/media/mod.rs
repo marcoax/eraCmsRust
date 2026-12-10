@@ -5,7 +5,7 @@ use laravel::http::UploadedFile;
 use laravel::model::{create, model};
 use laravel::str::{self, Str};
 use laravel::time::Timestamp;
-use laravel::{storage, task};
+use laravel::{db, storage, task};
 
 use crate::config::filesystems::MEDIA_DISK;
 use crate::config::media::{self as limits, UploadLimits};
@@ -75,27 +75,44 @@ impl Media {
     pub async fn upload(file: &UploadedFile, field: UploadField) -> laravel::Result<Media> {
         let extension = file.extension().unwrap_or_default().to_owned();
         let directory = format!("{}/{}", field.collection, field.folder);
-        let name = free_name(&directory, file.client_name(), &extension).await?;
+        let stem = file_stem(&directory, file.client_name(), &extension);
+        let disk = storage::disk(MEDIA_DISK)?;
         let dimensions = match field.limits.max_dimension {
             Some(_) => image_dimensions(file).await?,
             None => None,
         };
-        let file_name = file.store_as(directory, name).disk(MEDIA_DISK).await?;
-
-        create!(Media {
-            collection_name: field.collection,
-            disk: MEDIA_DISK,
-            file_name: file_name,
-            file_ext: extension,
-            size: file.size(),
-            mime_type: file
-                .content_type()
-                .map(|mime_type| shortened(mime_type, COLUMN_LENGTH).to_owned()),
-            original_name: shortened(file.client_name(), COLUMN_LENGTH),
-            width: dimensions.map(|(width, _)| width),
-            height: dimensions.map(|(_, height)| height),
-        })
-        .await
+        let mut name = format!("{stem}.{extension}");
+        loop {
+            let path = format!("{directory}/{name}");
+            if disk.missing(&path).await? {
+                let result = db::transaction(async |_| {
+                    let media = create!(Media {
+                        collection_name: field.collection,
+                        disk: MEDIA_DISK,
+                        file_name: path.as_str(),
+                        file_ext: extension.as_str(),
+                        size: file.size(),
+                        mime_type: file
+                            .content_type()
+                            .map(|mime_type| shortened(mime_type, COLUMN_LENGTH).to_owned()),
+                        original_name: shortened(file.client_name(), COLUMN_LENGTH),
+                        width: dimensions.map(|(width, _)| width),
+                        height: dimensions.map(|(_, height)| height),
+                    })
+                    .await?;
+                    file.store_as(directory.as_str(), name.as_str())
+                        .disk(MEDIA_DISK)
+                        .await?;
+                    Ok(media)
+                })
+                .await;
+                match result {
+                    Err(error) if db::is_unique_violation(&error) => {}
+                    result => return result,
+                }
+            }
+            name = format!("{}-{stem}.{extension}", random_prefix());
+        }
     }
 
     /// The name the file is shown with: its own, without the folders.
@@ -126,11 +143,7 @@ pub async fn image_dimensions(file: &UploadedFile) -> laravel::Result<Option<(u3
     .await?
 }
 
-/// eraCms PHP `MediaFileUpload::fileName`: the slug of the posted name with the extension of the content, behind a
-/// random five-digit prefix while a file on the disk already has that name; the slug is cut so that the whole path,
-/// prefix included, fits its column.
-async fn free_name(directory: &str, client_name: &str, extension: &str) -> laravel::Result<String> {
-    let disk = storage::disk(MEDIA_DISK)?;
+fn file_stem(directory: &str, client_name: &str, extension: &str) -> String {
     let stem = Path::new(client_name)
         .file_stem()
         .and_then(|stem| stem.to_str())
@@ -141,12 +154,7 @@ async fn free_name(directory: &str, client_name: &str, extension: &str) -> larav
     let stem = shortened(&stem, room).trim_end_matches('-');
     let stem = if stem.is_empty() { "file" } else { stem };
 
-    let mut name = format!("{stem}.{extension}");
-    while disk.exists(&format!("{directory}/{name}")).await? {
-        name = format!("{}-{stem}.{extension}", random_prefix());
-    }
-
-    Ok(name)
+    stem.to_owned()
 }
 
 fn shortened(text: &str, max_chars: usize) -> &str {

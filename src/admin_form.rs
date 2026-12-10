@@ -106,8 +106,8 @@ pub struct MediaUpload {
 pub struct StoredFile {
     pub name: String,
     /// What View opens: the `medium` variant of an image, in the preview dialog, or the file itself, in a new tab.
-    pub url: String,
-    /// The `admin` variant of an image, which opens the preview dialog too; `None` shows the file as a document.
+    pub url: Option<String>,
+    /// The `admin` variant of an image, which opens the preview dialog too.
     pub thumbnail: Option<String>,
 }
 
@@ -300,7 +300,6 @@ pub async fn media_upload(
     })
 }
 
-/// An image shows its variants, made by this edit as eraCms PHP does; one that cannot be made shows as a document.
 async fn stored_file(media: &Media) -> laravel::Result<StoredFile> {
     let variants = if media.collection_name == IMAGES {
         match media.variant_url(presets::ADMIN).await {
@@ -314,8 +313,9 @@ async fn stored_file(media: &Media) -> laravel::Result<StoredFile> {
         None
     };
     let (thumbnail, url) = match variants {
-        Some((thumbnail, preview)) => (Some(thumbnail), preview),
-        None => (None, media.url().await?),
+        Some((thumbnail, preview)) => (Some(thumbnail), Some(preview)),
+        None if media.collection_name == IMAGES => (None, None),
+        None => (None, Some(media.url().await?)),
     };
 
     Ok(StoredFile {

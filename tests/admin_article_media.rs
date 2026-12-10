@@ -160,6 +160,39 @@ async fn a_name_already_taken_gets_a_random_five_digit_prefix(app: Application) 
 }
 
 #[laravel::test]
+async fn simultaneous_uploads_with_the_same_name_keep_their_own_contents(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("media")?;
+    let login = logged_in(&app).await?;
+    let other = [PDF, b"second document"].concat();
+    let (first, second) = tokio::join!(
+        send(&app, &login, UPLOAD, Attachment::from_data(PDF.to_vec(), "scheda.pdf")),
+        send(&app, &login, UPLOAD, Attachment::from_data(other.clone(), "scheda.pdf")),
+    );
+    first.assert_ok();
+    second.assert_ok();
+    let first = path_of(first.json()["id"].as_u64().unwrap()).await?;
+    let second = path_of(second.json()["id"].as_u64().unwrap()).await?;
+    assert_ne!(first, second);
+    disk.assert_contents(&first, PDF).await;
+    disk.assert_contents(&second, &other).await;
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_media_row_keeps_its_name_reserved_when_its_file_is_missing(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("media")?;
+    let login = logged_in(&app).await?;
+    let original = path_of(upload(&app, &login, "scheda.pdf").await).await?;
+    storage::disk("media")?.delete(&original).await?;
+
+    let next = path_of(upload(&app, &login, "scheda.pdf").await).await?;
+    assert_ne!(original, next);
+    disk.assert_missing(&original).await;
+    disk.assert_contents(&next, PDF).await;
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_long_name_is_cut_to_fit_the_media_columns(app: Application) -> laravel::Result<()> {
     let disk = storage::fake("media")?;
     let login = logged_in(&app).await?;
