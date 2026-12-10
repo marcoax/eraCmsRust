@@ -1,12 +1,11 @@
-use std::io::Cursor;
 use std::path::Path;
 
 use image::ImageReader;
 use laravel::http::UploadedFile;
 use laravel::model::{create, model};
-use laravel::storage;
 use laravel::str::{self, Str};
 use laravel::time::Timestamp;
+use laravel::{storage, task};
 
 use crate::config::filesystems::MEDIA_DISK;
 use crate::config::media::{self as limits, UploadLimits};
@@ -116,12 +115,15 @@ impl Media {
     }
 }
 
-/// The width and height an image file declares, read from its header; `None` for a file that is no image.
+/// The width and height an image file declares, read from its header alone; `None` for a file that is no image.
 pub async fn image_dimensions(file: &UploadedFile) -> laravel::Result<Option<(u32, u32)>> {
-    let bytes = file.bytes().await?;
-    let reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format()?;
+    let path = file.path().to_owned();
 
-    Ok(reader.into_dimensions().ok())
+    task::spawn_blocking(move || -> laravel::Result<_> {
+        let reader = ImageReader::open(path)?.with_guessed_format()?;
+        Ok(reader.into_dimensions().ok())
+    })
+    .await?
 }
 
 /// eraCms PHP `MediaFileUpload::fileName`: the slug of the posted name with the extension of the content, behind a
