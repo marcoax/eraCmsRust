@@ -160,6 +160,27 @@ async fn a_name_already_taken_gets_a_random_five_digit_prefix(app: Application) 
 }
 
 #[laravel::test]
+async fn a_long_name_is_cut_to_fit_the_media_columns(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("media")?;
+    let login = logged_in(&app).await?;
+    let name = format!("{}.pdf", "è".repeat(300));
+
+    let first = upload(&app, &login, &name).await;
+    let second = upload(&app, &login, &name).await;
+
+    let first = Media::find_or_fail(first).await?;
+    assert_eq!(first.original_name.chars().count(), 255);
+    assert!(first.original_name.starts_with("èèè"));
+    for media in [&first, &Media::find_or_fail(second).await?] {
+        assert!(media.file_name.len() <= 255, "{}", media.file_name);
+        assert!(media.file_name.ends_with("eee.pdf"), "{}", media.file_name);
+        disk.assert_exists(&media.file_name).await;
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_extension_comes_from_the_content(app: Application) -> laravel::Result<()> {
     storage::fake("media")?;
     let login = logged_in(&app).await?;

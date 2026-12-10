@@ -303,10 +303,10 @@ pub async fn media_upload(
 /// An image shows its variants, made by this edit as eraCms PHP does; one that cannot be made shows as a document.
 async fn stored_file(media: &Media) -> laravel::Result<StoredFile> {
     let variants = if media.collection_name == IMAGES {
-        match media.variant_url(presets::ADMIN).await? {
+        match media.variant_url(presets::ADMIN).await {
             Some(thumbnail) => media
                 .variant_url(presets::MEDIUM)
-                .await?
+                .await
                 .map(|preview| (thumbnail, preview)),
             None => None,
         }

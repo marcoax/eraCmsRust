@@ -20,6 +20,11 @@ pub const DOCS: &str = "docs";
 /// The collection of every uploaded image, as eraCms PHP `images`.
 pub const IMAGES: &str = "images";
 
+/// The length of the media table's string columns.
+const COLUMN_LENGTH: usize = 255;
+/// The `12345-` a taken name gets in front.
+const PREFIX_LENGTH: usize = 6;
+
 /// An uploaded file, as ADR 0001 keeps every upload: a content refers to it by id and owns it as Attached Media.
 #[model(table = "media")]
 pub struct Media {
@@ -84,8 +89,10 @@ impl Media {
             file_name: file_name,
             file_ext: extension,
             size: file.size(),
-            mime_type: file.content_type(),
-            original_name: file.client_name(),
+            mime_type: file
+                .content_type()
+                .map(|mime_type| shortened(mime_type, COLUMN_LENGTH).to_owned()),
+            original_name: shortened(file.client_name(), COLUMN_LENGTH),
             width: dimensions.map(|(width, _)| width),
             height: dimensions.map(|(_, height)| height),
         })
@@ -118,7 +125,8 @@ pub async fn image_dimensions(file: &UploadedFile) -> laravel::Result<Option<(u3
 }
 
 /// eraCms PHP `MediaFileUpload::fileName`: the slug of the posted name with the extension of the content, behind a
-/// random five-digit prefix while a file on the disk already has that name.
+/// random five-digit prefix while a file on the disk already has that name; the slug is cut so that the whole path,
+/// prefix included, fits its column.
 async fn free_name(directory: &str, client_name: &str, extension: &str) -> laravel::Result<String> {
     let disk = storage::disk(MEDIA_DISK)?;
     let stem = Path::new(client_name)
@@ -127,7 +135,9 @@ async fn free_name(directory: &str, client_name: &str, extension: &str) -> larav
         .unwrap_or_default()
         .ascii()
         .slug();
-    let stem = if stem.is_empty() { "file".to_owned() } else { stem };
+    let room = COLUMN_LENGTH.saturating_sub(directory.len() + extension.len() + PREFIX_LENGTH + 2);
+    let stem = shortened(&stem, room).trim_end_matches('-');
+    let stem = if stem.is_empty() { "file" } else { stem };
 
     let mut name = format!("{stem}.{extension}");
     while disk.exists(&format!("{directory}/{name}")).await? {
@@ -135,6 +145,15 @@ async fn free_name(directory: &str, client_name: &str, extension: &str) -> larav
     }
 
     Ok(name)
+}
+
+fn shortened(text: &str, max_chars: usize) -> &str {
+    let end = text
+        .char_indices()
+        .nth(max_chars)
+        .map_or(text.len(), |(index, _)| index);
+
+    &text[..end]
 }
 
 fn random_prefix() -> u128 {

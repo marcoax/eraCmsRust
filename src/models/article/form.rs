@@ -9,10 +9,8 @@ use crate::admin_form::{self, FieldKind, FormField, TreeNode};
 use crate::config::website_locales::WebsiteLocales;
 use crate::models::UploadField;
 
-/// The Admin Section of the Article form, which names its upload fields.
-const SECTION: &str = "articles";
-const IMAGE_UPLOAD: UploadField = UploadField::image("articles");
-const DOC_UPLOAD: UploadField = UploadField::document("articles");
+const IMAGE_UPLOAD: UploadField = UploadField::image(Article::SECTION);
+const DOC_UPLOAD: UploadField = UploadField::document(Article::SECTION);
 
 /// The lengths search engines show in full, from eraCms PHP `seotools.lara_setting`.
 const SEO_TITLE_LENGTH: u16 = 65;
@@ -20,6 +18,9 @@ const SEO_DESCRIPTION_LENGTH: u16 = 160;
 const SEO_DESCRIPTION_LINES: u8 = 8;
 
 impl Article {
+    /// The Admin Section of the Article form, which names its upload routes and its media folder.
+    pub const SECTION: &str = "articles";
+
     /// The form of a new Article, or of the saved `article`.
     pub async fn form_fields(article: Option<&Article>) -> laravel::Result<Vec<FormField>> {
         Ok(vec![
@@ -45,7 +46,7 @@ impl Article {
                 "image_media_id",
                 "field.image",
                 admin_form::media_upload(
-                    SECTION,
+                    Article::SECTION,
                     "image_media_id",
                     IMAGE_UPLOAD,
                     article.and_then(|article| article.image_media_id),
@@ -56,7 +57,7 @@ impl Article {
                 "doc_media_id",
                 "field.doc",
                 admin_form::media_upload(
-                    SECTION,
+                    Article::SECTION,
                     "doc_media_id",
                     DOC_UPLOAD,
                     article.and_then(|article| article.doc_media_id),

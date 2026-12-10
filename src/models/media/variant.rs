@@ -16,26 +16,29 @@ const WHITE: u16 = 255;
 
 impl Media {
     /// The URL of the image's `preset` variant, made from the original on first use and reused afterwards; `None`, with
-    /// a log entry, when the original cannot be made into one.
-    pub async fn variant_url(&self, preset: ImagePreset) -> laravel::Result<Option<String>> {
-        let disk = storage::disk(&self.disk)?;
-        let path = self.variant_path(preset);
-
-        if disk.missing(&path).await? {
-            match self.render(preset).await {
-                Ok(variant) => disk.put(&path, variant).await?,
-                Err(error) => {
-                    tracing::error!(media = self.id, preset = preset.name, %error, "Cannot make the image variant");
-                    return Ok(None);
-                }
+    /// a log entry, when it can be neither made nor cached, so that a broken image or a full disk never blocks the form.
+    pub async fn variant_url(&self, preset: ImagePreset) -> Option<String> {
+        match self.cached_variant_url(preset).await {
+            Ok(url) => Some(url),
+            Err(error) => {
+                tracing::error!(media = self.id, preset = preset.name, %error, "Cannot make the image variant");
+                None
             }
         }
-
-        Ok(Some(disk.url(&path).await?))
     }
 
-    /// `images/cache/<folder>/<name>-<preset>.jpg`, the name keeping its extension so that `foto.png` and `foto.jpg`
-    /// never share a variant.
+    async fn cached_variant_url(&self, preset: ImagePreset) -> laravel::Result<String> {
+        let disk = storage::disk(&self.disk)?;
+        let path = self.variant_path(preset);
+        if disk.missing(&path).await? {
+            disk.put(&path, self.render(preset).await?).await?;
+        }
+
+        disk.url(&path).await
+    }
+
+    /// `images/cache/<folder>/<name>-<id>-<preset>.jpg`: the name keeps its extension so that `foto.png` and `foto.jpg`
+    /// never share a variant, and the id stops a later upload reusing the name from showing a leftover variant.
     pub fn variant_path(&self, preset: ImagePreset) -> String {
         let collection = &self.collection_name;
         let within = self
@@ -43,7 +46,7 @@ impl Media {
             .strip_prefix(&format!("{collection}/"))
             .unwrap_or(&self.file_name);
 
-        format!("{collection}/cache/{within}-{}.jpg", preset.name)
+        format!("{collection}/cache/{within}-{}-{}.jpg", self.id, preset.name)
     }
 
     pub(super) async fn delete_variants(&self) -> laravel::Result<()> {

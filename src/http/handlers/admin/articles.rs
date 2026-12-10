@@ -190,7 +190,7 @@ async fn form_page(article: Option<&Article>, request: &Request) -> laravel::Res
     Ok(inertia::render(
         "Admin/Edit",
         props! {
-            section => "articles",
+            section => Article::SECTION,
             title => article.map(|article| article.translation.title.clone()),
             fields => admin_form::shown(Article::form_fields(article).await?, article.is_some()),
             values => Article::form_values(article).await?,

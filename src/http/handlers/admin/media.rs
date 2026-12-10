@@ -29,7 +29,7 @@ pub async fn store(upload: ValidRequest<MediaUpload>) -> laravel::Result<Json<St
 fn upload_field(request: &Request) -> Option<UploadField> {
     let field = request.route("field")?;
     match request.route("section")? {
-        "articles" => Article::upload_field(field),
+        Article::SECTION => Article::upload_field(field),
         _ => None,
     }
 }
