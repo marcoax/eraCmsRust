@@ -6,11 +6,11 @@ use serde_json::{Value, json};
 
 use super::{Article, ArticleTranslation};
 use crate::admin_form::{self, FieldKind, FormField, TreeNode};
+use crate::config::website_locales::WebsiteLocales;
 
 /// The lengths search engines show in full, from eraCms PHP `seotools.lara_setting`.
 const SEO_TITLE_LENGTH: u16 = 65;
 const SEO_DESCRIPTION_LENGTH: u16 = 160;
-use crate::config::website_locales::WebsiteLocales;
 
 impl Article {
     /// The form of a new Article, or of the saved `article`.
