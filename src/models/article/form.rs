@@ -12,18 +12,13 @@ use crate::models::UploadField;
 const IMAGE_UPLOAD: UploadField = UploadField::image(Article::SECTION);
 const DOC_UPLOAD: UploadField = UploadField::document(Article::SECTION);
 
-/// The lengths search engines show in full, from eraCms PHP `seotools.lara_setting`.
-const SEO_TITLE_LENGTH: u16 = 65;
-const SEO_DESCRIPTION_LENGTH: u16 = 160;
-const SEO_DESCRIPTION_LINES: u8 = 8;
-
 impl Article {
     /// The Admin Section of the Article form, which names its upload routes and its media folder.
     pub const SECTION: &str = "articles";
 
     /// The form of a new Article, or of the saved `article`.
     pub async fn form_fields(article: Option<&Article>) -> laravel::Result<Vec<FormField>> {
-        Ok(vec![
+        let mut fields = vec![
             FormField::new("id", "field.id", FieldKind::ReadOnly).saved_record_only(),
             FormField::new("parent_id", "field.parent", Article::parent_tree(article).await?),
             FormField::new("color", "field.color", FieldKind::Colour),
@@ -69,32 +64,9 @@ impl Article {
             FormField::new("is_active", "field.isActive", FieldKind::Checkbox)
                 .width("col-span-12 md:col-span-2 justify-end")
                 .stop_row(),
-            FormField::new(
-                "seo_title",
-                "seo.title",
-                FieldKind::CountedText {
-                    recommended_length: SEO_TITLE_LENGTH,
-                    lines: None,
-                    hint: "seo.titleHint",
-                },
-            )
-            .per_locale()
-            .in_seo_tab(),
-            FormField::new(
-                "seo_description",
-                "seo.description",
-                FieldKind::CountedText {
-                    recommended_length: SEO_DESCRIPTION_LENGTH,
-                    lines: Some(SEO_DESCRIPTION_LINES),
-                    hint: "seo.descriptionHint",
-                },
-            )
-            .per_locale()
-            .in_seo_tab(),
-            FormField::new("seo_no_index", "seo.noIndex", FieldKind::Switch)
-                .per_locale()
-                .in_seo_tab(),
-        ])
+        ];
+        fields.extend(admin_form::seo_fields());
+        Ok(fields)
     }
 
     /// The upload field of the form named `key`.

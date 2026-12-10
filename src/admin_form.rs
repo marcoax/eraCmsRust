@@ -56,6 +56,7 @@ pub enum FormTab {
 pub enum FieldKind {
     ReadOnly,
     Input,
+    Textarea,
     ClearableInput,
     Colour,
     Link,
@@ -335,4 +336,39 @@ fn tree_separator(level: usize) -> String {
     } else {
         String::new()
     }
+}
+
+/// The lengths search engines show in full, from eraCms PHP `seotools.lara_setting`.
+const SEO_TITLE_LENGTH: u16 = 65;
+const SEO_DESCRIPTION_LENGTH: u16 = 160;
+const SEO_DESCRIPTION_LINES: u8 = 8;
+
+pub fn seo_fields() -> Vec<FormField> {
+    vec![
+        FormField::new(
+            "seo_title",
+            "seo.title",
+            FieldKind::CountedText {
+                recommended_length: SEO_TITLE_LENGTH,
+                lines: None,
+                hint: "seo.titleHint",
+            },
+        )
+        .per_locale()
+        .in_seo_tab(),
+        FormField::new(
+            "seo_description",
+            "seo.description",
+            FieldKind::CountedText {
+                recommended_length: SEO_DESCRIPTION_LENGTH,
+                lines: Some(SEO_DESCRIPTION_LINES),
+                hint: "seo.descriptionHint",
+            },
+        )
+        .per_locale()
+        .in_seo_tab(),
+        FormField::new("seo_no_index", "seo.noIndex", FieldKind::Switch)
+            .per_locale()
+            .in_seo_tab(),
+    ]
 }

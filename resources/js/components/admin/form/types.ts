@@ -46,6 +46,7 @@ export type FormTab = 'content' | 'seo';
 
 export type FieldKind =
     | 'readOnly'
+    | 'textarea'
     | 'input'
     | 'clearableInput'
     | 'colour'

@@ -3,7 +3,7 @@ use laravel::prelude::*;
 use laravel::validation::{Field, Rule, RuleError, Rules, ValidRequest, ValidatesRequest, ValidationRule};
 use serde::Serialize;
 
-use crate::models::{Article, Media, UploadField, image_dimensions};
+use crate::models::{Article, Example, Media, UploadField, image_dimensions};
 
 /// A file the upload field of an admin form sends as soon as it is chosen, before the form is saved.
 #[laravel::input]
@@ -30,6 +30,7 @@ fn upload_field(request: &Request) -> Option<UploadField> {
     let field = request.route("field")?;
     match request.route("section")? {
         Article::SECTION => Article::upload_field(field),
+        Example::SECTION => Example::upload_field(field),
         _ => None,
     }
 }

@@ -9,7 +9,7 @@ use serde::Serialize;
 
 use crate::admin_form;
 use crate::config::website_locales::WebsiteLocales;
-use crate::http::handlers::admin::{Notice, article_list_changes, article_selections};
+use crate::http::handlers::admin::{Notice, article_list_changes, article_selections, list_query, website_locales};
 use crate::models::{Article, ArticleHasChildren, ArticleInput, ArticleTranslation};
 
 /// The page sizes of the eraCms PHP list: any other asks for the default.
@@ -203,24 +203,6 @@ async fn form_page(article: Option<&Article>, request: &Request) -> laravel::Res
         },
     )
     .into_response())
-}
-
-/// The Website Locales, the Primary Locale first: the form has a panel for each when there is more than one.
-fn website_locales() -> Vec<String> {
-    let config = laravel::config();
-    let locales = config.section::<WebsiteLocales>();
-
-    std::iter::once(locales.primary.as_str())
-        .chain(locales.secondary())
-        .map(str::to_owned)
-        .collect()
-}
-
-fn list_query(request: &Request) -> String {
-    request
-        .uri()
-        .query()
-        .map_or_else(String::new, |query| format!("?{query}"))
 }
 
 /// The Article's page on the website in the Primary Locale, as eraCms PHP `ma_get_admin_preview_url` but at the

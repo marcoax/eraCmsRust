@@ -32,7 +32,8 @@
         "footer": "eraCms · Rust"
     },
     "section": {
-        "articles": "Pagine"
+        "articles": "Pagine",
+        "examples": "Esempi"
     },
     "group": {
         "cms": "Cms"
@@ -55,6 +56,7 @@
         "yes": "Sì",
         "no": "No",
         "loading": "Caricamento…",
+        "pageOf": "Pagina {{page}} di {{total}}",
         "pagination": "Navigazione paginazione",
         "recordAction": "{{action}} «{{record}}»",
         "selectRecord": "Seleziona «{{record}}»",
@@ -110,7 +112,8 @@
         "sort": "Ordinamento",
         "isActive": "Pubblico",
         "doc": "Documento",
-        "image": "Immagine"
+        "image": "Immagine",
+        "description2": "Testo formattato"
     },
     "media": {
         "drop": "Trascina qui i file o",

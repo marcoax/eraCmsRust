@@ -254,7 +254,7 @@ async fn an_unknown_section_or_a_field_without_upload_is_refused(app: Applicatio
     let login = logged_in(&app).await?;
 
     for url in [
-        "/admin-era/media/examples/doc_media_id",
+        "/admin-era/media/unknown/doc_media_id",
         "/admin-era/media/articles/title",
     ] {
         send(&app, &login, url, Attachment::from_data(PDF.to_vec(), "scheda.pdf"))

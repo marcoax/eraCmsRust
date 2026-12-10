@@ -9,6 +9,7 @@ import ClearableInputField from './ClearableInputField';
 import ColourField from './ColourField';
 import CountedTextField from './CountedTextField';
 import MediaUploadField from './MediaUploadField';
+import TextareaField from './TextareaField';
 import InputField from './InputField';
 import LinkField from './LinkField';
 import ParentTreeField from './ParentTreeField';
@@ -31,6 +32,7 @@ type KindDrawing = {
 /** One React component per Field Kind: a new kind adds its entry here and its variant to `FieldKind` in src/admin_form.rs. */
 const FIELD_KINDS: Record<FieldKind, KindDrawing> = {
     readOnly: { component: ReadOnlyField, labelFor: true },
+    textarea: { component: TextareaField, labelFor: true },
     input: { component: InputField, labelFor: true },
     clearableInput: { component: ClearableInputField, labelFor: true },
     colour: { component: ColourField, labelFor: true },

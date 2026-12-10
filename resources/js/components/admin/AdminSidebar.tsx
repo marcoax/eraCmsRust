@@ -31,7 +31,12 @@ export default function AdminSidebar() {
 
 function SidebarContent() {
     const { t } = useTranslation('admin');
-    const { component, props } = usePage<{ adminDashboardUrl: string; adminArticlesUrl: string }>();
+    const { component, props } = usePage<{
+        adminDashboardUrl: string;
+        adminArticlesUrl: string;
+        adminExamplesUrl: string;
+        section?: string;
+    }>();
 
     return (
         <>
@@ -53,13 +58,23 @@ function SidebarContent() {
                     <SideBarGroup
                         label={t('group.cms')}
                         icon="fas fa-newspaper"
-                        startsOpen={component.startsWith('Admin/Articles/')}
+                        startsOpen={
+                            component.startsWith('Admin/Articles/') ||
+                            component.startsWith('Admin/Examples/') ||
+                            component === 'Admin/Edit'
+                        }
                     >
                         <SideBarLink
                             href={props.adminArticlesUrl}
                             icon="fas fa-newspaper"
                             label={t('section.articles')}
-                            active={component.startsWith('Admin/Articles/')}
+                            active={component.startsWith('Admin/Articles/') || props.section === 'articles'}
+                        />
+                        <SideBarLink
+                            href={props.adminExamplesUrl}
+                            icon="fas fa-graduation-cap"
+                            label={t('section.examples')}
+                            active={component.startsWith('Admin/Examples/') || props.section === 'examples'}
                         />
                     </SideBarGroup>
                 </ul>

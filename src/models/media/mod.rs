@@ -169,3 +169,90 @@ fn shortened(text: &str, max_chars: usize) -> &str {
 fn random_prefix() -> u128 {
     10_000 + str::uuid().as_u128() % 90_000
 }
+
+pub(crate) fn attachment_rules(
+    request: &laravel::http::Request,
+    rules: laravel::validation::Rules,
+) -> laravel::Result<laravel::validation::Rules> {
+    use crate::models::Article;
+    use laravel::validation::{DatabaseRules, Rule};
+    let article: Option<u64> = request.route("article").and_then(|id| id.parse().ok());
+    let example: Option<u64> = request.route("example").and_then(|id| id.parse().ok());
+    Ok(rules
+        .field(
+            "image_media_id",
+            (
+                Rule::exists(Media::id)
+                    .filter(Media::collection_name.eq(IMAGES))
+                    .message("media.missing"),
+                Rule::unique(crate::models::Example::image_media_id)
+                    .ignore(example)
+                    .message("media.taken"),
+                Rule::unique(Article::image_media_id)
+                    .ignore(article)
+                    .message("media.taken"),
+            ),
+        )
+        .field(
+            "doc_media_id",
+            (
+                Rule::exists(Media::id)
+                    .filter(Media::collection_name.eq(DOCS))
+                    .message("media.missing"),
+                Rule::unique(crate::models::Example::doc_media_id)
+                    .ignore(example)
+                    .message("media.taken"),
+                Rule::unique(Article::doc_media_id)
+                    .ignore(article)
+                    .message("media.taken"),
+            ),
+        ))
+}
+/// A stored media the save replaced or removed loses its row, and its file once the save commits.
+pub(crate) async fn delete_unless_kept(stored: Option<u64>, kept: Option<u64>) -> laravel::Result<()> {
+    let Some(stored) = stored.filter(|stored| Some(*stored) != kept) else {
+        return Ok(());
+    };
+    if let Some(media) = Media::find(stored).await? {
+        media.delete().await?;
+    }
+
+    Ok(())
+}
+
+/// Recheck ownership under the shared write lock, after HTTP request validation.
+pub(crate) async fn validate_attachment_owners(
+    image: Option<u64>,
+    doc: Option<u64>,
+    article: Option<u64>,
+    example: Option<u64>,
+) -> laravel::Result<()> {
+    use crate::models::{Article, Example};
+    for (field, id, article_column, example_column) in [
+        (
+            "image_media_id",
+            image,
+            Article::image_media_id,
+            Example::image_media_id,
+        ),
+        ("doc_media_id", doc, Article::doc_media_id, Example::doc_media_id),
+    ] {
+        if let Some(id) = id
+            && (Article::query()
+                .filter(article_column.eq(id))
+                .filter(article.map(|own| Article::id.ne(own)))
+                .exists()
+                .await?
+                || Example::query()
+                    .filter(example_column.eq(id))
+                    .filter(example.map(|own| Example::id.ne(own)))
+                    .exists()
+                    .await?)
+        {
+            return Err(laravel::validation::InvalidInput::new()
+                .with(field, "media.taken")
+                .into());
+        }
+    }
+    Ok(())
+}
