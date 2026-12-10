@@ -8,7 +8,7 @@ import CheckboxField from './CheckboxField';
 import ClearableInputField from './ClearableInputField';
 import ColourField from './ColourField';
 import CountedTextField from './CountedTextField';
-import DocumentUploadField from './DocumentUploadField';
+import MediaUploadField from './MediaUploadField';
 import InputField from './InputField';
 import LinkField from './LinkField';
 import ParentTreeField from './ParentTreeField';
@@ -41,7 +41,8 @@ const FIELD_KINDS: Record<FieldKind, KindDrawing> = {
     richText: { component: RichTextField, labelFor: false },
     countedText: { component: CountedTextField, labelFor: true },
     switch: { component: SwitchField, labelFor: true, fullRow: true },
-    documentUpload: { component: DocumentUploadField, labelFor: false },
+    documentUpload: { component: MediaUploadField, labelFor: false },
+    imageUpload: { component: MediaUploadField, labelFor: false },
 };
 
 /** The tabs of the form page in their order, as edit-form.blade.php. */

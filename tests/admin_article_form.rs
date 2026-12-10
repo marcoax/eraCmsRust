@@ -142,6 +142,7 @@ async fn the_create_page_draws_the_declared_fields_without_the_id(app: Applicati
                 "description",
                 "abstract",
                 "link",
+                "image_media_id",
                 "doc_media_id",
                 "video",
                 "sort",
@@ -348,6 +349,7 @@ async fn the_edit_page_shows_the_read_only_id_and_the_saved_values(app: Applicat
                 .equals("slug", "storia")
                 .equals("link", "https://example.com")
                 .equals("video", "https://youtu.be/abc")
+                .equals("image_media_id", Value::Null)
                 .equals("doc_media_id", Value::Null)
                 .equals("sort", 4)
                 .equals("is_active", true)

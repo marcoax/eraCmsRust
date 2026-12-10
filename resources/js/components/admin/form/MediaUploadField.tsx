@@ -1,13 +1,14 @@
 // Port of eraCmsPhp admin/inputs/container_media.blade.php with components/admin/form/media-field and saved-file.blade.php,
 // the dropzone of AdminFileUpload.vue and the XHR of composable/useFilePondAction.ts: one card, the dropzone above and
 // the stored file below. An upload is stored at once and its media id goes into the form; the stored file stays shown
-// until the save, and nothing is deleted before it.
+// until the save, and nothing is deleted before it. An image field previews the upload in the dropzone and, on a phone,
+// offers the camera button of AdminFileUpload.vue; its stored image shows as a document until thumbnails exist.
 import 'filepond/dist/filepond.min.css';
 import 'filepond-plugin-image-preview/dist/filepond-plugin-image-preview.min.css';
 import type { ProcessServerConfigFunction } from 'filepond';
 import FilePondPluginFileValidateType from 'filepond-plugin-file-validate-type';
 import FilePondPluginImagePreview from 'filepond-plugin-image-preview';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type ChangeEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { FilePond, registerPlugin } from 'react-filepond';
 import { useTranslation } from 'react-i18next';
 import type { FieldProps, StoredFile } from './types';
@@ -30,8 +31,9 @@ function xsrfToken(): string {
     return cookie ? decodeURIComponent(cookie.slice(XSRF_COOKIE.length + 1)) : '';
 }
 
-export default function DocumentUploadField({ field, id, labelId, value, onChange, errorId, invalid }: FieldProps) {
+export default function MediaUploadField({ field, id, labelId, value, onChange, errorId, invalid }: FieldProps) {
     const { t } = useTranslation('admin');
+    const isImage = field.kind === 'imageUpload';
     const extensions = field.extensions ?? [];
     const maxKilobytes = field.maxKilobytes ?? 0;
     const initial = useRef(value);
@@ -57,6 +59,8 @@ export default function DocumentUploadField({ field, id, labelId, value, onChang
                 return t('media.wrongType', { extensions: extensions.join(LIST_SEPARATOR) });
             case 'media.tooLarge':
                 return t('media.tooLarge', { megabytes: maxKilobytes / KILOBYTES_PER_MEGABYTE });
+            case 'media.tooWide':
+                return t('media.tooWide', { pixels: field.maxDimension ?? 0 });
             default:
                 return t('media.error');
         }
@@ -125,6 +129,13 @@ export default function DocumentUploadField({ field, id, labelId, value, onChang
         [],
     );
 
+    /** Hands the photos picked through the phone button to FilePond, which uploads them like a dropped file. */
+    function addPhotos(event: ChangeEvent<HTMLInputElement>) {
+        const files = Array.from(event.target.files ?? []);
+        event.target.value = '';
+        if (files.length > 0) void pond.current?.addFiles(files);
+    }
+
     /** Delete only clears the value: the save deletes the file. An upload waiting in the dropzone stays the value. */
     function remove() {
         setStored(null);
@@ -142,6 +153,13 @@ export default function DocumentUploadField({ field, id, labelId, value, onChang
     return (
         <div className={`media-field${invalid ? ' border-destructive' : ''}`}>
             <div className="media-dropzone">
+                {isImage && (
+                    <label className="btn btn-primary mb-3 w-full normal-case tracking-normal sm:hidden">
+                        <i className="fa-solid fa-camera" aria-hidden="true" />
+                        {t('media.takePhotos')}
+                        <input type="file" accept="image/*" className="sr-only" onChange={addPhotos} />
+                    </label>
+                )}
                 {/* One upload at a time: the server picks a free file name before writing. */}
                 <FilePond
                     id={id}
@@ -153,6 +171,7 @@ export default function DocumentUploadField({ field, id, labelId, value, onChang
                     fileValidateTypeLabelExpectedTypes={t('media.expectedTypes', {
                         extensions: extensions.join(LIST_SEPARATOR),
                     })}
+                    allowImagePreview={isImage}
                     allowMultiple={false}
                     maxFiles={1}
                     maxParallelUploads={1}

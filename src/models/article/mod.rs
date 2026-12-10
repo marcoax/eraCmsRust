@@ -11,7 +11,7 @@ use serde_json::{Map, Value, json};
 
 use crate::config::admin_path::{AdminPath, RESERVED_PREFIXES};
 use crate::config::website_locales::WebsiteLocales;
-use crate::models::{DOCS, Media};
+use crate::models::{DOCS, IMAGES, Media};
 
 mod form;
 mod rich_text;
@@ -73,7 +73,8 @@ macro_rules! article_text_fields {
         /// `secondary: None` leaves any Secondary Locale text unchanged on `revise`, while an entirely blank `secondary` means the Article has no text in that locale: `revise` deletes it.
         ///
         /// Validation reports Article, Primary Locale, and Secondary Locale field errors together.
-        /// `doc_media_id: None` removes the Article's document; replacing or removing one deletes it on save.
+        /// `image_media_id: None` and `doc_media_id: None` remove the Article's image and document; replacing or removing
+        /// one deletes it on save.
         #[laravel::input]
         #[derive(Debug, Default, Clone)]
         pub struct ArticleInput {
@@ -85,6 +86,7 @@ macro_rules! article_text_fields {
             pub link: Option<String>,
             #[validate(url, max_length(255))]
             pub video: Option<String>,
+            pub image_media_id: Option<u64>,
             pub doc_media_id: Option<u64>,
             #[validate(min_value(0))]
             pub sort: Option<i32>,
@@ -263,6 +265,7 @@ impl Article {
                 color: input.color,
                 link: input.link,
                 video: input.video,
+                image_media_id: input.image_media_id,
                 doc_media_id: input.doc_media_id,
                 sort: sort,
                 is_active: input.is_active,
@@ -300,6 +303,7 @@ impl Article {
 
             let mut article = Article::find_or_fail(id).await?;
             let sort = input.sort.unwrap_or(article.sort);
+            let stored_image = article.image_media_id;
             let stored_doc = article.doc_media_id;
 
             update!(article {
@@ -308,11 +312,13 @@ impl Article {
                 color: input.color,
                 link: input.link,
                 video: input.video,
+                image_media_id: input.image_media_id,
                 doc_media_id: input.doc_media_id,
                 sort: sort,
                 is_active: input.is_active,
             })
             .await?;
+            delete_unless_kept(stored_image, input.image_media_id).await?;
             delete_unless_kept(stored_doc, input.doc_media_id).await?;
 
             for (locale, text) in &texts.written {
@@ -340,21 +346,33 @@ impl ValidatesRequest for ArticleInput {
         Ok(true)
     }
 
-    /// The document posted must be an upload of the docs collection that no other Article holds.
+    /// The image and the document posted must be uploads of their collection that no other Article holds.
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
         let article: Option<u64> = request.route("article").and_then(|id| id.parse().ok());
 
-        Ok(rules.field(
-            "doc_media_id",
-            (
-                Rule::exists(Media::id)
-                    .filter(Media::collection_name.eq(DOCS))
-                    .message("media.missing"),
-                Rule::unique(Article::doc_media_id)
-                    .ignore(article)
-                    .message("media.taken"),
-            ),
-        ))
+        Ok(rules
+            .field(
+                "image_media_id",
+                (
+                    Rule::exists(Media::id)
+                        .filter(Media::collection_name.eq(IMAGES))
+                        .message("media.missing"),
+                    Rule::unique(Article::image_media_id)
+                        .ignore(article)
+                        .message("media.taken"),
+                ),
+            )
+            .field(
+                "doc_media_id",
+                (
+                    Rule::exists(Media::id)
+                        .filter(Media::collection_name.eq(DOCS))
+                        .message("media.missing"),
+                    Rule::unique(Article::doc_media_id)
+                        .ignore(article)
+                        .message("media.taken"),
+                ),
+            ))
     }
 }
 

@@ -241,6 +241,7 @@ async fn the_create_and_edit_pages_draw_the_document_field(app: Application) -> 
                     "accept": ["application/pdf", "application/zip", "application/x-zip-compressed", "application/msword"],
                     "extensions": ["pdf", "zip", "doc"],
                     "maxKilobytes": 2048,
+                    "maxDimension": null,
                     "stored": null,
                 })
         });

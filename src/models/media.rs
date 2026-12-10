@@ -1,5 +1,7 @@
+use std::io::Cursor;
 use std::path::Path;
 
+use image::ImageReader;
 use laravel::http::UploadedFile;
 use laravel::model::{create, model};
 use laravel::storage;
@@ -7,10 +9,12 @@ use laravel::str::{self, Str};
 use laravel::time::Timestamp;
 
 use crate::config::filesystems::MEDIA_DISK;
-use crate::config::media::{DOCUMENTS, UploadLimits};
+use crate::config::media::{self as limits, UploadLimits};
 
 /// The collection of every uploaded document, the folder of the media disk it is written to, as eraCms PHP `docs`.
 pub const DOCS: &str = "docs";
+/// The collection of every uploaded image, as eraCms PHP `images`.
+pub const IMAGES: &str = "images";
 
 /// An uploaded file, as ADR 0001 keeps every upload: a content refers to it by id and owns it as Attached Media.
 #[model(table = "media")]
@@ -45,7 +49,15 @@ impl UploadField {
         Self {
             collection: DOCS,
             folder,
-            limits: DOCUMENTS,
+            limits: limits::DOCUMENTS,
+        }
+    }
+
+    pub const fn image(folder: &'static str) -> Self {
+        Self {
+            collection: IMAGES,
+            folder,
+            limits: limits::IMAGES,
         }
     }
 }
@@ -56,6 +68,10 @@ impl Media {
         let extension = file.extension().unwrap_or_default().to_owned();
         let directory = format!("{}/{}", field.collection, field.folder);
         let name = free_name(&directory, file.client_name(), &extension).await?;
+        let dimensions = match field.limits.max_dimension {
+            Some(_) => image_dimensions(file).await?,
+            None => None,
+        };
         let file_name = file.store_as(directory, name).disk(MEDIA_DISK).await?;
 
         create!(Media {
@@ -66,6 +82,8 @@ impl Media {
             size: file.size(),
             mime_type: file.content_type(),
             original_name: file.client_name(),
+            width: dimensions.map(|(width, _)| width),
+            height: dimensions.map(|(_, height)| height),
         })
         .await
     }
@@ -83,6 +101,14 @@ impl Media {
     pub async fn delete_file(&self) -> laravel::Result<()> {
         storage::disk(&self.disk)?.delete(&self.file_name).await
     }
+}
+
+/// The width and height an image file declares, read from its header; `None` for a file that is no image.
+pub async fn image_dimensions(file: &UploadedFile) -> laravel::Result<Option<(u32, u32)>> {
+    let bytes = file.bytes().await?;
+    let reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format()?;
+
+    Ok(reader.into_dimensions().ok())
 }
 
 /// eraCms PHP `MediaFileUpload::fileName`: the slug of the posted name with the extension of the content, behind a

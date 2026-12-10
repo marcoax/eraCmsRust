@@ -1,0 +1,318 @@
+use std::io::Cursor;
+
+use app::models::{AdminUser, Article, ArticleInput, Media};
+use image::{ImageFormat, RgbImage};
+use laravel::http::client::Attachment;
+use laravel::model::create;
+use laravel::storage;
+use laravel::testing::TestResponse;
+use laravel::testing::prelude::*;
+use serde_json::{Value, json};
+
+const LOGIN: &str = "/admin-era/login";
+const CREATE: &str = "/admin-era/create/articles";
+const UPLOAD: &str = "/admin-era/media/articles/image_media_id";
+const DOC_UPLOAD: &str = "/admin-era/media/articles/doc_media_id";
+const PASSWORD: &str = "Str0ng!Passw0rd";
+const PDF: &[u8] = b"%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n";
+
+async fn logged_in(app: &Application) -> laravel::Result<TestResponse> {
+    create!(AdminUser {
+        first_name: "Ada",
+        last_name: "Lovelace",
+        email: "ada@example.com",
+        password: PASSWORD,
+    })
+    .await?;
+
+    Ok(app
+        .post(LOGIN)
+        .from(LOGIN)
+        .form([("email", "ada@example.com"), ("password", PASSWORD)])
+        .await)
+}
+
+fn edit(id: u64) -> String {
+    format!("/admin-era/edit/articles/{id}")
+}
+
+fn absolute(path: &str) -> String {
+    format!("{}{path}", laravel::config().app.url)
+}
+
+async fn send(app: &Application, login: &TestResponse, url: &str, file: Attachment) -> TestResponse {
+    app.post(url)
+        .with_cookies_from(login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+        .header("Accept", "application/json")
+        .attach("file", file)
+        .await
+}
+
+/// Uploads a PNG as the image field of the Article form does, answering with the new media id.
+async fn upload(app: &Application, login: &TestResponse, name: &str) -> u64 {
+    let response = send(app, login, UPLOAD, Attachment::fake_image(name, 640, 480)).await;
+    response.assert_ok();
+    response.json()["id"].as_u64().expect("the media id")
+}
+
+async fn upload_doc(app: &Application, login: &TestResponse) -> u64 {
+    let response = send(
+        app,
+        login,
+        DOC_UPLOAD,
+        Attachment::from_data(PDF.to_vec(), "scheda.pdf"),
+    )
+    .await;
+    response.assert_ok();
+    response.json()["id"].as_u64().expect("the media id")
+}
+
+/// Saves the Article form with this image and document, or without them.
+async fn save(
+    app: &Application,
+    login: &TestResponse,
+    url: &str,
+    image: Option<u64>,
+    doc: Option<u64>,
+    put: bool,
+) -> TestResponse {
+    let request = if put { app.put(url) } else { app.post(url) };
+    let mut fields = vec![("title", "Chi siamo".to_owned()), ("is_active", "0".to_owned())];
+    if let Some(image) = image {
+        fields.push(("image_media_id", image.to_string()));
+    }
+    if let Some(doc) = doc {
+        fields.push(("doc_media_id", doc.to_string()));
+    }
+
+    request
+        .from(url)
+        .with_cookies_from(login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+        .form(fields)
+        .await
+}
+
+async fn article_with(image: Option<u64>, doc: Option<u64>) -> laravel::Result<Article> {
+    Article::compose(ArticleInput {
+        title: "Chi siamo".into(),
+        image_media_id: image,
+        doc_media_id: doc,
+        ..Default::default()
+    })
+    .await
+}
+
+fn field(fields: &[Value], key: &str) -> Value {
+    fields
+        .iter()
+        .find(|field| field["key"] == key)
+        .cloned()
+        .expect("the field")
+}
+
+#[laravel::test]
+async fn an_image_is_stored_in_the_articles_images_folder_with_its_size(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("media")?;
+    let login = logged_in(&app).await?;
+
+    let id = upload(&app, &login, "Foto Èstate.png").await;
+
+    let media = Media::find_or_fail(id).await?;
+    assert_eq!(media.collection_name, "images");
+    assert_eq!(media.file_name, "images/articles/foto-estate.png");
+    assert_eq!(media.file_ext, "png");
+    assert_eq!(media.mime_type.as_deref(), Some("image/png"));
+    assert_eq!((media.width, media.height), (Some(640), Some(480)));
+    assert_eq!(media.url().await?, absolute("/media/images/articles/foto-estate.png"));
+    disk.assert_exists("images/articles/foto-estate.png").await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_image_on_the_limit_is_accepted(app: Application) -> laravel::Result<()> {
+    storage::fake("media")?;
+    let login = logged_in(&app).await?;
+
+    for (width, height) in [(3000, 1), (1, 3000)] {
+        send(&app, &login, UPLOAD, Attachment::fake_image("lunga.png", width, height))
+            .await
+            .assert_ok();
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_non_image_a_file_over_2_mb_or_an_image_over_3000_px_is_refused(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("media")?;
+    let login = logged_in(&app).await?;
+    let mut too_large = Cursor::new(Vec::new());
+    RgbImage::new(10, 10).write_to(&mut too_large, ImageFormat::Png)?;
+    let mut too_large = too_large.into_inner();
+    too_large.resize(2048 * 1024 + 1, 0);
+
+    for (file, message) in [
+        (Attachment::from_data(PDF.to_vec(), "scheda.pdf"), "media.wrongType"),
+        (Attachment::from_data(too_large, "grande.png"), "media.tooLarge"),
+        (Attachment::fake_image("larga.png", 3001, 10), "media.tooWide"),
+        (Attachment::fake_image("alta.png", 10, 3001), "media.tooWide"),
+    ] {
+        send(&app, &login, UPLOAD, file)
+            .await
+            .assert_unprocessable()
+            .assert_json_path("errors.file.0", message);
+    }
+
+    assert_eq!(Media::query().count().await?, 0);
+    disk.assert_missing("images/articles/larga.png").await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_image_field_sits_between_link_and_document(app: Application) -> laravel::Result<()> {
+    storage::fake("media")?;
+    let login = logged_in(&app).await?;
+    let image = upload(&app, &login, "foto.png").await;
+    let article = article_with(Some(image), None).await?;
+
+    app.get(CREATE)
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("values.image_media_id", Value::Null)
+        .satisfies("fields", |fields: Vec<Value>| {
+            let keys: Vec<&str> = fields.iter().map(|field| field["key"].as_str().unwrap()).collect();
+            let link = keys.iter().position(|key| *key == "link").unwrap();
+            keys[link + 1..link + 3] == ["image_media_id", "doc_media_id"]
+                && field(&fields, "image_media_id")
+                    == json!({
+                        "key": "image_media_id",
+                        "kind": "imageUpload",
+                        "label": "field.image",
+                        "required": false,
+                        "perLocale": false,
+                        "width": null,
+                        "modalWidth": null,
+                        "rowItem": null,
+                        "tab": "content",
+                        "uploadUrl": absolute(UPLOAD),
+                        "accept": ["image/jpeg", "image/png", "image/gif", "image/webp"],
+                        "extensions": ["jpeg", "jpg", "png", "gif", "webp"],
+                        "maxKilobytes": 2048,
+                        "maxDimension": 3000,
+                        "stored": null,
+                    })
+        });
+
+    app.get(edit(article.id))
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("values.image_media_id", image)
+        .satisfies("fields", |fields: Vec<Value>| {
+            field(&fields, "image_media_id")["stored"]
+                == json!({ "name": "foto.png", "url": absolute("/media/images/articles/foto.png") })
+        });
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn saving_the_form_stores_the_uploaded_image(app: Application) -> laravel::Result<()> {
+    storage::fake("media")?;
+    let login = logged_in(&app).await?;
+    let image = upload(&app, &login, "foto.png").await;
+    let doc = upload_doc(&app, &login).await;
+
+    save(&app, &login, CREATE, Some(image), Some(doc), false)
+        .await
+        .assert_redirect();
+
+    let article = Article::query().first().await?.expect("the Article was created");
+    assert_eq!(article.image_media_id, Some(image));
+    assert_eq!(article.doc_media_id, Some(doc));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn replacing_or_removing_the_image_deletes_the_old_row_and_file(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("media")?;
+    let login = logged_in(&app).await?;
+    let old = upload(&app, &login, "vecchia.png").await;
+    let doc = upload_doc(&app, &login).await;
+    let article = article_with(Some(old), Some(doc)).await?;
+    let new = upload(&app, &login, "nuova.png").await;
+
+    save(&app, &login, &edit(article.id), Some(new), Some(doc), true)
+        .await
+        .assert_redirect();
+
+    assert_eq!(Article::find_or_fail(article.id).await?.image_media_id, Some(new));
+    assert!(Media::find(old).await?.is_none());
+    disk.assert_missing("images/articles/vecchia.png").await;
+    disk.assert_exists("images/articles/nuova.png").await;
+
+    save(&app, &login, &edit(article.id), None, Some(doc), true)
+        .await
+        .assert_redirect();
+
+    let article = Article::find_or_fail(article.id).await?;
+    assert_eq!((article.image_media_id, article.doc_media_id), (None, Some(doc)));
+    assert!(Media::find(new).await?.is_none());
+    disk.assert_missing("images/articles/nuova.png").await;
+    disk.assert_exists("docs/articles/scheda.pdf").await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_missing_document_or_already_used_image_is_refused(app: Application) -> laravel::Result<()> {
+    storage::fake("media")?;
+    let login = logged_in(&app).await?;
+    let used = upload(&app, &login, "foto.png").await;
+    let owner = article_with(Some(used), None).await?;
+    let article = article_with(None, None).await?;
+    let doc = upload_doc(&app, &login).await;
+
+    for (image, message) in [(999, "media.missing"), (doc, "media.missing"), (used, "media.taken")] {
+        save(&app, &login, &edit(article.id), Some(image), None, true)
+            .await
+            .assert_redirect_to(edit(article.id));
+        app.get(edit(article.id))
+            .with_cookies_from(&login)
+            .await
+            .assert_inertia()
+            .equals("errors.image_media_id", message);
+    }
+
+    assert_eq!(Article::find_or_fail(article.id).await?.image_media_id, None);
+    assert_eq!(Article::find_or_fail(owner.id).await?.image_media_id, Some(used));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn deleting_the_article_deletes_its_image_and_document(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("media")?;
+    let login = logged_in(&app).await?;
+    let image = upload(&app, &login, "foto.png").await;
+    let doc = upload_doc(&app, &login).await;
+    let article = article_with(Some(image), Some(doc)).await?;
+
+    app.delete(format!("/admin-era/list/articles/{}", article.id))
+        .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+        .await
+        .assert_redirect();
+
+    assert_eq!(Media::query().count().await?, 0);
+    disk.assert_missing("images/articles/foto.png").await;
+    disk.assert_missing("docs/articles/scheda.pdf").await;
+
+    Ok(())
+}

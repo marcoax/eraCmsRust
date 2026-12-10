@@ -9,6 +9,6 @@ pub use article::{
     Article, ArticleFactory, ArticleHasChildren, ArticleInput, ArticleTextInput, ArticleTranslation, HOME_SLUG,
 };
 pub(crate) use article::{drop_blank, is_reserved_slug};
-pub use media::{DOCS, Media, UploadField};
+pub use media::{DOCS, IMAGES, Media, UploadField, image_dimensions};
 pub use role::Role;
 pub use user::{User, UserFactory};

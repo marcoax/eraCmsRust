@@ -109,7 +109,8 @@
         "video": "Video ID Youtube",
         "sort": "Ordinamento",
         "isActive": "Pubblico",
-        "doc": "Documento"
+        "doc": "Documento",
+        "image": "Immagine"
     },
     "media": {
         "drop": "Trascina qui i file o",
@@ -121,7 +122,9 @@
         "wrongType": "Il file deve essere del tipo: {{extensions}}.",
         "tooLarge": "Il file non può superare {{megabytes}} MB.",
         "missing": "Il file caricato non esiste più: caricalo di nuovo.",
-        "taken": "Il file appartiene a un altro contenuto: caricalo di nuovo."
+        "taken": "Il file appartiene a un altro contenuto: caricalo di nuovo.",
+        "tooWide": "L'immagine non può superare {{pixels}} px sul lato più lungo.",
+        "takePhotos": "Scatta o aggiungi foto"
     },
     "form": {
         "content": "Contenuto",

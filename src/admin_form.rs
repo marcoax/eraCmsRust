@@ -79,16 +79,25 @@ pub enum FieldKind {
     },
     /// One document sent as soon as it is chosen to `upload_url`, whose answer is the media id the form saves, as
     /// eraCms PHP `MediaDocUploadObject` with `container_media.blade.php`.
-    #[serde(rename_all = "camelCase")]
-    DocumentUpload {
-        upload_url: String,
-        /// What the dropzone lets through, by MIME type; the server checks the content against `extensions`.
-        accept: &'static [&'static str],
-        extensions: &'static [&'static str],
-        max_kilobytes: usize,
-        /// The file the record holds now.
-        stored: Option<StoredFile>,
-    },
+    DocumentUpload(MediaUpload),
+    /// One image, uploaded as a document is, with a preview in the dropzone and a phone camera button, as eraCms PHP
+    /// `MediaUploadObject`.
+    ImageUpload(MediaUpload),
+}
+
+/// What an upload field sends and to where, and the file its record holds.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaUpload {
+    pub upload_url: String,
+    /// What the dropzone lets through, by MIME type; the server checks the content against `extensions`.
+    pub accept: &'static [&'static str],
+    pub extensions: &'static [&'static str],
+    pub max_kilobytes: usize,
+    /// The longest side an image may have, in pixels.
+    pub max_dimension: Option<u32>,
+    /// The file the record holds now.
+    pub stored: Option<StoredFile>,
 }
 
 /// A file a record holds, as eraCms PHP `saved-file.blade.php` shows it.
@@ -255,8 +264,9 @@ pub fn parent_tree(mut nodes: Vec<TreeNode>, record: Option<u64>) -> FieldKind {
     FieldKind::ParentTree { options }
 }
 
-/// The upload field `key` of `section`, its stored file read from `media_id`.
-pub async fn document_upload(
+/// The upload field `key` of `section`, its stored file read from `media_id`: an image field when its limits take
+/// images, a document field otherwise.
+pub async fn media_upload(
     section: &str,
     key: &str,
     upload: UploadField,
@@ -274,12 +284,18 @@ pub async fn document_upload(
         None => None,
     };
 
-    Ok(FieldKind::DocumentUpload {
+    let field = MediaUpload {
         upload_url: route!(media::store, section, key)?,
         accept: upload.limits.accept,
         extensions: upload.limits.extensions,
         max_kilobytes: upload.limits.max_kilobytes,
+        max_dimension: upload.limits.max_dimension,
         stored,
+    };
+
+    Ok(match field.max_dimension {
+        Some(_) => FieldKind::ImageUpload(field),
+        None => FieldKind::DocumentUpload(field),
     })
 }
 

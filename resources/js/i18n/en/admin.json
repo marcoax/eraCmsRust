@@ -109,7 +109,8 @@
         "video": "Video ID Youtube",
         "sort": "Sort",
         "isActive": "Active",
-        "doc": "Document"
+        "doc": "Document",
+        "image": "Image"
     },
     "media": {
         "drop": "Drop files here or",
@@ -121,7 +122,9 @@
         "wrongType": "The file must be of type: {{extensions}}.",
         "tooLarge": "The file may not be larger than {{megabytes}} MB.",
         "missing": "The uploaded file no longer exists: upload it again.",
-        "taken": "The file belongs to another record: upload it again."
+        "taken": "The file belongs to another record: upload it again.",
+        "tooWide": "The image may not be larger than {{pixels}} px on its longest side.",
+        "takePhotos": "Take or add photos"
     },
     "form": {
         "content": "Content",
