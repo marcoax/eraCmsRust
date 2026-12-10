@@ -84,11 +84,15 @@ pub struct ArticleInput {
     pub secondary: Option<ArticleTextInput>,
 }
 
-/// Secondary Locale input uses the same text validation rules as the Primary Locale fields on [`ArticleInput`],
-/// except that a text left entirely blank needs no title: it stands for no text in that locale.
-#[laravel::input]
+/// An Article's text in one Website Locale: the Secondary Locale input, and what both locales save.
+///
+/// It uses the same text validation rules as the Primary Locale fields on [`ArticleInput`], which the framework cannot
+/// flatten in, except that a text left entirely blank needs no title: it stands for no text in that locale.
+/// Its other fields fill the `ArticleTranslation` columns of the same name.
+#[laravel::input(fills = ArticleTranslation)]
 #[derive(Debug, Default, Clone)]
 pub struct ArticleTextInput {
+    #[fill(skip)]
     #[validate(
         required_with(menu_title, subtitle, slug, r#abstract, description, seo_title, seo_description),
         max_length(255)
@@ -98,6 +102,7 @@ pub struct ArticleTextInput {
     pub menu_title: Option<String>,
     #[validate(max_length(255))]
     pub subtitle: Option<String>,
+    #[fill(skip)]
     #[validate(regex(r"\A[a-z0-9-]+\z"), max_length(255))]
     pub slug: Option<String>,
     pub r#abstract: Option<String>,
@@ -323,7 +328,7 @@ impl Hooks for Article {
 async fn save_text(
     article: &Article,
     locale: &str,
-    text: ArticleTextInput,
+    mut text: ArticleTextInput,
     translation: Option<ArticleTranslation>,
 ) -> laravel::Result<()> {
     let slug_field = if locale == laravel::config().section::<WebsiteLocales>().primary {
@@ -331,9 +336,9 @@ async fn save_text(
     } else {
         "secondary.slug"
     };
-    let title = text.title.unwrap_or_default();
+    let title = text.title.take().unwrap_or_default();
     let stored_slug = translation.as_ref().and_then(|translation| translation.slug.as_deref());
-    let slug = match drop_blank(text.slug) {
+    let slug = match drop_blank(text.slug.take()) {
         // A slug saved before reserved slugs were refused stays: with several Website Locales its page still resolves.
         Some(slug) if is_reserved_slug(&slug) && stored_slug != Some(slug.as_str()) => {
             return Err(InvalidInput::new()
@@ -344,38 +349,23 @@ async fn save_text(
         None => slug_from_title(locale, &title, slug_field, translation.as_ref()).await?,
     };
 
+    text.seo_title = drop_blank(text.seo_title);
+    text.seo_description = drop_blank(text.seo_description);
+
     // Both model writes must run the ArticleTranslation HTML sanitization hooks.
     if let Some(mut translation) = translation {
         update!(translation {
             title: title,
-            menu_title: text.menu_title,
-            subtitle: text.subtitle,
             slug: Some(slug),
-            r#abstract: text.r#abstract,
-            description: text.description,
-            seo_title: drop_blank(text.seo_title),
-            seo_description: drop_blank(text.seo_description),
-            seo_no_index: text.seo_no_index,
+            ..text
         })
         .await
-        .map_err(|error| reject_taken_slug(error, slug_field))?;
     } else {
-        create!(article.translations() {
-            locale: locale,
-            title: title,
-            menu_title: text.menu_title,
-            subtitle: text.subtitle,
-            slug: Some(slug),
-            r#abstract: text.r#abstract,
-            description: text.description,
-            seo_title: drop_blank(text.seo_title),
-            seo_description: drop_blank(text.seo_description),
-            seo_no_index: text.seo_no_index,
-        })
-        .await
-        .map_err(|error| reject_taken_slug(error, slug_field))?;
+        create!(article.translations() { locale: locale, title: title, slug: Some(slug), ..text })
+            .await
+            .map(drop)
     }
-    Ok(())
+    .map_err(|error| reject_taken_slug(error, slug_field))
 }
 
 async fn lock_article_writes() -> laravel::Result<()> {

@@ -34,8 +34,43 @@ const SIDE_BAR_LINK =
     'flex min-h-[44px] items-center gap-2.5 rounded-md px-2.5 text-foreground hover:bg-muted lg:min-h-[38px]';
 const BREADCRUMB_SEPARATOR = '/';
 const SQUARE_BUTTON = 'btn btn-outline w-[38px] px-0 any-pointer-coarse:w-[44px]';
-const TAB_ICONS: Record<FormTab, string> = { content: 'file-alt', seo: 'globe-africa' };
-const TAB_LABELS = { content: 'form.content', seo: 'form.seo' } as const;
+/** Each tab's trigger, and the heading of the card that holds its language selector, as LocaleTabs.vue's `heading`. */
+const TABS: Record<
+    FormTab,
+    {
+        icon: string;
+        label: 'form.content' | 'form.seo';
+        heading?: { title: 'seo.searchEngines'; description: 'seo.searchEnginesHint' };
+    }
+> = {
+    content: { icon: 'file-alt', label: 'form.content' },
+    seo: {
+        icon: 'globe-africa',
+        label: 'form.seo',
+        heading: { title: 'seo.searchEngines', description: 'seo.searchEnginesHint' },
+    },
+};
+
+/** The tab shown and the locale shown in each tab: kept across saves, which redraw the form. */
+type TabState = {
+    active: FormTab;
+    locales: Record<FormTab, string>;
+    show: (tab: FormTab, locale?: string | null) => void;
+};
+
+function useTabState(primaryLocale: string): TabState {
+    const [active, setActive] = useState<FormTab>('content');
+    const [locales, setLocales] = useState<Record<FormTab, string>>({ content: primaryLocale, seo: primaryLocale });
+
+    return {
+        active,
+        locales,
+        show: (tab, locale) => {
+            setActive(tab);
+            if (locale) setLocales((current) => ({ ...current, [tab]: locale }));
+        },
+    };
+}
 
 export default function Edit(props: Props) {
     return <EditRecord key={props.action} {...props} />;
@@ -43,24 +78,10 @@ export default function Edit(props: Props) {
 
 function EditRecord(props: Props) {
     const [saves, setSaves] = useState(0);
-    const [activeTab, setActiveTab] = useState<FormTab>('content');
-    const [tabLocales, setTabLocales] = useState<Record<FormTab, string>>({
-        content: props.locales[0],
-        seo: props.locales[0],
-    });
+    const tabState = useTabState(props.locales[0]);
 
     // Reload saved values (such as a regenerated slug) without resetting the tab and locale.
-    return (
-        <EditForm
-            key={saves}
-            {...props}
-            activeTab={activeTab}
-            tabLocales={tabLocales}
-            setActiveTab={setActiveTab}
-            setTabLocale={(tab, locale) => setTabLocales((current) => ({ ...current, [tab]: locale }))}
-            onSaved={() => setSaves((count) => count + 1)}
-        />
-    );
+    return <EditForm key={saves} {...props} tabState={tabState} onSaved={() => setSaves((count) => count + 1)} />;
 }
 
 function EditForm({
@@ -74,16 +95,10 @@ function EditForm({
     createUrl,
     pageUrl,
     locales,
-    activeTab,
-    tabLocales,
-    setActiveTab,
-    setTabLocale,
+    tabState,
     onSaved,
 }: Props & {
-    activeTab: FormTab;
-    tabLocales: Record<FormTab, string>;
-    setActiveTab: (tab: FormTab) => void;
-    setTabLocale: (tab: FormTab, locale: string) => void;
+    tabState: TabState;
     onSaved: () => void;
 }) {
     const { t } = useTranslation('admin');
@@ -102,12 +117,8 @@ function EditForm({
             onError: (errors) => {
                 const first = firstError(fields, locales, errors);
                 if (!first) return;
-                const { tab, locale: panel } = first;
                 // The tab and the panel must be shown before the field can take the focus.
-                flushSync(() => {
-                    setActiveTab(tab);
-                    if (panel) setTabLocale(tab, panel);
-                });
+                flushSync(() => tabState.show(first.tab, first.locale));
                 document.getElementById(first.id)?.focus();
             },
         });
@@ -118,7 +129,7 @@ function EditForm({
         const next = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: tabs.length - 1 }[key];
         if (next === undefined) return;
         const target = tabs[(next + tabs.length) % tabs.length];
-        setActiveTab(target);
+        tabState.show(target);
         document.getElementById(`tab-${target}_tab`)?.focus();
     }
 
@@ -181,16 +192,16 @@ function EditForm({
                                 type="button"
                                 role="tab"
                                 id={`tab-${tab}_tab`}
-                                aria-selected={tab === activeTab}
+                                aria-selected={tab === tabState.active}
                                 aria-controls={`panel-${tab}_tab`}
-                                data-state={tab === activeTab ? 'active' : 'inactive'}
-                                tabIndex={tab === activeTab ? 0 : -1}
+                                data-state={tab === tabState.active ? 'active' : 'inactive'}
+                                tabIndex={tab === tabState.active ? 0 : -1}
                                 className={TAB_TRIGGER}
-                                onClick={() => setActiveTab(tab)}
+                                onClick={() => tabState.show(tab)}
                                 onKeyDown={(event) => onTabKey(event.key, tab)}
                             >
-                                <i className={`fa-solid fa-${TAB_ICONS[tab]}`} aria-hidden="true" />
-                                {t(TAB_LABELS[tab])}
+                                <i className={`fa-solid fa-${TABS[tab].icon}`} aria-hidden="true" />
+                                {t(TABS[tab].label)}
                             </button>
                         ))}
                     </div>
@@ -204,25 +215,23 @@ function EditForm({
                                             role="tabpanel"
                                             id={`panel-${tab}_tab`}
                                             aria-labelledby={`tab-${tab}_tab`}
-                                            data-state={tab === activeTab ? 'active' : 'inactive'}
+                                            data-state={tab === tabState.active ? 'active' : 'inactive'}
                                             className="data-[state=inactive]:hidden"
                                         >
                                             <AdminForm
                                                 tab={tab}
                                                 heading={
-                                                    tab === 'seo'
-                                                        ? {
-                                                              title: t('seo.searchEngines'),
-                                                              description: t('seo.searchEnginesHint'),
-                                                          }
-                                                        : undefined
+                                                    TABS[tab].heading && {
+                                                        title: t(TABS[tab].heading.title),
+                                                        description: t(TABS[tab].heading.description),
+                                                    }
                                                 }
                                                 fields={fields.filter((field) => field.tab === tab)}
                                                 values={form.data}
                                                 errors={form.errors}
                                                 locales={locales}
-                                                active={tabLocales[tab]}
-                                                onLocaleChange={(locale) => setTabLocale(tab, locale)}
+                                                active={tabState.locales[tab]}
+                                                onLocaleChange={(locale) => tabState.show(tab, locale)}
                                                 onChange={(name, value) => form.setData(name, value)}
                                             />
                                         </div>

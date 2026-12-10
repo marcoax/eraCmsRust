@@ -62,8 +62,15 @@ type Errors = Partial<Record<string, string>>;
 const LOCALE_NAMES: Record<string, string> = { en: 'English', it: 'Italiano' };
 
 /** The classes of reka-ui's tabs in eraCmsPhp components/admin/ui/tabs (segmented variant) merged with LocaleTabs.vue's. */
-const LOCALE_TABS_CLASS = 'flex flex-col gap-4';
-const LOCALE_CARD_CLASS = 'flex flex-col gap-0 rounded-lg border border-input bg-card';
+/** The language selector with its panels, in a card of its own when it has a heading. */
+const LOCALE_SECTION = {
+    plain: { root: 'flex flex-col gap-4', selector: 'flex min-w-0', panels: 'flex min-w-0 flex-col gap-4' },
+    card: {
+        root: 'flex flex-col gap-0 rounded-lg border border-input bg-card',
+        selector: 'flex min-w-0 border-b border-input px-4 py-3',
+        panels: 'flex min-w-0 flex-col gap-4 p-4',
+    },
+};
 const LOCALE_LIST_CLASS =
     'flex items-center gap-0.5 rounded-md border border-input bg-card p-[3px] max-w-full overflow-x-auto';
 const LOCALE_TRIGGER_CLASS =
@@ -247,8 +254,10 @@ export default function AdminForm({
         document.getElementById(`locale-tab-${tab}-${locale}`)?.focus();
     }
 
+    const section = heading ? LOCALE_SECTION.card : LOCALE_SECTION.plain;
+
     return (
-        <div data-slot="tabs" className={heading ? LOCALE_CARD_CLASS : LOCALE_TABS_CLASS}>
+        <div data-slot="tabs" className={section.root}>
             {heading && (
                 <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 px-4 pt-4">
                     <div className="flex min-w-0 flex-col gap-1">
@@ -257,7 +266,7 @@ export default function AdminForm({
                     </div>
                 </div>
             )}
-            <div className={heading ? 'flex min-w-0 border-b border-input px-4 py-3' : 'flex min-w-0'}>
+            <div className={section.selector}>
                 <div
                     role="tablist"
                     aria-label={t('form.locale')}
@@ -287,7 +296,7 @@ export default function AdminForm({
                     ))}
                 </div>
             </div>
-            <div className={heading ? 'flex min-w-0 flex-col gap-4 p-4' : 'flex min-w-0 flex-col gap-4'}>{drawn}</div>
+            <div className={section.panels}>{drawn}</div>
         </div>
     );
 }

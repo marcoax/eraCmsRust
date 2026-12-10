@@ -11,6 +11,8 @@ use crate::config::website_locales::WebsiteLocales;
 /// The lengths search engines show in full, from eraCms PHP `seotools.lara_setting`.
 const SEO_TITLE_LENGTH: u16 = 65;
 const SEO_DESCRIPTION_LENGTH: u16 = 160;
+/// The rows of the SEO description box.
+const SEO_DESCRIPTION_LINES: u8 = 8;
 
 impl Article {
     /// The form of a new Article, or of the saved `article`.
@@ -55,7 +57,7 @@ impl Article {
                 "seo.description",
                 FieldKind::CountedText {
                     recommended_length: SEO_DESCRIPTION_LENGTH,
-                    lines: Some(8),
+                    lines: Some(SEO_DESCRIPTION_LINES),
                     hint: "seo.descriptionHint",
                 },
             )
@@ -107,55 +109,42 @@ impl Article {
                 Some(article) => article.translation_in(locale).await?,
                 None => None,
             };
-            values["secondary"] = secondary_form_values(text.as_ref());
+            values["secondary"] = text_form_values(text.as_ref());
         }
         Ok(values)
     }
 
     fn own_form_values(article: Option<&Article>) -> Value {
         let Some(article) = article else {
-            return json!({
+            let mut values = json!({
                 "parent_id": null,
                 "color": null,
-                "menu_title": null,
-                "title": "",
-                "subtitle": null,
-                "slug": null,
-                "abstract": null,
-                "description": null,
                 "link": null,
                 "video": null,
                 "sort": null,
                 "is_active": false,
-                "seo_title": null,
-                "seo_description": null,
-                "seo_no_index": false,
             });
+            merge(&mut values, text_form_values(None));
+            values["title"] = json!("");
+            return values;
         };
-        let text = &article.translation;
 
-        json!({
+        let mut values = json!({
             "id": article.id,
             "parent_id": article.parent_id,
             "color": article.color,
-            "menu_title": text.menu_title,
-            "title": text.title,
-            "subtitle": text.subtitle,
-            "slug": text.slug,
-            "abstract": text.r#abstract,
-            "description": text.description,
             "link": article.link,
             "video": article.video,
             "sort": article.sort,
             "is_active": article.is_active,
-            "seo_title": text.seo_title,
-            "seo_description": text.seo_description,
-            "seo_no_index": text.seo_no_index,
-        })
+        });
+        merge(&mut values, text_form_values(Some(&article.translation)));
+        values
     }
 }
 
-fn secondary_form_values(text: Option<&ArticleTranslation>) -> Value {
+/// The form values of a Website Locale's text, blank without one.
+fn text_form_values(text: Option<&ArticleTranslation>) -> Value {
     json!({
         "title": text.map(|text| &text.title),
         "menu_title": text.and_then(|text| text.menu_title.as_ref()),
@@ -167,4 +156,10 @@ fn secondary_form_values(text: Option<&ArticleTranslation>) -> Value {
         "seo_description": text.and_then(|text| text.seo_description.as_ref()),
         "seo_no_index": text.is_some_and(|text| text.seo_no_index),
     })
+}
+
+fn merge(values: &mut Value, more: Value) {
+    if let (Value::Object(values), Value::Object(more)) = (values, more) {
+        values.extend(more);
+    }
 }
