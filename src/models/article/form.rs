@@ -11,7 +11,6 @@ use crate::config::website_locales::WebsiteLocales;
 /// The lengths search engines show in full, from eraCms PHP `seotools.lara_setting`.
 const SEO_TITLE_LENGTH: u16 = 65;
 const SEO_DESCRIPTION_LENGTH: u16 = 160;
-/// The rows of the SEO description box.
 const SEO_DESCRIPTION_LINES: u8 = 8;
 
 impl Article {
@@ -103,63 +102,34 @@ impl Article {
     /// `secondary` holds the Secondary Locale text, blank when the Article has none: the form always posts it back.
     pub async fn form_values(article: Option<&Article>) -> laravel::Result<Value> {
         let config = laravel::config();
-        let mut values = Article::own_form_values(article);
+        let mut values = ArticleTranslation::form_text_values(article.map(|article| &*article.translation));
+        values.extend(
+            [
+                ("parent_id", json!(article.and_then(|article| article.parent_id))),
+                ("color", json!(article.and_then(|article| article.color.as_ref()))),
+                ("link", json!(article.and_then(|article| article.link.as_ref()))),
+                ("video", json!(article.and_then(|article| article.video.as_ref()))),
+                ("sort", json!(article.map(|article| article.sort))),
+                ("is_active", json!(article.is_some_and(|article| article.is_active))),
+            ]
+            .map(|(name, value)| (name.to_owned(), value)),
+        );
+        if let Some(article) = article {
+            values.insert("id".into(), json!(article.id));
+        } else {
+            values.insert("title".into(), json!(""));
+        }
+
         if let Some(locale) = config.section::<WebsiteLocales>().secondary() {
             let text = match article {
                 Some(article) => article.translation_in(locale).await?,
                 None => None,
             };
-            values["secondary"] = text_form_values(text.as_ref());
+            values.insert(
+                "secondary".into(),
+                Value::Object(ArticleTranslation::form_text_values(text.as_ref())),
+            );
         }
-        Ok(values)
-    }
-
-    fn own_form_values(article: Option<&Article>) -> Value {
-        let Some(article) = article else {
-            let mut values = json!({
-                "parent_id": null,
-                "color": null,
-                "link": null,
-                "video": null,
-                "sort": null,
-                "is_active": false,
-            });
-            merge(&mut values, text_form_values(None));
-            values["title"] = json!("");
-            return values;
-        };
-
-        let mut values = json!({
-            "id": article.id,
-            "parent_id": article.parent_id,
-            "color": article.color,
-            "link": article.link,
-            "video": article.video,
-            "sort": article.sort,
-            "is_active": article.is_active,
-        });
-        merge(&mut values, text_form_values(Some(&article.translation)));
-        values
-    }
-}
-
-/// The form values of a Website Locale's text, blank without one.
-fn text_form_values(text: Option<&ArticleTranslation>) -> Value {
-    json!({
-        "title": text.map(|text| &text.title),
-        "menu_title": text.and_then(|text| text.menu_title.as_ref()),
-        "subtitle": text.and_then(|text| text.subtitle.as_ref()),
-        "slug": text.and_then(|text| text.slug.as_ref()),
-        "abstract": text.and_then(|text| text.r#abstract.as_ref()),
-        "description": text.and_then(|text| text.description.as_ref()),
-        "seo_title": text.and_then(|text| text.seo_title.as_ref()),
-        "seo_description": text.and_then(|text| text.seo_description.as_ref()),
-        "seo_no_index": text.is_some_and(|text| text.seo_no_index),
-    })
-}
-
-fn merge(values: &mut Value, more: Value) {
-    if let (Value::Object(values), Value::Object(more)) = (values, more) {
-        values.extend(more);
+        Ok(Value::Object(values))
     }
 }

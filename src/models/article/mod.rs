@@ -5,7 +5,8 @@ use laravel::model::{
 };
 use laravel::str::Str;
 use laravel::time::Timestamp;
-use laravel::validation::{InvalidInput, Validate};
+use laravel::validation::{InvalidInput, Rule, Validate};
+use serde_json::{Map, Value, json};
 
 use crate::config::admin_path::{AdminPath, RESERVED_PREFIXES};
 use crate::config::website_locales::WebsiteLocales;
@@ -42,77 +43,123 @@ pub struct Article {
     pub children: HasMany<Article>,
 }
 
-/// What `Article::compose` and `Article::revise` take: the Article's own fields and its required Primary Locale text, plus optional Secondary Locale text.
-///
-/// A `slug` left as `None` (or blank) is generated from the title by both `compose` and `revise`; `sort` left as `None` is filled in by `compose` and kept by `revise`.
-/// `parent_id: None` moves an Article to the root.
-/// `secondary: None` leaves any Secondary Locale text unchanged on `revise`, while an entirely blank `secondary` means the Article has no text in that locale: `revise` deletes it.
-///
-/// Validation reports Article, Primary Locale, and Secondary Locale field errors together.
-/// Any Admin User may submit it: the admin routes taking it already require the admin login.
-#[laravel::input]
-#[validate(anyone)]
-#[derive(Debug, Default, Clone)]
-pub struct ArticleInput {
-    pub parent_id: Option<u64>,
-    pub template_id: Option<u64>,
-    #[validate(regex(r"\A#[0-9a-fA-F]{6}\z"))]
-    pub color: Option<String>,
-    #[validate(url, max_length(255))]
-    pub link: Option<String>,
-    #[validate(url, max_length(255))]
-    pub video: Option<String>,
-    #[validate(min_value(0))]
-    pub sort: Option<i32>,
-    pub is_active: bool,
-    #[validate(required, max_length(255))]
-    pub title: String,
-    #[validate(max_length(255))]
-    pub menu_title: Option<String>,
-    #[validate(max_length(255))]
-    pub subtitle: Option<String>,
-    #[validate(regex(r"\A[a-z0-9-]+\z"), max_length(255))]
-    pub slug: Option<String>,
-    pub r#abstract: Option<String>,
-    pub description: Option<String>,
-    #[validate(max_length(255))]
-    pub seo_title: Option<String>,
-    #[validate(max_length(255))]
-    pub seo_description: Option<String>,
-    #[serde(default)]
-    pub seo_no_index: bool,
-    pub secondary: Option<ArticleTextInput>,
+// Laravel's Validate derive requires the Primary Locale fields to be declared directly in ArticleInput.
+macro_rules! article_text_fields {
+    ($($(#[$rule:meta])* $field:ident $(=> $fill:ident)?,)+) => {
+        #[model(hooks)]
+        pub struct ArticleTranslation {
+            pub id: u64,
+            pub article_id: u64,
+            pub locale: String,
+            pub title: String,
+            $(pub $field: Option<String>,)+
+            #[default]
+            pub seo_no_index: bool,
+            pub created_at: Timestamp,
+            pub updated_at: Timestamp,
+
+            #[belongs_to]
+            pub article: BelongsTo<Article>,
+        }
+
+        /// What `Article::compose` and `Article::revise` take: the Article's own fields and its required Primary Locale text, plus optional Secondary Locale text.
+        ///
+        /// A `slug` left as `None` (or blank) is generated from the title by both `compose` and `revise`; `sort` left as `None` is filled in by `compose` and kept by `revise`.
+        /// `parent_id: None` moves an Article to the root.
+        /// `secondary: None` leaves any Secondary Locale text unchanged on `revise`, while an entirely blank `secondary` means the Article has no text in that locale: `revise` deletes it.
+        ///
+        /// Validation reports Article, Primary Locale, and Secondary Locale field errors together.
+        /// Any Admin User may submit it: the admin routes taking it already require the admin login.
+        #[laravel::input]
+        #[validate(anyone)]
+        #[derive(Debug, Default, Clone)]
+        pub struct ArticleInput {
+            pub parent_id: Option<u64>,
+            pub template_id: Option<u64>,
+            #[validate(regex(r"\A#[0-9a-fA-F]{6}\z"))]
+            pub color: Option<String>,
+            #[validate(url, max_length(255))]
+            pub link: Option<String>,
+            #[validate(url, max_length(255))]
+            pub video: Option<String>,
+            #[validate(min_value(0))]
+            pub sort: Option<i32>,
+            pub is_active: bool,
+            #[validate(required, max_length(255))]
+            pub title: String,
+            $(
+                $(#[$rule])*
+                pub $field: Option<String>,
+            )+
+            #[serde(default)]
+            pub seo_no_index: bool,
+            pub secondary: Option<ArticleTextInput>,
+        }
+
+        /// Optional Secondary Locale input and the text used to write either Website Locale.
+        #[laravel::input(fills = ArticleTranslation)]
+        #[derive(Debug, Default, Clone)]
+        pub struct ArticleTextInput {
+            #[fill(skip)]
+            #[validate(Rule::required_with([$(stringify!($field).trim_start_matches("r#")),+]), max_length(255))]
+            pub title: Option<String>,
+            $(
+                $(#[$rule])*
+                $(#[fill($fill)])?
+                pub $field: Option<String>,
+            )+
+            #[serde(default)]
+            pub seo_no_index: bool,
+        }
+
+        impl ArticleInput {
+            fn take_primary_text(&mut self) -> ArticleTextInput {
+                ArticleTextInput {
+                    title: Some(std::mem::take(&mut self.title)),
+                    $($field: self.$field.take(),)+
+                    seo_no_index: self.seo_no_index,
+                }
+            }
+        }
+
+        impl ArticleTextInput {
+            fn is_blank(&self) -> bool {
+                [&self.title, $(&self.$field,)+]
+                    .into_iter()
+                    .all(|field| drop_blank(field.as_deref()).is_none())
+            }
+        }
+
+        impl ArticleTranslation {
+            fn form_text_values(text: Option<&Self>) -> Map<String, Value> {
+                Map::from_iter([
+                    ("title".into(), json!(text.map(|text| &text.title))),
+                    $(
+                        (
+                            stringify!($field).trim_start_matches("r#").into(),
+                            json!(text.and_then(|text| text.$field.as_ref())),
+                        ),
+                    )+
+                    ("seo_no_index".into(), json!(text.is_some_and(|text| text.seo_no_index))),
+                ])
+            }
+        }
+    };
 }
 
-/// An Article's text in one Website Locale: the Secondary Locale input, and what both locales save.
-///
-/// It uses the same text validation rules as the Primary Locale fields on [`ArticleInput`], which the framework cannot
-/// flatten in, except that a text left entirely blank needs no title: it stands for no text in that locale.
-/// Its other fields fill the `ArticleTranslation` columns of the same name.
-#[laravel::input(fills = ArticleTranslation)]
-#[derive(Debug, Default, Clone)]
-pub struct ArticleTextInput {
-    #[fill(skip)]
-    #[validate(
-        required_with(menu_title, subtitle, slug, r#abstract, description, seo_title, seo_description),
-        max_length(255)
-    )]
-    pub title: Option<String>,
+article_text_fields! {
     #[validate(max_length(255))]
-    pub menu_title: Option<String>,
+    menu_title,
     #[validate(max_length(255))]
-    pub subtitle: Option<String>,
-    #[fill(skip)]
+    subtitle,
     #[validate(regex(r"\A[a-z0-9-]+\z"), max_length(255))]
-    pub slug: Option<String>,
-    pub r#abstract: Option<String>,
-    pub description: Option<String>,
+    slug => skip,
+    r#abstract,
+    description,
     #[validate(max_length(255))]
-    pub seo_title: Option<String>,
+    seo_title,
     #[validate(max_length(255))]
-    pub seo_description: Option<String>,
-    #[serde(default)]
-    pub seo_no_index: bool,
+    seo_description,
 }
 
 /// The texts an [`ArticleInput`] writes, each with its locale, and the Secondary Locale whose text it removes.
@@ -121,40 +168,11 @@ struct Texts<'a> {
     removed: Option<&'a str>,
 }
 
-impl ArticleTextInput {
-    fn is_blank(&self) -> bool {
-        [
-            &self.title,
-            &self.menu_title,
-            &self.subtitle,
-            &self.slug,
-            &self.r#abstract,
-            &self.description,
-            &self.seo_title,
-            &self.seo_description,
-        ]
-        .into_iter()
-        .all(|field| drop_blank(field.as_deref()).is_none())
-    }
-}
-
 impl ArticleInput {
     async fn take_validated_texts<'a>(&mut self, locales: &'a WebsiteLocales) -> laravel::Result<Texts<'a>> {
         self.validate().await?;
-        let primary = ArticleTextInput {
-            title: Some(std::mem::take(&mut self.title)),
-            menu_title: self.menu_title.take(),
-            subtitle: self.subtitle.take(),
-            slug: self.slug.take(),
-            r#abstract: self.r#abstract.take(),
-            description: self.description.take(),
-            seo_title: self.seo_title.take(),
-            seo_description: self.seo_description.take(),
-            seo_no_index: self.seo_no_index,
-        };
-
         let mut texts = Texts {
-            written: vec![(locales.primary.as_str(), primary)],
+            written: vec![(locales.primary.as_str(), self.take_primary_text())],
             removed: None,
         };
         match self.secondary.take() {
@@ -522,28 +540,6 @@ impl ArticleFactory {
     pub fn published(self) -> Self {
         self.state(|article, _| article.is_active(true))
     }
-}
-
-#[model(hooks)]
-pub struct ArticleTranslation {
-    pub id: u64,
-    pub article_id: u64,
-    pub locale: String,
-    pub title: String,
-    pub menu_title: Option<String>,
-    pub subtitle: Option<String>,
-    pub slug: Option<String>,
-    pub r#abstract: Option<String>,
-    pub description: Option<String>,
-    pub seo_title: Option<String>,
-    pub seo_description: Option<String>,
-    #[default]
-    pub seo_no_index: bool,
-    pub created_at: Timestamp,
-    pub updated_at: Timestamp,
-
-    #[belongs_to]
-    pub article: BelongsTo<Article>,
 }
 
 impl ArticleTranslation {
