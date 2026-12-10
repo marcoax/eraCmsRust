@@ -5,7 +5,12 @@
 
 use std::collections::HashMap;
 
+use laravel::prelude::route;
 use serde::Serialize;
+
+use crate::config::media as presets;
+use crate::http::handlers::admin::media;
+use crate::models::{IMAGES, Media, UploadField};
 
 /// The width of a row item without its own, as `DataTypeFactory::addStartItem` gives it.
 const ROW_ITEM_WIDTH: &str = "col-span-12 md:col-span-4";
@@ -73,6 +78,37 @@ pub enum FieldKind {
     ParentTree {
         options: Vec<TreeOption>,
     },
+    /// One document sent as soon as it is chosen to `upload_url`, whose answer is the media id the form saves, as
+    /// eraCms PHP `MediaDocUploadObject` with `container_media.blade.php`.
+    DocumentUpload(MediaUpload),
+    /// One image, uploaded as a document is, with a preview in the dropzone and a phone camera button, as eraCms PHP
+    /// `MediaUploadObject`.
+    ImageUpload(MediaUpload),
+}
+
+/// What an upload field sends and to where, and the file its record holds.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaUpload {
+    pub upload_url: String,
+    /// What the dropzone lets through, by MIME type; the server checks the content against `extensions`.
+    pub accept: &'static [&'static str],
+    pub extensions: &'static [&'static str],
+    pub max_kilobytes: usize,
+    /// The longest side an image may have, in pixels.
+    pub max_dimension: Option<u32>,
+    /// The file the record holds now.
+    pub stored: Option<StoredFile>,
+}
+
+/// A file a record holds, as eraCms PHP `saved-file.blade.php` shows it.
+#[derive(Debug, Clone, Serialize)]
+pub struct StoredFile {
+    pub name: String,
+    /// What View opens: the `medium` variant of an image, in the preview dialog, or the file itself, in a new tab.
+    pub url: Option<String>,
+    /// The `admin` variant of an image, which opens the preview dialog too.
+    pub thumbnail: Option<String>,
 }
 
 /// An entry of the parent tree: `value: None` is the empty entry that puts the record at the root.
@@ -230,6 +266,63 @@ pub fn parent_tree(mut nodes: Vec<TreeNode>, record: Option<u64>) -> FieldKind {
     }
 
     FieldKind::ParentTree { options }
+}
+
+/// The upload field `key` of `section`, its stored file read from `media_id`: an image field when its limits take
+/// images, a document field otherwise.
+pub async fn media_upload(
+    section: &str,
+    key: &str,
+    upload: UploadField,
+    media_id: Option<u64>,
+) -> laravel::Result<FieldKind> {
+    let stored = match media_id {
+        Some(id) => Media::find(id).await?,
+        None => None,
+    };
+    let stored = match stored {
+        Some(media) => Some(stored_file(&media).await?),
+        None => None,
+    };
+
+    let field = MediaUpload {
+        upload_url: route!(media::store, section, key)?,
+        accept: upload.limits.accept,
+        extensions: upload.limits.extensions,
+        max_kilobytes: upload.limits.max_kilobytes,
+        max_dimension: upload.limits.max_dimension,
+        stored,
+    };
+
+    Ok(match field.max_dimension {
+        Some(_) => FieldKind::ImageUpload(field),
+        None => FieldKind::DocumentUpload(field),
+    })
+}
+
+async fn stored_file(media: &Media) -> laravel::Result<StoredFile> {
+    let variants = if media.collection_name == IMAGES {
+        match media.variant_url(presets::ADMIN).await {
+            Some(thumbnail) => media
+                .variant_url(presets::MEDIUM)
+                .await
+                .map(|preview| (thumbnail, preview)),
+            None => None,
+        }
+    } else {
+        None
+    };
+    let (thumbnail, url) = match variants {
+        Some((thumbnail, preview)) => (Some(thumbnail), Some(preview)),
+        None if media.collection_name == IMAGES => (None, None),
+        None => (None, Some(media.url().await?)),
+    };
+
+    Ok(StoredFile {
+        name: media.name().to_owned(),
+        url,
+        thumbnail,
+    })
 }
 
 /// Deeper levels share the deepest indent, so a long chain cannot make the labels grow quadratically.

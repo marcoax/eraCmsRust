@@ -2,6 +2,7 @@ pub mod article_list_changes;
 pub mod article_selections;
 pub mod articles;
 pub mod dashboard;
+pub mod media;
 pub mod sessions;
 
 use serde::Serialize;
