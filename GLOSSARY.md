@@ -30,6 +30,12 @@ _Avoid_: Page, post
 The state of an Article an operator has made active, and so visible on the website. There is no publication date: an Article is Published or not.
 _Avoid_: Active, online, visible
 
+## Media
+
+**Attached Media**:
+An uploaded file owned by exactly one content, created while editing that content and gone with it. It is never shared with another content.
+_Avoid_: Linked media, related media, attachment (alone)
+
 ## Website
 
 **Home**:
