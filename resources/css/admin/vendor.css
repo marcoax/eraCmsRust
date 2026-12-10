@@ -8,6 +8,7 @@ html:root {
     --ck-color-base-foreground: var(--muted);
     --ck-color-base-border: var(--input);
     --ck-color-base-text: var(--foreground);
+    --ck-content-font-color: var(--foreground);
     --ck-color-base-action: var(--success);
     --ck-color-base-active: var(--accent);
     --ck-color-base-active-focus: var(--accent);
