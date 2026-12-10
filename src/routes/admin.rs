@@ -18,7 +18,6 @@ pub(crate) fn routes(route: &mut Router, prefix: &Prefix) {
             .middleware((authenticate_admin, Authenticate::via::<AdminSession>()))
             .group(|route| {
                 route.get("/", dashboard::show);
-                route.post("/logout", sessions::destroy);
 
                 route.get("/list/articles", articles::index);
                 route.get("/create/articles", articles::create);
@@ -27,6 +26,7 @@ pub(crate) fn routes(route: &mut Router, prefix: &Prefix) {
                     .without_middleware::<PreventRequestForgery>()
                     .middleware(require_csrf_token)
                     .group(|route| {
+                        route.post("/logout", sessions::destroy);
                         route.delete("/list/articles", article_selections::destroy);
                         route.patch("/list/articles/{article}", article_list_changes::update);
                         route.delete("/list/articles/{article}", articles::destroy);
