@@ -11,6 +11,7 @@ use crate::config::website_locales::WebsiteLocales;
 /// The lengths search engines show in full, from eraCms PHP `seotools.lara_setting`.
 const SEO_TITLE_LENGTH: u16 = 65;
 const SEO_DESCRIPTION_LENGTH: u16 = 160;
+const SEO_DESCRIPTION_LINES: u8 = 8;
 
 impl Article {
     /// The form of a new Article, or of the saved `article`.
@@ -55,7 +56,7 @@ impl Article {
                 "seo.description",
                 FieldKind::CountedText {
                     recommended_length: SEO_DESCRIPTION_LENGTH,
-                    lines: Some(8),
+                    lines: Some(SEO_DESCRIPTION_LINES),
                     hint: "seo.descriptionHint",
                 },
             )
@@ -101,70 +102,34 @@ impl Article {
     /// `secondary` holds the Secondary Locale text, blank when the Article has none: the form always posts it back.
     pub async fn form_values(article: Option<&Article>) -> laravel::Result<Value> {
         let config = laravel::config();
-        let mut values = Article::own_form_values(article);
+        let mut values = ArticleTranslation::form_text_values(article.map(|article| &*article.translation));
+        values.extend(
+            [
+                ("parent_id", json!(article.and_then(|article| article.parent_id))),
+                ("color", json!(article.and_then(|article| article.color.as_ref()))),
+                ("link", json!(article.and_then(|article| article.link.as_ref()))),
+                ("video", json!(article.and_then(|article| article.video.as_ref()))),
+                ("sort", json!(article.map(|article| article.sort))),
+                ("is_active", json!(article.is_some_and(|article| article.is_active))),
+            ]
+            .map(|(name, value)| (name.to_owned(), value)),
+        );
+        if let Some(article) = article {
+            values.insert("id".into(), json!(article.id));
+        } else {
+            values.insert("title".into(), json!(""));
+        }
+
         if let Some(locale) = config.section::<WebsiteLocales>().secondary() {
             let text = match article {
                 Some(article) => article.translation_in(locale).await?,
                 None => None,
             };
-            values["secondary"] = secondary_form_values(text.as_ref());
+            values.insert(
+                "secondary".into(),
+                Value::Object(ArticleTranslation::form_text_values(text.as_ref())),
+            );
         }
-        Ok(values)
+        Ok(Value::Object(values))
     }
-
-    fn own_form_values(article: Option<&Article>) -> Value {
-        let Some(article) = article else {
-            return json!({
-                "parent_id": null,
-                "color": null,
-                "menu_title": null,
-                "title": "",
-                "subtitle": null,
-                "slug": null,
-                "abstract": null,
-                "description": null,
-                "link": null,
-                "video": null,
-                "sort": null,
-                "is_active": false,
-                "seo_title": null,
-                "seo_description": null,
-                "seo_no_index": false,
-            });
-        };
-        let text = &article.translation;
-
-        json!({
-            "id": article.id,
-            "parent_id": article.parent_id,
-            "color": article.color,
-            "menu_title": text.menu_title,
-            "title": text.title,
-            "subtitle": text.subtitle,
-            "slug": text.slug,
-            "abstract": text.r#abstract,
-            "description": text.description,
-            "link": article.link,
-            "video": article.video,
-            "sort": article.sort,
-            "is_active": article.is_active,
-            "seo_title": text.seo_title,
-            "seo_description": text.seo_description,
-            "seo_no_index": text.seo_no_index,
-        })
-    }
-}
-
-fn secondary_form_values(text: Option<&ArticleTranslation>) -> Value {
-    json!({
-        "title": text.map(|text| &text.title),
-        "menu_title": text.and_then(|text| text.menu_title.as_ref()),
-        "subtitle": text.and_then(|text| text.subtitle.as_ref()),
-        "slug": text.and_then(|text| text.slug.as_ref()),
-        "abstract": text.and_then(|text| text.r#abstract.as_ref()),
-        "description": text.and_then(|text| text.description.as_ref()),
-        "seo_title": text.and_then(|text| text.seo_title.as_ref()),
-        "seo_description": text.and_then(|text| text.seo_description.as_ref()),
-        "seo_no_index": text.is_some_and(|text| text.seo_no_index),
-    })
 }
