@@ -1,15 +1,17 @@
 use laravel::db::{self, Builder, Condition, Driver};
 use laravel::errors::Status;
+use laravel::http::Request;
 use laravel::model::{
     BelongsTo, Changes, Draft, Faker, HasMany, HasOne, Hooks, IntoCreate, create, factory, model, update,
 };
 use laravel::str::Str;
 use laravel::time::Timestamp;
-use laravel::validation::{InvalidInput, Rule, Validate};
+use laravel::validation::{DatabaseRules, InvalidInput, Rule, Rules, Validate, ValidatesRequest};
 use serde_json::{Map, Value, json};
 
 use crate::config::admin_path::{AdminPath, RESERVED_PREFIXES};
 use crate::config::website_locales::WebsiteLocales;
+use crate::models::{DOCS, Media};
 
 mod form;
 mod rich_text;
@@ -26,6 +28,8 @@ pub struct Article {
     pub color: Option<String>,
     pub link: Option<String>,
     pub video: Option<String>,
+    pub image_media_id: Option<u64>,
+    pub doc_media_id: Option<u64>,
     #[default]
     pub sort: i32,
     #[default]
@@ -69,9 +73,8 @@ macro_rules! article_text_fields {
         /// `secondary: None` leaves any Secondary Locale text unchanged on `revise`, while an entirely blank `secondary` means the Article has no text in that locale: `revise` deletes it.
         ///
         /// Validation reports Article, Primary Locale, and Secondary Locale field errors together.
-        /// Any Admin User may submit it: the admin routes taking it already require the admin login.
+        /// `doc_media_id: None` removes the Article's document; replacing or removing one deletes it on save.
         #[laravel::input]
-        #[validate(anyone)]
         #[derive(Debug, Default, Clone)]
         pub struct ArticleInput {
             pub parent_id: Option<u64>,
@@ -82,6 +85,7 @@ macro_rules! article_text_fields {
             pub link: Option<String>,
             #[validate(url, max_length(255))]
             pub video: Option<String>,
+            pub doc_media_id: Option<u64>,
             #[validate(min_value(0))]
             pub sort: Option<i32>,
             pub is_active: bool,
@@ -259,6 +263,7 @@ impl Article {
                 color: input.color,
                 link: input.link,
                 video: input.video,
+                doc_media_id: input.doc_media_id,
                 sort: sort,
                 is_active: input.is_active,
             })
@@ -295,6 +300,7 @@ impl Article {
 
             let mut article = Article::find_or_fail(id).await?;
             let sort = input.sort.unwrap_or(article.sort);
+            let stored_doc = article.doc_media_id;
 
             update!(article {
                 parent_id: input.parent_id,
@@ -302,10 +308,12 @@ impl Article {
                 color: input.color,
                 link: input.link,
                 video: input.video,
+                doc_media_id: input.doc_media_id,
                 sort: sort,
                 is_active: input.is_active,
             })
             .await?;
+            delete_unless_kept(stored_doc, input.doc_media_id).await?;
 
             for (locale, text) in &texts.written {
                 let translation = article.translation_in(locale).await?;
@@ -324,6 +332,42 @@ impl Article {
         *self = article;
         Ok(())
     }
+}
+
+/// Any Admin User may submit it: the admin routes taking it already require the admin login.
+impl ValidatesRequest for ArticleInput {
+    async fn authorize(_request: &Request) -> laravel::Result<bool> {
+        Ok(true)
+    }
+
+    /// The document posted must be an upload of the docs collection that no other Article holds.
+    async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
+        let article: Option<u64> = request.route("article").and_then(|id| id.parse().ok());
+
+        Ok(rules.field(
+            "doc_media_id",
+            (
+                Rule::exists(Media::id)
+                    .filter(Media::collection_name.eq(DOCS))
+                    .message("media.missing"),
+                Rule::unique(Article::doc_media_id)
+                    .ignore(article)
+                    .message("media.taken"),
+            ),
+        ))
+    }
+}
+
+/// A stored media the save replaced or removed loses its row, and its file once the save commits.
+async fn delete_unless_kept(stored: Option<u64>, kept: Option<u64>) -> laravel::Result<()> {
+    let Some(stored) = stored.filter(|stored| Some(*stored) != kept) else {
+        return Ok(());
+    };
+    if let Some(media) = Media::find(stored).await? {
+        media.delete().await?;
+    }
+
+    Ok(())
 }
 
 #[derive(Debug, thiserror::Error, Status)]

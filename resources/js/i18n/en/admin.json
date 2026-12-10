@@ -108,7 +108,20 @@
         "extUrl": "External url",
         "video": "Video ID Youtube",
         "sort": "Sort",
-        "isActive": "Active"
+        "isActive": "Active",
+        "doc": "Document"
+    },
+    "media": {
+        "drop": "Drop files here or",
+        "browse": "browse",
+        "error": "An error occurred",
+        "view": "View",
+        "delete": "Delete item",
+        "expectedTypes": "Expected: {{extensions}}",
+        "wrongType": "The file must be of type: {{extensions}}.",
+        "tooLarge": "The file may not be larger than {{megabytes}} MB.",
+        "missing": "The uploaded file no longer exists: upload it again.",
+        "taken": "The file belongs to another record: upload it again."
     },
     "form": {
         "content": "Content",

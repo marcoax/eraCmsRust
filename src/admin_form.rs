@@ -5,7 +5,11 @@
 
 use std::collections::HashMap;
 
+use laravel::prelude::route;
 use serde::Serialize;
+
+use crate::http::handlers::admin::media;
+use crate::models::{Media, UploadField};
 
 /// The width of a row item without its own, as `DataTypeFactory::addStartItem` gives it.
 const ROW_ITEM_WIDTH: &str = "col-span-12 md:col-span-4";
@@ -73,6 +77,25 @@ pub enum FieldKind {
     ParentTree {
         options: Vec<TreeOption>,
     },
+    /// One document sent as soon as it is chosen to `upload_url`, whose answer is the media id the form saves, as
+    /// eraCms PHP `MediaDocUploadObject` with `container_media.blade.php`.
+    #[serde(rename_all = "camelCase")]
+    DocumentUpload {
+        upload_url: String,
+        /// What the dropzone lets through, by MIME type; the server checks the content against `extensions`.
+        accept: &'static [&'static str],
+        extensions: &'static [&'static str],
+        max_kilobytes: usize,
+        /// The file the record holds now.
+        stored: Option<StoredFile>,
+    },
+}
+
+/// A file a record holds, as eraCms PHP `saved-file.blade.php` shows it.
+#[derive(Debug, Clone, Serialize)]
+pub struct StoredFile {
+    pub name: String,
+    pub url: String,
 }
 
 /// An entry of the parent tree: `value: None` is the empty entry that puts the record at the root.
@@ -230,6 +253,34 @@ pub fn parent_tree(mut nodes: Vec<TreeNode>, record: Option<u64>) -> FieldKind {
     }
 
     FieldKind::ParentTree { options }
+}
+
+/// The upload field `key` of `section`, its stored file read from `media_id`.
+pub async fn document_upload(
+    section: &str,
+    key: &str,
+    upload: UploadField,
+    media_id: Option<u64>,
+) -> laravel::Result<FieldKind> {
+    let stored = match media_id {
+        Some(id) => Media::find(id).await?,
+        None => None,
+    };
+    let stored = match stored {
+        Some(media) => Some(StoredFile {
+            name: media.name().to_owned(),
+            url: media.url().await?,
+        }),
+        None => None,
+    };
+
+    Ok(FieldKind::DocumentUpload {
+        upload_url: route!(media::store, section, key)?,
+        accept: upload.limits.accept,
+        extensions: upload.limits.extensions,
+        max_kilobytes: upload.limits.max_kilobytes,
+        stored,
+    })
 }
 
 /// Deeper levels share the deepest indent, so a long chain cannot make the labels grow quadratically.

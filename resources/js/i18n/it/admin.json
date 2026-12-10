@@ -108,7 +108,20 @@
         "extUrl": "Url esterno",
         "video": "Video ID Youtube",
         "sort": "Ordinamento",
-        "isActive": "Pubblico"
+        "isActive": "Pubblico",
+        "doc": "Documento"
+    },
+    "media": {
+        "drop": "Trascina qui i file o",
+        "browse": "sfoglia",
+        "error": "Si è verificato un errore",
+        "view": "Vedi",
+        "delete": "Elimina elemento",
+        "expectedTypes": "Attesi: {{extensions}}",
+        "wrongType": "Il file deve essere del tipo: {{extensions}}.",
+        "tooLarge": "Il file non può superare {{megabytes}} MB.",
+        "missing": "Il file caricato non esiste più: caricalo di nuovo.",
+        "taken": "Il file appartiene a un altro contenuto: caricalo di nuovo."
     },
     "form": {
         "content": "Contenuto",

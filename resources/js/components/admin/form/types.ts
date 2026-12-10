@@ -23,7 +23,19 @@ export type FormField = {
     lines?: number | null;
     /** A `countedText` field's Label key of the hint beside the counter. */
     hint?: string;
+    /** Where a `documentUpload` field sends the chosen file, answered with the media id the form saves. */
+    uploadUrl?: string;
+    /** The MIME types a `documentUpload` dropzone lets through. */
+    accept?: string[];
+    /** The types a `documentUpload` field accepts, checked by the server on the file's content. */
+    extensions?: string[];
+    maxKilobytes?: number;
+    /** The file a `documentUpload` field's record holds now. */
+    stored?: StoredFile | null;
 };
+
+/** A file a record holds, as eraCmsPhp saved-file.blade.php shows it. */
+export type StoredFile = { name: string; url: string };
 
 export type FormTab = 'content' | 'seo';
 
@@ -38,7 +50,8 @@ export type FieldKind =
     | 'parentTree'
     | 'richText'
     | 'countedText'
-    | 'switch';
+    | 'switch'
+    | 'documentUpload';
 
 /** An entry of the parent tree, its label already indented; `value: null` puts the record at the root. */
 export type TreeOption = {

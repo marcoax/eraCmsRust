@@ -7,6 +7,11 @@ use serde_json::{Value, json};
 use super::{Article, ArticleTranslation};
 use crate::admin_form::{self, FieldKind, FormField, TreeNode};
 use crate::config::website_locales::WebsiteLocales;
+use crate::models::UploadField;
+
+/// The Admin Section of the Article form, which names its upload fields.
+const SECTION: &str = "articles";
+const DOC_UPLOAD: UploadField = UploadField::document("articles");
 
 /// The lengths search engines show in full, from eraCms PHP `seotools.lara_setting`.
 const SEO_TITLE_LENGTH: u16 = 65;
@@ -35,6 +40,17 @@ impl Article {
             FormField::new("description", "field.description", FieldKind::RichText).per_locale(),
             FormField::new("abstract", "field.additional", FieldKind::RichText).per_locale(),
             FormField::new("link", "field.extUrl", FieldKind::Link),
+            FormField::new(
+                "doc_media_id",
+                "field.doc",
+                admin_form::document_upload(
+                    SECTION,
+                    "doc_media_id",
+                    DOC_UPLOAD,
+                    article.and_then(|article| article.doc_media_id),
+                )
+                .await?,
+            ),
             FormField::new("video", "field.video", FieldKind::Input),
             FormField::new("sort", "field.sort", FieldKind::Sort).start_row(),
             FormField::new("is_active", "field.isActive", FieldKind::Checkbox)
@@ -66,6 +82,14 @@ impl Article {
                 .per_locale()
                 .in_seo_tab(),
         ])
+    }
+
+    /// The upload field of the form named `key`.
+    pub fn upload_field(key: &str) -> Option<UploadField> {
+        match key {
+            "doc_media_id" => Some(DOC_UPLOAD),
+            _ => None,
+        }
     }
 
     /// Every Article titled in the Primary Locale, read with two queries whatever the size of the tree.
@@ -109,6 +133,7 @@ impl Article {
                 ("color", json!(article.and_then(|article| article.color.as_ref()))),
                 ("link", json!(article.and_then(|article| article.link.as_ref()))),
                 ("video", json!(article.and_then(|article| article.video.as_ref()))),
+                ("doc_media_id", json!(article.and_then(|article| article.doc_media_id))),
                 ("sort", json!(article.map(|article| article.sort))),
                 ("is_active", json!(article.is_some_and(|article| article.is_active))),
             ]

@@ -1,0 +1,85 @@
+/* eraCmsPhp resources/css/admin/media.css: the parts of a single upload field of the edit form. */
+@layer components {
+    .media-dropzone-label {
+        @apply flex min-h-[120px] w-full cursor-pointer items-center justify-center gap-4 rounded-[10px] border-[1.5px] border-dashed border-input bg-card p-4 text-left text-sm text-muted-foreground transition-colors hover:border-primary hover:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring peer-disabled:cursor-wait peer-disabled:opacity-60;
+    }
+
+    .media-dropzone-icon {
+        @apply inline-flex size-12 shrink-0 items-center justify-center rounded-xl bg-accent text-lg text-primary;
+    }
+
+    .media-field {
+        @apply flex min-w-0 flex-col gap-2.5 rounded-[10px] border border-input bg-card p-2.5;
+    }
+
+    .media-field-saved {
+        @apply flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-t border-input pt-2.5;
+    }
+
+    .media-field-saved .media-actions {
+        @apply ml-auto shrink-0;
+    }
+
+    .media-actions {
+        @apply flex flex-wrap items-center justify-between gap-0.5 text-muted-foreground;
+    }
+
+    .media-actions :is(a, button) {
+        @apply inline-flex size-[44px] cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-inherit transition-colors hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-ring sm:size-[30px] any-pointer-coarse:size-[44px];
+    }
+
+    .media-actions :is([data-role='delete-media'], [data-delete-image], [data-clear-file]) {
+        @apply hover:bg-destructive/10 hover:text-destructive;
+    }
+}
+
+/* Every upload dropzone. FilePond ships unlayered CSS; keep these scoped overrides in the same cascade layer. */
+.media-dropzone .filepond--root {
+    @apply mb-0 font-sans;
+}
+
+.media-dropzone .filepond--panel-root {
+    @apply bg-transparent;
+}
+
+.media-dropzone .filepond--root .filepond--drop-label {
+    @apply min-h-[120px] rounded-[10px] border-[1.5px] border-dashed border-input bg-card text-muted-foreground transition-colors;
+}
+
+.media-dropzone .filepond--drop-label:hover,
+.media-dropzone .filepond--root[data-hopper-state='drag-over'] .filepond--drop-label {
+    @apply border-primary bg-accent;
+}
+
+.media-dropzone .filepond--drop-label.filepond--drop-label label {
+    @apply w-full p-4 text-sm opacity-100;
+}
+
+.media-dropzone .filepond--drop-label .media-dropzone-label {
+    @apply min-h-0 border-0 bg-transparent p-0 hover:bg-transparent;
+}
+
+/* FilePond letterboxes the image preview on a near-black background: use the admin surface instead.
+   The plugin's dark top gradient stays, it keeps the white file name readable over light images. */
+.media-dropzone .filepond--image-preview {
+    @apply bg-muted;
+}
+
+.media-dropzone .filepond--label-action {
+    @apply text-primary no-underline decoration-primary hover:underline;
+}
+
+/* Inside the single-field card the card is the frame: a tinted dropzone instead of a second, dashed border
+   (it shows on hover and drag), and room for the FilePond credit line. */
+.media-field .media-dropzone .filepond--root {
+    @apply mb-4;
+}
+
+.media-field .media-dropzone .filepond--root .filepond--drop-label {
+    @apply border-transparent bg-muted/50;
+}
+
+.media-field .media-dropzone .filepond--drop-label:hover,
+.media-field .media-dropzone .filepond--root[data-hopper-state='drag-over'] .filepond--drop-label {
+    @apply border-primary bg-accent;
+}
