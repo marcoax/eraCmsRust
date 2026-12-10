@@ -1330,6 +1330,7 @@ name = "eraCmsRust"
 version = "0.1.0"
 dependencies = [
  "ammonia",
+ "fast_image_resize",
  "hex",
  "image",
  "laravel-rust",
@@ -1401,6 +1402,20 @@ name = "fallible-streaming-iterator"
 version = "0.1.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7360491ce676a36bf9bb3c56c1aa791658183a54d2744120f27285738d90465a"
+
+[[package]]
+name = "fast_image_resize"
+version = "6.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f056f6b866ac980e0ebf973c6579170fa03285cb79d448435bd4d8fa2a74b511"
+dependencies = [
+ "bytemuck",
+ "cfg-if",
+ "document-features",
+ "image",
+ "num-traits",
+ "thiserror",
+]
 
 [[package]]
 name = "fastrand"

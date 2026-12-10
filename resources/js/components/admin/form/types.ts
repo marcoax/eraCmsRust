@@ -36,8 +36,11 @@ export type FormField = {
     stored?: StoredFile | null;
 };
 
-/** A file a record holds, as eraCmsPhp saved-file.blade.php shows it. */
-export type StoredFile = { name: string; url: string };
+/**
+ * A file a record holds, as eraCmsPhp saved-file.blade.php shows it. With a `thumbnail` it is an image whose `url` is
+ * its preview; without one `url` is the file itself.
+ */
+export type StoredFile = { name: string; url: string; thumbnail: string | null };
 
 export type FormTab = 'content' | 'seo';
 

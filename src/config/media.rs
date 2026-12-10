@@ -30,3 +30,34 @@ pub const IMAGES: UploadLimits = UploadLimits {
     max_kilobytes: 2048,
     max_dimension: Some(3000),
 };
+
+/// An image variant the admin shows, after a preset of eraCms PHP `config/eraCms/image.php`: always a JPEG on a white
+/// matte, never larger than the original.
+#[derive(Debug, Clone, Copy)]
+pub struct ImagePreset {
+    /// Names the cached file, as `<name>-<preset>.jpg`.
+    pub name: &'static str,
+    pub width: u32,
+    /// With a height the image covers the whole box, cropped around its centre; without one it keeps its proportions.
+    pub height: Option<u32>,
+    pub quality: u8,
+}
+
+/// The thumbnail of a stored image on the edit form.
+pub const ADMIN: ImagePreset = ImagePreset {
+    name: "admin",
+    width: 100,
+    height: Some(100),
+    quality: 50,
+};
+
+/// The image the preview dialog shows.
+pub const MEDIUM: ImagePreset = ImagePreset {
+    name: "medium",
+    width: 1024,
+    height: None,
+    quality: 60,
+};
+
+/// Every preset an image may have a cached variant of, all deleted with it.
+pub const IMAGE_PRESETS: [ImagePreset; 2] = [ADMIN, MEDIUM];

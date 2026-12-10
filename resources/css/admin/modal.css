@@ -1,0 +1,32 @@
+/* eraCmsPhp resources/css/admin/modal.css: the parts the admin dialogs use so far. A native <dialog> draws its own
+   backdrop, so `.modal-backdrop` styles `::backdrop` too. */
+@layer components {
+    .modal-backdrop,
+    .modal-dialog::backdrop {
+        @apply fixed inset-0 z-[20000] bg-overlay;
+    }
+
+    .modal-dialog {
+        @apply fixed top-8 left-1/2 z-[20001] m-0 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 max-h-[calc(100dvh-4rem)] overflow-y-auto p-0;
+    }
+
+    .modal-content {
+        @apply flex flex-col rounded-lg border bg-card text-card-foreground shadow-modal;
+    }
+
+    .modal-header {
+        @apply flex min-h-12 items-center justify-between gap-4 rounded-t-lg bg-accent px-4 py-2 text-accent-foreground;
+    }
+
+    .modal-title {
+        @apply m-0 text-lg text-accent-foreground;
+    }
+
+    .modal-body {
+        @apply p-4;
+    }
+
+    .modal-header .btn-close {
+        @apply inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-accent-foreground opacity-100 hover:bg-accent-foreground/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-foreground;
+    }
+}

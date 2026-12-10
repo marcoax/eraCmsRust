@@ -255,7 +255,11 @@ async fn the_create_and_edit_pages_draw_the_document_field(app: Application) -> 
             let field = doc_field(&fields);
             field["uploadUrl"] == absolute(UPLOAD)
                 && field["stored"]
-                    == json!({ "name": "scheda.pdf", "url": absolute("/media/docs/articles/scheda.pdf") })
+                    == json!({
+                        "name": "scheda.pdf",
+                        "url": absolute("/media/docs/articles/scheda.pdf"),
+                        "thumbnail": null,
+                    })
         });
 
     Ok(())

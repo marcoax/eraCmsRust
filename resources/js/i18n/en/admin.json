@@ -124,7 +124,8 @@
         "missing": "The uploaded file no longer exists: upload it again.",
         "taken": "The file belongs to another record: upload it again.",
         "tooWide": "The image may not be larger than {{pixels}} px on its longest side.",
-        "takePhotos": "Take or add photos"
+        "takePhotos": "Take or add photos",
+        "close": "Close"
     },
     "form": {
         "content": "Content",

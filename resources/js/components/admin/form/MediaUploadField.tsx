@@ -2,7 +2,8 @@
 // the dropzone of AdminFileUpload.vue and the XHR of composable/useFilePondAction.ts: one card, the dropzone above and
 // the stored file below. An upload is stored at once and its media id goes into the form; the stored file stays shown
 // until the save, and nothing is deleted before it. An image field previews the upload in the dropzone and, on a phone,
-// offers the camera button of AdminFileUpload.vue; its stored image shows as a document until thumbnails exist.
+// offers the camera button of AdminFileUpload.vue; its stored image shows its thumbnail, and the thumbnail and the eye
+// preview it in a dialog. A stored file without thumbnail shows as a document, opened in a new tab.
 import 'filepond/dist/filepond.min.css';
 import 'filepond-plugin-image-preview/dist/filepond-plugin-image-preview.min.css';
 import type { ProcessServerConfigFunction } from 'filepond';
@@ -11,6 +12,7 @@ import FilePondPluginImagePreview from 'filepond-plugin-image-preview';
 import { type ChangeEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { FilePond, registerPlugin } from 'react-filepond';
 import { useTranslation } from 'react-i18next';
+import AdminImagePreview from '../AdminImagePreview';
 import type { FieldProps, StoredFile } from './types';
 
 registerPlugin(FilePondPluginFileValidateType, FilePondPluginImagePreview);
@@ -194,23 +196,42 @@ export default function MediaUploadField({ field, id, labelId, value, onChange, 
             </div>
             {stored && (
                 <div className="media-field-saved">
-                    <span
-                        className="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-primary"
-                        aria-hidden="true"
-                    >
-                        <i className="fa-solid fa-file-lines" />
-                    </span>
+                    {stored.thumbnail ? (
+                        <AdminImagePreview
+                            src={stored.url}
+                            thumbnail={stored.thumbnail}
+                            title={stored.name}
+                            label={t('media.view')}
+                            closeLabel={t('media.close')}
+                        />
+                    ) : (
+                        <span
+                            className="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-primary"
+                            aria-hidden="true"
+                        >
+                            <i className="fa-solid fa-file-lines" />
+                        </span>
+                    )}
                     <div className="min-w-0 flex-1 truncate font-medium">{stored.name}</div>
                     <div className="media-actions">
-                        <a
-                            href={stored.url}
-                            target="_blank"
-                            rel="noreferrer"
-                            aria-label={t('media.view')}
-                            title={t('media.view')}
-                        >
-                            <i className="fa-solid fa-eye" aria-hidden="true" />
-                        </a>
+                        {stored.thumbnail ? (
+                            <AdminImagePreview
+                                src={stored.url}
+                                title={stored.name}
+                                label={t('media.view')}
+                                closeLabel={t('media.close')}
+                            />
+                        ) : (
+                            <a
+                                href={stored.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                aria-label={t('media.view')}
+                                title={t('media.view')}
+                            >
+                                <i className="fa-solid fa-eye" aria-hidden="true" />
+                            </a>
+                        )}
                         <button
                             type="button"
                             data-clear-file

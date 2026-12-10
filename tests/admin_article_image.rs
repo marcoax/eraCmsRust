@@ -104,6 +104,13 @@ async fn article_with(image: Option<u64>, doc: Option<u64>) -> laravel::Result<A
     .await
 }
 
+/// Opens the edit page, which makes the variants of the stored image, answering with its image field.
+async fn open_edit(app: &Application, login: &TestResponse, id: u64) -> Value {
+    let page = app.get(edit(id)).with_cookies_from(login).await.assert_inertia();
+    let fields = page.prop("fields").and_then(Value::as_array).expect("the form fields");
+    field(fields, "image_media_id")
+}
+
 fn field(fields: &[Value], key: &str) -> Value {
     fields
         .iter()
@@ -215,7 +222,11 @@ async fn the_image_field_sits_between_link_and_document(app: Application) -> lar
         .equals("values.image_media_id", image)
         .satisfies("fields", |fields: Vec<Value>| {
             field(&fields, "image_media_id")["stored"]
-                == json!({ "name": "foto.png", "url": absolute("/media/images/articles/foto.png") })
+                == json!({
+                    "name": "foto.png",
+                    "url": absolute("/media/images/cache/articles/foto.png-medium.jpg"),
+                    "thumbnail": absolute("/media/images/cache/articles/foto.png-admin.jpg"),
+                })
         });
 
     Ok(())
@@ -246,6 +257,8 @@ async fn replacing_or_removing_the_image_deletes_the_old_row_and_file(app: Appli
     let old = upload(&app, &login, "vecchia.png").await;
     let doc = upload_doc(&app, &login).await;
     let article = article_with(Some(old), Some(doc)).await?;
+    open_edit(&app, &login, article.id).await;
+    disk.assert_exists("images/cache/articles/vecchia.png-admin.jpg").await;
     let new = upload(&app, &login, "nuova.png").await;
 
     save(&app, &login, &edit(article.id), Some(new), Some(doc), true)
@@ -255,7 +268,11 @@ async fn replacing_or_removing_the_image_deletes_the_old_row_and_file(app: Appli
     assert_eq!(Article::find_or_fail(article.id).await?.image_media_id, Some(new));
     assert!(Media::find(old).await?.is_none());
     disk.assert_missing("images/articles/vecchia.png").await;
+    disk.assert_missing("images/cache/articles/vecchia.png-admin.jpg").await;
+    disk.assert_missing("images/cache/articles/vecchia.png-medium.jpg")
+        .await;
     disk.assert_exists("images/articles/nuova.png").await;
+    open_edit(&app, &login, article.id).await;
 
     save(&app, &login, &edit(article.id), None, Some(doc), true)
         .await
@@ -265,6 +282,8 @@ async fn replacing_or_removing_the_image_deletes_the_old_row_and_file(app: Appli
     assert_eq!((article.image_media_id, article.doc_media_id), (None, Some(doc)));
     assert!(Media::find(new).await?.is_none());
     disk.assert_missing("images/articles/nuova.png").await;
+    disk.assert_missing("images/cache/articles/nuova.png-admin.jpg").await;
+    disk.assert_missing("images/cache/articles/nuova.png-medium.jpg").await;
     disk.assert_exists("docs/articles/scheda.pdf").await;
 
     Ok(())
@@ -303,6 +322,8 @@ async fn deleting_the_article_deletes_its_image_and_document(app: Application) -
     let image = upload(&app, &login, "foto.png").await;
     let doc = upload_doc(&app, &login).await;
     let article = article_with(Some(image), Some(doc)).await?;
+    open_edit(&app, &login, article.id).await;
+    disk.assert_exists("images/cache/articles/foto.png-medium.jpg").await;
 
     app.delete(format!("/admin-era/list/articles/{}", article.id))
         .with_cookies_from(&login)
@@ -312,7 +333,60 @@ async fn deleting_the_article_deletes_its_image_and_document(app: Application) -
 
     assert_eq!(Media::query().count().await?, 0);
     disk.assert_missing("images/articles/foto.png").await;
+    disk.assert_missing("images/cache/articles/foto.png-admin.jpg").await;
+    disk.assert_missing("images/cache/articles/foto.png-medium.jpg").await;
     disk.assert_missing("docs/articles/scheda.pdf").await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_edit_page_makes_the_variants_once_and_reuses_them(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("media")?;
+    let login = logged_in(&app).await?;
+    let image = upload(&app, &login, "foto.png").await;
+    let article = article_with(Some(image), None).await?;
+    disk.assert_missing("images/cache/articles/foto.png-admin.jpg").await;
+
+    open_edit(&app, &login, article.id).await;
+    disk.assert_exists("images/cache/articles/foto.png-admin.jpg").await;
+    disk.assert_exists("images/cache/articles/foto.png-medium.jpg").await;
+
+    let cached = b"the variant made before";
+    for preset in ["admin", "medium"] {
+        storage::disk("media")?
+            .put(
+                &format!("images/cache/articles/foto.png-{preset}.jpg"),
+                cached.as_slice(),
+            )
+            .await?;
+    }
+    open_edit(&app, &login, article.id).await;
+    for preset in ["admin", "medium"] {
+        disk.assert_contents(&format!("images/cache/articles/foto.png-{preset}.jpg"), cached)
+            .await;
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_broken_image_shows_as_a_document(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("media")?;
+    let login = logged_in(&app).await?;
+    let image = upload(&app, &login, "foto.png").await;
+    let article = article_with(Some(image), None).await?;
+    storage::disk("media")?
+        .put("images/articles/foto.png", b"no longer a picture".as_slice())
+        .await?;
+
+    let field = open_edit(&app, &login, article.id).await;
+
+    assert_eq!(
+        field["stored"],
+        json!({ "name": "foto.png", "url": absolute("/media/images/articles/foto.png"), "thumbnail": null })
+    );
+    disk.assert_missing("images/cache/articles/foto.png-admin.jpg").await;
 
     Ok(())
 }

@@ -11,6 +11,10 @@ use laravel::time::Timestamp;
 use crate::config::filesystems::MEDIA_DISK;
 use crate::config::media::{self as limits, UploadLimits};
 
+mod variant;
+
+pub use variant::render_variant;
+
 /// The collection of every uploaded document, the folder of the media disk it is written to, as eraCms PHP `docs`.
 pub const DOCS: &str = "docs";
 /// The collection of every uploaded image, as eraCms PHP `images`.
@@ -97,8 +101,10 @@ impl Media {
         storage::disk(&self.disk)?.url(&self.file_name).await
     }
 
-    /// Removes the file from its disk: the listener of `Deleted<Media>` calls it once the row is gone.
+    /// Removes the file and its cached variants from the disk: the listener of `Deleted<Media>` calls it once the row
+    /// is gone.
     pub async fn delete_file(&self) -> laravel::Result<()> {
+        self.delete_variants().await?;
         storage::disk(&self.disk)?.delete(&self.file_name).await
     }
 }

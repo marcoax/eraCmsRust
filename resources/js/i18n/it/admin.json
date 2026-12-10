@@ -124,7 +124,8 @@
         "missing": "Il file caricato non esiste più: caricalo di nuovo.",
         "taken": "Il file appartiene a un altro contenuto: caricalo di nuovo.",
         "tooWide": "L'immagine non può superare {{pixels}} px sul lato più lungo.",
-        "takePhotos": "Scatta o aggiungi foto"
+        "takePhotos": "Scatta o aggiungi foto",
+        "close": "Chiudi"
     },
     "form": {
         "content": "Contenuto",

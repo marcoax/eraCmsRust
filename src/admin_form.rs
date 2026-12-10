@@ -8,8 +8,9 @@ use std::collections::HashMap;
 use laravel::prelude::route;
 use serde::Serialize;
 
+use crate::config::media as presets;
 use crate::http::handlers::admin::media;
-use crate::models::{Media, UploadField};
+use crate::models::{IMAGES, Media, UploadField};
 
 /// The width of a row item without its own, as `DataTypeFactory::addStartItem` gives it.
 const ROW_ITEM_WIDTH: &str = "col-span-12 md:col-span-4";
@@ -104,7 +105,10 @@ pub struct MediaUpload {
 #[derive(Debug, Clone, Serialize)]
 pub struct StoredFile {
     pub name: String,
+    /// What View opens: the `medium` variant of an image, in the preview dialog, or the file itself, in a new tab.
     pub url: String,
+    /// The `admin` variant of an image, which opens the preview dialog too; `None` shows the file as a document.
+    pub thumbnail: Option<String>,
 }
 
 /// An entry of the parent tree: `value: None` is the empty entry that puts the record at the root.
@@ -277,10 +281,7 @@ pub async fn media_upload(
         None => None,
     };
     let stored = match stored {
-        Some(media) => Some(StoredFile {
-            name: media.name().to_owned(),
-            url: media.url().await?,
-        }),
+        Some(media) => Some(stored_file(&media).await?),
         None => None,
     };
 
@@ -296,6 +297,31 @@ pub async fn media_upload(
     Ok(match field.max_dimension {
         Some(_) => FieldKind::ImageUpload(field),
         None => FieldKind::DocumentUpload(field),
+    })
+}
+
+/// An image shows its variants, made by this edit as eraCms PHP does; one that cannot be made shows as a document.
+async fn stored_file(media: &Media) -> laravel::Result<StoredFile> {
+    let variants = if media.collection_name == IMAGES {
+        match media.variant_url(presets::ADMIN).await? {
+            Some(thumbnail) => media
+                .variant_url(presets::MEDIUM)
+                .await?
+                .map(|preview| (thumbnail, preview)),
+            None => None,
+        }
+    } else {
+        None
+    };
+    let (thumbnail, url) = match variants {
+        Some((thumbnail, preview)) => (Some(thumbnail), preview),
+        None => (None, media.url().await?),
+    };
+
+    Ok(StoredFile {
+        name: media.name().to_owned(),
+        url,
+        thumbnail,
     })
 }
 
