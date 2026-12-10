@@ -6,7 +6,7 @@ use laravel::config::Section;
 const MIN_LENGTH: usize = 8;
 
 /// First path segments the application already answers on, routes and static mounts alike.
-const RESERVED_PREFIXES: [&str; 6] = ["api", "up", "storage", "build", "broadcasting", "_workflow"];
+pub(crate) const RESERVED_PREFIXES: [&str; 7] = ["api", "up", "storage", "build", "admin", "broadcasting", "_workflow"];
 
 #[derive(Debug, Clone, Section)]
 pub struct AdminPath {

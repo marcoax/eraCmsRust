@@ -24,7 +24,7 @@ export default function Home({ article }: Props) {
             </header>
 
             {article.description && (
-                // Sanitized when the Article is saved, so it is printed as it is...
+                // Sanitized by the ArticleTranslation create and update model hooks, so it is printed as it is: writes that skip them, such as bulk inserts, are not.
                 <div className="article-body" dangerouslySetInnerHTML={{ __html: article.description }} />
             )}
         </main>

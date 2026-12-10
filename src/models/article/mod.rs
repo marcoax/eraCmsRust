@@ -7,6 +7,7 @@ use laravel::str::Str;
 use laravel::time::Timestamp;
 use laravel::validation::{InvalidInput, Validate};
 
+use crate::config::admin_path::{AdminPath, RESERVED_PREFIXES};
 use crate::config::website_locales::WebsiteLocales;
 
 mod form;
@@ -155,8 +156,18 @@ impl Article {
 
     /// The Home text in this Website Locale, without content fallback.
     pub fn home(locale: &str) -> Builder<ArticleTranslation> {
+        Article::page(locale, HOME_SLUG)
+    }
+
+    /// The text with this slug in this Website Locale of a Published Article, without content fallback.
+    pub fn page(locale: &str, slug: &str) -> Builder<ArticleTranslation> {
+        Article::published_texts(locale).filter(ArticleTranslation::slug.eq(slug))
+    }
+
+    /// The texts in this Website Locale of the Published Articles: an Article without one does not exist in that locale.
+    pub fn published_texts(locale: &str) -> Builder<ArticleTranslation> {
         ArticleTranslation::query()
-            .filter(ArticleTranslation::locale.eq(locale) & ArticleTranslation::slug.eq(HOME_SLUG))
+            .filter(ArticleTranslation::locale.eq(locale))
             .has_where(ArticleTranslation::article, Article::is_active.eq(true))
     }
 
@@ -293,7 +304,14 @@ async fn save_text(
         "secondary.slug"
     };
     let title = text.title.unwrap_or_default();
+    let stored_slug = translation.as_ref().and_then(|translation| translation.slug.as_deref());
     let slug = match drop_blank(text.slug) {
+        // A slug saved before reserved slugs were refused stays: with several Website Locales its page still resolves.
+        Some(slug) if is_reserved_slug(&slug) && stored_slug != Some(slug.as_str()) => {
+            return Err(InvalidInput::new()
+                .with(slug_field, "The slug is the address of another part of the website.")
+                .into());
+        }
         Some(slug) => slug,
         None => slug_from_title(locale, &title, slug_field, translation.as_ref()).await?,
     };
@@ -422,7 +440,7 @@ async fn slug_from_title(
     let mut slug = base.to_string();
     let mut number = 2;
 
-    while is_slug_taken(locale, &slug, own).await? {
+    while is_reserved_slug(&slug) || is_slug_taken(locale, &slug, own).await? {
         let suffix = format!("-{number}");
         slug = format!("{}{suffix}", shorten_slug(base, SLUG_MAX_LENGTH - suffix.len()));
         number += 1;
@@ -438,6 +456,11 @@ fn shorten_slug(slug: &str, max_length: usize) -> &str {
         .map_or(slug.len(), |(index, _)| index);
 
     slug[..end].trim_end_matches('-')
+}
+
+/// With a single Website Locale, pages sit at `/{slug}` beside the application's own first path segments, which win.
+pub(crate) fn is_reserved_slug(slug: &str) -> bool {
+    RESERVED_PREFIXES.contains(&slug) || laravel::config().section::<AdminPath>().prefix.as_str() == slug
 }
 
 async fn is_slug_taken(locale: &str, slug: &str, own: Option<&ArticleTranslation>) -> laravel::Result<bool> {
@@ -493,6 +516,24 @@ pub struct ArticleTranslation {
 
     #[belongs_to]
     pub article: BelongsTo<Article>,
+}
+
+impl ArticleTranslation {
+    /// The address of this text's page on the website, Home sitting at the root of its Website Locale.
+    ///
+    /// `None` without a slug, and with a single Website Locale for a reserved slug saved before such slugs were
+    /// refused: that address belongs to another part of the website. The page itself shows only once Published.
+    pub fn page_path(&self) -> Option<String> {
+        let slug = self.slug.as_deref()?;
+        let config = laravel::config();
+        let locales = config.section::<WebsiteLocales>();
+        if !locales.is_multilingual() && is_reserved_slug(slug) {
+            return None;
+        }
+        let path = if slug == HOME_SLUG { "" } else { slug };
+
+        Some(locales.address(&self.locale, path))
+    }
 }
 
 /// HTML sanitization of `abstract` and `description` happens here, on every create and update of a translation.

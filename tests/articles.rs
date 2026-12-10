@@ -632,6 +632,36 @@ async fn a_slug_written_by_hand_is_rejected_when_another_article_has_it(_app: Ap
 }
 
 #[laravel::test]
+async fn a_slug_that_another_website_address_owns_is_rejected_or_never_generated(
+    _app: Application,
+) -> laravel::Result<()> {
+    let mut contacts = Article::compose(titled("Contatti")).await?;
+
+    for slug in ["admin-era", "up", "api", "build", "storage", "broadcasting"] {
+        let result = Article::compose(with_slug("Chi siamo", slug)).await;
+        assert_eq!(rejected_fields(result), ["slug"], "creating with {slug:?}");
+
+        let result = contacts.revise(with_slug("Contatti", slug)).await;
+        assert_eq!(rejected_fields(result), ["slug"], "revising to {slug:?}");
+
+        let result = Article::compose(ArticleInput {
+            secondary: Some(secondary_text("Testo italiano", Some(slug))),
+            ..titled("English text")
+        })
+        .await;
+        assert_eq!(rejected_fields(result), ["secondary.slug"], "secondary {slug:?}");
+    }
+    assert_eq!(slug_of(&contacts).await?.as_deref(), Some("contatti"));
+
+    let up = Article::compose(titled("Up")).await?;
+    let admin = Article::compose(titled("Admin Era")).await?;
+    assert_eq!(slug_of(&up).await?.as_deref(), Some("up-2"));
+    assert_eq!(slug_of(&admin).await?.as_deref(), Some("admin-era-2"));
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn retrying_a_revision_after_a_duplicate_slug_publishes_the_article(_app: Application) -> laravel::Result<()> {
     Article::compose(titled("Chi siamo")).await?;
     let mut article = Article::compose(titled("Bozza")).await?;

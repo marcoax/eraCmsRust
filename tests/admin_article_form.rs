@@ -1,5 +1,5 @@
 use app::models::{AdminUser, Article, ArticleInput, ArticleTextInput};
-use laravel::model::create;
+use laravel::model::{create, update};
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::Value;
@@ -1156,6 +1156,193 @@ async fn the_form_never_writes_the_template(app: Application) -> laravel::Result
         .await?
         .expect("the Article was created");
     assert_eq!(created.template_id, None);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_page_preview_opens_the_website_page_of_an_article_other_than_home(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let about = Article::compose(ArticleInput {
+        is_active: true,
+        slug: Some("chi-siamo".into()),
+        ..article("Chi siamo", 0)
+    })
+    .await?;
+
+    app.get(edit(about.id))
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .component("Admin/Edit")
+        .equals("pageUrl", absolute("/en/chi-siamo"));
+
+    app.get("/en/chi-siamo")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Article")
+        .equals("article.title", "Chi siamo");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_page_preview_of_the_home_opens_the_home(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let home = Article::compose(ArticleInput {
+        is_active: true,
+        slug: Some("home".into()),
+        ..article("Benvenuti", 0)
+    })
+    .await?;
+
+    app.get(edit(home.id))
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("pageUrl", absolute("/en/"));
+
+    app.get("/en/")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Home")
+        .equals("article.title", "Benvenuti");
+
+    Ok(())
+}
+
+#[laravel::test(app = single_website_locale)]
+async fn with_a_single_website_locale_the_page_preview_opens_the_page_without_a_locale_prefix(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let about = Article::compose(ArticleInput {
+        is_active: true,
+        slug: Some("about-us".into()),
+        ..article("About us", 0)
+    })
+    .await?;
+
+    app.get(edit(about.id))
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("pageUrl", absolute("/about-us"));
+
+    app.get("/about-us")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Article")
+        .equals("article.title", "About us");
+
+    Ok(())
+}
+
+#[laravel::test(app = single_website_locale)]
+async fn with_a_single_website_locale_a_slug_owned_by_another_address_is_refused(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+
+    for slug in ["admin-era", "up", "api", "build", "storage"] {
+        let mut input = without("slug");
+        input.push(("slug", slug.to_owned()));
+        app.post(CREATE)
+            .from(CREATE)
+            .with_cookies_from(&login)
+            .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+            .form(input)
+            .await
+            .assert_redirect_back_with_errors(&["slug"]);
+    }
+    assert_eq!(Article::query().count().await?, 0);
+
+    let mut input = without("slug");
+    input.retain(|(name, _)| *name != "title");
+    input.push(("title", "Up".to_owned()));
+    app.post(CREATE)
+        .from(CREATE)
+        .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+        .form(input)
+        .await
+        .assert_redirect();
+    app.get("/up-2")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Article")
+        .equals("article.title", "Up");
+
+    Ok(())
+}
+
+/// An Article saved before reserved slugs were refused, its stored slug an address another route owns.
+async fn saved_with_the_reserved_slug_up() -> laravel::Result<Article> {
+    let article = Article::compose(ArticleInput {
+        is_active: true,
+        slug: Some("legacy".into()),
+        ..article("Health", 0)
+    })
+    .await?;
+    let mut text = article.translation_in("en").await?.unwrap();
+    update!(text { slug: "up" }).await?;
+
+    Ok(article)
+}
+
+#[laravel::test]
+async fn an_article_keeps_its_stored_reserved_slug_on_update_but_cannot_move_to_another(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let health = saved_with_the_reserved_slug_up().await?;
+    let put = |slug: &str| {
+        let mut input = without("slug");
+        input.push(("slug", slug.to_owned()));
+        app.put(edit(health.id))
+            .from(&edit(health.id))
+            .with_cookies_from(&login)
+            .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+            .form(input)
+    };
+
+    put("up").await.assert_redirect_back_without_errors();
+    assert_eq!(health.translation_in("en").await?.unwrap().slug.as_deref(), Some("up"));
+    app.get("/en/up")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("article.title", "Chi siamo davvero");
+    app.get(edit(health.id))
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("pageUrl", absolute("/en/up"));
+
+    put("api").await.assert_redirect_back_with_errors(&["slug"]);
+    assert_eq!(health.translation_in("en").await?.unwrap().slug.as_deref(), Some("up"));
+
+    Ok(())
+}
+
+#[laravel::test(app = single_website_locale)]
+async fn with_a_single_website_locale_a_stored_reserved_slug_has_no_page_preview(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let health = saved_with_the_reserved_slug_up().await?;
+
+    app.get(edit(health.id))
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("pageUrl", Value::Null);
 
     Ok(())
 }

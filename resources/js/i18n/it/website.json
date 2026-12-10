@@ -5,6 +5,10 @@
     "home": {
         "landmark": "Pagina iniziale"
     },
+    "article": {
+        "breadcrumb": "Percorso",
+        "home": "Home"
+    },
     "comingSoon": {
         "title": "Prossimamente",
         "copyright": "© {{year}} {{name}}"
