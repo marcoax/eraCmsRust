@@ -127,6 +127,17 @@
         "no": "No",
         "linkHelp": "Full Url, such as https://example.com",
         "locale": "Language",
-        "unsavedChanges": "You have unsaved changes. Leave this page?"
+        "unsavedChanges": "You have unsaved changes. Leave this page?",
+        "seo": "SEO"
+    },
+    "seo": {
+        "title": "Seo Title",
+        "description": "Seo description",
+        "noIndex": "Hide from search engines",
+        "noIndexNeedsTitle": "Add a title in the Content tab for this language before hiding it from search engines.",
+        "titleHint": "Shown as the title of the search result.",
+        "descriptionHint": "Shown under the title in the search results.",
+        "searchEngines": "Search engines",
+        "searchEnginesHint": "Manage how each language appears in search results."
     }
 }

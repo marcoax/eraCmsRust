@@ -31,9 +31,18 @@ pub struct FormField {
     pub modal_width: Option<&'static str>,
     /// Whether the field opens, continues or closes a row shared with its neighbours; `None` is a row of its own.
     pub row_item: Option<RowItem>,
+    /// The tab of the form page holding the field, as `section` in the PHP field spec.
+    pub tab: FormTab,
     /// Shown only for a record already saved, as `saved_record_only` in PHP.
     #[serde(skip)]
     pub saved_record_only: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum FormTab {
+    Content,
+    Seo,
 }
 
 /// A kind of field an admin form can show: each has one React component in `resources/js/components/admin/form`.
@@ -47,6 +56,17 @@ pub enum FieldKind {
     Link,
     Sort,
     Checkbox,
+    /// Text with a live length counter against a recommended length, past which it warns without refusing, as eraCms
+    /// PHP `SeoInputComponent` (one line) and `SeoTextComponent` (`lines` rows).
+    #[serde(rename_all = "camelCase")]
+    CountedText {
+        recommended_length: u16,
+        lines: Option<u8>,
+        /// The Label key of the hint beside the counter.
+        hint: &'static str,
+    },
+    /// A switch on a row of its own, its label beside it, as eraCms PHP `admin/inputs/switch.blade.php`.
+    Switch,
     /// HTML written in a rich text editor with the toolbar of eraCms PHP; the model sanitizes what it saves.
     RichText,
     /// A select of every record of the section placed in its tree, as eraCms PHP `RelationTreeComponent`.
@@ -96,6 +116,7 @@ impl FormField {
             width,
             modal_width: width,
             row_item: None,
+            tab: FormTab::Content,
             saved_record_only: false,
         }
     }
@@ -107,6 +128,13 @@ impl FormField {
     pub fn per_locale(self) -> Self {
         Self {
             per_locale: true,
+            ..self
+        }
+    }
+
+    pub fn in_seo_tab(self) -> Self {
+        Self {
+            tab: FormTab::Seo,
             ..self
         }
     }

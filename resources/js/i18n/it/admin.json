@@ -127,6 +127,17 @@
         "no": "No",
         "linkHelp": "Url completo, come https://example.com",
         "locale": "Lingua",
-        "unsavedChanges": "Ci sono modifiche non salvate. Uscire dalla pagina?"
+        "unsavedChanges": "Ci sono modifiche non salvate. Uscire dalla pagina?",
+        "seo": "SEO"
+    },
+    "seo": {
+        "title": "Titolo Seo",
+        "description": "Descrizione Seo",
+        "noIndex": "Nascondi dai motori di ricerca",
+        "noIndexNeedsTitle": "Aggiungi un titolo nella scheda Contenuto per questa lingua prima di nasconderla dai motori di ricerca.",
+        "titleHint": "Compare come titolo del risultato di ricerca.",
+        "descriptionHint": "Compare sotto il titolo nei risultati di ricerca.",
+        "searchEngines": "Motori di ricerca",
+        "searchEnginesHint": "Gestisci come appare ogni lingua nei risultati di ricerca."
     }
 }
