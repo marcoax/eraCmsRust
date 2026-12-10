@@ -6,6 +6,10 @@ use serde_json::{Value, json};
 
 use super::{Article, ArticleTranslation};
 use crate::admin_form::{self, FieldKind, FormField, TreeNode};
+
+/// The lengths search engines show in full, from eraCms PHP `seotools.lara_setting`.
+const SEO_TITLE_LENGTH: u16 = 65;
+const SEO_DESCRIPTION_LENGTH: u16 = 160;
 use crate::config::website_locales::WebsiteLocales;
 
 impl Article {
@@ -35,6 +39,31 @@ impl Article {
             FormField::new("is_active", "field.isActive", FieldKind::Checkbox)
                 .width("col-span-12 md:col-span-2 justify-end")
                 .stop_row(),
+            FormField::new(
+                "seo_title",
+                "seo.title",
+                FieldKind::CountedText {
+                    recommended_length: SEO_TITLE_LENGTH,
+                    lines: None,
+                    hint: "seo.titleHint",
+                },
+            )
+            .per_locale()
+            .in_seo_tab(),
+            FormField::new(
+                "seo_description",
+                "seo.description",
+                FieldKind::CountedText {
+                    recommended_length: SEO_DESCRIPTION_LENGTH,
+                    lines: Some(8),
+                    hint: "seo.descriptionHint",
+                },
+            )
+            .per_locale()
+            .in_seo_tab(),
+            FormField::new("seo_no_index", "seo.noIndex", FieldKind::Switch)
+                .per_locale()
+                .in_seo_tab(),
         ])
     }
 
@@ -98,6 +127,9 @@ impl Article {
                 "video": null,
                 "sort": null,
                 "is_active": false,
+                "seo_title": null,
+                "seo_description": null,
+                "seo_no_index": false,
             });
         };
         let text = &article.translation;
@@ -116,6 +148,9 @@ impl Article {
             "video": article.video,
             "sort": article.sort,
             "is_active": article.is_active,
+            "seo_title": text.seo_title,
+            "seo_description": text.seo_description,
+            "seo_no_index": text.seo_no_index,
         })
     }
 }
@@ -128,5 +163,8 @@ fn secondary_form_values(text: Option<&ArticleTranslation>) -> Value {
         "slug": text.and_then(|text| text.slug.as_ref()),
         "abstract": text.and_then(|text| text.r#abstract.as_ref()),
         "description": text.and_then(|text| text.description.as_ref()),
+        "seo_title": text.and_then(|text| text.seo_title.as_ref()),
+        "seo_description": text.and_then(|text| text.seo_description.as_ref()),
+        "seo_no_index": text.is_some_and(|text| text.seo_no_index),
     })
 }

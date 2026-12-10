@@ -13,9 +13,19 @@ export type FormField = {
     modalWidth: string | null;
     /** Opens, continues or closes a row shared with its neighbours; `null` is a row of its own. */
     rowItem: 'start' | 'column' | 'stop' | null;
+    /** The tab of the form page holding the field. */
+    tab: FormTab;
     /** The entries of a `parentTree` field. */
     options?: TreeOption[];
+    /** A `countedText` field's length past which the counter warns. */
+    recommendedLength?: number;
+    /** A `countedText` field's rows: `null` is a one-line input. */
+    lines?: number | null;
+    /** A `countedText` field's Label key of the hint beside the counter. */
+    hint?: string;
 };
+
+export type FormTab = 'content' | 'seo';
 
 export type FieldKind =
     | 'readOnly'
@@ -26,7 +36,9 @@ export type FieldKind =
     | 'sort'
     | 'checkbox'
     | 'parentTree'
-    | 'richText';
+    | 'richText'
+    | 'countedText'
+    | 'switch';
 
 /** An entry of the parent tree, its label already indented; `value: null` puts the record at the root. */
 export type TreeOption = {

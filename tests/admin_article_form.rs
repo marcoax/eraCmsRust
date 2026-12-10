@@ -145,6 +145,9 @@ async fn the_create_page_draws_the_declared_fields_without_the_id(app: Applicati
                 "video",
                 "sort",
                 "is_active",
+                "seo_title",
+                "seo_description",
+                "seo_no_index",
             ]
         })
         .first("fields", |field| {
@@ -169,6 +172,7 @@ async fn the_create_page_draws_the_declared_fields_without_the_id(app: Applicati
                 "width": null,
                 "modalWidth": null,
                 "rowItem": null,
+                "tab": "content",
             }),
         )
         .contains(
@@ -182,6 +186,7 @@ async fn the_create_page_draws_the_declared_fields_without_the_id(app: Applicati
                 "width": null,
                 "modalWidth": null,
                 "rowItem": null,
+                "tab": "content",
             }),
         )
         .contains(
@@ -195,6 +200,7 @@ async fn the_create_page_draws_the_declared_fields_without_the_id(app: Applicati
                 "width": "col-span-12 md:col-span-4",
                 "modalWidth": "col-span-12 md:col-span-6",
                 "rowItem": "start",
+                "tab": "content",
             }),
         )
         .contains(
@@ -208,6 +214,7 @@ async fn the_create_page_draws_the_declared_fields_without_the_id(app: Applicati
                 "width": "col-span-12 md:col-span-4",
                 "modalWidth": "col-span-12 md:col-span-6",
                 "rowItem": "stop",
+                "tab": "content",
             }),
         )
         .contains(
@@ -221,6 +228,7 @@ async fn the_create_page_draws_the_declared_fields_without_the_id(app: Applicati
                 "width": null,
                 "modalWidth": null,
                 "rowItem": null,
+                "tab": "content",
             }),
         )
         .contains(
@@ -234,6 +242,7 @@ async fn the_create_page_draws_the_declared_fields_without_the_id(app: Applicati
                 "width": null,
                 "modalWidth": null,
                 "rowItem": null,
+                "tab": "content",
             }),
         )
         .contains(
@@ -247,6 +256,7 @@ async fn the_create_page_draws_the_declared_fields_without_the_id(app: Applicati
                 "width": null,
                 "modalWidth": null,
                 "rowItem": null,
+                "tab": "content",
             }),
         )
         .contains(
@@ -260,6 +270,7 @@ async fn the_create_page_draws_the_declared_fields_without_the_id(app: Applicati
                 "width": "col-span-4 sm:col-span-2 lg:col-span-1",
                 "modalWidth": "col-span-4 sm:col-span-2 lg:col-span-1",
                 "rowItem": "start",
+                "tab": "content",
             }),
         )
         .contains(
@@ -273,6 +284,7 @@ async fn the_create_page_draws_the_declared_fields_without_the_id(app: Applicati
                 "width": "col-span-12 md:col-span-2 justify-end",
                 "modalWidth": "col-span-12 md:col-span-6",
                 "rowItem": "stop",
+                "tab": "content",
             }),
         )
         .equals("values.title", "")
@@ -339,6 +351,9 @@ async fn the_edit_page_shows_the_read_only_id_and_the_saved_values(app: Applicat
                 .equals("is_active", true)
                 .equals("abstract", "<ul><li>Uno</li></ul>")
                 .equals("description", "<p>Testo <strong>in grassetto</strong></p>")
+                .equals("seo_title", Value::Null)
+                .equals("seo_description", Value::Null)
+                .equals("seo_no_index", false)
                 .equals(
                     "secondary",
                     json!({
@@ -348,6 +363,9 @@ async fn the_edit_page_shows_the_read_only_id_and_the_saved_values(app: Applicat
                         "slug": null,
                         "abstract": null,
                         "description": null,
+                        "seo_title": null,
+                        "seo_description": null,
+                        "seo_no_index": false,
                     }),
                 )
         });
@@ -866,6 +884,9 @@ async fn bilingual() -> laravel::Result<Article> {
             slug: Some("chi-siamo".into()),
             r#abstract: Some("<p>In breve</p>".into()),
             description: Some("<p>Testo</p>".into()),
+            seo_title: Some("Chi siamo · Acme".into()),
+            seo_description: Some("La storia di Acme".into()),
+            seo_no_index: true,
         }),
         ..article("About us", 0)
     })
@@ -909,6 +930,9 @@ async fn on_a_multilingual_installation_the_form_carries_the_secondary_locale_va
                 "slug": null,
                 "abstract": null,
                 "description": null,
+                "seo_title": null,
+                "seo_description": null,
+                "seo_no_index": false,
             }),
         );
 
@@ -927,6 +951,9 @@ async fn on_a_multilingual_installation_the_form_carries_the_secondary_locale_va
                 "slug": "chi-siamo",
                 "abstract": "<p>In breve</p>",
                 "description": "<p>Testo</p>",
+                "seo_title": "Chi siamo · Acme",
+                "seo_description": "La storia di Acme",
+                "seo_no_index": true,
             }),
         );
 
@@ -1430,6 +1457,239 @@ async fn with_a_single_website_locale_a_stored_reserved_slug_has_no_page_preview
         .await
         .assert_inertia()
         .equals("pageUrl", Value::Null);
+
+    Ok(())
+}
+
+/// What the page posts with the SEO tab filled in for both Website Locales.
+fn with_seo(primary: [&str; 3], secondary: [&str; 3]) -> Vec<(&'static str, String)> {
+    let mut input = filled_in();
+    input.extend(
+        [
+            ("seo_title", primary[0]),
+            ("seo_description", primary[1]),
+            ("seo_no_index", primary[2]),
+            ("secondary[title]", "Chi siamo"),
+            ("secondary[seo_title]", secondary[0]),
+            ("secondary[seo_description]", secondary[1]),
+            ("secondary[seo_no_index]", secondary[2]),
+        ]
+        .map(|(name, value)| (name, value.to_owned())),
+    );
+    input
+}
+
+#[laravel::test]
+async fn the_seo_tab_holds_a_counted_title_and_description_and_the_exclusion_switch_per_locale(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+
+    app.get(CREATE)
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .contains(
+            "fields",
+            json!({
+                "key": "seo_title",
+                "kind": "countedText",
+                "recommendedLength": 65,
+                "lines": null,
+                "hint": "seo.titleHint",
+                "label": "seo.title",
+                "required": false,
+                "perLocale": true,
+                "width": null,
+                "modalWidth": null,
+                "rowItem": null,
+                "tab": "seo",
+            }),
+        )
+        .contains(
+            "fields",
+            json!({
+                "key": "seo_description",
+                "kind": "countedText",
+                "recommendedLength": 160,
+                "lines": 8,
+                "hint": "seo.descriptionHint",
+                "label": "seo.description",
+                "required": false,
+                "perLocale": true,
+                "width": null,
+                "modalWidth": null,
+                "rowItem": null,
+                "tab": "seo",
+            }),
+        )
+        .contains(
+            "fields",
+            json!({
+                "key": "seo_no_index",
+                "kind": "switch",
+                "label": "seo.noIndex",
+                "required": false,
+                "perLocale": true,
+                "width": null,
+                "modalWidth": null,
+                "rowItem": null,
+                "tab": "seo",
+            }),
+        )
+        .equals("values.seo_title", Value::Null)
+        .equals("values.seo_description", Value::Null)
+        .equals("values.seo_no_index", false);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_seo_fields_are_saved_and_read_back_in_the_primary_and_the_secondary_locale(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+
+    app.post(CREATE)
+        .from(CREATE)
+        .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+        .form(with_seo(
+            ["About Acme", "Who we are", "0"],
+            ["Chi è Acme", "Chi siamo noi", "1"],
+        ))
+        .await
+        .assert_redirect();
+    let created = Article::with_translation()
+        .first()
+        .await?
+        .expect("the Article was created");
+    let secondary = created.translation_in("it").await?.expect("Secondary Locale text");
+    assert_eq!(created.translation.seo_title.as_deref(), Some("About Acme"));
+    assert_eq!(created.translation.seo_description.as_deref(), Some("Who we are"));
+    assert!(!created.translation.seo_no_index);
+    assert_eq!(secondary.seo_title.as_deref(), Some("Chi è Acme"));
+    assert_eq!(secondary.seo_description.as_deref(), Some("Chi siamo noi"));
+    assert!(secondary.seo_no_index);
+
+    app.put(edit(created.id))
+        .from(&edit(created.id))
+        .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+        .form(with_seo(
+            ["Acme, the story", "Since 1920", "1"],
+            ["Acme, la storia", "Dal 1920", "0"],
+        ))
+        .await
+        .assert_redirect_to(absolute(&edit(created.id)));
+
+    app.get(edit(created.id))
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("values.seo_title", "Acme, the story")
+        .equals("values.seo_description", "Since 1920")
+        .equals("values.seo_no_index", true)
+        .equals("values.secondary.seo_title", "Acme, la storia")
+        .equals("values.secondary.seo_description", "Dal 1920")
+        .equals("values.secondary.seo_no_index", false);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn empty_seo_title_and_description_stay_empty_instead_of_taking_the_content(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let about = bilingual().await?;
+
+    app.put(edit(about.id))
+        .from(&edit(about.id))
+        .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+        .form(with_seo(["", "  ", "0"], ["", "", "0"]))
+        .await
+        .assert_redirect_to(absolute(&edit(about.id)));
+
+    app.get(edit(about.id))
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("values.seo_title", Value::Null)
+        .equals("values.seo_description", Value::Null)
+        .equals("values.secondary.title", "Chi siamo")
+        .equals("values.secondary.seo_title", Value::Null)
+        .equals("values.secondary.seo_description", Value::Null);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn seo_text_past_the_recommended_length_is_saved_up_to_the_column_length(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let long_title = "t".repeat(66);
+    let long_description = "d".repeat(161);
+
+    app.post(CREATE)
+        .from(CREATE)
+        .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+        .form(with_seo(
+            [&long_title, &long_description, "0"],
+            [&long_title, &long_description, "0"],
+        ))
+        .await
+        .assert_redirect();
+    let created = Article::with_translation()
+        .first()
+        .await?
+        .expect("the Article was created");
+    assert_eq!(created.translation.seo_title.as_deref(), Some(long_title.as_str()));
+    assert_eq!(
+        created.translation.seo_description.as_deref(),
+        Some(long_description.as_str())
+    );
+
+    let too_long = "x".repeat(256);
+    app.put(edit(created.id))
+        .from(&edit(created.id))
+        .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+        .form(with_seo([&too_long, "", "0"], ["", &too_long, "0"]))
+        .await
+        .assert_redirect_back_with_errors(&["seo_title", "secondary.seo_description"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn secondary_seo_fields_require_a_translation_title(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let mut seo_only = with_seo(["", "", "0"], ["Chi è Acme", "", "0"]);
+    seo_only.retain(|(name, _)| *name != "secondary[title]");
+
+    app.post(CREATE)
+        .from(CREATE)
+        .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+        .form(seo_only)
+        .await
+        .assert_redirect_back_with_errors(&["secondary.title"]);
+
+    let mut switch_only = with_seo(["", "", "0"], ["", "", "1"]);
+    switch_only.retain(|(name, _)| *name != "secondary[title]");
+    app.post(CREATE)
+        .from(CREATE)
+        .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+        .form(switch_only)
+        .await
+        .assert_redirect_back_with_errors(&["secondary.seo_no_index"]);
+
+    app.assert_database_count("articles", 0).await;
 
     Ok(())
 }

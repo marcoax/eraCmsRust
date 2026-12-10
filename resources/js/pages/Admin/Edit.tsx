@@ -1,12 +1,12 @@
 // Port of eraCmsPhp resources/views/admin/common/edit-form.blade.php with ui/action-bar.blade.php (edit branch),
 // common/side_bar_action.blade.php and common/form_submit_button.blade.php: the create and edit page of any Admin Section,
-// its fields drawn from the section's declaration. Only the Content tab: Blocks, SEO and Media have no fields yet.
+// its fields drawn from the section's declaration. The Content and SEO tabs: Blocks and Media have no fields yet.
 import { Link, useForm } from '@inertiajs/react';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import AdminForm, { type AdminFormValues, firstError } from '../../components/admin/form/AdminForm';
-import type { FormField } from '../../components/admin/form/types';
+import AdminForm, { type AdminFormValues, FORM_TABS, firstError } from '../../components/admin/form/AdminForm';
+import type { FormField, FormTab } from '../../components/admin/form/types';
 import { sameValues, useUnsavedChangesWarning } from '../../components/admin/form/useUnsavedChangesWarning';
 import AdminLayout from '../../layouts/AdminLayout';
 
@@ -34,12 +34,33 @@ const SIDE_BAR_LINK =
     'flex min-h-[44px] items-center gap-2.5 rounded-md px-2.5 text-foreground hover:bg-muted lg:min-h-[38px]';
 const BREADCRUMB_SEPARATOR = '/';
 const SQUARE_BUTTON = 'btn btn-outline w-[38px] px-0 any-pointer-coarse:w-[44px]';
+const TAB_ICONS: Record<FormTab, string> = { content: 'file-alt', seo: 'globe-africa' };
+const TAB_LABELS = { content: 'form.content', seo: 'form.seo' } as const;
 
-/** Each save that succeeds brings the saved values, such as a slug generated again: the form starts again from them, while
- * a refused one keeps the input. */
 export default function Edit(props: Props) {
+    return <EditRecord key={props.action} {...props} />;
+}
+
+function EditRecord(props: Props) {
     const [saves, setSaves] = useState(0);
-    return <EditForm key={`${props.action}|${saves}`} {...props} onSaved={() => setSaves((count) => count + 1)} />;
+    const [activeTab, setActiveTab] = useState<FormTab>('content');
+    const [tabLocales, setTabLocales] = useState<Record<FormTab, string>>({
+        content: props.locales[0],
+        seo: props.locales[0],
+    });
+
+    // Reload saved values (such as a regenerated slug) without resetting the tab and locale.
+    return (
+        <EditForm
+            key={saves}
+            {...props}
+            activeTab={activeTab}
+            tabLocales={tabLocales}
+            setActiveTab={setActiveTab}
+            setTabLocale={(tab, locale) => setTabLocales((current) => ({ ...current, [tab]: locale }))}
+            onSaved={() => setSaves((count) => count + 1)}
+        />
+    );
 }
 
 function EditForm({
@@ -53,11 +74,21 @@ function EditForm({
     createUrl,
     pageUrl,
     locales,
+    activeTab,
+    tabLocales,
+    setActiveTab,
+    setTabLocale,
     onSaved,
-}: Props & { onSaved: () => void }) {
+}: Props & {
+    activeTab: FormTab;
+    tabLocales: Record<FormTab, string>;
+    setActiveTab: (tab: FormTab) => void;
+    setTabLocale: (tab: FormTab, locale: string) => void;
+    onSaved: () => void;
+}) {
     const { t } = useTranslation('admin');
     const form = useForm<AdminFormValues>(values);
-    const [locale, setLocale] = useState(locales[0]);
+    const tabs = FORM_TABS.filter((tab) => fields.some((field) => field.tab === tab));
     const recordName = title || t('form.new');
     const setSaving = useUnsavedChangesWarning(!sameValues(form.data, values), t('form.unsavedChanges'));
 
@@ -71,12 +102,24 @@ function EditForm({
             onError: (errors) => {
                 const first = firstError(fields, locales, errors);
                 if (!first) return;
-                const { locale: panel } = first;
-                // The panel must be shown before its field can take the focus.
-                if (panel) flushSync(() => setLocale(panel));
+                const { tab, locale: panel } = first;
+                // The tab and the panel must be shown before the field can take the focus.
+                flushSync(() => {
+                    setActiveTab(tab);
+                    if (panel) setTabLocale(tab, panel);
+                });
                 document.getElementById(first.id)?.focus();
             },
         });
+    }
+
+    function onTabKey(key: string, tab: FormTab) {
+        const index = tabs.indexOf(tab);
+        const next = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: tabs.length - 1 }[key];
+        if (next === undefined) return;
+        const target = tabs[(next + tabs.length) % tabs.length];
+        setActiveTab(target);
+        document.getElementById(`tab-${target}_tab`)?.focus();
     }
 
     return (
@@ -132,38 +175,58 @@ function EditForm({
                         role="tablist"
                         className="flex items-center gap-1 overflow-x-auto shadow-[inset_0_-1px_0_var(--color-border)]"
                     >
-                        <button
-                            type="button"
-                            role="tab"
-                            id="tab-content_tab"
-                            aria-selected="true"
-                            aria-controls="panel-content_tab"
-                            data-state="active"
-                            className={TAB_TRIGGER}
-                        >
-                            <i className="fa-solid fa-file-alt" aria-hidden="true" /> {t('form.content')}
-                        </button>
+                        {tabs.map((tab) => (
+                            <button
+                                key={tab}
+                                type="button"
+                                role="tab"
+                                id={`tab-${tab}_tab`}
+                                aria-selected={tab === activeTab}
+                                aria-controls={`panel-${tab}_tab`}
+                                data-state={tab === activeTab ? 'active' : 'inactive'}
+                                tabIndex={tab === activeTab ? 0 : -1}
+                                className={TAB_TRIGGER}
+                                onClick={() => setActiveTab(tab)}
+                                onKeyDown={(event) => onTabKey(event.key, tab)}
+                            >
+                                <i className={`fa-solid fa-${TAB_ICONS[tab]}`} aria-hidden="true" />
+                                {t(TAB_LABELS[tab])}
+                            </button>
+                        ))}
                     </div>
                     <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
                         <div className="min-w-0">
                             <form id="edit-form" className="form-wrapper" noValidate onSubmit={submit}>
                                 <div className="card">
-                                    <div
-                                        role="tabpanel"
-                                        id="panel-content_tab"
-                                        aria-labelledby="tab-content_tab"
-                                        data-state="active"
-                                    >
-                                        <AdminForm
-                                            fields={fields}
-                                            values={form.data}
-                                            errors={form.errors}
-                                            locales={locales}
-                                            active={locale}
-                                            onLocaleChange={setLocale}
-                                            onChange={(name, value) => form.setData(name, value)}
-                                        />
-                                    </div>
+                                    {tabs.map((tab) => (
+                                        <div
+                                            key={tab}
+                                            role="tabpanel"
+                                            id={`panel-${tab}_tab`}
+                                            aria-labelledby={`tab-${tab}_tab`}
+                                            data-state={tab === activeTab ? 'active' : 'inactive'}
+                                            className="data-[state=inactive]:hidden"
+                                        >
+                                            <AdminForm
+                                                tab={tab}
+                                                heading={
+                                                    tab === 'seo'
+                                                        ? {
+                                                              title: t('seo.searchEngines'),
+                                                              description: t('seo.searchEnginesHint'),
+                                                          }
+                                                        : undefined
+                                                }
+                                                fields={fields.filter((field) => field.tab === tab)}
+                                                values={form.data}
+                                                errors={form.errors}
+                                                locales={locales}
+                                                active={tabLocales[tab]}
+                                                onLocaleChange={(locale) => setTabLocale(tab, locale)}
+                                                onChange={(name, value) => form.setData(name, value)}
+                                            />
+                                        </div>
+                                    ))}
                                 </div>
                                 {/* Below 1024px a bar fixed to the bottom of the screen, so saving needs no scrolling. */}
                                 <div

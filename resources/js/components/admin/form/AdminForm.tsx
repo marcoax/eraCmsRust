@@ -7,13 +7,15 @@ import { useTranslation } from 'react-i18next';
 import CheckboxField from './CheckboxField';
 import ClearableInputField from './ClearableInputField';
 import ColourField from './ColourField';
+import CountedTextField from './CountedTextField';
 import InputField from './InputField';
 import LinkField from './LinkField';
 import ParentTreeField from './ParentTreeField';
 import ReadOnlyField from './ReadOnlyField';
 import RichTextField from './RichTextField';
 import SortField from './SortField';
-import type { FieldKind, FieldProps, FieldValue, FormField } from './types';
+import SwitchField from './SwitchField';
+import type { FieldKind, FieldProps, FieldValue, FormField, FormTab } from './types';
 
 type KindDrawing = {
     component: ComponentType<FieldProps>;
@@ -21,6 +23,8 @@ type KindDrawing = {
     labelFor: boolean;
     /** The hint under the label (`extraMsg`). */
     hint?: 'form.linkHelp';
+    /** Draws its own label across the whole row (`is_full_component`). */
+    fullRow?: boolean;
 };
 
 /** One React component per Field Kind: a new kind adds its entry here and its variant to `FieldKind` in src/admin_form.rs. */
@@ -34,7 +38,12 @@ const FIELD_KINDS: Record<FieldKind, KindDrawing> = {
     checkbox: { component: CheckboxField, labelFor: false },
     parentTree: { component: ParentTreeField, labelFor: true },
     richText: { component: RichTextField, labelFor: false },
+    countedText: { component: CountedTextField, labelFor: true },
+    switch: { component: SwitchField, labelFor: true, fullRow: true },
 };
+
+/** The tabs of the form page in their order, as edit-form.blade.php. */
+export const FORM_TABS: FormTab[] = ['content', 'seo'];
 
 const REQUIRED_MARK = '*';
 const SPACE = ' ';
@@ -54,6 +63,7 @@ const LOCALE_NAMES: Record<string, string> = { en: 'English', it: 'Italiano' };
 
 /** The classes of reka-ui's tabs in eraCmsPhp components/admin/ui/tabs (segmented variant) merged with LocaleTabs.vue's. */
 const LOCALE_TABS_CLASS = 'flex flex-col gap-4';
+const LOCALE_CARD_CLASS = 'flex flex-col gap-0 rounded-lg border border-input bg-card';
 const LOCALE_LIST_CLASS =
     'flex items-center gap-0.5 rounded-md border border-input bg-card p-[3px] max-w-full overflow-x-auto';
 const LOCALE_TRIGGER_CLASS =
@@ -155,13 +165,18 @@ export function firstError(
     fields: FormField[],
     locales: string[],
     errors: Errors,
-): { locale: string | null; id: string } | null {
-    const first = placedIn(partsOf(fields, locales)).find((placed) => errors[placed.name]);
-
-    return first ? { locale: first.locale, id: `field-${first.name}` } : null;
+): { tab: FormTab; locale: string | null; id: string } | null {
+    for (const tab of FORM_TABS) {
+        const inTab = fields.filter((field) => field.tab === tab);
+        const first = placedIn(partsOf(inTab, locales)).find((placed) => errors[placed.name]);
+        if (first) return { tab, locale: first.locale, id: `field-${first.name}` };
+    }
+    return null;
 }
 
 export default function AdminForm({
+    tab,
+    heading,
     fields,
     values,
     errors,
@@ -170,6 +185,10 @@ export default function AdminForm({
     onLocaleChange,
     onChange,
 }: {
+    /** The form page's tab drawn: it tells apart the ids of each tab's language selector. */
+    tab: FormTab;
+    /** The title and description of the card that holds the language selector, as LocaleTabs.vue's `heading`. */
+    heading?: { title: string; description: string };
     fields: FormField[];
     values: AdminFormValues;
     errors: Errors;
@@ -196,8 +215,8 @@ export default function AdminForm({
                 <div
                     key={locale}
                     role="tabpanel"
-                    id={`locale-panel-${locale}`}
-                    aria-labelledby={`locale-tab-${locale}`}
+                    id={`locale-panel-${tab}-${locale}`}
+                    aria-labelledby={`locale-tab-${tab}-${locale}`}
                     data-state={locale === active ? 'active' : 'inactive'}
                     data-slot="tabs-content"
                     data-tab-value={locale}
@@ -225,12 +244,20 @@ export default function AdminForm({
         event.preventDefault();
         const locale = locales[(next + locales.length) % locales.length];
         onLocaleChange(locale);
-        document.getElementById(`locale-tab-${locale}`)?.focus();
+        document.getElementById(`locale-tab-${tab}-${locale}`)?.focus();
     }
 
     return (
-        <div data-slot="tabs" className={LOCALE_TABS_CLASS}>
-            <div className="flex min-w-0">
+        <div data-slot="tabs" className={heading ? LOCALE_CARD_CLASS : LOCALE_TABS_CLASS}>
+            {heading && (
+                <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 px-4 pt-4">
+                    <div className="flex min-w-0 flex-col gap-1">
+                        <h2 className="m-0 text-base font-semibold text-foreground">{heading.title}</h2>
+                        <p className="m-0 text-sm text-muted-foreground">{heading.description}</p>
+                    </div>
+                </div>
+            )}
+            <div className={heading ? 'flex min-w-0 border-b border-input px-4 py-3' : 'flex min-w-0'}>
                 <div
                     role="tablist"
                     aria-label={t('form.locale')}
@@ -244,9 +271,9 @@ export default function AdminForm({
                             key={locale}
                             type="button"
                             role="tab"
-                            id={`locale-tab-${locale}`}
+                            id={`locale-tab-${tab}-${locale}`}
                             aria-selected={locale === active}
-                            aria-controls={`locale-panel-${locale}`}
+                            aria-controls={`locale-panel-${tab}-${locale}`}
                             data-state={locale === active ? 'active' : 'inactive'}
                             data-slot="tabs-trigger"
                             data-tab-value={locale}
@@ -260,7 +287,7 @@ export default function AdminForm({
                     ))}
                 </div>
             </div>
-            <div className="flex min-w-0 flex-col gap-4">{drawn}</div>
+            <div className={heading ? 'flex min-w-0 flex-col gap-4 p-4' : 'flex min-w-0 flex-col gap-4'}>{drawn}</div>
         </div>
     );
 }
@@ -284,11 +311,38 @@ function FieldRows({
         <div key={placedBy.get(row[0])!.name} className="grid grid-cols-12 gap-x-6 cssRow mb-3">
             {row.map((field) => {
                 const { name } = placedBy.get(field)!;
-                const { component: Field, labelFor, hint } = FIELD_KINDS[field.kind];
+                const { component: Field, labelFor, hint, fullRow } = FIELD_KINDS[field.kind];
                 const id = `field-${name}`;
                 const label = String(t(field.label as 'form.save'));
                 const error = errors[name];
                 const errorId = error ? `${name}-error` : undefined;
+                const control = (
+                    <Field
+                        field={field}
+                        name={name}
+                        id={id}
+                        labelId={`${id}-label`}
+                        label={label}
+                        value={valueAt(values, name)}
+                        onChange={(value) => onChange(name, value)}
+                        required={field.required}
+                        invalid={Boolean(error)}
+                        errorId={errorId}
+                    />
+                );
+                const errorMessage = error && (
+                    <p id={errorId} className="mt-1 text-[13px] text-destructive">
+                        {message(error)}
+                    </p>
+                );
+
+                if (fullRow)
+                    return (
+                        <div key={`${name}-control`} className="col-span-12">
+                            {control}
+                            {errorMessage}
+                        </div>
+                    );
 
                 return [
                     <div key={`${name}-label`} className={LABEL_CLASS}>
@@ -305,23 +359,8 @@ function FieldRows({
                         </label>
                     </div>,
                     <div key={`${name}-control`} className={field.width ?? CONTROL_CLASS}>
-                        <Field
-                            field={field}
-                            name={name}
-                            id={id}
-                            labelId={`${id}-label`}
-                            label={label}
-                            value={valueAt(values, name)}
-                            onChange={(value) => onChange(name, value)}
-                            required={field.required}
-                            invalid={Boolean(error)}
-                            errorId={errorId}
-                        />
-                        {error && (
-                            <p id={errorId} className="mt-1 text-[13px] text-destructive">
-                                {message(error)}
-                            </p>
-                        )}
+                        {control}
+                        {errorMessage}
                     </div>,
                 ];
             })}

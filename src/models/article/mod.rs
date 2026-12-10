@@ -75,6 +75,12 @@ pub struct ArticleInput {
     pub slug: Option<String>,
     pub r#abstract: Option<String>,
     pub description: Option<String>,
+    #[validate(max_length(255))]
+    pub seo_title: Option<String>,
+    #[validate(max_length(255))]
+    pub seo_description: Option<String>,
+    #[serde(default)]
+    pub seo_no_index: bool,
     pub secondary: Option<ArticleTextInput>,
 }
 
@@ -83,7 +89,10 @@ pub struct ArticleInput {
 #[laravel::input]
 #[derive(Debug, Default, Clone)]
 pub struct ArticleTextInput {
-    #[validate(required_with(menu_title, subtitle, slug, r#abstract, description), max_length(255))]
+    #[validate(
+        required_with(menu_title, subtitle, slug, r#abstract, description, seo_title, seo_description),
+        max_length(255)
+    )]
     pub title: Option<String>,
     #[validate(max_length(255))]
     pub menu_title: Option<String>,
@@ -93,6 +102,12 @@ pub struct ArticleTextInput {
     pub slug: Option<String>,
     pub r#abstract: Option<String>,
     pub description: Option<String>,
+    #[validate(max_length(255))]
+    pub seo_title: Option<String>,
+    #[validate(max_length(255))]
+    pub seo_description: Option<String>,
+    #[serde(default)]
+    pub seo_no_index: bool,
 }
 
 /// The texts an [`ArticleInput`] writes, each with its locale, and the Secondary Locale whose text it removes.
@@ -110,6 +125,8 @@ impl ArticleTextInput {
             &self.slug,
             &self.r#abstract,
             &self.description,
+            &self.seo_title,
+            &self.seo_description,
         ]
         .into_iter()
         .all(|field| drop_blank(field.as_deref()).is_none())
@@ -126,6 +143,9 @@ impl ArticleInput {
             slug: self.slug.take(),
             r#abstract: self.r#abstract.take(),
             description: self.description.take(),
+            seo_title: self.seo_title.take(),
+            seo_description: self.seo_description.take(),
+            seo_no_index: self.seo_no_index,
         };
 
         let mut texts = Texts {
@@ -134,7 +154,14 @@ impl ArticleInput {
         };
         match self.secondary.take() {
             None => {}
-            Some(text) if text.is_blank() => texts.removed = locales.secondary(),
+            Some(text) if text.is_blank() => {
+                if text.seo_no_index {
+                    return Err(InvalidInput::new()
+                        .with("secondary.seo_no_index", "seo.noIndexNeedsTitle")
+                        .into());
+                }
+                texts.removed = locales.secondary();
+            }
             Some(text) => {
                 let locale = locales
                     .secondary()
@@ -326,6 +353,9 @@ async fn save_text(
             slug: Some(slug),
             r#abstract: text.r#abstract,
             description: text.description,
+            seo_title: drop_blank(text.seo_title),
+            seo_description: drop_blank(text.seo_description),
+            seo_no_index: text.seo_no_index,
         })
         .await
         .map_err(|error| reject_taken_slug(error, slug_field))?;
@@ -338,6 +368,9 @@ async fn save_text(
             slug: Some(slug),
             r#abstract: text.r#abstract,
             description: text.description,
+            seo_title: drop_blank(text.seo_title),
+            seo_description: drop_blank(text.seo_description),
+            seo_no_index: text.seo_no_index,
         })
         .await
         .map_err(|error| reject_taken_slug(error, slug_field))?;
@@ -512,6 +545,10 @@ pub struct ArticleTranslation {
     pub slug: Option<String>,
     pub r#abstract: Option<String>,
     pub description: Option<String>,
+    pub seo_title: Option<String>,
+    pub seo_description: Option<String>,
+    #[default]
+    pub seo_no_index: bool,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
