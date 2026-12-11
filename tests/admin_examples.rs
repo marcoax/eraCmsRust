@@ -136,9 +136,11 @@ async fn the_example_form_saves_localized_text_and_an_optional_url(app: Applicat
         .await
         .assert_redirect();
     let list = app.get(LIST).with_cookies_from(&login).await.assert_inertia();
-    list.component("Admin/Examples/Index")
-        .equals("rows.1.slug", "un-esempio-2")
-        .equals("rows.1.sort", 1);
+    list.component("Admin/List")
+        .equals("rows.1.cells.2.column", "slug")
+        .equals("rows.1.cells.2.value", "un-esempio-2")
+        .equals("rows.1.cells.4.column", "sort")
+        .equals("rows.1.cells.4.value", 1);
     authenticated(app.put(edit(example.id)), &login)
         .json(json!({"title":"Revised","slug":"un-esempio","is_active":false}))
         .await

@@ -14,6 +14,7 @@ use crate::config::admin_path::{AdminPath, RESERVED_PREFIXES};
 use crate::config::website_locales::WebsiteLocales;
 
 mod form;
+mod list;
 
 pub const HOME_SLUG: &str = "home";
 

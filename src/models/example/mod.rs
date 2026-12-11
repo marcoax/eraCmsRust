@@ -18,6 +18,7 @@ use laravel::validation::{InvalidInput, Rule, Rules, Validate, ValidatesRequest}
 use serde_json::{Map, Value, json};
 
 mod form;
+mod list;
 
 #[model]
 pub struct Example {

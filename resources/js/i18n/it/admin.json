@@ -83,7 +83,10 @@
         "new": "Nuovo",
         "export": "Esporta",
         "edit": "Modifica",
-        "copy": "Copia"
+        "copy": "Copia",
+        "view": "Vedi",
+        "activeOn": "Attivo",
+        "activeOff": "Inattivo"
     },
     "dialog": {
         "deleteItem": "Elimina elemento",

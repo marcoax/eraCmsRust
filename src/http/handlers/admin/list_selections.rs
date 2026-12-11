@@ -1,0 +1,46 @@
+use laravel::prelude::*;
+
+use crate::admin_list::AdminList;
+use crate::http::handlers::admin::Notice;
+
+/// The records the Admin User selected on one page of the list.
+#[laravel::input]
+#[validate(anyone)]
+pub struct ListSelection {
+    #[validate(required, max_items(500))]
+    ids: Vec<u64>,
+}
+
+/// Deletes every selected record its section's rules let go, in the order the section gives.
+///
+/// An id that no longer exists is already gone, so it counts neither as deleted nor as refused.
+pub async fn destroy<S: AdminList>(Valid(selection): Valid<ListSelection>) -> laravel::Result<Redirect> {
+    let actions = &S::LIST.actions;
+    if !(actions.selectable && actions.delete) {
+        laravel::abort!(403);
+    }
+
+    let records = S::selected(&selection.ids).await?;
+    let found = records.len();
+    let mut deleted = 0;
+
+    for record in records {
+        match record.delete_record().await {
+            Ok(()) => deleted += 1,
+            Err(error) if S::refused_deletion(&error).is_some() => {}
+            Err(error) => return Err(error),
+        }
+    }
+
+    let failed = found - deleted;
+    if failed == 0 {
+        Notice::success("dialog.deletedItems").with("count", deleted).flash()?;
+    } else {
+        Notice::error("dialog.deletedPartially")
+            .with("deleted", deleted)
+            .with("failed", failed)
+            .flash()?;
+    }
+
+    Ok(Redirect::back())
+}

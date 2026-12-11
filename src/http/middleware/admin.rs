@@ -5,7 +5,8 @@ use laravel::inertia::{self, props};
 use laravel::prelude::*;
 
 use crate::http::guards::AdminSession;
-use crate::http::handlers::admin::{articles, dashboard, examples, sessions};
+use crate::http::handlers::admin::{dashboard, lists, sessions};
+use crate::models::{Article, Example};
 
 /// Sends a guest to the admin login instead of the website login that `Authenticate` would choose.
 ///
@@ -32,8 +33,8 @@ pub async fn authenticate_admin(
     )?;
     inertia::share("adminDashboardUrl", route!(dashboard::show)?)?;
     inertia::share("adminLogoutUrl", route!(sessions::destroy)?)?;
-    inertia::share("adminExamplesUrl", route!(examples::index)?)?;
-    inertia::share("adminArticlesUrl", route!(articles::index)?)?;
+    inertia::share("adminExamplesUrl", route!(lists::index::<Example>)?)?;
+    inertia::share("adminArticlesUrl", route!(lists::index::<Article>)?)?;
 
     Ok(next.run(request).await)
 }

@@ -1,70 +1,76 @@
-// Port of eraCmsPhp resources/views/admin/list.blade.php and components/admin/AdminList*.vue for the "articles" section
-// (config/eraCms/admin/list.php). The server filters, sorts and pages: the page only builds the addresses that ask for it.
-// "Esporta" and "Copia" are drawn as in the PHP list but stay disabled until the export and the copy exist.
+// Port of eraCmsPhp resources/views/admin/list.blade.php and components/admin/AdminList*.vue: one page draws the list of
+// every Admin Section from the props of AdminListData::toArray, built from the section's entry in the central list
+// configuration (src/config/admin_list.rs). The server filters, sorts and pages: the page only builds the addresses.
+// An action without a url (export, copy, view) is drawn as in the PHP list but stays disabled until it exists.
 // "Nuovo" and "Modifica" carry the list's query string, for the form's "Torna alla lista" to come back to it.
 import { Link, router, usePage } from '@inertiajs/react';
 import { useState, type CSSProperties, type FormEvent, type KeyboardEvent, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { notifyAdmin, useAdminConfirm } from '../../../components/admin/AdminNotifier';
-import AdminLayout from '../../../layouts/AdminLayout';
+import { notifyAdmin, useAdminConfirm } from '../../components/admin/AdminNotifier';
+import AdminLayout from '../../layouts/AdminLayout';
 
-type ArticleRow = {
-    id: number;
-    parent: string | null;
-    title: string;
-    slug: string | null;
-    isActive: boolean;
-    sort: number;
-    createdAt: string;
-    updatedAt: string;
-    url: string;
-    editUrl: string;
-};
-
-type Paginated<T> = {
-    data: T[];
-    current_page: number;
-    last_page: number;
-    from: number | null;
-    to: number | null;
-    total: number;
-};
-
-type ColumnKey = 'id' | 'parent' | 'title' | 'slug' | 'is_active' | 'sort' | 'created_at' | 'updated_at';
 type Direction = 'asc' | 'desc';
-type Sort = { key: ColumnKey; direction: Direction };
+type Sort = { key: string; direction: Direction };
 
-type Filters = {
-    parent_id: number | null;
-    is_active: number | null;
-    title: string | null;
-    slug: string | null;
-    sort: number | null;
+type Column = {
+    key: string;
+    /** A Label key. */
+    label: string;
+    type: 'text' | 'relation' | 'boolean' | 'editable' | 'date';
+    class: string;
+    /** Where the column sits in the card a row becomes below 768px (ListMobileRole.php). */
+    mobile: 'title' | 'meta' | 'control' | 'hidden';
+    orderable: boolean;
+    sortDirection: Direction | null;
+    sortRank: number | null;
 };
+
+type SearchField = {
+    key: string;
+    type: 'text' | 'number' | 'select' | 'relation';
+    /** A Label key. */
+    label: string;
+    value: string | number | null;
+    /** The labels of a select are Label keys, those of a relation are record titles. */
+    options: { value: string; label: string }[];
+};
+
+type Action = { key: string; url: string | null; method: 'GET' | 'DELETE' };
+
+type Cell = {
+    column: string;
+    value: string | number | boolean | null;
+    edit: { url: string; field: string } | null;
+};
+
+type Row = { id: number; label: string; cells: Cell[]; actions: Action[] };
 
 type Props = {
-    articles: Paginated<ArticleRow>;
-    filters: Filters;
-    sorts: Sort[];
-    perPage: number;
-    pageSizes: number[];
-    parents: { value: number; label: string }[];
+    section: { key: string; label: string };
+    columns: Column[];
+    search: { fields: SearchField[]; activeCount: number };
+    selectable: boolean;
+    actions: Action[];
+    rows: Row[];
+    pagination: {
+        total: number;
+        perPage: number;
+        currentPage: number;
+        lastPage: number;
+        from: number | null;
+        to: number | null;
+        pageSizes: number[];
+    };
     listUrl: string;
-    createUrl: string;
     selectionUrl: string;
 };
 
-type Column = {
-    key: ColumnKey;
-    label: string;
-    type: 'text' | 'relation' | 'boolean' | 'editable' | 'date';
-    orderable: boolean;
-    className?: string;
-    /** Where the column sits in the card a row becomes below 768px (ListMobileRole.php). */
-    mobile: 'title' | 'meta' | 'control' | 'hidden';
+const ROW_ACTION_ICONS: Record<string, string> = {
+    edit: 'fa-edit',
+    view: 'fa-eye',
+    copy: 'fa-copy',
+    delete: 'fa-trash',
 };
-
-const FILTER_KEYS = ['parent_id', 'is_active', 'title', 'slug', 'sort'] as const;
 
 /** Laravel's default window: three pages on each side and two at each end, as AdminListPagination.vue. */
 function pagesWindow(currentPage: number, lastPage: number): (number | '…')[] {
@@ -75,48 +81,41 @@ function pagesWindow(currentPage: number, lastPage: number): (number | '…')[] 
     return [1, 2, '…', ...range(currentPage - 3, currentPage + 3), '…', lastPage - 1, lastPage];
 }
 
-export default function Index({
-    articles,
-    filters,
-    sorts,
-    perPage,
-    pageSizes,
-    parents,
+export default function List({
+    section,
+    columns: columnProps,
+    search: searchProps,
+    selectable,
+    actions,
+    rows,
+    pagination,
     listUrl,
-    createUrl,
     selectionUrl,
 }: Props) {
     const { t } = useTranslation('admin');
+    const label = (key: string) => String(t(key as 'list.new'));
     const confirm = useAdminConfirm();
     const page = usePage();
     const [selected, setSelected] = useState<number[]>([]);
     const [filtersOpen, setFiltersOpen] = useState(false);
     const [busy, setBusy] = useState(false);
     const [loading, setLoading] = useState(false);
-    // Remounts the Ordinamento inputs, so a refused value gives way to the saved one.
+    // Remounts the editable inputs, so a refused value gives way to the saved one.
     const [revision, setRevision] = useState(0);
 
-    const columns: Column[] = [
-        { key: 'id', label: t('column.id'), type: 'text', orderable: true, mobile: 'meta' },
-        { key: 'parent', label: t('column.parent'), type: 'relation', orderable: false, mobile: 'meta' },
-        { key: 'title', label: t('column.title'), type: 'text', orderable: true, className: 'w-2/12', mobile: 'title' },
-        { key: 'slug', label: t('column.slug'), type: 'text', orderable: true, mobile: 'hidden' },
-        { key: 'is_active', label: t('column.isActive'), type: 'boolean', orderable: true, mobile: 'control' },
-        {
-            key: 'sort',
-            label: t('column.sort'),
-            type: 'editable',
-            orderable: true,
-            className: 'w-20',
-            mobile: 'control',
-        },
-        { key: 'created_at', label: t('column.createdAt'), type: 'date', orderable: true, mobile: 'hidden' },
-        { key: 'updated_at', label: t('column.updatedAt'), type: 'date', orderable: true, mobile: 'hidden' },
-    ];
-    const rows = articles.data;
-    const activeFilters = FILTER_KEYS.filter((key) => filters[key] !== null && filters[key] !== '').length;
+    const columns = columnProps.map((column) => ({ ...column, label: label(column.label) }));
+    type ShownColumn = (typeof columns)[number];
+    const sorts: Sort[] = columns
+        .filter((column) => column.sortRank !== null && column.sortDirection !== null)
+        .sort((first, second) => (first.sortRank ?? 0) - (second.sortRank ?? 0))
+        .map((column) => ({ key: column.key, direction: column.sortDirection as Direction }));
+    const activeFilters = searchProps.activeCount;
     const showsRank = sorts.length > 1;
     const appliedUrl = new URL(page.url, 'http://admin.invalid');
+    const createAction = actions.find((action) => action.key === 'create');
+    const exportAction = actions.find((action) => action.key === 'export');
+    const cellOf = (row: Row, key: string) => row.cells.find((cell) => cell.column === key);
+    const mobileColumns = (role: Column['mobile']) => columns.filter((column) => column.mobile === role);
 
     function visit(url: URL | string) {
         const target = typeof url === 'string' ? url : listUrl + url.search;
@@ -162,13 +161,13 @@ export default function Index({
         return listUrl + url.search;
     }
 
-    const sortOf = (key: ColumnKey) => sorts.find((sort) => sort.key === key);
-    const rankOf = (key: ColumnKey) => sorts.findIndex((sort) => sort.key === key) + 1;
+    const sortOf = (key: string) => sorts.find((sort) => sort.key === key);
+    const rankOf = (key: string) => sorts.findIndex((sort) => sort.key === key) + 1;
     const nextDirection = (direction?: Direction): Direction | null =>
         direction === undefined ? 'asc' : direction === 'asc' ? 'desc' : null;
 
     /** A plain click: the only sorted column cycles asc → desc → default; one among several becomes the only sort, flipped. */
-    function singleSorts(key: ColumnKey): Sort[] {
+    function singleSorts(key: string): Sort[] {
         const current = sortOf(key);
         if (current && sorts.length > 1) {
             return [{ key, direction: current.direction === 'asc' ? 'desc' : 'asc' }];
@@ -178,7 +177,7 @@ export default function Index({
     }
 
     /** Shift+click and the mobile chips: an unsorted column joins at asc, a sorted one flips, then drops out. */
-    function addedSorts(key: ColumnKey): Sort[] {
+    function addedSorts(key: string): Sort[] {
         const current = sortOf(key);
         if (!current) return [...sorts, { key, direction: 'asc' }];
         const direction = nextDirection(current.direction);
@@ -187,7 +186,7 @@ export default function Index({
             : sorts.filter((sort) => sort.key !== key);
     }
 
-    function sortLabel(column: Column, next: Sort[]): string {
+    function sortLabel(column: ShownColumn, next: Sort[]): string {
         const direction = next.find((sort) => sort.key === column.key)?.direction;
         if (direction) {
             return t(direction === 'asc' ? 'list.sortAscending' : 'list.sortDescending', { column: column.label });
@@ -195,7 +194,7 @@ export default function Index({
         return t(next.length ? 'list.sortRemove' : 'list.sortClear', { column: column.label });
     }
 
-    const sortIcon = (key: ColumnKey) => {
+    const sortIcon = (key: string) => {
         const current = sortOf(key);
         return current ? `fa-solid fa-arrow-${current.direction === 'asc' ? 'up' : 'down'}` : '';
     };
@@ -212,30 +211,36 @@ export default function Index({
         visit(url);
     }
 
-    function save(row: ArticleRow, change: { is_active: boolean } | { sort: string }) {
-        router.patch(row.url, change, {
-            preserveScroll: true,
-            onStart: () => setBusy(true),
-            onFinish: () => setBusy(false),
-            onError: (errors) => {
-                notifyAdmin(
-                    Object.values(errors)
-                        .map((error) => t(error as 'list.sortInvalid'))
-                        .join(' '),
-                    'error',
-                );
-                setRevision((current) => current + 1);
+    function save(cell: Cell, value: boolean | string) {
+        if (!cell.edit) return;
+        router.patch(
+            cell.edit.url,
+            { [cell.edit.field]: value },
+            {
+                preserveScroll: true,
+                onStart: () => setBusy(true),
+                onFinish: () => setBusy(false),
+                onError: (errors) => {
+                    notifyAdmin(
+                        Object.values(errors)
+                            .map((error) => t(error as 'list.sortInvalid'))
+                            .join(' '),
+                        'error',
+                    );
+                    setRevision((current) => current + 1);
+                },
             },
-        });
+        );
     }
 
     async function remove(ids: number[], bulk: boolean) {
         const record = rows.find((row) => row.id === ids[0]);
+        const deleteUrl = record?.actions.find((action) => action.key === 'delete')?.url;
         const isConfirmed = await confirm({
             title: t(bulk ? 'dialog.deleteItems' : 'dialog.deleteItem'),
             text: bulk
                 ? t('dialog.deleteItemsCount', { count: ids.length })
-                : t('list.recordAction', { action: t('list.delete'), record: record?.title }),
+                : t('list.recordAction', { action: t('list.delete'), record: record?.label }),
             yes: t('list.delete'),
             no: t('list.cancel'),
             destructive: true,
@@ -250,8 +255,8 @@ export default function Index({
         };
         if (bulk) {
             router.delete(selectionUrl, { data: { ids }, ...options });
-        } else if (record) {
-            router.delete(record.url, options);
+        } else if (deleteUrl) {
+            router.delete(deleteUrl, options);
         }
     }
 
@@ -263,52 +268,54 @@ export default function Index({
         setSelected(selected.length === rows.length ? [] : rows.map((row) => row.id));
     }
 
-    function cell(row: ArticleRow, column: Column) {
-        switch (column.key) {
-            case 'is_active':
-                return (
-                    <button
-                        type="button"
-                        role="switch"
-                        className="list-switch"
-                        aria-label={column.label}
-                        aria-checked={row.isActive}
-                        data-pending={busy || undefined}
-                        disabled={busy}
-                        onClick={() => save(row, { is_active: !row.isActive })}
-                    />
-                );
-            case 'sort':
-                return (
-                    <input
-                        key={`${row.id}-${row.sort}-${revision}`}
-                        type="text"
-                        className="form-control"
-                        autoComplete="off"
-                        aria-label={column.label}
-                        defaultValue={row.sort}
-                        disabled={busy}
-                        onBlur={(event) => {
-                            if (event.target.value !== String(row.sort)) {
-                                save(row, { sort: event.target.value.trim() });
-                            }
-                        }}
-                        onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
-                    />
-                );
-            case 'id':
-                return row.id;
-            case 'parent':
-                return row.parent;
-            case 'title':
-                return row.title;
-            case 'slug':
-                return row.slug;
-            case 'created_at':
-                return row.createdAt;
-            case 'updated_at':
-                return row.updatedAt;
+    function cell(row: Row, column: ShownColumn) {
+        const current = cellOf(row, column.key);
+        if (!current) return null;
+        if (current.edit && column.type === 'boolean') {
+            return (
+                <button
+                    type="button"
+                    role="switch"
+                    className="list-switch"
+                    aria-label={column.label}
+                    aria-checked={current.value === true}
+                    data-pending={busy || undefined}
+                    disabled={busy}
+                    onClick={() => save(current, !current.value)}
+                />
+            );
         }
+        if (current.edit) {
+            const saved = String(current.value ?? '');
+            return (
+                <input
+                    key={`${row.id}-${saved}-${revision}`}
+                    type="text"
+                    className="form-control"
+                    autoComplete="off"
+                    aria-label={column.label}
+                    defaultValue={saved}
+                    disabled={busy}
+                    onBlur={(event) => {
+                        if (event.target.value !== saved) {
+                            save(current, event.target.value.trim());
+                        }
+                    }}
+                    onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
+                />
+            );
+        }
+        if (column.type === 'boolean') {
+            const status = t(current.value ? 'list.activeOn' : 'list.activeOff');
+            return (
+                <span className="bool-status">
+                    <span className={current.value ? 'bool-on' : 'bool-off'} role="img" aria-label={status}>
+                        <i className={`fa-solid fa-${current.value ? 'check' : 'times'}`} aria-hidden="true" />
+                    </span>
+                </span>
+            );
+        }
+        return current.value;
     }
 
     const isBlocked = busy || loading;
@@ -318,30 +325,34 @@ export default function Index({
             <section className="relative" aria-busy={isBlocked}>
                 <div inert={isBlocked}>
                     <div className="action-bar flex items-center gap-3 py-[1em]">
-                        <h1 className="m-0 text-[22px] font-semibold text-foreground">{t('section.articles')}</h1>
+                        <h1 className="m-0 text-[22px] font-semibold text-foreground">{label(section.label)}</h1>
                         <span className="list-count shrink-0" role="status">
-                            {articles.total}
+                            {pagination.total}
                         </span>
                         <div className="actions ml-auto flex shrink-0 items-center gap-2">
-                            <div className="btn-group">
-                                <button
-                                    type="button"
-                                    className="btn btn-outline dropdown-toggle"
-                                    aria-label={t('list.export')}
-                                    disabled
+                            {exportAction && (
+                                <div className="btn-group">
+                                    <button
+                                        type="button"
+                                        className="btn btn-outline dropdown-toggle"
+                                        aria-label={t('list.export')}
+                                        disabled
+                                    >
+                                        <i className="fa-solid fa-file-excel" aria-hidden="true" />
+                                        <span className="max-md:sr-only">{t('list.export')}</span>
+                                    </button>
+                                </div>
+                            )}
+                            {createAction?.url && (
+                                <Link
+                                    href={createAction.url + appliedUrl.search}
+                                    className="btn btn-primary btn-new"
+                                    aria-label={t('list.new')}
                                 >
-                                    <i className="fa-solid fa-file-excel" aria-hidden="true" />
-                                    <span className="max-md:sr-only">{t('list.export')}</span>
-                                </button>
-                            </div>
-                            <Link
-                                href={createUrl + appliedUrl.search}
-                                className="btn btn-primary btn-new"
-                                aria-label={t('list.new')}
-                            >
-                                <i className="fa-solid fa-plus" aria-hidden="true" />
-                                <span className="max-md:sr-only">{t('list.new')}</span>
-                            </Link>
+                                    <i className="fa-solid fa-plus" aria-hidden="true" />
+                                    <span className="max-md:sr-only">{t('list.new')}</span>
+                                </Link>
+                            )}
                         </div>
                     </div>
 
@@ -369,73 +380,27 @@ export default function Index({
                         >
                             <div
                                 className="col-span-12 grid grid-cols-12 gap-2 sm:min-w-0 sm:flex-[0_1_calc(var(--search-cells)*16rem)] sm:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))]"
-                                style={{ '--search-cells': FILTER_KEYS.length + 1 } as CSSProperties}
+                                style={{ '--search-cells': searchProps.fields.length + 1 } as CSSProperties}
                             >
                                 <div className="col-span-12 sm:col-span-1">
                                     <select
                                         name="per_page"
                                         className="form-select"
                                         aria-label={t('list.pageSize')}
-                                        defaultValue={perPage}
+                                        defaultValue={pagination.perPage}
                                     >
-                                        {pageSizes.map((size) => (
+                                        {pagination.pageSizes.map((size) => (
                                             <option key={size} value={size}>
                                                 {t('list.itemsPerPage', { items: size })}
                                             </option>
                                         ))}
                                     </select>
                                 </div>
-                                <div className="col-span-12 min-w-0 sm:col-span-1">
-                                    <select
-                                        name="parent_id"
-                                        className="form-select"
-                                        aria-label={t('column.parent')}
-                                        defaultValue={filters.parent_id ?? ''}
-                                    >
-                                        <option value="">{t('column.parent')}</option>
-                                        {parents.map((parent) => (
-                                            <option key={parent.value} value={parent.value}>
-                                                {parent.label}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-                                <div className="col-span-12 min-w-0 sm:col-span-1">
-                                    <select
-                                        name="is_active"
-                                        className="form-select"
-                                        aria-label={t('column.isActive')}
-                                        defaultValue={filters.is_active ?? ''}
-                                    >
-                                        <option value="">{t('column.isActive')}</option>
-                                        <option value="0">{t('list.no')}</option>
-                                        <option value="1">{t('list.yes')}</option>
-                                    </select>
-                                </div>
-                                {(['title', 'slug'] as const).map((key) => (
-                                    <div key={key} className="col-span-12 min-w-0 sm:col-span-1">
-                                        <input
-                                            name={key}
-                                            type="text"
-                                            defaultValue={filters[key] ?? ''}
-                                            placeholder={t(`column.${key}`)}
-                                            aria-label={t(`column.${key}`)}
-                                            className="form-control"
-                                            autoComplete="off"
-                                        />
+                                {searchProps.fields.map((field) => (
+                                    <div key={field.key} className="col-span-12 min-w-0 sm:col-span-1">
+                                        <SearchInput field={field} label={label} />
                                     </div>
                                 ))}
-                                <div className="col-span-12 min-w-0 sm:col-span-1">
-                                    <input
-                                        name="sort"
-                                        type="number"
-                                        defaultValue={filters.sort ?? ''}
-                                        placeholder={t('column.sort')}
-                                        aria-label={t('column.sort')}
-                                        className="form-control"
-                                        autoComplete="off"
-                                    />
-                                </div>
                             </div>
                             <div className="col-span-12 sm:flex-none">
                                 <button type="submit" className="btn btn-outline max-lg:h-[44px]">
@@ -485,33 +450,38 @@ export default function Index({
                                     <table className="admin-table">
                                         <thead>
                                             <tr>
-                                                <th className="selectable-column">
-                                                    <div className="form-check">
-                                                        <input
-                                                            id="list-select-all"
-                                                            type="checkbox"
-                                                            className="form-check-input"
-                                                            autoComplete="off"
-                                                            aria-label={t('list.selectAll')}
-                                                            checked={selected.length === rows.length}
-                                                            ref={(input) => {
-                                                                if (input) {
-                                                                    input.indeterminate =
-                                                                        selected.length > 0 &&
-                                                                        selected.length < rows.length;
-                                                                }
-                                                            }}
-                                                            onChange={toggleAll}
-                                                        />
-                                                        <label className="form-check-label" htmlFor="list-select-all">
-                                                            <span className="sr-only">{t('list.selectAll')}</span>
-                                                        </label>
-                                                    </div>
-                                                </th>
+                                                {selectable && (
+                                                    <th className="selectable-column">
+                                                        <div className="form-check">
+                                                            <input
+                                                                id="list-select-all"
+                                                                type="checkbox"
+                                                                className="form-check-input"
+                                                                autoComplete="off"
+                                                                aria-label={t('list.selectAll')}
+                                                                checked={selected.length === rows.length}
+                                                                ref={(input) => {
+                                                                    if (input) {
+                                                                        input.indeterminate =
+                                                                            selected.length > 0 &&
+                                                                            selected.length < rows.length;
+                                                                    }
+                                                                }}
+                                                                onChange={toggleAll}
+                                                            />
+                                                            <label
+                                                                className="form-check-label"
+                                                                htmlFor="list-select-all"
+                                                            >
+                                                                <span className="sr-only">{t('list.selectAll')}</span>
+                                                            </label>
+                                                        </div>
+                                                    </th>
+                                                )}
                                                 {columns.map((column) => (
                                                     <th
                                                         key={column.key}
-                                                        className={`align-middle ${column.className ?? ''}`}
+                                                        className={`align-middle ${column.class}`}
                                                         aria-sort={
                                                             rankOf(column.key) === 1
                                                                 ? sortOf(column.key)?.direction === 'asc'
@@ -568,38 +538,67 @@ export default function Index({
                                         <tbody>
                                             {rows.map((row) => (
                                                 <tr key={row.id} id={`row_${row.id}`}>
-                                                    <td className="selectable-column">
-                                                        <div className="form-check">
-                                                            <input
-                                                                id={`list-select-${row.id}`}
-                                                                type="checkbox"
-                                                                className="form-check-input"
-                                                                autoComplete="off"
-                                                                checked={selected.includes(row.id)}
-                                                                onChange={() => toggle(row.id)}
-                                                            />
-                                                            <label
-                                                                className="form-check-label text-start"
-                                                                htmlFor={`list-select-${row.id}`}
-                                                            >
-                                                                <span className="sr-only">
-                                                                    {t('list.selectRecord', { record: row.title })}
-                                                                </span>
-                                                            </label>
-                                                        </div>
-                                                    </td>
+                                                    {selectable && (
+                                                        <td className="selectable-column">
+                                                            <div className="form-check">
+                                                                <input
+                                                                    id={`list-select-${row.id}`}
+                                                                    type="checkbox"
+                                                                    className="form-check-input"
+                                                                    autoComplete="off"
+                                                                    checked={selected.includes(row.id)}
+                                                                    onChange={() => toggle(row.id)}
+                                                                />
+                                                                <label
+                                                                    className="form-check-label text-start"
+                                                                    htmlFor={`list-select-${row.id}`}
+                                                                >
+                                                                    <span className="sr-only">
+                                                                        {t('list.selectRecord', { record: row.label })}
+                                                                    </span>
+                                                                </label>
+                                                            </div>
+                                                        </td>
+                                                    )}
                                                     <td className="list-mobile-summary">
                                                         <div className="min-w-0 flex-1">
-                                                            <div className="truncate font-medium">{row.title}</div>
+                                                            {mobileColumns('title')
+                                                                .slice(0, 1)
+                                                                .map((column) => (
+                                                                    <div
+                                                                        key={column.key}
+                                                                        className="truncate font-medium"
+                                                                    >
+                                                                        {cellOf(row, column.key)?.value}
+                                                                    </div>
+                                                                ))}
                                                             <div className="truncate font-mono text-[12px] text-muted-foreground">
-                                                                {[`#${row.id}`, row.parent].filter(Boolean).join(' · ')}
+                                                                {mobileColumns('meta')
+                                                                    .map(
+                                                                        (column) =>
+                                                                            [
+                                                                                column.key,
+                                                                                cellOf(row, column.key)?.value,
+                                                                            ] as const,
+                                                                    )
+                                                                    .filter(
+                                                                        ([, value]) =>
+                                                                            value !== null &&
+                                                                            value !== undefined &&
+                                                                            value !== '',
+                                                                    )
+                                                                    .map(
+                                                                        ([key, value]) =>
+                                                                            `${key === 'id' ? '#' : ''}${value}`,
+                                                                    )
+                                                                    .join(' · ')}
                                                             </div>
                                                         </div>
                                                     </td>
                                                     {columns.map((column) => (
                                                         <td
                                                             key={column.key}
-                                                            className={`${column.className ?? ''} ${column.type === 'boolean' ? 'md:text-center' : ''}`}
+                                                            className={`${column.class} ${column.type === 'boolean' ? 'md:text-center' : ''}`}
                                                             data-list-column={column.key}
                                                             data-list-mobile={column.mobile}
                                                             data-list-label={column.label}
@@ -609,38 +608,18 @@ export default function Index({
                                                     ))}
                                                     <td className="list-actions">
                                                         <div className="inline-flex items-center gap-0.5">
-                                                            <Link
-                                                                href={row.editUrl + appliedUrl.search}
-                                                                className="btn btn-outline"
-                                                                aria-label={t('list.recordAction', {
-                                                                    action: t('list.edit'),
-                                                                    record: row.title,
-                                                                })}
-                                                            >
-                                                                <i className="fa-solid fa-edit" aria-hidden="true" />
-                                                            </Link>
-                                                            <button
-                                                                type="button"
-                                                                className="btn btn-outline"
-                                                                aria-label={t('list.recordAction', {
-                                                                    action: t('list.copy'),
-                                                                    record: row.title,
-                                                                })}
-                                                                disabled
-                                                            >
-                                                                <i className="fa-solid fa-copy" aria-hidden="true" />
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                className="btn btn-outline-danger"
-                                                                aria-label={t('list.recordAction', {
-                                                                    action: t('list.delete'),
-                                                                    record: row.title,
-                                                                })}
-                                                                onClick={() => remove([row.id], false)}
-                                                            >
-                                                                <i className="fa-solid fa-trash" aria-hidden="true" />
-                                                            </button>
+                                                            {row.actions.map((action) => (
+                                                                <RowAction
+                                                                    key={action.key}
+                                                                    action={action}
+                                                                    search={appliedUrl.search}
+                                                                    label={t('list.recordAction', {
+                                                                        action: label(`list.${action.key}`),
+                                                                        record: row.label,
+                                                                    })}
+                                                                    onDelete={() => remove([row.id], false)}
+                                                                />
+                                                            ))}
                                                         </div>
                                                     </td>
                                                 </tr>
@@ -648,23 +627,23 @@ export default function Index({
                                         </tbody>
                                     </table>
                                 </div>
-                                {articles.last_page > 1 && (
+                                {pagination.lastPage > 1 && (
                                     <nav
                                         aria-label={t('list.pagination')}
                                         className="flex flex-wrap items-center gap-3 border-t px-4 py-2 text-[13px] text-muted-foreground"
                                     >
                                         <p>
                                             {t('list.pageRange', {
-                                                from: articles.from ?? 0,
-                                                to: articles.to ?? 0,
-                                                total: articles.total,
+                                                from: pagination.from ?? 0,
+                                                to: pagination.to ?? 0,
+                                                total: pagination.total,
                                             })}
                                         </p>
                                         <div className="ml-auto flex items-center gap-1">
                                             <PageStep
                                                 url={
-                                                    articles.current_page > 1
-                                                        ? pageUrl(articles.current_page - 1)
+                                                    pagination.currentPage > 1
+                                                        ? pageUrl(pagination.currentPage - 1)
                                                         : null
                                                 }
                                                 rel="prev"
@@ -672,39 +651,40 @@ export default function Index({
                                                 label={t('list.previous')}
                                                 follow={follow}
                                             />
-                                            {pagesWindow(articles.current_page, articles.last_page).map((item, index) =>
-                                                item === '…' ? (
-                                                    <span
-                                                        key={index}
-                                                        className="hidden px-1 sm:inline-flex"
-                                                        aria-disabled="true"
-                                                    >
-                                                        {item}
-                                                    </span>
-                                                ) : item === articles.current_page ? (
-                                                    <span
-                                                        key={index}
-                                                        className="list-page-link hidden sm:inline-flex"
-                                                        aria-current="page"
-                                                    >
-                                                        {item}
-                                                    </span>
-                                                ) : (
-                                                    <a
-                                                        key={index}
-                                                        className="list-page-link hidden sm:inline-flex"
-                                                        href={pageUrl(item)}
-                                                        aria-label={t('list.goToPage', { page: item })}
-                                                        onClick={(event) => follow(event, pageUrl(item))}
-                                                    >
-                                                        {item}
-                                                    </a>
-                                                ),
+                                            {pagesWindow(pagination.currentPage, pagination.lastPage).map(
+                                                (item, index) =>
+                                                    item === '…' ? (
+                                                        <span
+                                                            key={index}
+                                                            className="hidden px-1 sm:inline-flex"
+                                                            aria-disabled="true"
+                                                        >
+                                                            {item}
+                                                        </span>
+                                                    ) : item === pagination.currentPage ? (
+                                                        <span
+                                                            key={index}
+                                                            className="list-page-link hidden sm:inline-flex"
+                                                            aria-current="page"
+                                                        >
+                                                            {item}
+                                                        </span>
+                                                    ) : (
+                                                        <a
+                                                            key={index}
+                                                            className="list-page-link hidden sm:inline-flex"
+                                                            href={pageUrl(item)}
+                                                            aria-label={t('list.goToPage', { page: item })}
+                                                            onClick={(event) => follow(event, pageUrl(item))}
+                                                        >
+                                                            {item}
+                                                        </a>
+                                                    ),
                                             )}
                                             <PageStep
                                                 url={
-                                                    articles.current_page < articles.last_page
-                                                        ? pageUrl(articles.current_page + 1)
+                                                    pagination.currentPage < pagination.lastPage
+                                                        ? pageUrl(pagination.currentPage + 1)
                                                         : null
                                                 }
                                                 rel="next"
@@ -716,7 +696,7 @@ export default function Index({
                                     </nav>
                                 )}
                             </div>
-                            {selected.length > 0 && (
+                            {selectable && selected.length > 0 && (
                                 <div className="list-bulk-bar">
                                     <span>
                                         {t('list.selectedRows')}
@@ -794,4 +774,59 @@ function PageStep(props: {
     );
 }
 
-Index.layout = AdminLayout;
+function SearchInput({ field, label }: { field: SearchField; label: (key: string) => string }) {
+    const caption = label(field.label);
+    const value = field.value === null ? '' : String(field.value);
+
+    if (field.type === 'select' || field.type === 'relation') {
+        return (
+            <select name={field.key} className="form-select" aria-label={caption} defaultValue={value}>
+                <option value="">{caption}</option>
+                {field.options.map((option) => (
+                    <option key={option.value} value={option.value}>
+                        {field.type === 'select' ? label(option.label) : option.label}
+                    </option>
+                ))}
+            </select>
+        );
+    }
+
+    return (
+        <input
+            name={field.key}
+            type={field.type === 'number' ? 'number' : 'text'}
+            defaultValue={value}
+            placeholder={caption}
+            aria-label={caption}
+            className="form-control"
+            autoComplete="off"
+        />
+    );
+}
+
+function RowAction(props: { action: Action; search: string; label: string; onDelete: () => void }) {
+    const { action } = props;
+    const icon = <i className={`fa-solid ${ROW_ACTION_ICONS[action.key] ?? 'fa-circle'}`} aria-hidden="true" />;
+
+    if (action.url && action.method === 'GET') {
+        return (
+            <Link href={action.url + props.search} className="btn btn-outline" aria-label={props.label}>
+                {icon}
+            </Link>
+        );
+    }
+
+    return (
+        <button
+            type="button"
+            className={action.key === 'delete' ? 'btn btn-outline-danger' : 'btn btn-outline'}
+            aria-label={props.label}
+            disabled={!action.url}
+            onClick={action.url ? props.onDelete : undefined}
+        >
+            {icon}
+        </button>
+    );
+}
+
+List.layout = AdminLayout;

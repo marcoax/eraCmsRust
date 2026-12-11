@@ -1,0 +1,414 @@
+//! The one list every Admin Section is drawn with, from its entry in the central list configuration, exercised for
+//! each section. `admin_articles.rs` covers the Articles list in depth.
+
+use app::models::{AdminUser, Article, ArticleInput, Example, ExampleInput};
+use laravel::model::create;
+use laravel::testing::prelude::*;
+use laravel::testing::{TestRequest, TestResponse};
+use serde_json::{Value, json};
+
+const LOGIN: &str = "/admin-era/login";
+const PASSWORD: &str = "Str0ng!Passw0rd";
+
+#[derive(Clone, Copy)]
+enum Section {
+    Articles,
+    Examples,
+}
+
+const SECTIONS: [Section; 2] = [Section::Articles, Section::Examples];
+
+impl Section {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Articles => "articles",
+            Self::Examples => "examples",
+        }
+    }
+
+    fn list(self) -> String {
+        format!("/admin-era/list/{}", self.name())
+    }
+
+    fn row(self, id: u64) -> String {
+        format!("{}/{id}", self.list())
+    }
+
+    fn edit(self, id: u64) -> String {
+        format!("/admin-era/edit/{}/{id}", self.name())
+    }
+
+    async fn create(self, title: &str, sort: i32) -> laravel::Result<u64> {
+        Ok(match self {
+            Self::Articles => {
+                Article::compose(ArticleInput {
+                    title: title.into(),
+                    sort: Some(sort),
+                    ..Default::default()
+                })
+                .await?
+                .id
+            }
+            Self::Examples => {
+                Example::save_form(
+                    None,
+                    ExampleInput {
+                        title: title.into(),
+                        sort: Some(sort),
+                        ..Default::default()
+                    },
+                )
+                .await?
+                .id
+            }
+        })
+    }
+
+    async fn exists(self, id: u64) -> laravel::Result<bool> {
+        Ok(match self {
+            Self::Articles => Article::find(id).await?.is_some(),
+            Self::Examples => Example::find(id).await?.is_some(),
+        })
+    }
+}
+
+async fn logged_in(app: &Application) -> laravel::Result<TestResponse> {
+    create!(AdminUser {
+        first_name: "Ada",
+        last_name: "Lovelace",
+        email: "ada@example.com",
+        password: PASSWORD,
+    })
+    .await?;
+
+    Ok(app
+        .post(LOGIN)
+        .from(LOGIN)
+        .form([("email", "ada@example.com"), ("password", PASSWORD)])
+        .await)
+}
+
+fn authenticated(request: TestRequest, login: &TestResponse) -> TestRequest {
+    request
+        .with_cookies_from(login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+}
+
+fn absolute(path: &str) -> String {
+    format!("{}{path}", laravel::config().app.url)
+}
+
+/// The row labels of the list at `url`.
+async fn labels(app: &Application, login: &TestResponse, url: &str) -> Vec<String> {
+    let page = app.get(url).with_cookies_from(login).await.assert_inertia();
+    page.component("Admin/List");
+
+    page.prop("rows")
+        .and_then(Value::as_array)
+        .unwrap()
+        .iter()
+        .map(|row| row["label"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+fn keys(values: &Value) -> Vec<&str> {
+    values
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|value| value["key"].as_str().unwrap())
+        .collect()
+}
+
+#[laravel::test]
+async fn the_examples_list_is_drawn_from_its_configuration_entry(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let id = Section::Examples.create("Esempio", 4).await?;
+
+    let page = app
+        .get(Section::Examples.list())
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia();
+
+    page.component("Admin/List")
+        .equals("section", json!({ "key": "examples", "label": "section.examples" }))
+        .equals("selectable", true)
+        .equals("columns.3.type", "boolean")
+        .equals("columns.4.type", "editable")
+        .equals(
+            "rows.0.cells",
+            json!([
+                { "column": "id", "value": id, "edit": null },
+                { "column": "title", "value": "Esempio", "edit": null },
+                { "column": "slug", "value": "esempio", "edit": null },
+                { "column": "is_active", "value": false, "edit": null },
+                { "column": "sort", "value": 4, "edit": { "url": absolute(&Section::Examples.row(id)), "field": "sort" } },
+            ]),
+        )
+        .equals(
+            "actions",
+            json!([
+                { "key": "export", "url": null, "method": "GET" },
+                { "key": "create", "url": absolute("/admin-era/create/examples"), "method": "GET" },
+            ]),
+        )
+        .equals(
+            "rows.0.actions",
+            json!([
+                { "key": "edit", "url": absolute(&Section::Examples.edit(id)), "method": "GET" },
+                { "key": "view", "url": null, "method": "GET" },
+                { "key": "copy", "url": null, "method": "GET" },
+                { "key": "delete", "url": absolute(&Section::Examples.row(id)), "method": "DELETE" },
+            ]),
+        );
+    assert_eq!(
+        keys(page.prop("columns").unwrap()),
+        ["id", "title", "slug", "is_active", "sort"]
+    );
+    assert_eq!(keys(page.prop("search.fields").unwrap()), ["title", "slug"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_examples_list_reads_by_title_then_sort_then_id_and_filters_by_title_and_slug(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let list = Section::Examples.list();
+    for (title, sort) in [("Gamma", 0), ("Alfa", 2), ("Beta", 1), ("Alfa", 1), ("Alfa", 1)] {
+        Section::Examples.create(title, sort).await?;
+    }
+
+    let page = app.get(&list).with_cookies_from(&login).await.assert_inertia();
+    let rows = page.prop("rows").and_then(Value::as_array).unwrap();
+    let order: Vec<(String, i64, u64)> = rows
+        .iter()
+        .map(|row| {
+            (
+                row["label"].as_str().unwrap().to_owned(),
+                row["cells"][4]["value"].as_i64().unwrap(),
+                row["id"].as_u64().unwrap(),
+            )
+        })
+        .collect();
+    let mut expected = order.clone();
+    expected.sort_by(|first, second| (&first.0, first.1, first.2).cmp(&(&second.0, second.1, second.2)));
+    assert_eq!(order, expected);
+    assert_eq!(order[0].0, "Alfa");
+    assert!(order[0].2 < order[1].2, "equal title and sort keep the id order");
+
+    assert_eq!(labels(&app, &login, &format!("{list}?title=AMM")).await, ["Gamma"]);
+    assert_eq!(labels(&app, &login, &format!("{list}?slug=bet")).await, ["Beta"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_undeclared_sort_or_filter_key_is_ignored_and_equal_values_keep_the_id_order(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+
+    for section in SECTIONS {
+        let list = section.list();
+        let first = section.create("Zeta", 1).await?;
+        let second = section.create("Alfa", 1).await?;
+        let by_sort = labels(&app, &login, &format!("{list}?order_by[]=sort&order_type[]=desc")).await;
+        assert_eq!(by_sort, ["Zeta", "Alfa"], "{}: equal sorts by id", section.name());
+        assert!(first < second);
+
+        let default = labels(&app, &login, &list).await;
+        let mut queries = vec![
+            "?order_by[]=parent&order_type[]=desc",
+            "?order_by[]=color&order_type[]=desc",
+            "?order_by[]=created_at;drop&order_type[]=desc",
+            "?color=%23ffffff&parent=1&code=x",
+        ];
+        if let Section::Examples = section {
+            queries.extend(["?order_by[]=created_at&order_type[]=desc", "?sort=2&is_active=1"]);
+        }
+        for query in queries {
+            let shown = labels(&app, &login, &format!("{list}{query}")).await;
+            assert_eq!(shown, default, "{} {query}", section.name());
+        }
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_an_editable_column_is_saved_from_the_examples_list(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let list = Section::Examples.list();
+    let id = Section::Examples.create("Esempio", 4).await?;
+
+    authenticated(app.patch(Section::Examples.row(id)), &login)
+        .from(&list)
+        .form([("sort", "9")])
+        .await
+        .assert_redirect_to(&list);
+    authenticated(app.patch(Section::Examples.row(id)), &login)
+        .from(&list)
+        .form([("sort", "-1")])
+        .await
+        .assert_invalid_messages(&[("sort", "list.sortInvalid")]);
+    authenticated(app.patch(Section::Examples.row(id)), &login)
+        .from(&list)
+        .form([("is_active", "true")])
+        .await
+        .assert_forbidden();
+
+    let example = Example::find_or_fail(id).await?;
+    assert_eq!(example.sort, 9);
+    assert!(!example.is_active);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_selection_of_examples_is_deleted(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let list = Section::Examples.list();
+    let first = Section::Examples.create("Uno", 0).await?;
+    let second = Section::Examples.create("Due", 1).await?;
+    let kept = Section::Examples.create("Tre", 2).await?;
+
+    authenticated(app.delete(&list), &login)
+        .from(&list)
+        .form([("ids[]", first.to_string()), ("ids[]", second.to_string())])
+        .follow_redirects()
+        .await
+        .assert_inertia()
+        .flash(
+            "notice",
+            json!({ "kind": "success", "label": "dialog.deletedItems", "params": { "count": 2 } }),
+        );
+
+    assert!(!Section::Examples.exists(first).await?);
+    assert!(!Section::Examples.exists(second).await?);
+    assert!(Section::Examples.exists(kept).await?);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_guest_is_sent_to_the_login_for_the_examples_list_writes(app: Application) -> laravel::Result<()> {
+    let id = Section::Examples.create("Esempio", 4).await?;
+
+    app.patch(Section::Examples.row(id))
+        .form([("sort", "9")])
+        .await
+        .assert_redirect_to(LOGIN);
+    app.delete(Section::Examples.list())
+        .form([("ids[]", id.to_string())])
+        .await
+        .assert_redirect_to(LOGIN);
+
+    assert_eq!(Example::find_or_fail(id).await?.sort, 4);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_empty_list_and_a_page_past_the_end_are_handled_in_each_section(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+
+    for section in SECTIONS {
+        let list = section.list();
+        app.get(format!("{list}?page=4"))
+            .with_cookies_from(&login)
+            .await
+            .assert_inertia()
+            .has_count("rows", 0)
+            .equals("pagination.total", 0)
+            .equals("pagination.from", Value::Null);
+
+        for index in 0..6 {
+            section.create(&format!("Record {index}"), index).await?;
+        }
+        app.get(format!("{list}?per_page=5&page=9"))
+            .with_cookies_from(&login)
+            .await
+            .assert_redirect_to(format!("{list}?per_page=5&page=2"));
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn deleting_the_last_record_of_a_later_page_leads_to_the_new_last_page(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+
+    for section in SECTIONS {
+        let list = section.list();
+        let mut last = 0;
+        for index in 0..6 {
+            last = section.create(&format!("Record {index}"), index).await?;
+        }
+        let page = format!("{list}?per_page=5&order_by[]=sort&order_type[]=asc&page=2");
+
+        authenticated(app.delete(section.row(last)), &login)
+            .from(&page)
+            .follow_redirects()
+            .await
+            .assert_inertia()
+            .component("Admin/List")
+            .equals("pagination.currentPage", 1)
+            .equals("pagination.lastPage", 1)
+            .has_count("rows", 5);
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_paginated_filtered_and_sorted_list_survives_edit_and_save(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let query = "?per_page=5&title=Record&order_by[]=sort&order_type[]=desc&page=2";
+
+    for section in SECTIONS {
+        let mut ids = Vec::new();
+        for index in 0..7 {
+            ids.push(section.create(&format!("Record {index}"), index).await?);
+        }
+        let list = format!("{}{query}", section.list());
+        let page = app.get(&list).with_cookies_from(&login).await.assert_inertia();
+        let edit = page
+            .prop("rows.0.actions.0.url")
+            .and_then(Value::as_str)
+            .unwrap()
+            .to_owned();
+        assert_eq!(edit, absolute(&section.edit(ids[1])));
+
+        let edit_page = format!("{}{query}", section.edit(ids[1]));
+        authenticated(app.put(&edit_page), &login)
+            .from(&edit_page)
+            .form([("title", "Record 1"), ("is_active", "1")])
+            .await
+            .assert_redirect_to(absolute(&edit_page));
+        let form = app.get(&edit_page).with_cookies_from(&login).await.assert_inertia();
+        let back = form.prop("listUrl").and_then(Value::as_str).unwrap().to_owned();
+        assert_eq!(back, absolute(&list));
+
+        app.get(&back)
+            .with_cookies_from(&login)
+            .await
+            .assert_inertia()
+            .equals("pagination.currentPage", 2)
+            .equals("pagination.perPage", 5)
+            .satisfies("search.fields", |fields: Vec<Value>| {
+                fields
+                    .iter()
+                    .any(|field| field["key"] == "title" && field["value"] == "Record")
+            })
+            .satisfies("columns", |columns: Vec<Value>| {
+                columns
+                    .iter()
+                    .any(|column| column["key"] == "sort" && column["sortDirection"] == "desc")
+            });
+    }
+
+    Ok(())
+}

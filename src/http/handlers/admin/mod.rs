@@ -1,8 +1,7 @@
-pub mod article_list_changes;
-pub mod article_selections;
-pub mod articles;
 pub mod dashboard;
-pub mod examples;
+pub mod list_changes;
+pub mod list_selections;
+pub mod lists;
 pub mod media;
 pub mod sections;
 pub mod sessions;
