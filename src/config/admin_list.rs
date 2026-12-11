@@ -5,6 +5,7 @@
 
 use crate::admin_list::{
     ActionAvailability, Actions, Column, ColumnKind, Direction, FilterKind, ListSection, MobileRole, SearchField,
+    SectionMenu, TopBar,
 };
 use crate::models::{Article, ArticleTranslation, Example, ExampleTranslation};
 
@@ -17,8 +18,19 @@ const ACTIVE_OPTIONS: &[(&str, &str)] = &[("0", "list.no"), ("1", "list.yes")];
 
 const SORT: Column = Column::new("sort", "column.sort", ColumnKind::Editable).class(SORT_CLASS);
 
+pub const SECTIONS: &[&ListSection] = &[&ARTICLES, &EXAMPLES];
+
 pub const ARTICLES: ListSection = ListSection {
     model: "Article",
+    menu: SectionMenu {
+        home: true,
+        top_bar: TopBar {
+            show: true,
+            group: true,
+            add: true,
+        },
+        ..SectionMenu::new::<Article>("section.articles", "fas fa-newspaper", "group.cms")
+    },
     columns: &[
         Column::new("id", "column.id", ColumnKind::Text).orderable(|direction| direction.of(Article::id)),
         Column::new("image", "column.image", ColumnKind::Image),
@@ -87,6 +99,15 @@ pub const ARTICLES: ListSection = ListSection {
 /// PHP declares `date` as a text column; here it is a date, in the admin's format.
 pub const EXAMPLES: ListSection = ListSection {
     model: "Example",
+    menu: SectionMenu {
+        home: true,
+        top_bar: TopBar {
+            show: true,
+            group: false,
+            add: true,
+        },
+        ..SectionMenu::new::<Example>("section.examples", "fas fa-graduation-cap", "group.example")
+    },
     columns: &[
         Column::new("id", "column.id", ColumnKind::Text).orderable(|direction| direction.of(Example::id)),
         Column::new("date", "column.date", ColumnKind::Date).orderable(|direction| direction.of(Example::date)),

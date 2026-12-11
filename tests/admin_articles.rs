@@ -672,19 +672,3 @@ async fn every_write_without_a_valid_csrf_token_is_refused(app: Application) -> 
 
     Ok(())
 }
-
-#[laravel::test]
-async fn the_dashboard_receives_the_number_of_articles_and_the_list_address(app: Application) -> laravel::Result<()> {
-    let login = logged_in(&app).await?;
-    Article::factory().count(3).create().await?;
-
-    app.get("/admin-era")
-        .with_cookies_from(&login)
-        .await
-        .assert_inertia()
-        .component("Admin/Dashboard")
-        .equals("articleCount", 3)
-        .equals("adminArticlesUrl", format!("{}{LIST}", laravel::config().app.url));
-
-    Ok(())
-}

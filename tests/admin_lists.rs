@@ -733,3 +733,39 @@ async fn a_paginated_filtered_and_sorted_list_survives_edit_and_save(app: Applic
 
     Ok(())
 }
+
+#[laravel::test]
+async fn admin_navigation_shares_ordered_sections_and_counts_only_on_the_dashboard(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    Article::factory().count(3).create().await?;
+    Example::factory().create().await?;
+
+    let dashboard = app.get("/admin-era").with_cookies_from(&login).await;
+    dashboard
+        .assert_inertia()
+        .component("Admin/Dashboard")
+        .equals("sectionCounts", json!({"articles": 3, "examples": 1}))
+        .has_count("sections", 2)
+        .equals("sections.0", json!({
+            "key": "articles", "title": "section.articles", "icon": "fas fa-newspaper", "group": "group.cms",
+            "home": true, "topBar": true, "groupInSidebar": true,
+            "listUrl": absolute("/admin-era/list/articles"), "createUrl": absolute("/admin-era/create/articles"),
+        }))
+        .equals("sections.1", json!({
+            "key": "examples", "title": "section.examples", "icon": "fas fa-graduation-cap", "group": "group.example",
+            "home": true, "topBar": true, "groupInSidebar": false,
+            "listUrl": absolute("/admin-era/list/examples"), "createUrl": absolute("/admin-era/create/examples"),
+        }));
+
+    app.get("/admin-era/list/articles")
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .component("Admin/List")
+        .has_count("sections", 2)
+        .missing("sectionCounts");
+
+    Ok(())
+}

@@ -33,10 +33,11 @@
     },
     "section": {
         "articles": "Pages",
-        "examples": "Examples"
+        "examples": "Examples Model"
     },
     "group": {
-        "cms": "Cms"
+        "cms": "Cms",
+        "example": "Examples"
     },
     "column": {
         "id": "ID",

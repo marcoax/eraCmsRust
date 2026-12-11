@@ -26,6 +26,7 @@ const TIME_ZONE: &str = "Europe/Rome";
 pub struct ListSection {
     /// The section's model name, as PHP `model`, which the extension Column Kinds receive.
     pub model: &'static str,
+    pub menu: SectionMenu,
     pub columns: &'static [Column],
     /// PHP `field_searchable`, in the order the search bar shows them.
     pub search: &'static [SearchField],
@@ -37,6 +38,45 @@ pub struct ListSection {
     pub default_page_size: u64,
     /// The roles that may open the section, as PHP `roles`: carried, not enforced yet (#110).
     pub roles: &'static [&'static str],
+}
+
+pub struct SectionMenu {
+    pub key: &'static str,
+    pub title: &'static str,
+    pub icon: &'static str,
+    pub group: &'static str,
+    pub home: bool,
+    pub top_bar: TopBar,
+    pub list_url: fn() -> laravel::Result<String>,
+    pub create_url: fn() -> laravel::Result<String>,
+    pub table: &'static str,
+}
+
+#[derive(Default)]
+pub struct TopBar {
+    pub show: bool,
+    pub group: bool,
+    pub add: bool,
+}
+
+impl SectionMenu {
+    pub const fn new<S: AdminList>(title: &'static str, icon: &'static str, group: &'static str) -> Self {
+        Self {
+            key: S::SECTION,
+            title,
+            icon,
+            group,
+            home: false,
+            top_bar: TopBar {
+                show: false,
+                group: false,
+                add: false,
+            },
+            list_url: S::list_url,
+            create_url: || laravel::prelude::route!(crate::http::handlers::admin::sections::create::<S>),
+            table: S::META.table,
+        }
+    }
 }
 
 /// A list column, as an entry of PHP `field`.

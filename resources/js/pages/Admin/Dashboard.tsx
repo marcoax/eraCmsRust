@@ -1,8 +1,9 @@
 // Port of eraCmsPhp resources/views/admin/home.blade.php, resources/js/components/admin/Dashboard/*.vue
 // and repository/DashboardRepository.js, with the cards of app/eraCms/Admin/DashBoardComponent.php.
-import { usePage } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { AdminNavigationProps } from '../../components/admin/adminNavigation';
 import AdminLayout from '../../layouts/AdminLayout';
 
 type DashboardCard = {
@@ -14,22 +15,16 @@ type DashboardCard = {
     section: string;
     sectionLabel: string;
     /** Where the "+" leads, for a section whose records can be created. */
-    createUrl?: string;
-    meta?: string;
+    createUrl?: string | null;
+    count?: number;
 };
 
 export default function Dashboard() {
     const { t } = useTranslation('admin');
-    const { props } = usePage<{
-        articleCount: number;
-        adminArticlesUrl: string;
-        adminExamplesUrl: string;
-        exampleCount: number;
-    }>();
+    const { props } = usePage<AdminNavigationProps & { sectionCounts: Record<string, number> }>();
     const [section, setSection] = useState('');
     const [searchText, setSearchText] = useState('');
 
-    // Each Admin Section adds its own card when it is built.
     const cards: DashboardCard[] = [
         {
             title: t('dashboard.website'),
@@ -39,22 +34,17 @@ export default function Dashboard() {
             section: 'website',
             sectionLabel: t('dashboard.seeWebsite'),
         },
-        {
-            title: t('section.articles'),
-            url: props.adminArticlesUrl,
-            iconClass: 'fas fa-newspaper',
-            section: 'cms',
-            sectionLabel: t('group.cms'),
-            meta: String(props.articleCount),
-        },
-        {
-            title: t('section.examples'),
-            url: props.adminExamplesUrl,
-            iconClass: 'fas fa-graduation-cap',
-            section: 'cms',
-            sectionLabel: t('group.cms'),
-            meta: String(props.exampleCount),
-        },
+        ...props.sections
+            .filter((section) => section.home)
+            .map((section) => ({
+                title: t(section.title),
+                url: section.listUrl,
+                iconClass: section.icon,
+                section: section.group,
+                sectionLabel: t(section.group),
+                createUrl: section.createUrl,
+                count: props.sectionCounts[section.key],
+            })),
     ];
 
     const sections = [...new Map(cards.map((card) => [card.section, card.sectionLabel])).entries()].map(
@@ -125,6 +115,8 @@ export default function Dashboard() {
 }
 
 function DashboardButton({ card }: { card: DashboardCard }) {
+    const { t } = useTranslation('admin');
+    const CardLink = card.target ? 'a' : Link;
     return (
         <div className="relative flex flex-col gap-[10px] rounded-[12px] border bg-card p-[14px] transition-colors hover:border-primary md:flex-row md:items-center md:gap-[14px] md:rounded-[10px] md:py-[14px] md:pr-[12px] md:pl-[14px]">
             <span
@@ -135,18 +127,28 @@ function DashboardButton({ card }: { card: DashboardCard }) {
             </span>
             <div className="min-w-0 flex-1">
                 <h3 className="m-0 truncate text-[14px] font-medium md:text-[14.5px]">
-                    <a
+                    <CardLink
                         className="text-foreground outline-none after:absolute after:inset-0 after:rounded-[12px] focus-visible:after:outline-2 focus-visible:after:outline-ring md:after:rounded-[10px]"
                         href={card.url}
                         target={card.target}
                     >
                         {card.title}
-                    </a>
+                    </CardLink>
                 </h3>
-                {card.meta && (
-                    <p className="m-0 font-mono text-[12.5px] text-muted-foreground md:text-[13px]">{card.meta}</p>
+                {card.count !== undefined && (
+                    <p className="m-0 font-mono text-[12.5px] text-muted-foreground md:text-[13px]">{card.count}</p>
                 )}
             </div>
+            {card.createUrl && (
+                <Link
+                    href={card.createUrl}
+                    aria-label={`${t('form.addNewItem')}: ${card.title}`}
+                    title={t('form.addNewItem')}
+                    className="absolute top-[4px] right-[4px] z-10 flex size-[44px] shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-ring md:relative md:top-auto md:right-auto md:size-[32px] any-pointer-coarse:size-[44px]"
+                >
+                    <i className="fas fa-plus" aria-hidden="true" />
+                </Link>
+            )}
         </div>
     );
 }

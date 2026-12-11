@@ -36,7 +36,8 @@
         "examples": "Esempi"
     },
     "group": {
-        "cms": "Cms"
+        "cms": "Cms",
+        "example": "Esempi"
     },
     "column": {
         "id": "ID",

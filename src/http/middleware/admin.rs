@@ -3,10 +3,45 @@ use laravel::http::middleware::PreventRequestForgery;
 use laravel::http::{Next, Response, middleware};
 use laravel::inertia::{self, props};
 use laravel::prelude::*;
+use serde::Serialize;
 
+use crate::config::admin_list::SECTIONS;
 use crate::http::guards::AdminSession;
-use crate::http::handlers::admin::{dashboard, lists, sessions};
-use crate::models::{Article, Example};
+use crate::http::handlers::admin::{dashboard, sessions};
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SectionNavigation {
+    key: &'static str,
+    title: &'static str,
+    icon: &'static str,
+    group: &'static str,
+    home: bool,
+    top_bar: bool,
+    group_in_sidebar: bool,
+    list_url: String,
+    create_url: Option<String>,
+}
+
+fn section_navigation() -> laravel::Result<Vec<SectionNavigation>> {
+    SECTIONS
+        .iter()
+        .map(|section| {
+            let menu = &section.menu;
+            Ok(SectionNavigation {
+                key: menu.key,
+                title: menu.title,
+                icon: menu.icon,
+                group: menu.group,
+                home: menu.home,
+                top_bar: menu.top_bar.show,
+                group_in_sidebar: menu.top_bar.group,
+                list_url: (menu.list_url)()?,
+                create_url: menu.top_bar.add.then(menu.create_url).transpose()?,
+            })
+        })
+        .collect()
+}
 
 /// Sends a guest to the admin login instead of the website login that `Authenticate` would choose.
 ///
@@ -33,8 +68,7 @@ pub async fn authenticate_admin(
     )?;
     inertia::share("adminDashboardUrl", route!(dashboard::show)?)?;
     inertia::share("adminLogoutUrl", route!(sessions::destroy)?)?;
-    inertia::share("adminExamplesUrl", route!(lists::index::<Example>)?)?;
-    inertia::share("adminArticlesUrl", route!(lists::index::<Article>)?)?;
+    inertia::share("sections", inertia::lazy(async || section_navigation()))?;
 
     Ok(next.run(request).await)
 }
