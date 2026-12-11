@@ -27,7 +27,6 @@ pub const ARTICLES: ListSection = ListSection {
         top_bar: TopBar {
             show: true,
             group: true,
-            add: true,
         },
         ..SectionMenu::new::<Article>("section.articles", "fas fa-newspaper", "group.cms")
     },
@@ -104,7 +103,6 @@ pub const EXAMPLES: ListSection = ListSection {
         top_bar: TopBar {
             show: true,
             group: false,
-            add: true,
         },
         ..SectionMenu::new::<Example>("section.examples", "fas fa-graduation-cap", "group.example")
     },

@@ -10,7 +10,6 @@ export type AdminNavigationSection = {
     groupInSidebar: boolean;
     listUrl: string;
     createUrl: string | null;
-    dashboardCreateUrl: string | null;
 };
 
 export type AdminNavigationProps = {

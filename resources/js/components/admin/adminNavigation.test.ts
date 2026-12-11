@@ -56,7 +56,6 @@ const section: AdminNavigationSection = {
     home: true,
     listUrl: '/admin-era/list/articles',
     createUrl: '/admin-era/create/articles',
-    dashboardCreateUrl: '/admin-era/create/articles',
 };
 
 test('AdminSidebar hides the section when top-bar.show is disabled', () => {
@@ -64,12 +63,10 @@ test('AdminSidebar hides the section when top-bar.show is disabled', () => {
     const shown = render(createElement(AdminSidebar));
     expect(shown).toContain(`href="${section.listUrl}"`);
     expect(shown).toContain('aria-current="page"');
-    expect(shown).toContain(`href="${section.createUrl}"`);
 
     page.props.sections = [{ ...section, topBar: false }];
     const hidden = render(createElement(AdminSidebar));
     expect(hidden).not.toContain(section.listUrl);
-    expect(hidden).not.toContain(section.createUrl);
     expect(render(createElement(Dashboard))).toContain(section.listUrl);
 });
 
@@ -78,19 +75,18 @@ test('Dashboard hides the card when menu.home is disabled, without hiding its si
     const shown = render(createElement(Dashboard));
     expect(shown).toContain(`href="${section.listUrl}"`);
     expect(shown).toContain('>0</p>');
-    expect(shown).toContain(`href="${section.dashboardCreateUrl}"`);
+    expect(shown).toContain(`href="${section.createUrl}"`);
 
     page.props.sections = [{ ...section, home: false }];
     expect(render(createElement(Dashboard))).not.toContain(section.listUrl);
     expect(render(createElement(AdminSidebar))).toContain(section.listUrl);
 });
 
-test('AdminSidebar and Dashboard use independent create URLs', () => {
-    page.props.sections = [{ ...section, dashboardCreateUrl: null }];
-    expect(render(createElement(AdminSidebar))).toContain(`href="${section.createUrl}"`);
-    expect(render(createElement(Dashboard))).not.toContain(section.dashboardCreateUrl);
+test('Dashboard offers the create link and AdminSidebar does not, as in PHP', () => {
+    page.props.sections = [section];
+    expect(render(createElement(AdminSidebar))).not.toContain(section.createUrl);
+    expect(render(createElement(Dashboard))).toContain(`href="${section.createUrl}"`);
 
     page.props.sections = [{ ...section, createUrl: null }];
-    expect(render(createElement(AdminSidebar))).not.toContain(section.createUrl);
-    expect(render(createElement(Dashboard))).toContain(`href="${section.dashboardCreateUrl}"`);
+    expect(render(createElement(Dashboard))).not.toContain('/admin-era/create/');
 });
