@@ -237,7 +237,7 @@ class StoredPageBreak extends Plugin {
     }
 }
 
-/** What the Article sanitizer (src/models/article/rich_text.rs: ammonia's default allowlist, with the alignment, indent and page
+/** What the rich text sanitizer (src/models/translated_text/rich_text.rs: ammonia's default allowlist, with the alignment, indent and page
  * break above) keeps, so the editor keeps it too, such as the images and tables of
  * texts written with TinyMCE: the toolbar has no button for them, but editing around them no longer drops them. */
 const SANITIZER_TAGS =

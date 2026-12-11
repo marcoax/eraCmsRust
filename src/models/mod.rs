@@ -3,15 +3,17 @@ mod article;
 mod example;
 mod media;
 mod slug;
-pub use example::{Example, ExampleFactory, ExampleInput, ExampleTranslation};
+mod translated_text;
+pub use example::{Example, ExampleFactory, ExampleInput, ExampleTextInput, ExampleTranslation};
 mod role;
 mod user;
 
 pub use admin_user::{AdminUser, AdminUserFactory};
+pub(crate) use article::is_reserved_slug;
 pub use article::{
     Article, ArticleFactory, ArticleHasChildren, ArticleInput, ArticleTextInput, ArticleTranslation, HOME_SLUG,
 };
-pub(crate) use article::{drop_blank, is_reserved_slug};
 pub use media::{DOCS, IMAGES, Media, UploadField, image_dimensions, render_variant};
 pub use role::Role;
+pub(crate) use translated_text::drop_blank;
 pub use user::{User, UserFactory};

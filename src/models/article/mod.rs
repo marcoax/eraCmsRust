@@ -1,4 +1,4 @@
-use super::slug::slug_from_title;
+use super::translated_text::translated_text;
 use laravel::db::{self, Builder, Condition, Driver};
 use laravel::errors::Status;
 use laravel::http::Request;
@@ -14,7 +14,6 @@ use crate::config::admin_path::{AdminPath, RESERVED_PREFIXES};
 use crate::config::website_locales::WebsiteLocales;
 
 mod form;
-mod rich_text;
 
 pub const HOME_SLUG: &str = "home";
 
@@ -45,159 +44,65 @@ pub struct Article {
     pub children: HasMany<Article>,
 }
 
-// Laravel's Validate derive requires the Primary Locale fields to be declared directly in ArticleInput.
-macro_rules! article_text_fields {
-    ($($(#[$rule:meta])* $field:ident $(=> $fill:ident)?,)+) => {
-        #[model(hooks)]
-        pub struct ArticleTranslation {
-            pub id: u64,
-            pub article_id: u64,
-            pub locale: String,
-            pub title: String,
-            $(pub $field: Option<String>,)+
-            #[default]
-            pub seo_no_index: bool,
-            pub created_at: Timestamp,
-            pub updated_at: Timestamp,
-
-            #[belongs_to]
-            pub article: BelongsTo<Article>,
-        }
-
-        /// What `Article::compose` and `Article::revise` take: the Article's own fields and its required Primary Locale text, plus optional Secondary Locale text.
-        ///
-        /// A `slug` left as `None` (or blank) is generated from the title by both `compose` and `revise`; `sort` left as `None` is filled in by `compose` and kept by `revise`.
-        /// `parent_id: None` moves an Article to the root.
-        /// `secondary: None` leaves any Secondary Locale text unchanged on `revise`, while an entirely blank `secondary` means the Article has no text in that locale: `revise` deletes it.
-        ///
-        /// Validation reports Article, Primary Locale, and Secondary Locale field errors together.
-        /// `image_media_id: None` and `doc_media_id: None` remove the Article's image and document; replacing or removing
-        /// one deletes it on save.
-        #[laravel::input]
-        #[derive(Debug, Default, Clone)]
-        pub struct ArticleInput {
-            pub parent_id: Option<u64>,
-            pub template_id: Option<u64>,
-            #[validate(regex(r"\A#[0-9a-fA-F]{6}\z"))]
-            pub color: Option<String>,
-            #[validate(url, max_length(255))]
-            pub link: Option<String>,
-            #[validate(url, max_length(255))]
-            pub video: Option<String>,
-            pub image_media_id: Option<u64>,
-            pub doc_media_id: Option<u64>,
-            #[validate(min_value(0))]
-            pub sort: Option<i32>,
-            pub is_active: bool,
-            #[validate(required, max_length(255))]
-            pub title: String,
-            $(
-                $(#[$rule])*
-                pub $field: Option<String>,
-            )+
-            #[serde(default)]
-            pub seo_no_index: bool,
-            pub secondary: Option<ArticleTextInput>,
-        }
-
-        /// Optional Secondary Locale input and the text used to write either Website Locale.
-        #[laravel::input(fills = ArticleTranslation)]
-        #[derive(Debug, Default, Clone)]
-        pub struct ArticleTextInput {
-            #[fill(skip)]
-            #[validate(Rule::required_with([$(stringify!($field).trim_start_matches("r#")),+]), max_length(255))]
-            pub title: Option<String>,
-            $(
-                $(#[$rule])*
-                $(#[fill($fill)])?
-                pub $field: Option<String>,
-            )+
-            #[serde(default)]
-            pub seo_no_index: bool,
-        }
-
-        impl ArticleInput {
-            fn take_primary_text(&mut self) -> ArticleTextInput {
-                ArticleTextInput {
-                    title: Some(std::mem::take(&mut self.title)),
-                    $($field: self.$field.take(),)+
-                    seo_no_index: self.seo_no_index,
-                }
-            }
-        }
-
-        impl ArticleTextInput {
-            fn is_blank(&self) -> bool {
-                [&self.title, $(&self.$field,)+]
-                    .into_iter()
-                    .all(|field| drop_blank(field.as_deref()).is_none())
-            }
-        }
-
-        impl ArticleTranslation {
-            fn form_text_values(text: Option<&Self>) -> Map<String, Value> {
-                Map::from_iter([
-                    ("title".into(), json!(text.map(|text| &text.title))),
-                    $(
-                        (
-                            stringify!($field).trim_start_matches("r#").into(),
-                            json!(text.and_then(|text| text.$field.as_ref())),
-                        ),
-                    )+
-                    ("seo_no_index".into(), json!(text.is_some_and(|text| text.seo_no_index))),
-                ])
-            }
-        }
-    };
+translated_text! {
+    record: Article,
+    translation: ArticleTranslation(article_id, article),
+    text_input: ArticleTextInput,
+    reserved_slug: is_reserved_slug,
+    rich_text: [r#abstract, description],
+    text_fields: {
+        #[validate(max_length(255))]
+        menu_title,
+        #[validate(max_length(255))]
+        subtitle,
+        r#abstract,
+        description,
+    },
+    input: ArticleInput,
 }
 
-article_text_fields! {
+/// What `Article::compose` and `Article::revise` take: the Article's own fields and its required Primary Locale text, plus optional Secondary Locale text.
+///
+/// A `slug` left as `None` (or blank) is generated from the title by both `compose` and `revise`; `sort` left as `None` is filled in by `compose` and kept by `revise`.
+/// `parent_id: None` moves an Article to the root.
+/// `secondary: None` leaves any Secondary Locale text unchanged on `revise`, while an entirely blank `secondary` means the Article has no text in that locale: `revise` deletes it.
+///
+/// Validation reports Article, Primary Locale, and Secondary Locale field errors together.
+/// `image_media_id: None` and `doc_media_id: None` remove the Article's image and document; replacing or removing
+/// one deletes it on save.
+#[laravel::input]
+#[derive(Debug, Default, Clone)]
+pub struct ArticleInput {
+    pub parent_id: Option<u64>,
+    pub template_id: Option<u64>,
+    #[validate(regex(r"\A#[0-9a-fA-F]{6}\z"))]
+    pub color: Option<String>,
+    #[validate(url, max_length(255))]
+    pub link: Option<String>,
+    #[validate(url, max_length(255))]
+    pub video: Option<String>,
+    pub image_media_id: Option<u64>,
+    pub doc_media_id: Option<u64>,
+    #[validate(min_value(0))]
+    pub sort: Option<i32>,
+    pub is_active: bool,
+    #[validate(required, max_length(255))]
+    pub title: String,
     #[validate(max_length(255))]
-    menu_title,
+    pub menu_title: Option<String>,
     #[validate(max_length(255))]
-    subtitle,
+    pub subtitle: Option<String>,
     #[validate(regex(r"\A[a-z0-9-]+\z"), max_length(255))]
-    slug => skip,
-    r#abstract,
-    description,
+    pub slug: Option<String>,
+    pub r#abstract: Option<String>,
+    pub description: Option<String>,
     #[validate(max_length(255))]
-    seo_title,
+    pub seo_title: Option<String>,
     #[validate(max_length(255))]
-    seo_description,
-}
-
-/// The texts an [`ArticleInput`] writes, each with its locale, and the Secondary Locale whose text it removes.
-struct Texts<'a> {
-    written: Vec<(&'a str, ArticleTextInput)>,
-    removed: Option<&'a str>,
-}
-
-impl ArticleInput {
-    async fn take_validated_texts<'a>(&mut self, locales: &'a WebsiteLocales) -> laravel::Result<Texts<'a>> {
-        self.validate().await?;
-        let mut texts = Texts {
-            written: vec![(locales.primary.as_str(), self.take_primary_text())],
-            removed: None,
-        };
-        match self.secondary.take() {
-            None => {}
-            Some(text) if text.is_blank() => {
-                if text.seo_no_index {
-                    return Err(InvalidInput::new()
-                        .with("secondary.seo_no_index", "seo.noIndexNeedsTitle")
-                        .into());
-                }
-                texts.removed = locales.secondary();
-            }
-            Some(text) => {
-                let locale = locales
-                    .secondary()
-                    .ok_or_else(|| InvalidInput::new().with("secondary", "No Secondary Locale is configured."))?;
-                texts.written.push((locale, text));
-            }
-        }
-        Ok(texts)
-    }
+    pub seo_description: Option<String>,
+    #[serde(default)]
+    pub seo_no_index: bool,
+    pub secondary: Option<ArticleTextInput>,
 }
 
 impl Article {
@@ -224,13 +129,6 @@ impl Article {
         ArticleTranslation::query()
             .filter(ArticleTranslation::locale.eq(locale))
             .has_where(ArticleTranslation::article, Article::is_active.eq(true))
-    }
-
-    pub async fn translation_in(&self, locale: &str) -> laravel::Result<Option<ArticleTranslation>> {
-        self.translations()
-            .filter(ArticleTranslation::locale.eq(locale))
-            .first()
-            .await
     }
 
     /// Siblings in reading order: by `sort`, then by `id`. `None` reads the root Articles, those without a parent.
@@ -271,9 +169,7 @@ impl Article {
             })
             .await?;
 
-            for (locale, text) in &texts.written {
-                save_text(&article, locale, text.clone(), None).await?;
-            }
+            article.save_texts(&texts).await?;
 
             Ok(article)
         })
@@ -321,15 +217,7 @@ impl Article {
             delete_unless_kept(stored_image, input.image_media_id).await?;
             delete_unless_kept(stored_doc, input.doc_media_id).await?;
 
-            for (locale, text) in &texts.written {
-                let translation = article.translation_in(locale).await?;
-                save_text(&article, locale, text.clone(), translation).await?;
-            }
-            if let Some(locale) = texts.removed
-                && let Some(translation) = article.translation_in(locale).await?
-            {
-                translation.delete().await?;
-            }
+            article.save_texts(&texts).await?;
 
             Article::with_translation().find_or_fail(id).await
         })
@@ -366,55 +254,6 @@ impl Hooks for Article {
 
         Ok(())
     }
-}
-
-async fn save_text(
-    article: &Article,
-    locale: &str,
-    mut text: ArticleTextInput,
-    translation: Option<ArticleTranslation>,
-) -> laravel::Result<()> {
-    let slug_field = if locale == laravel::config().section::<WebsiteLocales>().primary {
-        "slug"
-    } else {
-        "secondary.slug"
-    };
-    let title = text.title.take().unwrap_or_default();
-    let stored_slug = translation.as_ref().and_then(|translation| translation.slug.as_deref());
-    let own = translation.as_ref();
-    let slug = match drop_blank(text.slug.take()) {
-        // A slug saved before reserved slugs were refused stays: with several Website Locales its page still resolves.
-        Some(slug) if is_reserved_slug(&slug) && stored_slug != Some(slug.as_str()) => {
-            return Err(InvalidInput::new()
-                .with(slug_field, "The slug is the address of another part of the website.")
-                .into());
-        }
-        Some(slug) => slug,
-        None => {
-            slug_from_title(&title, slug_field, |slug| async move {
-                Ok(is_reserved_slug(&slug) || is_slug_taken(locale, &slug, own).await?)
-            })
-            .await?
-        }
-    };
-
-    text.seo_title = drop_blank(text.seo_title);
-    text.seo_description = drop_blank(text.seo_description);
-
-    // Both model writes must run the ArticleTranslation HTML sanitization hooks.
-    if let Some(mut translation) = translation {
-        update!(translation {
-            title: title,
-            slug: Some(slug),
-            ..text
-        })
-        .await
-    } else {
-        create!(article.translations() { locale: locale, title: title, slug: Some(slug), ..text })
-            .await
-            .map(drop)
-    }
-    .map_err(|error| reject_taken_slug(error, slug_field))
 }
 
 pub(super) async fn lock_article_writes() -> laravel::Result<()> {
@@ -486,32 +325,9 @@ fn rejected_parent(message: &str) -> laravel::Error {
     InvalidInput::new().with("parent_id", message).into()
 }
 
-/// Blank means absent: a text left empty or made only of spaces counts as not written.
-pub(crate) fn drop_blank<T: AsRef<str>>(text: Option<T>) -> Option<T> {
-    text.filter(|text| !text.as_ref().trim().is_empty())
-}
-
 /// With a single Website Locale, pages sit at `/{slug}` beside the application's own first path segments, which win.
 pub(crate) fn is_reserved_slug(slug: &str) -> bool {
     RESERVED_PREFIXES.contains(&slug) || laravel::config().section::<AdminPath>().prefix.as_str() == slug
-}
-
-async fn is_slug_taken(locale: &str, slug: &str, own: Option<&ArticleTranslation>) -> laravel::Result<bool> {
-    ArticleTranslation::query()
-        .filter(ArticleTranslation::locale.eq(locale) & ArticleTranslation::slug.eq(slug))
-        .filter(own.map(|own| ArticleTranslation::id.ne(own.id)))
-        .exists()
-        .await
-}
-
-pub(super) fn reject_taken_slug(error: laravel::Error, slug_field: &str) -> laravel::Error {
-    if !db::is_unique_violation(&error) {
-        return error;
-    }
-
-    InvalidInput::new()
-        .with(slug_field, "The slug has already been taken.")
-        .into()
 }
 
 #[factory(Article)]
@@ -549,37 +365,4 @@ impl ArticleTranslation {
 
         Some(locales.address(&self.locale, path))
     }
-}
-
-/// HTML sanitization of `abstract` and `description` happens here, on every create and update of a translation.
-///
-/// Writes that skip hooks (`insert`, `upsert`, `update!` on a query) would save the HTML as it is.
-impl Hooks for ArticleTranslation {
-    async fn creating(translation: &mut Draft<Self>) -> laravel::Result<()> {
-        for column in [ArticleTranslation::r#abstract, ArticleTranslation::description] {
-            if let Some(cleaned) = translation.get(column).map(clean_html) {
-                translation.set(column, cleaned);
-            }
-        }
-
-        Ok(())
-    }
-
-    async fn updating(&mut self, _changes: &Changes<Self>) -> laravel::Result<()> {
-        self.r#abstract = clean_html(&self.r#abstract);
-        self.description = clean_html(&self.description);
-
-        Ok(())
-    }
-
-    async fn deleting(&self) -> laravel::Result<()> {
-        laravel::abort_if(
-            self.locale == laravel::config().section::<WebsiteLocales>().primary,
-            409,
-        )
-    }
-}
-
-pub(super) fn clean_html(html: &Option<String>) -> Option<String> {
-    html.as_deref().map(rich_text::clean)
 }
