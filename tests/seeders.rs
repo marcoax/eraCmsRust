@@ -1,4 +1,4 @@
-use app::models::{Article, ArticleTranslation};
+use app::models::{AdminUser, Article, ArticleTranslation};
 use app::seeders;
 use laravel::testing::prelude::*;
 
@@ -66,4 +66,55 @@ async fn the_development_seeder_uses_the_only_configured_website_locale(app: App
         .component("Home")
         .equals("article.title", "Benvenuti in eraCms");
     Ok(())
+}
+
+/// The test database helpers only run in `testing`, so these environments migrate their own in-memory database.
+fn in_environment(environment: &str) -> Application {
+    app::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_envs([
+            ("APP_ENV", environment),
+            ("DB_CONNECTION", "sqlite"),
+            ("DATABASE_URL", "sqlite::memory:"),
+            ("BCRYPT_ROUNDS", "4"),
+        ])
+        .create()
+}
+
+fn local() -> Application {
+    in_environment("local")
+}
+
+#[laravel::test(app = local)]
+async fn in_a_local_environment_the_development_seeder_gives_an_su_admin_login(
+    app: Application,
+) -> laravel::Result<()> {
+    app.command("migrate --force").await.assert_successful();
+    seeders::database().await?;
+    seeders::admin_user().await?;
+
+    let login = app
+        .post("/admin-era/login")
+        .from("/admin-era/login")
+        .form([("email", "admin@example.com"), ("password", "password")])
+        .await;
+
+    login.assert_redirect_to("/admin-era");
+    let admin_user = AdminUser::with_roles().first_or_fail().await?;
+    assert!(admin_user.is_su());
+    app.assert_database_count("admin_users", 1).await;
+
+    Ok(())
+}
+
+fn production() -> Application {
+    in_environment("production")
+}
+
+#[laravel::test(app = production)]
+async fn outside_a_local_environment_the_development_seeder_creates_no_admin_user(app: Application) {
+    app.command("migrate --force").await.assert_successful();
+    seeders::database().await.unwrap();
+
+    app.assert_database_count("admin_users", 0).await;
 }

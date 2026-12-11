@@ -39,6 +39,14 @@ import {
 } from 'ckeditor5';
 import 'ckeditor5/ckeditor5.css';
 import { useEffect, useMemo, useState } from 'react';
+import {
+    ALLOWED_TAGS,
+    GENERIC_ATTRIBUTES,
+    SANITIZER_URL,
+    STYLED_BLOCKS,
+    TAG_ATTRIBUTES,
+    URL_ATTRIBUTES,
+} from './richTextAllowlist';
 import { text, type FieldProps } from './types';
 
 /** `undo redo | styleselect | bold italic | bullist numlist outdent indent | link | code | pagebreak`; PHP's `insertfile` has
@@ -237,81 +245,13 @@ class StoredPageBreak extends Plugin {
     }
 }
 
-/** What the rich text sanitizer (src/models/translated_text/rich_text.rs: ammonia's default allowlist, with the alignment, indent and page
- * break above) keeps, so the editor keeps it too, such as the images and tables of
- * texts written with TinyMCE: the toolbar has no button for them, but editing around them no longer drops them. */
-const SANITIZER_TAGS =
-    /^(a|abbr|acronym|area|article|aside|b|bdi|bdo|blockquote|br|caption|center|cite|code|col|colgroup|data|dd|del|details|dfn|div|dl|dt|em|figcaption|figure|footer|h[1-6]|header|hgroup|hr|i|img|ins|kbd|li|map|mark|nav|ol|p|pre|q|rp|rt|rtc|ruby|s|samp|small|span|strike|strong|sub|summary|sup|table|tbody|td|th|thead|time|tr|tt|u|ul|var|wbr)$/;
-const SANITIZER_ATTRIBUTES: Record<string, string[]> = {
-    a: ['hreflang'],
-    bdo: ['dir'],
-    col: ['align', 'char', 'charoff', 'span'],
-    colgroup: ['align', 'char', 'charoff', 'span'],
-    del: ['datetime'],
-    hr: ['align', 'size', 'width'],
-    img: ['align', 'alt', 'height', 'width'],
-    ins: ['datetime'],
-    ol: ['start'],
-    table: ['align', 'char', 'charoff', 'summary'],
-    tbody: ['align', 'char', 'charoff'],
-    td: ['align', 'char', 'charoff', 'colspan', 'headers', 'rowspan'],
-    th: ['align', 'char', 'charoff', 'colspan', 'headers', 'rowspan', 'scope'],
-    thead: ['align', 'char', 'charoff'],
-    tr: ['align', 'char', 'charoff'],
-};
-/** The attributes the sanitizer keeps only with a SANITIZER_URL value. */
-const SANITIZER_URL_ATTRIBUTES: Record<string, string> = {
-    a: 'href',
-    blockquote: 'cite',
-    del: 'cite',
-    img: 'src',
-    ins: 'cite',
-    q: 'cite',
-};
-const SANITIZER_URL_SCHEMES = [
-    'bitcoin',
-    'ftp',
-    'ftps',
-    'geo',
-    'http',
-    'https',
-    'im',
-    'irc',
-    'ircs',
-    'magnet',
-    'mailto',
-    'mms',
-    'mx',
-    'news',
-    'nntp',
-    'openpgp4fpr',
-    'sip',
-    'sms',
-    'smsto',
-    'ssh',
-    'tel',
-    'url',
-    'webcal',
-    'wtai',
-    'xmpp',
-];
-/** A URL the sanitizer keeps: one of its schemes, or none (a relative URL). Like the URL parser it uses, this skips the
- * leading spaces and control characters and the tabs and newlines inside, so `java\tscript:` is a scheme too. It does not
- * parse the rest: a malformed URL with an allowed scheme, such as `https://exa mple.com`, is left to the sanitizer. */
-const SANITIZER_URL = new RegExp(
-    `^[\\x00-\\x20]*(?![\\x00-\\x20])(?:(?:${SANITIZER_URL_SCHEMES.map((scheme) => scheme.split('').join('[\\t\\n\\r]*')).join('|')})[\\t\\n\\r]*:|(?![a-z][a-z0-9+.\\-\\t\\n\\r]*:))`,
-    'i',
-);
 const HTML_SUPPORT = {
     allow: [
-        { name: SANITIZER_TAGS, attributes: ['lang', 'title'] },
+        { name: ALLOWED_TAGS, attributes: GENERIC_ATTRIBUTES },
         // Keep toolbar styles on elements without native alignment or block indent support, such as a blockquote.
-        {
-            name: /^(p|h[1-6]|div|blockquote|pre|li)$/,
-            styles: { 'text-align': TEXT_ALIGNMENT, 'padding-left': PADDING_LEFT },
-        },
-        ...Object.entries(SANITIZER_ATTRIBUTES).map(([name, attributes]) => ({ name, attributes })),
-        ...Object.entries(SANITIZER_URL_ATTRIBUTES).map(([name, key]) => ({
+        { name: STYLED_BLOCKS, styles: { 'text-align': TEXT_ALIGNMENT, 'padding-left': PADDING_LEFT } },
+        ...Object.entries(TAG_ATTRIBUTES).map(([name, attributes]) => ({ name, attributes })),
+        ...Object.entries(URL_ATTRIBUTES).map(([name, key]) => ({
             name,
             attributes: [{ key, value: SANITIZER_URL }],
         })),
@@ -464,7 +404,8 @@ export default function RichTextEditor({
             data={text(value)}
             onReady={setEditor}
             onAfterDestroy={() => setEditor(null)}
-            onChange={(_event, changed) => onChange(changed.getData())}
+            // The sanitizer drops the ids the List plugin writes on list items, so the text is posted as it will be saved.
+            onChange={(_event, changed) => onChange(changed.getData({ skipListItemIds: true }))}
         />
     );
 }

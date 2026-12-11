@@ -26,9 +26,13 @@ This is a full-stack Laravel for Rust application with an Inertia + React + Type
 - Test frontend: `npm test` (Vitest via `vp test`, files `resources/js/**/*.test.ts`)
 - Lint/format frontend: `npm run check` / `npm run check:fix`
 - Build frontend assets: `npm run build` (or `npm run build:ssr` for SSR)
+- Install the pre-commit hook once per clone: `npx vp hooks enable` (runs `.vite-hooks/pre-commit`: Rust format and clippy, `vp check`, and the lockfile check `scripts/check-lockfile-bundles.mjs`)
+- Run the app and log in to the admin: see the `running-the-app` skill
 
 ## Conventions
 
+- This is a port of eraCms PHP: `docs/agents/php-parity.md` gives the PHP checkout, the parity rules, and where each area lives there.
+- `CODING_STANDARDS.md` holds the judgement rules reviews check.
 - Check the installed framework docs first. Never guess Laravel for Rust APIs from Laravel PHP or other Rust frameworks—use the `writing-laravel-rust-apps` skill to locate and read the exact Markdown docs for the installed `laravel-rust` version.
 - Check sibling files before adding new code and match the application's existing patterns. Be disciplined about creating new folders—organize cleanly by domain, keep a model's factory and policy in the same file as the model, and group small sets of events or listeners together rather than splitting every type into its own file.
 - Keep handlers lean and resource-oriented, using standard CRUD actions (`index`, `show`, `create`, `store`, `edit`, `update`, `destroy`). When an operation doesn't fit those verbs, create a focused sub-resource handler module rather than adding custom verb functions to an existing resource.
@@ -46,4 +50,5 @@ Load the relevant skill under `.agents/skills/` when working on these areas:
 - `queues-and-workflows` — Queued jobs, durable workflows, events, listeners, and scheduled tasks.
 - `testing-laravel-rust-apps` — Writing feature tests, database/factory/seeder setup, faking subsystems, and testing jobs and scheduled code directly.
 - `inertia-frontend` — Building Inertia v3 + React + TypeScript pages, forms, shared props, and Vite Plus assets.
+- `running-the-app` — Starting the app on port 8010 with its log in a file, the seeded admin login, the eraCms PHP comparison URL, and checking pages in the browser.
 - `upgrading-laravel-rust` — Upgrading `laravel-rust` to the latest release and applying applicable changes from the bundled `docs/upgrade.md`.

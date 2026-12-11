@@ -572,6 +572,70 @@ async fn the_rich_text_toolbar_markup_is_kept_on_store_and_update(app: Applicati
     Ok(())
 }
 
+/// Markup the editor keeps for texts written with TinyMCE, byte for byte as it posts it (read from the editor in the
+/// browser): images, tables, and alignment and indent on the blocks the toolbar has no native support for.
+const EDITOR_KEPT_MARKUP: &str = concat!(
+    r#"<p><img alt="Una foto" height="200" width="320" src="https://example.com/a.jpg"></p>"#,
+    r#"<table><thead><tr><th scope="col"><p>Anno</p></th></tr></thead>"#,
+    r#"<tbody><tr><td colspan="2"><p>1990</p></td></tr></tbody></table>"#,
+    r#"<blockquote style="text-align:center;"><p>Citazione</p></blockquote>"#,
+    r#"<ul><li style="padding-left:30px;">Rientro</li></ul><div style="text-align:right;">Blocco</div>"#,
+);
+
+#[laravel::test]
+async fn the_images_tables_and_block_styles_the_editor_keeps_are_saved_unchanged(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let mut input = filled_in();
+    input.push(("description", EDITOR_KEPT_MARKUP.to_owned()));
+    app.post(CREATE)
+        .from(CREATE)
+        .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+        .form(input)
+        .await
+        .assert_redirect();
+    let stored = Article::with_translation()
+        .first()
+        .await?
+        .expect("the Article was created");
+    assert_eq!(stored.translation.description.as_deref(), Some(EDITOR_KEPT_MARKUP));
+
+    Ok(())
+}
+
+/// Links and images with the URL schemes richTextAllowlist.test.ts shows the editor rejecting too.
+const FOREIGN_SCHEMES: &str = concat!(
+    r#"<p><a href="javascript:alert(1)">A</a><a href="data:text/html,x">B</a><a href="vbscript:x">C</a></p>"#,
+    r#"<p><img src="file:///etc/passwd" alt="D"></p>"#,
+);
+const FOREIGN_SCHEMES_CLEANED: &str = concat!(
+    r#"<p><a rel="noopener noreferrer">A</a><a rel="noopener noreferrer">B</a><a rel="noopener noreferrer">C</a></p>"#,
+    r#"<p><img alt="D"></p>"#,
+);
+
+#[laravel::test]
+async fn urls_with_a_scheme_outside_the_allowlist_are_dropped(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let mut input = filled_in();
+    input.push(("description", FOREIGN_SCHEMES.to_owned()));
+    app.post(CREATE)
+        .from(CREATE)
+        .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+        .form(input)
+        .await
+        .assert_redirect();
+    let stored = Article::with_translation()
+        .first()
+        .await?
+        .expect("the Article was created");
+    assert_eq!(stored.translation.description.as_deref(), Some(FOREIGN_SCHEMES_CLEANED));
+
+    Ok(())
+}
+
 /// Styles and comments the toolbar does not write, as an Admin User could paste them through the source view.
 const FOREIGN_MARKUP: &str = concat!(
     r#"<p style="color:red;padding-left:30px;">A</p><p style="text-align:center;background:url(https://evil.test/x)">B</p>"#,

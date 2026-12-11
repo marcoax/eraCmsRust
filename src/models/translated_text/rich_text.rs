@@ -1,35 +1,57 @@
-//! The sanitizer of the HTML written in the admin's rich text editor: ammonia's default allowlist, plus what the
-//! editor's toolbar writes as eraCms PHP's TinyMCE does, alignment and indent as block styles and the page break as
-//! the `<!-- pagebreak -->` comment the website splits the page on. RichTextEditor.tsx mirrors it.
+//! The sanitizer of the HTML written in the admin's rich text editor. It keeps the markup listed in
+//! `richTextAllowlist.json`, which RichTextEditor.tsx reads too, and of the toolbar's styles, as eraCms PHP's TinyMCE
+//! writes them, alignment and indent as block styles and the page break as the `<!-- pagebreak -->` comment the website
+//! splits the page on.
 
 use std::borrow::Cow;
+use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 
-/// The blocks the toolbar aligns and indents.
-const STYLED_BLOCKS: [&str; 11] = [
-    "p",
-    "h1",
-    "h2",
-    "h3",
-    "h4",
-    "h5",
-    "h6",
-    "div",
-    "blockquote",
-    "pre",
-    "li",
-];
+use serde::Deserialize;
 
 const PAGE_BREAK: &str = "<!-- pagebreak -->";
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Allowlist {
+    tags: Vec<String>,
+    generic_attributes: Vec<String>,
+    tag_attributes: HashMap<String, Vec<String>>,
+    url_attributes: HashMap<String, String>,
+    url_schemes: Vec<String>,
+    styled_blocks: Vec<String>,
+}
+
+static ALLOWLIST: LazyLock<Allowlist> = LazyLock::new(|| {
+    serde_json::from_str(include_str!(
+        "../../../resources/js/components/admin/form/richTextAllowlist.json"
+    ))
+    .expect("richTextAllowlist.json is valid")
+});
+
 static SANITIZER: LazyLock<ammonia::Builder<'static>> = LazyLock::new(|| {
-    let mut builder = ammonia::Builder::default();
-    for block in STYLED_BLOCKS {
-        builder.add_tag_attributes(block, &["style"]);
+    let allowlist = &*ALLOWLIST;
+    let strs = |names: &'static [String]| names.iter().map(String::as_str).collect::<HashSet<_>>();
+    let mut tag_attributes: HashMap<&str, HashSet<&str>> = allowlist
+        .tag_attributes
+        .iter()
+        .map(|(tag, attributes)| (tag.as_str(), strs(attributes)))
+        .collect();
+    for (tag, attribute) in &allowlist.url_attributes {
+        tag_attributes.entry(tag).or_default().insert(attribute);
     }
+    for block in &allowlist.styled_blocks {
+        tag_attributes.entry(block).or_default().insert("style");
+    }
+
+    let mut builder = ammonia::Builder::default();
     builder
+        .tags(strs(&allowlist.tags))
+        .generic_attributes(strs(&allowlist.generic_attributes))
+        .tag_attributes(tag_attributes)
+        .url_schemes(strs(&allowlist.url_schemes))
         .attribute_filter(|element, attribute, value| {
-            if attribute == "style" && STYLED_BLOCKS.contains(&element) {
+            if attribute == "style" && is_styled_block(element) {
                 toolbar_declarations(value)
             } else {
                 Some(value.into())
@@ -38,6 +60,10 @@ static SANITIZER: LazyLock<ammonia::Builder<'static>> = LazyLock::new(|| {
         .strip_comments(false);
     builder
 });
+
+fn is_styled_block(element: &str) -> bool {
+    ALLOWLIST.styled_blocks.iter().any(|block| block == element)
+}
 
 /// Sanitizes HTML written by an Admin User, so it can be printed as it is.
 pub(super) fn clean(html: &str) -> String {
