@@ -1,3 +1,4 @@
+pub mod admin_list;
 pub mod admin_path;
 mod cors;
 mod database;

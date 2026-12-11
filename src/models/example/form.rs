@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 
 use super::{Example, ExampleInput};
 use crate::admin_form::{self, AdminSection, FieldKind, FormField};
-use crate::http::handlers::admin::examples;
+use crate::http::handlers::admin::lists;
 use crate::models::UploadField;
 
 const IMAGE_UPLOAD: UploadField = UploadField::image(Example::SECTION);
@@ -20,7 +20,7 @@ impl AdminSection for Example {
     }
 
     fn list_url() -> laravel::Result<String> {
-        route!(examples::index)
+        route!(lists::index::<Example>)
     }
 
     async fn find_for_form(id: u64) -> laravel::Result<Self> {

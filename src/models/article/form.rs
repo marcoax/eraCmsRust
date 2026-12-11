@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use super::{Article, ArticleHasChildren, ArticleInput, ArticleTranslation};
 use crate::admin_form::{self, AdminSection, FieldKind, FormField, TreeNode};
 use crate::config::website_locales::WebsiteLocales;
-use crate::http::handlers::admin::articles;
+use crate::http::handlers::admin::lists;
 use crate::models::UploadField;
 
 const IMAGE_UPLOAD: UploadField = UploadField::image(Article::SECTION);
@@ -25,7 +25,7 @@ impl AdminSection for Article {
     }
 
     fn list_url() -> laravel::Result<String> {
-        route!(articles::index)
+        route!(lists::index::<Article>)
     }
 
     async fn find_for_form(id: u64) -> laravel::Result<Self> {

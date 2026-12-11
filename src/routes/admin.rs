@@ -4,9 +4,7 @@ use laravel::prelude::*;
 
 use crate::config::admin_path::Prefix;
 use crate::http::guards::AdminSession;
-use crate::http::handlers::admin::{
-    article_list_changes, article_selections, articles, dashboard, examples, media, sections, sessions,
-};
+use crate::http::handlers::admin::{dashboard, list_changes, list_selections, lists, media, sections, sessions};
 use crate::http::middleware::{authenticate_admin, redirect_authenticated_admin, require_csrf_token};
 use crate::models::{Article, Example};
 
@@ -22,10 +20,10 @@ pub(crate) fn routes(route: &mut Router, prefix: &Prefix) {
             .group(|route| {
                 route.get("/", dashboard::show);
 
-                route.get("/list/examples", examples::index);
+                route.get("/list/examples", lists::index::<Example>);
                 route.get("/create/examples", sections::create::<Example>);
                 route.get("/edit/examples/{example}", sections::edit::<Example>);
-                route.get("/list/articles", articles::index);
+                route.get("/list/articles", lists::index::<Article>);
                 route.get("/create/articles", sections::create::<Article>);
                 route.get("/edit/articles/{article}", sections::edit::<Article>);
                 route
@@ -34,10 +32,12 @@ pub(crate) fn routes(route: &mut Router, prefix: &Prefix) {
                     .group(|route| {
                         route.post("/create/examples", sections::store::<Example>);
                         route.put("/edit/examples/{example}", sections::update::<Example>);
+                        route.delete("/list/examples", list_selections::destroy::<Example>);
+                        route.patch("/list/examples/{example}", list_changes::update::<Example>);
                         route.delete("/list/examples/{example}", sections::destroy::<Example>);
                         route.post("/logout", sessions::destroy);
-                        route.delete("/list/articles", article_selections::destroy);
-                        route.patch("/list/articles/{article}", article_list_changes::update);
+                        route.delete("/list/articles", list_selections::destroy::<Article>);
+                        route.patch("/list/articles/{article}", list_changes::update::<Article>);
                         route.delete("/list/articles/{article}", sections::destroy::<Article>);
                         route.post("/create/articles", sections::store::<Article>);
                         route.put("/edit/articles/{article}", sections::update::<Article>);

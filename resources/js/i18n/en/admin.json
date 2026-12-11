@@ -83,7 +83,10 @@
         "new": "New",
         "export": "Export",
         "edit": "Edit",
-        "copy": "Copy"
+        "copy": "Copy",
+        "view": "View",
+        "activeOn": "Active",
+        "activeOff": "Inactive"
     },
     "dialog": {
         "deleteItem": "Delete item",

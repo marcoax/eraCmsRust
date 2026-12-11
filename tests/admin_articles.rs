@@ -3,7 +3,7 @@ use laravel::model::create;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 const LOGIN: &str = "/admin-era/login";
 const LIST: &str = "/admin-era/list/articles";
@@ -44,21 +44,37 @@ fn row(id: u64) -> String {
     format!("{LIST}/{id}")
 }
 
-async fn titles(app: &Application, login: &TestResponse, query: &str) -> Vec<String> {
-    let mut titles = Vec::new();
+/// The rows of the list at `query`, each as its cell values by column.
+async fn rows(app: &Application, login: &TestResponse, query: &str) -> Vec<Map<String, Value>> {
+    let mut cells = Vec::new();
     app.get(format!("{LIST}{query}"))
         .with_cookies_from(login)
         .await
         .assert_inertia()
-        .component("Admin/Articles/Index")
-        .satisfies("articles.data", |rows: Vec<Value>| {
-            titles = rows
+        .component("Admin/List")
+        .satisfies("rows", |rows: Vec<Value>| {
+            cells = rows
                 .iter()
-                .map(|row| row["title"].as_str().unwrap().to_owned())
+                .map(|row| {
+                    row["cells"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .map(|cell| (cell["column"].as_str().unwrap().to_owned(), cell["value"].clone()))
+                        .collect()
+                })
                 .collect();
             true
         });
-    titles
+    cells
+}
+
+async fn titles(app: &Application, login: &TestResponse, query: &str) -> Vec<String> {
+    rows(app, login, query)
+        .await
+        .iter()
+        .map(|row| row["title"].as_str().unwrap().to_owned())
+        .collect()
 }
 
 async fn exists(id: u64) -> laravel::Result<bool> {
@@ -102,29 +118,27 @@ async fn the_list_shows_the_columns_of_each_article(app: Application) -> laravel
         .with_cookies_from(&login)
         .await
         .assert_inertia()
-        .component("Admin/Articles/Index")
-        .has_count("articles.data", 2)
-        .equals("articles.total", 2)
-        .equals("perPage", 25)
-        .first("articles.data", |row| {
-            row.equals("id", company.id)
-                .equals("parent", Value::Null)
-                .equals("title", "Azienda")
-                .equals("slug", "azienda")
-                .equals("isActive", true)
-                .equals("sort", 0)
-                .equals("createdAt", "04/03/2026")
-                .equals("updatedAt", "04/03/2026")
-                .etc()
+        .component("Admin/List")
+        .equals("columns.5.key", "sort")
+        .equals("columns.5.mobile", "control")
+        .has_count("rows", 2)
+        .equals("pagination.total", 2)
+        .equals("pagination.perPage", 25);
+    let rows = rows(&app, &login, "").await;
+    assert_eq!(
+        Value::Object(rows[0].clone()),
+        json!({
+            "id": company.id, "parent": null, "title": "Azienda", "slug": "azienda", "is_active": true, "sort": 0,
+            "created_at": "04/03/2026", "updated_at": "04/03/2026",
         })
-        .scope("articles.data.1", |row| {
-            row.equals("id", history.id)
-                .equals("parent", "Azienda")
-                .equals("title", "Storia")
-                .equals("isActive", false)
-                .equals("sort", 3)
-                .etc()
-        });
+    );
+    assert_eq!(
+        Value::Object(rows[1].clone()),
+        json!({
+            "id": history.id, "parent": "Azienda", "title": "Storia", "slug": "storia", "is_active": false, "sort": 3,
+            "created_at": "04/03/2026", "updated_at": "04/03/2026",
+        })
+    );
 
     Ok(())
 }
@@ -135,15 +149,9 @@ async fn the_dates_are_shown_in_the_admin_timezone(app: Application) -> laravel:
     app.travel_to("2026-03-04T23:30:00Z".parse::<Timestamp>()?);
     Article::compose(article("Azienda", 0)).await?;
 
-    app.get(LIST)
-        .with_cookies_from(&login)
-        .await
-        .assert_inertia()
-        .first("articles.data", |row| {
-            row.equals("createdAt", "05/03/2026")
-                .equals("updatedAt", "05/03/2026")
-                .etc()
-        });
+    let rows = rows(&app, &login, "").await;
+    assert_eq!(rows[0]["created_at"], "05/03/2026");
+    assert_eq!(rows[0]["updated_at"], "05/03/2026");
 
     Ok(())
 }
@@ -165,12 +173,10 @@ async fn each_row_keeps_its_article_id_when_translation_ids_differ(app: Applicat
         .with_cookies_from(&login)
         .await
         .assert_inertia()
-        .scope("articles.data.0", |row| {
-            row.equals("id", bilingual.id).equals("title", "About us").etc()
-        })
-        .scope("articles.data.1", |row| {
-            row.equals("id", contacts.id).equals("title", "Contacts").etc()
-        });
+        .equals("rows.0.id", bilingual.id)
+        .equals("rows.0.label", "About us")
+        .equals("rows.1.id", contacts.id)
+        .equals("rows.1.label", "Contacts");
 
     Ok(())
 }
@@ -193,9 +199,11 @@ async fn the_list_reads_by_sort_then_title_25_per_page(app: Application) -> lara
         .with_cookies_from(&login)
         .await
         .assert_inertia()
-        .equals("articles.total", 28)
-        .equals("articles.last_page", 2)
-        .equals("sorts", json!([]));
+        .equals("pagination.total", 28)
+        .equals("pagination.lastPage", 2)
+        .satisfies("columns", |columns: Vec<Value>| {
+            columns.iter().all(|column| column["sortRank"].is_null())
+        });
 
     Ok(())
 }
@@ -236,7 +244,7 @@ async fn each_filter_narrows_the_list_and_the_total(app: Application) -> laravel
             .with_cookies_from(&login)
             .await
             .assert_inertia()
-            .equals("articles.total", expected.len());
+            .equals("pagination.total", expected.len());
     }
 
     Ok(())
@@ -253,7 +261,11 @@ async fn the_parent_filter_lists_only_articles_with_children(app: Application) -
         .with_cookies_from(&login)
         .await
         .assert_inertia()
-        .equals("parents", json!([{ "value": company.id, "label": "Azienda" }]));
+        .equals("search.fields.0.key", "parent_id")
+        .equals(
+            "search.fields.0.options",
+            json!([{ "value": company.id.to_string(), "label": "Azienda" }]),
+        );
 
     Ok(())
 }
@@ -330,10 +342,12 @@ async fn two_columns_order_the_list_together(app: Application) -> laravel::Resul
         .with_cookies_from(&login)
         .await
         .assert_inertia()
-        .equals(
-            "sorts",
-            json!([{ "key": "is_active", "direction": "desc" }, { "key": "title", "direction": "asc" }]),
-        );
+        .equals("columns.4.key", "is_active")
+        .equals("columns.4.sortDirection", "desc")
+        .equals("columns.4.sortRank", 1)
+        .equals("columns.2.key", "title")
+        .equals("columns.2.sortDirection", "asc")
+        .equals("columns.2.sortRank", 2);
 
     Ok(())
 }
@@ -353,19 +367,20 @@ async fn page_and_page_size_come_from_the_query_string(app: Application) -> lara
         .with_cookies_from(&login)
         .await
         .assert_inertia()
-        .equals("perPage", 5)
-        .equals("articles.current_page", 3)
-        .equals("articles.from", 11)
-        .equals("articles.to", 12)
-        .equals("filters.title", "Pagina");
+        .equals("pagination.perPage", 5)
+        .equals("pagination.currentPage", 3)
+        .equals("pagination.from", 11)
+        .equals("pagination.to", 12)
+        .equals("search.fields.2.key", "title")
+        .equals("search.fields.2.value", "Pagina");
 
     for size in ["7", "1000", "abc"] {
         app.get(format!("{LIST}?per_page={size}"))
             .with_cookies_from(&login)
             .await
             .assert_inertia()
-            .equals("perPage", 25)
-            .has_count("articles.data", 12);
+            .equals("pagination.perPage", 25)
+            .has_count("rows", 12);
     }
 
     Ok(())
@@ -481,7 +496,7 @@ async fn deleting_an_article_removes_it(app: Application) -> laravel::Result<()>
             "notice",
             json!({ "kind": "success", "label": "dialog.deletedItems", "params": { "count": 1 } }),
         )
-        .equals("articles.total", 0);
+        .equals("pagination.total", 0);
 
     assert!(!exists(contacts.id).await?);
 

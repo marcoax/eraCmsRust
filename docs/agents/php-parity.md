@@ -14,12 +14,16 @@ The running PHP app, for side-by-side comparison, is described in the `running-t
 2. **PHP is the tiebreaker for behaviour.** When a behaviour is in doubt, look up what PHP does and make that the default. A deliberate departure from PHP is allowed only when the issue or the maintainer states it. Port behaviour, not code: never translate the PHP implementation line by line.
 3. **Admin lists come from one central configuration**, as PHP's `config/eraCms/admin/list.php` drives its generic list. A new Admin Section adds a configuration entry, not a bespoke list page.
 
+## Articles list
+
+The Articles list keeps its mobile Sort input from #43. PHP hides that input by default. Rust also uses a native select for the Parent filter and omits the `top_menu` toggle because the Article model has no corresponding field.
+
 ## Where each area lives
 
 | Area in this repo | eraCms PHP counterpart |
 | --- | --- |
 | Admin layout, navbar, sidebar, dashboard (`resources/js/layouts/`, `resources/js/components/admin/`, `resources/js/pages/Admin/Dashboard.tsx`) | `resources/views/admin/master.blade.php`, `resources/views/admin/home.blade.php`, `app/eraCms/Admin/NavBarComponent.php`, `app/eraCms/Admin/DashBoardComponent.php`, `resources/js/components/admin/AdminSidebar.vue`, `resources/js/components/admin/Dashboard/` |
-| Admin lists (`src/http/handlers/admin/sections.rs`, `resources/js/pages/Admin/Articles/`, `resources/js/pages/Admin/Examples/`) | `config/eraCms/admin/list.php`, `app/eraCms/Admin/AdminList.php`, `app/eraCms/Admin/AdminListData.php`, `resources/views/admin/list.blade.php`, `resources/js/components/admin/AdminList*.vue` |
+| Admin lists (`src/config/admin_list.rs`, `src/admin_list.rs`, `src/http/handlers/admin/lists.rs`, `src/models/*/list.rs`, `resources/js/pages/Admin/List.tsx`) | `config/eraCms/admin/list.php`, `app/eraCms/Admin/AdminList.php`, `app/eraCms/Admin/AdminListData.php`, `resources/views/admin/list.blade.php`, `resources/js/components/admin/AdminList*.vue` |
 | Admin create and edit form (`src/admin_form.rs`, `src/models/*/form.rs`, `resources/js/pages/Admin/Edit.tsx`, `resources/js/components/admin/form/`) | `app/eraCms/Admin/AdminForm.php` (field and selector order in `initForm()`), `app/eraCms/Admin/AdminFormLanguageSection.php`, `app/eraCms/Admin/Decorators/AdminForm/`, each model's `$fieldspec` in `app/Models/`, `resources/views/admin/edit.blade.php`, `resources/views/admin/inputs/` |
 | Admin form behaviour in the browser (unsaved-changes warning, locale tabs, field errors) | `resources/js/admin/unsaved-changes.ts`, `resources/js/admin/locale-tabs.ts`, `resources/js/admin/field-errors.ts`, `resources/js/admin/edit-actions.ts` |
 | Rich text editor and the markup it may write (`resources/js/components/admin/form/RichTextEditor.tsx`, `richTextAllowlist.json`) | TinyMCE configuration in `resources/js/admin/cms.js` (toolbar, plugins), `resources/js/admin/tinymce-theme.ts`. PHP has no server-side sanitizer: `src/models/translated_text/rich_text.rs` has no PHP counterpart and follows the editor. |
@@ -28,8 +32,8 @@ The running PHP app, for side-by-side comparison, is described in the `running-t
 | Admin login, session and roles (`src/http/handlers/admin/sessions.rs`, `src/http/guards.rs`, `src/models/admin_user.rs`, `src/models/role.rs`) | `app/eraCms/Admin/Controllers/AuthController.php`, `app/eraCms/Admin/Middleware/`, `app/Models/AdminUser.php`, `app/Models/Role.php`, `resources/views/admin/auth/` |
 | Admin Path (`ERACMS_ADMIN_PATH`, `src/config/`) | `config/eraCms/admin/path.php`, `config/eraCms/admin/path_shared.php` |
 | Admin routes (`src/routes/admin.rs`) | `routes/admin/index.php` |
-| Articles (`src/models/article/`, `src/http/handlers/admin/articles.rs`) | `app/Models/Article.php`, `app/Models/ArticleTranslation.php`, `app/eraCms/Domain/Article/` |
-| Examples (`src/models/example/`, `src/http/handlers/admin/examples.rs`) | `app/Models/Example.php`, `app/Models/ExampleTranslation.php` |
+| Articles (`src/models/article/`, `src/models/article/list.rs`) | `app/Models/Article.php`, `app/Models/ArticleTranslation.php`, `app/eraCms/Domain/Article/` |
+| Examples (`src/models/example/`, `src/models/example/list.rs`) | `app/Models/Example.php`, `app/Models/ExampleTranslation.php` |
 | Media and image variants (`src/models/media/`, `src/config/media.rs`, `src/http/handlers/admin/media.rs`) | `app/Models/Media.php`, `config/eraCms/media.php`, `config/eraCms/image.php`, `resources/js/admin/media-upload-field.ts` |
 | Translated Text and website locales (`src/models/translated_text/`, `src/config/website_locales.rs`) | `app/eraCms/Translatable/`, `config/translatable.php`, `config/laravellocalization.php` |
 | Slugs (`src/models/slug.rs`) | `app/eraCms/Sluggable/`, `config/eraCms/slug.php` |

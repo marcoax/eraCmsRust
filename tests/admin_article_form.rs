@@ -744,10 +744,10 @@ async fn the_list_leads_to_the_create_and_edit_pages(app: Application) -> larave
         .with_cookies_from(&login)
         .await
         .assert_inertia()
-        .equals("createUrl", absolute(CREATE))
-        .first("articles.data", |row| {
-            row.equals("editUrl", absolute(&edit(contacts.id))).etc()
-        });
+        .equals("actions.1.key", "create")
+        .equals("actions.1.url", absolute(CREATE))
+        .equals("rows.0.actions.0.key", "edit")
+        .equals("rows.0.actions.0.url", absolute(&edit(contacts.id)));
 
     Ok(())
 }

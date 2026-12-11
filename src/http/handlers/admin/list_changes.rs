@@ -1,30 +1,39 @@
-use laravel::model::update;
 use laravel::prelude::*;
+use laravel::routing::Bound;
 use laravel::validation::invalid;
 
+use crate::admin_list::{AdminList, ListChange};
 use crate::http::handlers::admin::Notice;
-use crate::models::Article;
 
 /// What the list changes in a row: `is_active` from the switch, `sort` from its input.
 #[laravel::input]
 #[validate(anyone)]
-pub struct ArticleListChange {
+pub struct ListCellChange {
     is_active: Option<bool>,
     #[validate(regex(r"\A[0-9]+\z").message("list.sortInvalid"))]
     sort: Option<String>,
 }
 
-pub async fn update(mut article: Article, Valid(change): Valid<ArticleListChange>) -> laravel::Result<Redirect> {
-    match (change.is_active, change.sort) {
-        (Some(is_active), _) => update!(article { is_active: is_active }).await?,
+/// Saves a value of a column the section's configuration entry declares editable; any other column is refused.
+pub async fn update<S: AdminList>(
+    Bound(record): Bound<S>,
+    Valid(change): Valid<ListCellChange>,
+) -> laravel::Result<Redirect> {
+    let change = match (change.is_active, change.sort) {
+        (Some(is_active), _) => ListChange::IsActive(is_active),
         (None, Some(sort)) => {
             let Ok(sort) = sort.parse::<i32>() else {
                 invalid!(sort => "list.sortInvalid");
             };
-            update!(article { sort: sort }).await?
+            ListChange::Sort(sort)
         }
         (None, None) => invalid!(sort => "list.sortInvalid"),
     };
+    if !S::LIST.is_editable(change.column()) {
+        laravel::abort!(403);
+    }
+
+    record.change(change).await?;
 
     Notice::success("message.dataUpdated").flash()?;
 
