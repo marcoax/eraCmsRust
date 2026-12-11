@@ -170,6 +170,7 @@ pub async fn index<S: AdminList>(
             selectable => config.actions.selectable.is_configured() && config.actions.delete.is_configured(),
             actions => page_actions::<S>()?,
             rows,
+            "customTitles" => S::custom_titles(&page),
             pagination,
             "listUrl" => route!(index::<S>)?,
             "selectionUrl" => route!(list_selections::destroy::<S>)?,

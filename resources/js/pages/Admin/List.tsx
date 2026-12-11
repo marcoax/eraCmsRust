@@ -62,6 +62,7 @@ type Props = {
     selectable: boolean;
     actions: Action[];
     rows: Row[];
+    customTitles: string[];
     pagination: {
         total: number;
         perPage: number;
@@ -91,6 +92,7 @@ export default function List({
     selectable,
     actions,
     rows,
+    customTitles,
     pagination,
     listUrl,
     selectionUrl,
@@ -119,6 +121,7 @@ export default function List({
     const exportAction = actions.find((action) => action.key === 'export');
     const cellOf = (row: Row, key: string) => row.cells.find((cell) => cell.column === key);
     const mobileColumns = (role: Column['mobile']) => columns.filter((column) => column.mobile === role);
+    const customTitleList = customTitles.join(' ');
 
     const listVisitOptions: ListVisitOptions = {
         preserveScroll: true,
@@ -282,7 +285,15 @@ export default function List({
         if (!current) return null;
         const Cell = CELL_KINDS[column.type];
         return (
-            <Cell rowId={row.id} cell={current} label={column.label} busy={busy} revision={revision} onSave={save} />
+            <Cell
+                rowId={row.id}
+                cell={current}
+                label={column.label}
+                customTitles={customTitleList}
+                busy={busy}
+                revision={revision}
+                onSave={save}
+            />
         );
     }
 

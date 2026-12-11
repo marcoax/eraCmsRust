@@ -4,7 +4,6 @@ use super::{
     translated_text::{no_reserved_slug, translated_text},
 };
 use crate::config::website_locales::WebsiteLocales;
-use crate::models::Article;
 use laravel::db;
 use laravel::http::Request;
 use laravel::model::{
@@ -48,10 +47,6 @@ pub struct Example {
     pub translations: HasMany<ExampleTranslation>,
     #[has_one(filter = ExampleTranslation::locale.eq(&laravel::config().section::<WebsiteLocales>().primary))]
     pub translation: HasOne<ExampleTranslation>,
-    #[belongs_to(foreign_key = "article_id")]
-    pub article: BelongsTo<Option<Article>>,
-    #[belongs_to(foreign_key = "article_2_id")]
-    pub article_2: BelongsTo<Option<Article>>,
 }
 translated_text! {
     record: Example,

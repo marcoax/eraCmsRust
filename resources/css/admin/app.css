@@ -30,6 +30,8 @@
 /* The grid widths Admin Sections declare for their form fields. */
 @source '../../../src/admin_form.rs';
 @source '../../../src/models';
+/* The Examples list supplies the custom column's width from its server configuration. */
+@source inline("w-3/12");
 
 @theme inline {
     --color-background: var(--background);

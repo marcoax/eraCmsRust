@@ -178,6 +178,10 @@ pub trait AdminList: AdminSection {
     /// Loads what the cells of `records`, one page of the list, share.
     fn list_page(records: &[Self]) -> impl Future<Output = laravel::Result<Self::Page>> + Send;
 
+    fn custom_titles(_page: &Self::Page) -> &[String] {
+        &[]
+    }
+
     /// Narrows by the filter `key` of the configuration entry.
     fn filter(query: Builder<Self>, key: &str, filters: &Self::Filters) -> Builder<Self>;
 

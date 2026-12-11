@@ -4,10 +4,12 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use app::models::{AdminUser, Article, ArticleInput, Example, ExampleInput};
+use app::models::{
+    AdminUser, Article, ArticleInput, ArticleTextInput, ArticleTranslation, Example, ExampleInput, ExampleTextInput,
+};
 use laravel::db;
 use laravel::http::client::Attachment;
-use laravel::model::create;
+use laravel::model::{create, update};
 use laravel::storage;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
@@ -198,6 +200,7 @@ async fn the_examples_list_is_drawn_from_its_configuration_entry(app: Applicatio
         .equals("columns.8.type", "editable")
         .equals("columns.8.mobile", "hidden")
         .equals("columns.10.class", "w-3/12")
+        .equals("customTitles", json!([full_title, empty_title]))
         .equals(
             "rows.0.cells",
             json!([
@@ -213,7 +216,7 @@ async fn the_examples_list_is_drawn_from_its_configuration_entry(app: Applicatio
                 { "column": "readonly", "value": full_title, "edit": null, "field": "title", "model": "Example" },
                 {
                     "column": "custom",
-                    "value": { "value": full_title, "titles": [full_title, empty_title] },
+                    "value": full_title,
                     "edit": null,
                     "field": "title",
                     "model": "Example",
@@ -227,6 +230,7 @@ async fn the_examples_list_is_drawn_from_its_configuration_entry(app: Applicatio
         .equals("rows.1.cells.2.value", Value::Null)
         .equals("rows.1.cells.3.value", Value::Null)
         .equals("rows.1.cells.4.value", Value::Null)
+        .equals("rows.1.cells.10.value", empty_title)
         .equals("rows.1.cells.11.value", Value::Null)
         .equals(
             "actions",
@@ -268,17 +272,96 @@ async fn the_examples_list_is_drawn_from_its_configuration_entry(app: Applicatio
     Ok(())
 }
 
+fn primary_italian() -> Application {
+    app::testing::configure()
+        .with_env("WEBSITE_PRIMARY_LOCALE", "it")
+        .create()
+}
+
+#[laravel::test(app = primary_italian)]
+async fn custom_titles_follow_the_admin_locale_even_when_the_website_uses_italian(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    for (italian, english) in [("Uno", Some("One")), ("Due", Some("Two")), ("Tre", None)] {
+        Example::save_form(
+            None,
+            ExampleInput {
+                title: italian.into(),
+                secondary: english.map(|title| ExampleTextInput {
+                    title: Some(title.into()),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+        )
+        .await?;
+    }
+
+    app.get(format!("{}?title=Uno", Section::Examples.list()))
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .has_count("rows", 1)
+        .equals("rows.0.cells.5.value", "Uno")
+        .equals("customTitles", json!(["One", "Two"]));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_examples_list_leaves_the_related_title_empty_if_its_primary_translation_is_missing(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let related = Article::compose(ArticleInput {
+        title: "Primary title".into(),
+        secondary: Some(ArticleTextInput {
+            title: Some("Titolo secondario".into()),
+            ..Default::default()
+        }),
+        ..Default::default()
+    })
+    .await?;
+    let example = create!(Example::factory() { article_id: related.id, article_2_id: related.id }).await?;
+    let list = Section::Examples.list();
+    app.get(&list)
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("rows.0.cells.2.value", "Primary title")
+        .equals("rows.0.cells.3.value", "Primary title");
+
+    // Simulate content saved before the website's Primary Locale changed.
+    ArticleTranslation::query()
+        .filter(ArticleTranslation::article_id.eq(related.id) & ArticleTranslation::locale.eq("en"))
+        .delete()
+        .await?;
+
+    app.get(&list)
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("rows.0.id", example.id)
+        .equals("rows.0.cells.2.value", Value::Null)
+        .equals("rows.0.cells.3.value", Value::Null);
+
+    Ok(())
+}
+
 #[laravel::test]
 async fn the_examples_list_orders_by_its_new_columns_with_the_id_as_tie_breaker(
     app: Application,
 ) -> laravel::Result<()> {
     let login = logged_in(&app).await?;
     let list = Section::Examples.list();
-    app.travel_to("2026-03-04T10:00:00Z".parse::<Timestamp>()?);
-    let first = create!(Example::factory() { date: date(2026, 5, 1), color: "#000000" }).await?;
     app.travel_to("2026-03-05T10:00:00Z".parse::<Timestamp>()?);
-    let second = create!(Example::factory() { date: date(2026, 4, 1), color: "#ffffff" }).await?;
+    let first = create!(Example::factory() { date: date(2026, 5, 1), color: "#000000" }).await?;
+    app.travel_to("2026-03-04T10:00:00Z".parse::<Timestamp>()?);
+    let mut second = create!(Example::factory() { date: date(2026, 4, 1), color: "#ffffff" }).await?;
     let third = create!(Example::factory() { date: date(2026, 5, 1), color: "#000000" }).await?;
+    app.travel_to("2026-03-06T10:00:00Z".parse::<Timestamp>()?);
+    update!(second { sort: 11 }).await?;
     let title = |example: &Example| example.translation.title.clone();
     let mut by_title = [&first, &second, &third];
     by_title.sort_by_key(|example| (title(example), example.id));
@@ -287,8 +370,8 @@ async fn the_examples_list_orders_by_its_new_columns_with_the_id_as_tie_breaker(
     for (key, ascending) in [
         ("date", vec![title(&second), title(&first), title(&third)]),
         ("color", vec![title(&first), title(&third), title(&second)]),
-        ("created_at", vec![title(&first), title(&second), title(&third)]),
-        ("updated_at", vec![title(&first), title(&second), title(&third)]),
+        ("created_at", vec![title(&second), title(&third), title(&first)]),
+        ("updated_at", vec![title(&third), title(&first), title(&second)]),
         ("readonly", by_title.clone()),
         ("custom", by_title.clone()),
     ] {
@@ -312,16 +395,23 @@ async fn a_page_of_examples_reads_the_same_number_of_queries_whatever_its_rows(
     storage::fake("media")?;
     let login = logged_in(&app).await?;
     let queries = Arc::new(AtomicUsize::new(0));
+    let article_queries = Arc::new(AtomicUsize::new(0));
     let counter = Arc::clone(&queries);
-    db::listen(move |_| {
+    let article_counter = Arc::clone(&article_queries);
+    db::listen(move |query| {
         counter.fetch_add(1, Ordering::SeqCst);
+        if query.sql.contains("\"articles\"") || query.sql.contains("\"article_translations\"") {
+            article_counter.fetch_add(1, Ordering::SeqCst);
+        }
     });
     let count_list = async || {
         queries.store(0, Ordering::SeqCst);
+        article_queries.store(0, Ordering::SeqCst);
         app.get(Section::Examples.list())
             .with_cookies_from(&login)
             .await
             .assert_ok();
+        assert_eq!(article_queries.load(Ordering::SeqCst), 1);
         queries.load(Ordering::SeqCst)
     };
 

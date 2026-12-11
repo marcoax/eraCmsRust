@@ -17,11 +17,10 @@ export type ColumnKind =
     | 'custom';
 
 type Image = { thumbnail: string; url: string };
-type Custom = { value: string; titles: string[] };
 
 export type ListCell = {
     column: string;
-    value: string | number | boolean | null | Image | Custom;
+    value: string | number | boolean | null | Image;
     edit: { url: string; field: string } | null;
     /** The field and model an extension Column Kind (readonly, custom) receives with the raw value. */
     field?: string;
@@ -33,6 +32,7 @@ export type CellProps = {
     cell: ListCell;
     /** The column's translated header, the cell's accessible name. */
     label: string;
+    customTitles: string;
     busy: boolean;
     /** Remounts the editable input, so a refused value gives way to the saved one. */
     revision: number;
@@ -168,20 +168,19 @@ function ReadonlyCell({ rowId, cell }: CellProps) {
 }
 
 /** The untranslated lines of the PHP demo view, spaced as it spaces them. */
-const DEMO_LINES: [string, (cell: ListCell, custom: Custom | null) => string][] = [
-    ['value : ', (_, custom) => custom?.value ?? ''],
+const DEMO_LINES: [string, (cell: ListCell) => string][] = [
+    ['value : ', (cell) => cellText(cell.value)],
     ['field :', (cell) => cell.field ?? ''],
     ['model :', (cell) => cell.model ?? ''],
 ];
 
-function CustomCell({ cell }: CellProps) {
-    const custom = cell.value as Custom | null;
+function CustomCell({ cell, customTitles }: CellProps) {
     return (
         <ul className="list-unstyled">
             {DEMO_LINES.map(([caption, read]) => (
-                <li key={caption}>{caption + read(cell, custom)}</li>
+                <li key={caption}>{caption + read(cell)}</li>
             ))}
-            {custom?.titles.join(' ')}
+            {customTitles}
         </ul>
     );
 }
