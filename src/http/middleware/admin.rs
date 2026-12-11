@@ -21,16 +21,13 @@ struct SectionNavigation {
     top_bar: bool,
     group_in_sidebar: bool,
     list_url: String,
+    /// The dashboard card's "+": PHP's sidebar offers none.
     create_url: Option<String>,
-    dashboard_create_url: Option<String>,
 }
 
 impl SectionNavigation {
     fn from_section(section: &ListSection) -> laravel::Result<Self> {
         let menu = &section.menu;
-        let create_url = (menu.top_bar.add || section.actions.create)
-            .then(menu.create_url)
-            .transpose()?;
         Ok(Self {
             key: menu.key,
             title: menu.title,
@@ -40,8 +37,7 @@ impl SectionNavigation {
             top_bar: menu.top_bar.show,
             group_in_sidebar: menu.top_bar.group,
             list_url: (menu.list_url)()?,
-            create_url: create_url.as_ref().filter(|_| menu.top_bar.add).cloned(),
-            dashboard_create_url: create_url.filter(|_| section.actions.create),
+            create_url: section.actions.create.then(menu.create_url).transpose()?,
         })
     }
 }
@@ -106,18 +102,14 @@ pub async fn require_csrf_token(mut request: Request, next: Next) -> laravel::Re
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::admin_list::{Actions, SectionMenu, TopBar};
+    use crate::admin_list::{Actions, SectionMenu};
     use crate::config::admin_list::ARTICLES;
 
     #[test]
-    fn section_navigation_gates_create_urls_independently() -> laravel::Result<()> {
-        for (add, create) in [(true, false), (false, true)] {
+    fn section_navigation_offers_create_url_only_with_the_create_action() -> laravel::Result<()> {
+        for create in [true, false] {
             let section = ListSection {
                 menu: SectionMenu {
-                    top_bar: TopBar {
-                        add,
-                        ..ARTICLES.menu.top_bar
-                    },
                     list_url: || Ok("/list/articles".into()),
                     create_url: || Ok("/create/articles".into()),
                     ..ARTICLES.menu
@@ -129,11 +121,7 @@ mod tests {
                 ..ARTICLES
             };
             let navigation = SectionNavigation::from_section(&section)?;
-            assert_eq!(navigation.create_url.as_deref(), add.then_some("/create/articles"));
-            assert_eq!(
-                navigation.dashboard_create_url.as_deref(),
-                create.then_some("/create/articles")
-            );
+            assert_eq!(navigation.create_url.as_deref(), create.then_some("/create/articles"));
         }
         Ok(())
     }

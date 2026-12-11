@@ -56,7 +56,6 @@ pub struct SectionMenu {
 pub struct TopBar {
     pub show: bool,
     pub group: bool,
-    pub add: bool,
 }
 
 impl SectionMenu {
@@ -70,7 +69,6 @@ impl SectionMenu {
             top_bar: TopBar {
                 show: false,
                 group: false,
-                add: false,
             },
             list_url: S::list_url,
             create_url: || laravel::prelude::route!(crate::http::handlers::admin::sections::create::<S>),

@@ -73,7 +73,6 @@ function SidebarContent() {
                                 icon={section.icon}
                                 label={t(section.title)}
                                 active={currentSection === section.key}
-                                createUrl={section.createUrl}
                             />
                         ));
                         if (!first.groupInSidebar) {
@@ -211,15 +210,7 @@ function SideBarGroup(props: { label: string; icon: string; startsOpen: boolean;
 }
 
 /** One sidebar menu entry: icon plus label, the label becomes a tooltip when the desktop sidebar is collapsed. */
-function SideBarLink(props: {
-    href: string;
-    icon: string;
-    label: string;
-    active?: boolean;
-    target?: string;
-    createUrl?: string | null;
-}) {
-    const { t } = useTranslation('admin');
+function SideBarLink(props: { href: string; icon: string; label: string; active?: boolean; target?: string }) {
     const { isIconOnly } = useAdminSidebar();
     const { triggerProps, tooltip } = useAdminTooltip(props.label, !isIconOnly);
     const className = sidebarItemClass(!!props.active, isIconOnly);
@@ -234,13 +225,7 @@ function SideBarLink(props: {
     );
 
     return (
-        <li
-            className={
-                props.createUrl
-                    ? `grid ${isIconOnly ? 'justify-items-center' : 'grid-cols-[minmax(0,1fr)_auto] items-center'}`
-                    : undefined
-            }
-        >
+        <li>
             {props.target ? (
                 <a href={props.href} target={props.target} className={className} {...triggerProps}>
                     {content}
@@ -256,16 +241,6 @@ function SideBarLink(props: {
                 </Link>
             )}
             {tooltip}
-            {props.createUrl && (
-                <Link
-                    href={props.createUrl}
-                    aria-label={`${t('form.addNewItem')}: ${props.label}`}
-                    title={`${t('form.addNewItem')}: ${props.label}`}
-                    className="flex size-[44px] shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-ring lg:size-[36px]"
-                >
-                    <i className="fas fa-plus" aria-hidden="true" />
-                </Link>
-            )}
         </li>
     );
 }
