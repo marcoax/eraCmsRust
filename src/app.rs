@@ -6,7 +6,8 @@ use crate::config::admin_path::AdminPath;
 use crate::config::password_policy::PasswordPolicy;
 use crate::config::website_locales::WebsiteLocales;
 use crate::http::middleware::{HandleInertiaRequests, example_middleware};
-use crate::models::User;
+use crate::listeners::delete_attached_media;
+use crate::models::{Article, Example, User};
 use crate::routes;
 
 laravel::db::migrations!(fn migrations = "database/migrations");
@@ -19,6 +20,11 @@ pub fn configure() -> ApplicationBuilder {
             auth.session::<model::Users<User>>();
         })
         .with_config(|config, _| config.section::<WebsiteLocales>().validate())
+        .with_events(|events, _| {
+            events
+                .listen(delete_attached_media::<Article>)
+                .listen(delete_attached_media::<Example>);
+        })
         .with_services(|app| {
             let password_rule = app.config().section::<PasswordPolicy>().rule();
             app.instance(password_rule);

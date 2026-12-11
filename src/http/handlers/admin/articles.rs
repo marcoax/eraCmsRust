@@ -4,13 +4,11 @@ use laravel::http::Response;
 use laravel::inertia::{self, props};
 use laravel::pagination::Paginator;
 use laravel::prelude::*;
-use laravel::validation::ValidRequest;
 use serde::Serialize;
 
-use crate::admin_form;
 use crate::config::website_locales::WebsiteLocales;
-use crate::http::handlers::admin::{Notice, article_list_changes, article_selections, list_query, website_locales};
-use crate::models::{Article, ArticleHasChildren, ArticleInput, ArticleTranslation};
+use crate::http::handlers::admin::{article_list_changes, article_selections, sections};
+use crate::models::{Article, ArticleTranslation};
 
 /// The page sizes of the eraCms PHP list: any other asks for the default.
 const PAGE_SIZES: [u64; 6] = [5, 25, 50, 100, 250, 500];
@@ -115,103 +113,11 @@ pub async fn index(Query(query): Query<ArticleListQuery>, request: Request) -> l
             "pageSizes" => PAGE_SIZES,
             parents => parent_options().await?,
             "listUrl" => route!(index)?,
-            "createUrl" => route!(create)?,
+            "createUrl" => route!(sections::create::<Article>)?,
             "selectionUrl" => route!(article_selections::destroy)?,
         },
     )
     .into_response())
-}
-
-pub async fn create(request: Request) -> laravel::Result<Response> {
-    head::merge(Head::new().exact_title("New · Pages · eraCms"));
-
-    form_page(None, &request).await
-}
-
-/// The template is not part of the form yet: whatever template id is posted is ignored.
-pub async fn store(input: ValidRequest<ArticleInput>) -> laravel::Result<Redirect> {
-    let (mut input, request) = input.into_parts();
-    let title = input.title.clone();
-    input.template_id = None;
-
-    let article = Article::compose(input).await?;
-
-    Notice::success("message.itemCreated").with("record", title).flash()?;
-    let edit_url = route!(edit, article.id)?;
-    Ok(Redirect::to(format!("{edit_url}{}", list_query(&request))))
-}
-
-pub async fn edit(article: Article, request: Request) -> laravel::Result<Response> {
-    let article = Article::with_translation().find_or_fail(article.id).await?;
-    head::merge(Head::new().exact_title(format!("{} · Pages · eraCms", article.translation.title)));
-
-    form_page(Some(&article), &request).await
-}
-
-/// Saves and stays on the edit page, keeping the list's query string it carries.
-///
-/// The template is not part of the form yet: the Article keeps its own whatever is posted.
-pub async fn update(mut article: Article, input: ValidRequest<ArticleInput>) -> laravel::Result<Redirect> {
-    let (mut input, request) = input.into_parts();
-    input.template_id = article.template_id;
-
-    article.revise(input).await?;
-
-    Notice::success("message.dataUpdated").flash()?;
-    Ok(Redirect::to(request.full_url()))
-}
-
-pub async fn destroy(article: Article) -> laravel::Result<Redirect> {
-    let id = article.id;
-
-    match article.delete().await {
-        Ok(_) => Notice::success("dialog.deletedItems").with("count", 1).flash()?,
-        Err(error) if error.is::<ArticleHasChildren>() => {
-            let title = Article::with_translation()
-                .find_or_fail(id)
-                .await?
-                .translation
-                .title
-                .clone();
-            Notice::error("list.hasChildren").with("record", title).flash()?
-        }
-        Err(error) => return Err(error),
-    }
-
-    Ok(Redirect::back())
-}
-
-/// The generic admin form page drawing the Article's form declaration, as eraCms PHP `admin/edit.blade.php`.
-///
-/// The page's own query string is the list's, carried along to come back to the same filters, order and page.
-async fn form_page(article: Option<&Article>, request: &Request) -> laravel::Result<Response> {
-    let query = list_query(request);
-
-    Ok(inertia::render(
-        "Admin/Edit",
-        props! {
-            section => Article::SECTION,
-            title => article.map(|article| article.translation.title.clone()),
-            fields => admin_form::shown(Article::form_fields(article).await?, article.is_some()),
-            values => Article::form_values(article).await?,
-            locales => website_locales(),
-            method => if article.is_some() { "put" } else { "post" },
-            action => request.full_url(),
-            "listUrl" => format!("{}{query}", route!(index)?),
-            "createUrl" => format!("{}{query}", route!(create)?),
-            "pageUrl" => article.and_then(website_page_url),
-        },
-    )
-    .into_response())
-}
-
-/// The Article's page on the website in the Primary Locale, as eraCms PHP `ma_get_admin_preview_url` but at the
-/// address `page_path` gives (the Website Locale's root for Home, else the slug, after the locale with more than
-/// one Website Locale): PHP's permalink also carries the parent's slug. No preview where the Article has no address.
-fn website_page_url(article: &Article) -> Option<String> {
-    let path = article.translation.page_path()?;
-
-    Some(format!("{}{path}", laravel::config().app.url))
 }
 
 impl ArticleListQuery {
@@ -338,7 +244,7 @@ impl ArticleRow {
             created_at: article.created_at.in_tz(TIME_ZONE)?.format(DATE_FORMAT).to_string(),
             updated_at: article.updated_at.in_tz(TIME_ZONE)?.format(DATE_FORMAT).to_string(),
             url: route!(article_list_changes::update, article.id)?,
-            edit_url: route!(edit, article.id)?,
+            edit_url: route!(sections::edit::<Article>, article.id)?,
         })
     }
 }

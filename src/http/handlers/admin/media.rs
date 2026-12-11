@@ -3,6 +3,7 @@ use laravel::prelude::*;
 use laravel::validation::{Field, Rule, RuleError, Rules, ValidRequest, ValidatesRequest, ValidationRule};
 use serde::Serialize;
 
+use crate::admin_form::AdminSection;
 use crate::models::{Article, Example, Media, UploadField, image_dimensions};
 
 /// A file the upload field of an admin form sends as soon as it is chosen, before the form is saved.

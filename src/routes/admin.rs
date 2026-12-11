@@ -5,9 +5,10 @@ use laravel::prelude::*;
 use crate::config::admin_path::Prefix;
 use crate::http::guards::AdminSession;
 use crate::http::handlers::admin::{
-    article_list_changes, article_selections, articles, dashboard, examples, media, sessions,
+    article_list_changes, article_selections, articles, dashboard, examples, media, sections, sessions,
 };
 use crate::http::middleware::{authenticate_admin, redirect_authenticated_admin, require_csrf_token};
+use crate::models::{Article, Example};
 
 pub(crate) fn routes(route: &mut Router, prefix: &Prefix) {
     route.prefix(&format!("/{prefix}")).group(|route| {
@@ -22,24 +23,24 @@ pub(crate) fn routes(route: &mut Router, prefix: &Prefix) {
                 route.get("/", dashboard::show);
 
                 route.get("/list/examples", examples::index);
-                route.get("/create/examples", examples::create);
-                route.get("/edit/examples/{example}", examples::edit);
+                route.get("/create/examples", sections::create::<Example>);
+                route.get("/edit/examples/{example}", sections::edit::<Example>);
                 route.get("/list/articles", articles::index);
-                route.get("/create/articles", articles::create);
-                route.get("/edit/articles/{article}", articles::edit);
+                route.get("/create/articles", sections::create::<Article>);
+                route.get("/edit/articles/{article}", sections::edit::<Article>);
                 route
                     .without_middleware::<PreventRequestForgery>()
                     .middleware(require_csrf_token)
                     .group(|route| {
-                        route.post("/create/examples", examples::store);
-                        route.put("/edit/examples/{example}", examples::update);
-                        route.delete("/list/examples/{example}", examples::destroy);
+                        route.post("/create/examples", sections::store::<Example>);
+                        route.put("/edit/examples/{example}", sections::update::<Example>);
+                        route.delete("/list/examples/{example}", sections::destroy::<Example>);
                         route.post("/logout", sessions::destroy);
                         route.delete("/list/articles", article_selections::destroy);
                         route.patch("/list/articles/{article}", article_list_changes::update);
-                        route.delete("/list/articles/{article}", articles::destroy);
-                        route.post("/create/articles", articles::store);
-                        route.put("/edit/articles/{article}", articles::update);
+                        route.delete("/list/articles/{article}", sections::destroy::<Article>);
+                        route.post("/create/articles", sections::store::<Article>);
+                        route.put("/edit/articles/{article}", sections::update::<Article>);
                         route.post("/media/{section}/{field}", media::store);
                     });
             });

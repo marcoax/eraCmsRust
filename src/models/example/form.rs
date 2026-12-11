@@ -1,18 +1,38 @@
+use laravel::prelude::route;
 use serde_json::{Value, json};
 
-use super::Example;
-use crate::admin_form::{self, FieldKind, FormField};
+use super::{Example, ExampleInput};
+use crate::admin_form::{self, AdminSection, FieldKind, FormField};
+use crate::http::handlers::admin::examples;
 use crate::models::UploadField;
 
 const IMAGE_UPLOAD: UploadField = UploadField::image(Example::SECTION);
 const DOC_UPLOAD: UploadField = UploadField::document(Example::SECTION);
 
-impl Example {
-    /// The Admin Section of the Example form, which names its upload routes and its media folder.
-    pub const SECTION: &str = "examples";
+impl AdminSection for Example {
+    const SECTION: &'static str = "examples";
+    const PAGE_TITLE: &'static str = "Examples";
+
+    type Input = ExampleInput;
+
+    fn id(&self) -> u64 {
+        self.id
+    }
+
+    fn list_url() -> laravel::Result<String> {
+        route!(examples::index)
+    }
+
+    async fn find_for_form(id: u64) -> laravel::Result<Self> {
+        Example::query().with(Example::translation).find_or_fail(id).await
+    }
+
+    fn title(&self) -> &str {
+        &self.translation.title
+    }
 
     /// The form of a new Example, or of the saved `example`.
-    pub async fn form_fields(example: Option<&Example>) -> laravel::Result<Vec<FormField>> {
+    async fn form_fields(example: Option<&Example>) -> laravel::Result<Vec<FormField>> {
         let mut fields = vec![
             FormField::new("id", "field.id", FieldKind::ReadOnly).saved_record_only(),
             FormField::new("title", "field.title", FieldKind::Input)
@@ -66,16 +86,7 @@ impl Example {
         Ok(fields)
     }
 
-    /// The upload field of the form named `key`.
-    pub fn upload_field(key: &str) -> Option<UploadField> {
-        match key {
-            "image_media_id" => Some(IMAGE_UPLOAD),
-            "doc_media_id" => Some(DOC_UPLOAD),
-            _ => None,
-        }
-    }
-
-    pub async fn form_values(example: Option<&Example>) -> laravel::Result<Value> {
+    async fn form_values(example: Option<&Example>) -> laravel::Result<Value> {
         let mut values = Example::text_form_values(example).await?;
         values.extend(
             [
@@ -98,5 +109,32 @@ impl Example {
         }
 
         Ok(Value::Object(values))
+    }
+
+    async fn create_from_form(input: ExampleInput) -> laravel::Result<Self> {
+        Example::save_form(None, input).await
+    }
+
+    async fn update_from_form(self, input: ExampleInput) -> laravel::Result<()> {
+        Example::save_form(Some(self.id), input).await.map(drop)
+    }
+
+    fn attached_media(&self) -> Vec<u64> {
+        [self.image_media_id, self.doc_media_id].into_iter().flatten().collect()
+    }
+
+    async fn delete_record(self) -> laravel::Result<()> {
+        self.delete().await
+    }
+}
+
+impl Example {
+    /// The upload field of the form named `key`.
+    pub fn upload_field(key: &str) -> Option<UploadField> {
+        match key {
+            "image_media_id" => Some(IMAGE_UPLOAD),
+            "doc_media_id" => Some(DOC_UPLOAD),
+            _ => None,
+        }
     }
 }
