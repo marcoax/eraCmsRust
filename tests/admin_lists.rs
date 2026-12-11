@@ -136,6 +136,7 @@ async fn the_examples_list_is_drawn_from_its_configuration_entry(app: Applicatio
         .equals("selectable", true)
         .equals("columns.3.type", "boolean")
         .equals("columns.4.type", "editable")
+        .equals("columns.4.mobile", "hidden")
         .equals(
             "rows.0.cells",
             json!([
@@ -149,17 +150,17 @@ async fn the_examples_list_is_drawn_from_its_configuration_entry(app: Applicatio
         .equals(
             "actions",
             json!([
-                { "key": "export", "url": null, "method": "GET" },
-                { "key": "create", "url": absolute("/admin-era/create/examples"), "method": "GET" },
+                { "key": "export", "label": "list.export", "icon": "fa-file-excel", "mode": "link", "url": null, "method": "GET" },
+                { "key": "create", "label": "list.new", "icon": "fa-plus", "mode": "link", "url": absolute("/admin-era/create/examples"), "method": "GET" },
             ]),
         )
         .equals(
             "rows.0.actions",
             json!([
-                { "key": "edit", "url": absolute(&Section::Examples.edit(id)), "method": "GET" },
-                { "key": "view", "url": null, "method": "GET" },
-                { "key": "copy", "url": null, "method": "GET" },
-                { "key": "delete", "url": absolute(&Section::Examples.row(id)), "method": "DELETE" },
+                { "key": "edit", "label": "list.edit", "icon": "fa-edit", "mode": "link", "url": absolute(&Section::Examples.edit(id)), "method": "GET" },
+                { "key": "view", "label": "list.view", "icon": "fa-eye", "mode": "link", "url": null, "method": "GET" },
+                { "key": "copy", "label": "list.copy", "icon": "fa-copy", "mode": "link", "url": null, "method": "POST" },
+                { "key": "delete", "label": "list.delete", "icon": "fa-trash", "mode": "link", "url": absolute(&Section::Examples.row(id)), "method": "DELETE" },
             ]),
         );
     assert_eq!(
@@ -201,6 +202,18 @@ async fn the_examples_list_reads_by_title_then_sort_then_id_and_filters_by_title
 
     assert_eq!(labels(&app, &login, &format!("{list}?title=AMM")).await, ["Gamma"]);
     assert_eq!(labels(&app, &login, &format!("{list}?slug=bet")).await, ["Beta"]);
+
+    Example::save_form(
+        None,
+        ExampleInput {
+            title: "Zeta".into(),
+            slug: Some("aaa".into()),
+            ..Default::default()
+        },
+    )
+    .await?;
+    let sorted_by_slug = labels(&app, &login, &format!("{list}?order_by[]=slug&order_type[]=asc")).await;
+    assert_eq!(sorted_by_slug.first().map(String::as_str), Some("Zeta"));
 
     Ok(())
 }

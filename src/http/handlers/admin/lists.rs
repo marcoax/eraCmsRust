@@ -1,7 +1,7 @@
 //! The one list page of every Admin Section, as eraCms PHP `AdminList` with the props of `AdminListData::toArray`:
 //! the server filters, orders and pages from the section's configuration entry, and `Admin/List` draws the result.
 
-use laravel::db::Builder;
+use laravel::db::{Builder, Order};
 use laravel::head::{self, Head};
 use laravel::http::Response;
 use laravel::inertia::{self, props};
@@ -10,7 +10,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use super::{list_changes, list_selections, sections};
-use crate::admin_list::{AdminList, Column, ColumnKind, Direction, FilterKind, MobileRole};
+use crate::admin_list::{AdminList, Column, ColumnKind, Direction, FilterKind, FilterOption, MobileRole};
 
 /// The list's order and page size, as the query string carries them; the filters are the section's own.
 #[laravel::query]
@@ -22,9 +22,9 @@ pub struct ListQuery {
     order_type: Vec<String>,
 }
 
-#[derive(Serialize)]
 struct ListSort {
     key: &'static str,
+    order_field: fn(Direction) -> Order,
     direction: Direction,
 }
 
@@ -49,13 +49,7 @@ struct SearchFieldProps {
     kind: &'static str,
     label: &'static str,
     value: Value,
-    options: Vec<OptionProps>,
-}
-
-#[derive(Serialize)]
-struct OptionProps {
-    value: String,
-    label: String,
+    options: Vec<FilterOption>,
 }
 
 #[derive(Serialize)]
@@ -83,8 +77,30 @@ struct CellEdit {
 #[derive(Serialize)]
 struct Action {
     key: &'static str,
+    label: &'static str,
+    icon: &'static str,
+    mode: &'static str,
     url: Option<String>,
     method: &'static str,
+}
+
+impl Action {
+    fn link(
+        key: &'static str,
+        label: &'static str,
+        icon: &'static str,
+        method: &'static str,
+        url: Option<String>,
+    ) -> Self {
+        Self {
+            key,
+            label,
+            icon,
+            mode: "link",
+            method,
+            url,
+        }
+    }
 }
 
 #[derive(Serialize)]
@@ -145,7 +161,7 @@ pub async fn index<S: AdminList>(
             section => props! { key => S::SECTION, label => format!("section.{}", S::SECTION) },
             columns => columns(config.columns, &sorts),
             search => search_fields::<S>(&filters).await?,
-            selectable => config.actions.selectable && config.actions.delete,
+            selectable => config.actions.selectable.is_configured() && config.actions.delete.is_configured(),
             actions => page_actions::<S>()?,
             rows,
             pagination,
@@ -163,7 +179,10 @@ impl ListQuery {
         let mut sorts: Vec<ListSort> = Vec::new();
 
         for (index, key) in self.order_by.iter().enumerate() {
-            let Some(column) = S::LIST.column(key).filter(|column| column.orderable) else {
+            let Some(column) = S::LIST.column(key) else {
+                continue;
+            };
+            let Some(order_field) = column.order_field else {
                 continue;
             };
             if sorts.iter().any(|sort| sort.key == column.key) {
@@ -175,6 +194,7 @@ impl ListQuery {
             };
             sorts.push(ListSort {
                 key: column.key,
+                order_field,
                 direction,
             });
         }
@@ -183,19 +203,24 @@ impl ListQuery {
     }
 }
 
-/// The chosen order, or the section's default, always ending on `id` so that equal values keep one order.
 fn ordered<S: AdminList>(query: Builder<S>, sorts: &[ListSort]) -> Builder<S> {
-    let chosen: Vec<(&str, Direction)> = if sorts.is_empty() {
-        S::LIST.default_order.to_vec()
+    let query = if sorts.is_empty() {
+        S::LIST
+            .default_order
+            .iter()
+            .filter_map(|(key, direction)| {
+                let order_field = S::LIST.column(key)?.order_field?;
+                Some(order_field(*direction))
+            })
+            .fold(query, Builder::order_by)
     } else {
-        sorts.iter().map(|sort| (sort.key, sort.direction)).collect()
+        sorts
+            .iter()
+            .map(|sort| (sort.order_field)(sort.direction))
+            .fold(query, Builder::order_by)
     };
 
-    chosen
-        .into_iter()
-        .chain([("id", Direction::Asc)])
-        .filter_map(|(key, direction)| S::order(key, direction))
-        .fold(query, Builder::order_by)
+    query.order_by(S::META.key.asc())
 }
 
 fn columns(columns: &'static [Column], sorts: &[ListSort]) -> Vec<ColumnProps> {
@@ -209,7 +234,7 @@ fn columns(columns: &'static [Column], sorts: &[ListSort]) -> Vec<ColumnProps> {
                 kind: column.kind,
                 class: column.class.unwrap_or_default(),
                 mobile: column.mobile,
-                orderable: column.orderable,
+                orderable: column.order_field.is_some(),
                 sort_direction: rank.map(|rank| sorts[rank].direction),
                 sort_rank: rank.map(|rank| rank + 1),
             }
@@ -229,23 +254,13 @@ async fn search_fields<S: AdminList>(filters: &S::Filters) -> laravel::Result<Va
                 "select",
                 options
                     .iter()
-                    .map(|(value, label)| OptionProps {
+                    .map(|(value, label)| FilterOption {
                         value: (*value).to_owned(),
                         label: (*label).to_owned(),
                     })
                     .collect(),
             ),
-            FilterKind::Relation => (
-                "relation",
-                S::filter_options(field.key)
-                    .await?
-                    .into_iter()
-                    .map(|option| OptionProps {
-                        value: option.value,
-                        label: option.label,
-                    })
-                    .collect(),
-            ),
+            FilterKind::Relation => ("relation", S::filter_options(field.key).await?),
         };
         fields.push(SearchFieldProps {
             key: field.key,
@@ -265,18 +280,16 @@ fn page_actions<S: AdminList>() -> laravel::Result<Vec<Action>> {
     let mut page = Vec::new();
 
     if actions.export {
-        page.push(Action {
-            key: "export",
-            url: None,
-            method: "GET",
-        });
+        page.push(Action::link("export", "list.export", "fa-file-excel", "GET", None));
     }
     if actions.create {
-        page.push(Action {
-            key: "create",
-            url: Some(route!(sections::create::<S>)?),
-            method: "GET",
-        });
+        page.push(Action::link(
+            "create",
+            "list.new",
+            "fa-plus",
+            "GET",
+            Some(route!(sections::create::<S>)?),
+        ));
     }
 
     Ok(page)
@@ -305,27 +318,28 @@ fn row<S: AdminList>(record: &S) -> laravel::Result<Row> {
 
     let mut actions = Vec::new();
     if config.actions.edit {
-        actions.push(Action {
-            key: "edit",
-            url: Some(route!(sections::edit::<S>, id)?),
-            method: "GET",
-        });
+        actions.push(Action::link(
+            "edit",
+            "list.edit",
+            "fa-edit",
+            "GET",
+            Some(route!(sections::edit::<S>, id)?),
+        ));
     }
-    for (enabled, key) in [(config.actions.view, "view"), (config.actions.copy, "copy")] {
-        if enabled {
-            actions.push(Action {
-                key,
-                url: None,
-                method: "GET",
-            });
-        }
+    if config.actions.view {
+        actions.push(Action::link("view", "list.view", "fa-eye", "GET", None));
     }
-    if config.actions.delete {
-        actions.push(Action {
-            key: "delete",
-            url: Some(route!(sections::destroy::<S>, id)?),
-            method: "DELETE",
-        });
+    if config.actions.copy {
+        actions.push(Action::link("copy", "list.copy", "fa-copy", "POST", None));
+    }
+    if config.actions.delete.is_configured() {
+        actions.push(Action::link(
+            "delete",
+            "list.delete",
+            "fa-trash",
+            "DELETE",
+            Some(route!(sections::destroy::<S>, id)?),
+        ));
     }
 
     Ok(Row {

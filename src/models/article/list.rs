@@ -1,14 +1,14 @@
 use std::cmp::Reverse;
 use std::collections::HashMap;
 
-use laravel::db::{Builder, Order};
+use laravel::db::Builder;
 use laravel::model::update;
 use laravel::prelude::*;
 use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::{Article, ArticleTranslation};
-use crate::admin_list::{self, AdminList, Direction, FilterOption, ListChange, ListSection};
+use crate::admin_list::{self, AdminList, FilterOption, ListChange, ListSection};
 use crate::config::admin_list::ARTICLES;
 use crate::config::website_locales::WebsiteLocales;
 
@@ -64,19 +64,6 @@ impl AdminList for Article {
             "sort" => query.filter(filters.sort.map(|sort| Article::sort.eq(sort))),
             _ => query,
         }
-    }
-
-    fn order(key: &str, direction: Direction) -> Option<Order> {
-        Some(match key {
-            "id" => direction.of(Article::id),
-            "title" => direction.of(ArticleTranslation::title),
-            "slug" => direction.of(ArticleTranslation::slug),
-            "is_active" => direction.of(Article::is_active),
-            "sort" => direction.of(Article::sort),
-            "created_at" => direction.of(Article::created_at),
-            "updated_at" => direction.of(Article::updated_at),
-            _ => return None,
-        })
     }
 
     /// Only the Articles that have children can be chosen as the parent filter.

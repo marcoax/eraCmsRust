@@ -1,10 +1,10 @@
-use laravel::db::{Builder, Order};
+use laravel::db::Builder;
 use laravel::model::update;
 use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::{Example, ExampleTranslation};
-use crate::admin_list::{AdminList, Direction, ListChange, ListSection};
+use crate::admin_list::{AdminList, ListChange, ListSection};
 use crate::config::admin_list::EXAMPLES;
 use crate::config::website_locales::WebsiteLocales;
 
@@ -53,17 +53,6 @@ impl AdminList for Example {
             ),
             _ => query,
         }
-    }
-
-    fn order(key: &str, direction: Direction) -> Option<Order> {
-        Some(match key {
-            "id" => direction.of(Example::id),
-            "title" => direction.of(ExampleTranslation::title),
-            "slug" => direction.of(ExampleTranslation::slug),
-            "is_active" => direction.of(Example::is_active),
-            "sort" => direction.of(Example::sort),
-            _ => return None,
-        })
     }
 
     fn cell(&self, key: &str) -> laravel::Result<Value> {

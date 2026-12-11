@@ -119,6 +119,8 @@ async fn the_list_shows_the_columns_of_each_article(app: Application) -> laravel
         .await
         .assert_inertia()
         .component("Admin/List")
+        .equals("columns.5.key", "sort")
+        .equals("columns.5.mobile", "control")
         .has_count("rows", 2)
         .equals("pagination.total", 2)
         .equals("pagination.perPage", 25);

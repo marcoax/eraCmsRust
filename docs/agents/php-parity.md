@@ -14,6 +14,10 @@ The running PHP app, for side-by-side comparison, is described in the `running-t
 2. **PHP is the tiebreaker for behaviour.** When a behaviour is in doubt, look up what PHP does and make that the default. A deliberate departure from PHP is allowed only when the issue or the maintainer states it. Port behaviour, not code: never translate the PHP implementation line by line.
 3. **Admin lists come from one central configuration**, as PHP's `config/eraCms/admin/list.php` drives its generic list. A new Admin Section adds a configuration entry, not a bespoke list page.
 
+## Articles list
+
+The Articles list keeps its mobile Sort input from #43. PHP hides that input by default. Rust also uses a native select for the Parent filter and omits the `top_menu` toggle because the Article model has no corresponding field.
+
 ## Where each area lives
 
 | Area in this repo | eraCms PHP counterpart |

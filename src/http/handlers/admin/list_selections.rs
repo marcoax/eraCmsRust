@@ -16,7 +16,7 @@ pub struct ListSelection {
 /// An id that no longer exists is already gone, so it counts neither as deleted nor as refused.
 pub async fn destroy<S: AdminList>(Valid(selection): Valid<ListSelection>) -> laravel::Result<Redirect> {
     let actions = &S::LIST.actions;
-    if !(actions.selectable && actions.delete) {
+    if !(actions.selectable.is_configured() && actions.delete.is_configured()) {
         laravel::abort!(403);
     }
 

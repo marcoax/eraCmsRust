@@ -3,7 +3,10 @@
 //!
 //! Columns and filters whose Column Kind or filter type is not ported yet are left out (#107, #108).
 
-use crate::admin_list::{Actions, Column, ColumnKind, Direction, FilterKind, ListSection, MobileRole, SearchField};
+use crate::admin_list::{
+    ActionAvailability, Actions, Column, ColumnKind, Direction, FilterKind, ListSection, MobileRole, SearchField,
+};
+use crate::models::{Article, ArticleTranslation, Example, ExampleTranslation};
 
 /// PHP `item_per_pages`.
 const DEFAULT_PAGE_SIZE: u64 = 25;
@@ -12,26 +15,27 @@ const PAGE_SIZES: &[u64] = &[5, 25, 50, 100, 250, 500];
 const SORT_CLASS: &str = "w-20";
 const ACTIVE_OPTIONS: &[(&str, &str)] = &[("0", "list.no"), ("1", "list.yes")];
 
-/// The manual order input stays in the mobile card, where PHP hides it: the Rust list has kept it there since #43.
-const SORT: Column = Column::new("sort", "column.sort", ColumnKind::Editable)
-    .orderable()
-    .class(SORT_CLASS)
-    .mobile(MobileRole::Control);
+const SORT: Column = Column::new("sort", "column.sort", ColumnKind::Editable).class(SORT_CLASS);
 
 pub const ARTICLES: ListSection = ListSection {
     columns: &[
-        Column::new("id", "column.id", ColumnKind::Text).orderable(),
+        Column::new("id", "column.id", ColumnKind::Text).orderable(|direction| direction.of(Article::id)),
         Column::new("parent", "column.parent", ColumnKind::Relation),
         Column::new("title", "column.title", ColumnKind::Text)
-            .orderable()
+            .orderable(|direction| direction.of(ArticleTranslation::title))
             .class("w-2/12"),
-        Column::new("slug", "column.slug", ColumnKind::Text).orderable(),
+        Column::new("slug", "column.slug", ColumnKind::Text)
+            .orderable(|direction| direction.of(ArticleTranslation::slug)),
         Column::new("is_active", "column.isActive", ColumnKind::Boolean)
-            .orderable()
+            .orderable(|direction| direction.of(Article::is_active))
             .editable(),
-        SORT,
-        Column::new("created_at", "column.createdAt", ColumnKind::Date).orderable(),
-        Column::new("updated_at", "column.updatedAt", ColumnKind::Date).orderable(),
+        // Preserve the mobile Sort input shipped for Articles in #43.
+        SORT.orderable(|direction| direction.of(Article::sort))
+            .mobile(MobileRole::Control),
+        Column::new("created_at", "column.createdAt", ColumnKind::Date)
+            .orderable(|direction| direction.of(Article::created_at)),
+        Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
+            .orderable(|direction| direction.of(Article::updated_at)),
     ],
     search: &[
         SearchField {
@@ -63,8 +67,8 @@ pub const ARTICLES: ListSection = ListSection {
     actions: Actions {
         edit: true,
         create: true,
-        delete: true,
-        selectable: true,
+        delete: ActionAvailability::Enabled,
+        selectable: ActionAvailability::Enabled,
         export: true,
         copy: true,
         view: false,
@@ -79,11 +83,14 @@ pub const ARTICLES: ListSection = ListSection {
 /// the Example's own.
 pub const EXAMPLES: ListSection = ListSection {
     columns: &[
-        Column::new("id", "column.id", ColumnKind::Text).orderable(),
-        Column::new("title", "column.title", ColumnKind::Text).orderable(),
-        Column::new("slug", "column.slug", ColumnKind::Text).orderable(),
-        Column::new("is_active", "column.isActive", ColumnKind::Boolean).orderable(),
-        SORT,
+        Column::new("id", "column.id", ColumnKind::Text).orderable(|direction| direction.of(Example::id)),
+        Column::new("title", "column.title", ColumnKind::Text)
+            .orderable(|direction| direction.of(ExampleTranslation::title)),
+        Column::new("slug", "column.slug", ColumnKind::Text)
+            .orderable(|direction| direction.of(ExampleTranslation::slug)),
+        Column::new("is_active", "column.isActive", ColumnKind::Boolean)
+            .orderable(|direction| direction.of(Example::is_active)),
+        SORT.orderable(|direction| direction.of(Example::sort)),
     ],
     search: &[
         SearchField {
@@ -100,8 +107,8 @@ pub const EXAMPLES: ListSection = ListSection {
     actions: Actions {
         edit: true,
         create: true,
-        delete: true,
-        selectable: true,
+        delete: ActionAvailability::WithRoles(&["su", "admin"]),
+        selectable: ActionAvailability::WithRoles(&["su", "admin"]),
         export: true,
         copy: true,
         view: true,

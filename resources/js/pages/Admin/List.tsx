@@ -4,7 +4,14 @@
 // An action without a url (export, copy, view) is drawn as in the PHP list but stays disabled until it exists.
 // "Nuovo" and "Modifica" carry the list's query string, for the form's "Torna alla lista" to come back to it.
 import { Link, router, usePage } from '@inertiajs/react';
-import { useState, type CSSProperties, type FormEvent, type KeyboardEvent, type MouseEvent } from 'react';
+import {
+    useState,
+    type ComponentProps,
+    type CSSProperties,
+    type FormEvent,
+    type KeyboardEvent,
+    type MouseEvent,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { notifyAdmin, useAdminConfirm } from '../../components/admin/AdminNotifier';
 import AdminLayout from '../../layouts/AdminLayout';
@@ -35,7 +42,15 @@ type SearchField = {
     options: { value: string; label: string }[];
 };
 
-type Action = { key: string; url: string | null; method: 'GET' | 'DELETE' };
+type Action = {
+    key: string;
+    label: string;
+    icon: string;
+    mode: 'link';
+    url: string | null;
+    method: 'GET' | 'POST' | 'DELETE';
+};
+type ListVisitOptions = Pick<ComponentProps<typeof Link>, 'preserveScroll' | 'onStart' | 'onFinish' | 'onSuccess'>;
 
 type Cell = {
     column: string;
@@ -63,13 +78,6 @@ type Props = {
     };
     listUrl: string;
     selectionUrl: string;
-};
-
-const ROW_ACTION_ICONS: Record<string, string> = {
-    edit: 'fa-edit',
-    view: 'fa-eye',
-    copy: 'fa-copy',
-    delete: 'fa-trash',
 };
 
 /** Laravel's default window: three pages on each side and two at each end, as AdminListPagination.vue. */
@@ -117,18 +125,15 @@ export default function List({
     const cellOf = (row: Row, key: string) => row.cells.find((cell) => cell.column === key);
     const mobileColumns = (role: Column['mobile']) => columns.filter((column) => column.mobile === role);
 
-    function visit(url: URL | string) {
-        const target = typeof url === 'string' ? url : listUrl + url.search;
-        router.get(
-            target,
-            {},
-            {
-                preserveScroll: true,
-                onStart: () => setLoading(true),
-                onFinish: () => setLoading(false),
-                onSuccess: () => setSelected([]),
-            },
-        );
+    const listVisitOptions: ListVisitOptions = {
+        preserveScroll: true,
+        onStart: () => setLoading(true),
+        onFinish: () => setLoading(false),
+        onSuccess: () => setSelected([]),
+    };
+
+    function visit(url: string) {
+        router.get(url, {}, listVisitOptions);
     }
 
     function search(event: FormEvent<HTMLFormElement>) {
@@ -205,10 +210,19 @@ export default function List({
         return listUrl + url.search;
     }
 
-    function follow(event: MouseEvent<HTMLAnchorElement>, url: string) {
-        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey) return;
+    function sortWithShift(event: MouseEvent, key: string) {
+        if (
+            event.defaultPrevented ||
+            !event.shiftKey ||
+            event.button !== 0 ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.altKey
+        )
+            return;
+
         event.preventDefault();
-        visit(url);
+        visit(sortUrl(addedSorts(key)));
     }
 
     function save(cell: Cell, value: boolean | string) {
@@ -335,11 +349,11 @@ export default function List({
                                     <button
                                         type="button"
                                         className="btn btn-outline dropdown-toggle"
-                                        aria-label={t('list.export')}
+                                        aria-label={label(exportAction.label)}
                                         disabled
                                     >
-                                        <i className="fa-solid fa-file-excel" aria-hidden="true" />
-                                        <span className="max-md:sr-only">{t('list.export')}</span>
+                                        <i className={`fa-solid ${exportAction.icon}`} aria-hidden="true" />
+                                        <span className="max-md:sr-only">{label(exportAction.label)}</span>
                                     </button>
                                 </div>
                             )}
@@ -347,10 +361,10 @@ export default function List({
                                 <Link
                                     href={createAction.url + appliedUrl.search}
                                     className="btn btn-primary btn-new"
-                                    aria-label={t('list.new')}
+                                    aria-label={label(createAction.label)}
                                 >
-                                    <i className="fa-solid fa-plus" aria-hidden="true" />
-                                    <span className="max-md:sr-only">{t('list.new')}</span>
+                                    <i className={`fa-solid ${createAction.icon}`} aria-hidden="true" />
+                                    <span className="max-md:sr-only">{label(createAction.label)}</span>
                                 </Link>
                             )}
                         </div>
@@ -422,12 +436,12 @@ export default function List({
                                 {columns
                                     .filter((column) => column.orderable)
                                     .map((column) => (
-                                        <a
+                                        <Link
                                             key={column.key}
                                             href={sortUrl(addedSorts(column.key))}
                                             aria-label={sortLabel(column, addedSorts(column.key))}
                                             className={`relative inline-flex h-9 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full border px-3.5 text-[13.5px] font-medium whitespace-nowrap before:absolute before:inset-x-0 before:-inset-y-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${sortOf(column.key) ? 'border-accent bg-accent text-accent-foreground' : 'border-border bg-card text-foreground'}`}
-                                            onClick={(event) => follow(event, sortUrl(addedSorts(column.key)))}
+                                            {...listVisitOptions}
                                         >
                                             {showsRank && rankOf(column.key) > 0 && (
                                                 <SortRank
@@ -442,7 +456,7 @@ export default function List({
                                                     aria-hidden="true"
                                                 />
                                             )}
-                                        </a>
+                                        </Link>
                                     ))}
                             </div>
                             <div className="table-container">
@@ -494,22 +508,16 @@ export default function List({
                                                             className={`flex items-center gap-1.5 ${column.type === 'boolean' ? 'justify-center' : ''}`}
                                                         >
                                                             {column.orderable ? (
-                                                                <a
+                                                                <Link
                                                                     href={sortUrl(singleSorts(column.key))}
                                                                     aria-label={sortLabel(
                                                                         column,
                                                                         singleSorts(column.key),
                                                                     )}
                                                                     className={`-mx-2 inline-flex h-[26px] items-center gap-1.5 rounded-md px-2 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${sortOf(column.key) ? 'bg-accent text-accent-foreground' : 'hover:text-foreground'}`}
+                                                                    {...listVisitOptions}
                                                                     onClick={(event) =>
-                                                                        follow(
-                                                                            event,
-                                                                            sortUrl(
-                                                                                event.shiftKey
-                                                                                    ? addedSorts(column.key)
-                                                                                    : singleSorts(column.key),
-                                                                            ),
-                                                                        )
+                                                                        sortWithShift(event, column.key)
                                                                     }
                                                                 >
                                                                     {column.label}
@@ -525,7 +533,7 @@ export default function List({
                                                                             })}
                                                                         />
                                                                     )}
-                                                                </a>
+                                                                </Link>
                                                             ) : (
                                                                 column.label
                                                             )}
@@ -614,7 +622,7 @@ export default function List({
                                                                     action={action}
                                                                     search={appliedUrl.search}
                                                                     label={t('list.recordAction', {
-                                                                        action: label(`list.${action.key}`),
+                                                                        action: label(action.label),
                                                                         record: row.label,
                                                                     })}
                                                                     onDelete={() => remove([row.id], false)}
@@ -649,7 +657,7 @@ export default function List({
                                                 rel="prev"
                                                 icon="fa-chevron-left"
                                                 label={t('list.previous')}
-                                                follow={follow}
+                                                visitOptions={listVisitOptions}
                                             />
                                             {pagesWindow(pagination.currentPage, pagination.lastPage).map(
                                                 (item, index) =>
@@ -670,15 +678,15 @@ export default function List({
                                                             {item}
                                                         </span>
                                                     ) : (
-                                                        <a
+                                                        <Link
                                                             key={index}
                                                             className="list-page-link hidden sm:inline-flex"
                                                             href={pageUrl(item)}
                                                             aria-label={t('list.goToPage', { page: item })}
-                                                            onClick={(event) => follow(event, pageUrl(item))}
+                                                            {...listVisitOptions}
                                                         >
                                                             {item}
-                                                        </a>
+                                                        </Link>
                                                     ),
                                             )}
                                             <PageStep
@@ -690,7 +698,7 @@ export default function List({
                                                 rel="next"
                                                 icon="fa-chevron-right"
                                                 label={t('list.next')}
-                                                follow={follow}
+                                                visitOptions={listVisitOptions}
                                             />
                                         </div>
                                     </nav>
@@ -749,7 +757,7 @@ function PageStep(props: {
     rel: 'prev' | 'next';
     icon: string;
     label: string;
-    follow: (event: MouseEvent<HTMLAnchorElement>, url: string) => void;
+    visitOptions: ListVisitOptions;
 }) {
     if (!props.url) {
         return (
@@ -759,18 +767,16 @@ function PageStep(props: {
             </span>
         );
     }
-    const url = props.url;
-
     return (
-        <a
+        <Link
             className="list-page-link"
-            href={url}
+            href={props.url}
             rel={props.rel}
             aria-label={props.label}
-            onClick={(event) => props.follow(event, url)}
+            {...props.visitOptions}
         >
             <i className={`fas ${props.icon}`} aria-hidden="true" />
-        </a>
+        </Link>
     );
 }
 
@@ -806,9 +812,10 @@ function SearchInput({ field, label }: { field: SearchField; label: (key: string
 
 function RowAction(props: { action: Action; search: string; label: string; onDelete: () => void }) {
     const { action } = props;
-    const icon = <i className={`fa-solid ${ROW_ACTION_ICONS[action.key] ?? 'fa-circle'}`} aria-hidden="true" />;
+    const icon = <i className={`fa-solid ${action.icon}`} aria-hidden="true" />;
+    const canDelete = action.method === 'DELETE' && Boolean(action.url);
 
-    if (action.url && action.method === 'GET') {
+    if (action.mode === 'link' && action.method === 'GET' && action.url) {
         return (
             <Link href={action.url + props.search} className="btn btn-outline" aria-label={props.label}>
                 {icon}
@@ -819,10 +826,10 @@ function RowAction(props: { action: Action; search: string; label: string; onDel
     return (
         <button
             type="button"
-            className={action.key === 'delete' ? 'btn btn-outline-danger' : 'btn btn-outline'}
+            className={action.method === 'DELETE' ? 'btn btn-outline-danger' : 'btn btn-outline'}
             aria-label={props.label}
-            disabled={!action.url}
-            onClick={action.url ? props.onDelete : undefined}
+            disabled={!canDelete}
+            onClick={canDelete ? props.onDelete : undefined}
         >
             {icon}
         </button>

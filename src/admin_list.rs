@@ -1,9 +1,8 @@
 //! The one list every Admin Section is drawn with, as eraCms PHP `AdminList` and `AdminListData`: the section's entry
 //! in the central list configuration (`config::admin_list`) decides its columns, filters and actions, and the section
-//! supplies the typed queries behind them through `AdminList`.
+//! supplies its typed query and filter mappings through `AdminList`.
 //!
-//! A configuration key reaches SQL only through the section's own mapping of it: a key the entry does not declare is
-//! never handed to the section, and a declared key the section does not map changes nothing.
+//! Requested sort and filter keys select only mappings declared by the section configuration.
 
 use laravel::db::{Builder, Decode, Order};
 use laravel::http::QueryInput;
@@ -41,7 +40,7 @@ pub struct Column {
     pub label: &'static str,
     pub kind: ColumnKind,
     pub class: Option<&'static str>,
-    pub orderable: bool,
+    pub order_field: Option<fn(Direction) -> Order>,
     pub editable: bool,
     pub mobile: MobileRole,
 }
@@ -92,11 +91,24 @@ pub enum FilterKind {
 pub struct Actions {
     pub edit: bool,
     pub create: bool,
-    pub delete: bool,
-    pub selectable: bool,
+    pub delete: ActionAvailability,
+    pub selectable: ActionAvailability,
     pub export: bool,
     pub copy: bool,
     pub view: bool,
+}
+
+pub enum ActionAvailability {
+    Disabled,
+    Enabled,
+    WithRoles(&'static [&'static str]),
+}
+
+impl ActionAvailability {
+    // Role enforcement is deferred to #110.
+    pub fn is_configured(&self) -> bool {
+        !matches!(self, Self::Disabled)
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Serialize)]
@@ -132,9 +144,6 @@ pub trait AdminList: AdminSection {
     /// Narrows by the filter `key` of the configuration entry.
     fn filter(query: Builder<Self>, key: &str, filters: &Self::Filters) -> Builder<Self>;
 
-    /// The ordering of the column `key`, `id` included; `None` for a key the section cannot order by.
-    fn order(key: &str, direction: Direction) -> Option<Order>;
-
     /// The options of the relation filter `key`.
     fn filter_options(_key: &str) -> impl Future<Output = laravel::Result<Vec<FilterOption>>> + Send {
         async { Ok(Vec::new()) }
@@ -154,10 +163,6 @@ impl ListSection {
         self.columns.iter().find(|column| column.key == key)
     }
 
-    pub fn is_orderable(&self, key: &str) -> bool {
-        self.column(key).is_some_and(|column| column.orderable)
-    }
-
     pub fn is_editable(&self, key: &str) -> bool {
         self.column(key).is_some_and(|column| column.editable)
     }
@@ -170,15 +175,15 @@ impl Column {
             label,
             kind,
             class: None,
-            orderable: false,
+            order_field: None,
             editable: matches!(kind, ColumnKind::Editable),
             mobile: MobileRole::default_for(key, kind),
         }
     }
 
-    pub const fn orderable(self) -> Self {
+    pub const fn orderable(self, order_field: fn(Direction) -> Order) -> Self {
         Self {
-            orderable: true,
+            order_field: Some(order_field),
             ..self
         }
     }
