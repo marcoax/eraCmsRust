@@ -10,7 +10,7 @@ const LIST: &str = "/admin-era/list/articles";
 const PASSWORD: &str = "Str0ng!Passw0rd";
 
 async fn logged_in(app: &Application) -> laravel::Result<TestResponse> {
-    create!(AdminUser {
+    create!(AdminUser::factory().su() {
         first_name: "Ada",
         last_name: "Lovelace",
         email: "ada@example.com",

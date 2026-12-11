@@ -2,10 +2,13 @@ use laravel::auth::Authenticate;
 use laravel::http::middleware::PreventRequestForgery;
 use laravel::prelude::*;
 
+use crate::admin_list::AdminList;
 use crate::config::admin_path::Prefix;
 use crate::http::guards::AdminSession;
 use crate::http::handlers::admin::{dashboard, list_changes, list_selections, lists, media, sections, sessions};
-use crate::http::middleware::{authenticate_admin, redirect_authenticated_admin, require_csrf_token};
+use crate::http::middleware::{
+    SectionAccess, authenticate_admin, redirect_authenticated_admin, require_csrf_token, require_section_role,
+};
 use crate::models::{Article, Example};
 
 pub(crate) fn routes(route: &mut Router, prefix: &Prefix) {
@@ -20,27 +23,59 @@ pub(crate) fn routes(route: &mut Router, prefix: &Prefix) {
             .group(|route| {
                 route.get("/", dashboard::show);
 
-                route.get("/list/examples", lists::index::<Example>);
-                route.get("/create/examples", sections::create::<Example>);
-                route.get("/edit/examples/{example}", sections::edit::<Example>);
-                route.get("/list/articles", lists::index::<Article>);
-                route.get("/create/articles", sections::create::<Article>);
-                route.get("/edit/articles/{article}", sections::edit::<Article>);
+                route
+                    .get("/list/examples", lists::index::<Example>)
+                    .middleware(require_section_role(Example::LIST, SectionAccess::List));
+                route
+                    .get("/create/examples", sections::create::<Example>)
+                    .middleware(require_section_role(Example::LIST, SectionAccess::Create));
+                route
+                    .get("/edit/examples/{example}", sections::edit::<Example>)
+                    .middleware(require_section_role(Example::LIST, SectionAccess::Edit));
+                route
+                    .get("/list/articles", lists::index::<Article>)
+                    .middleware(require_section_role(Article::LIST, SectionAccess::List));
+                route
+                    .get("/create/articles", sections::create::<Article>)
+                    .middleware(require_section_role(Article::LIST, SectionAccess::Create));
+                route
+                    .get("/edit/articles/{article}", sections::edit::<Article>)
+                    .middleware(require_section_role(Article::LIST, SectionAccess::Edit));
                 route
                     .without_middleware::<PreventRequestForgery>()
                     .middleware(require_csrf_token)
                     .group(|route| {
-                        route.post("/create/examples", sections::store::<Example>);
-                        route.put("/edit/examples/{example}", sections::update::<Example>);
-                        route.delete("/list/examples", list_selections::destroy::<Example>);
-                        route.patch("/list/examples/{example}", list_changes::update::<Example>);
-                        route.delete("/list/examples/{example}", sections::destroy::<Example>);
+                        route
+                            .post("/create/examples", sections::store::<Example>)
+                            .middleware(require_section_role(Example::LIST, SectionAccess::Edit));
+                        route
+                            .put("/edit/examples/{example}", sections::update::<Example>)
+                            .middleware(require_section_role(Example::LIST, SectionAccess::Edit));
+                        route
+                            .delete("/list/examples", list_selections::destroy::<Example>)
+                            .middleware(require_section_role(Example::LIST, SectionAccess::Delete));
+                        route
+                            .patch("/list/examples/{example}", list_changes::update::<Example>)
+                            .middleware(require_section_role(Example::LIST, SectionAccess::ListEdit));
+                        route
+                            .delete("/list/examples/{example}", sections::destroy::<Example>)
+                            .middleware(require_section_role(Example::LIST, SectionAccess::Delete));
                         route.post("/logout", sessions::destroy);
-                        route.delete("/list/articles", list_selections::destroy::<Article>);
-                        route.patch("/list/articles/{article}", list_changes::update::<Article>);
-                        route.delete("/list/articles/{article}", sections::destroy::<Article>);
-                        route.post("/create/articles", sections::store::<Article>);
-                        route.put("/edit/articles/{article}", sections::update::<Article>);
+                        route
+                            .delete("/list/articles", list_selections::destroy::<Article>)
+                            .middleware(require_section_role(Article::LIST, SectionAccess::Delete));
+                        route
+                            .patch("/list/articles/{article}", list_changes::update::<Article>)
+                            .middleware(require_section_role(Article::LIST, SectionAccess::ListEdit));
+                        route
+                            .delete("/list/articles/{article}", sections::destroy::<Article>)
+                            .middleware(require_section_role(Article::LIST, SectionAccess::Delete));
+                        route
+                            .post("/create/articles", sections::store::<Article>)
+                            .middleware(require_section_role(Article::LIST, SectionAccess::Edit));
+                        route
+                            .put("/edit/articles/{article}", sections::update::<Article>)
+                            .middleware(require_section_role(Article::LIST, SectionAccess::Edit));
                         route.post("/media/{section}/{field}", media::store);
                     });
             });

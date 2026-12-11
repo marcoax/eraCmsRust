@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 
 use crate::admin_form::AdminSection;
 use crate::config::media as presets;
-use crate::models::{IMAGES, Media};
+use crate::models::{AdminUser, IMAGES, Media};
 
 const DATE_FORMAT: &str = "%d/%m/%Y";
 /// The timezone of the eraCms PHP admin, whose dates the list shows.
@@ -36,7 +36,7 @@ pub struct ListSection {
     /// The page sizes the list offers: any other asks for the default.
     pub page_sizes: &'static [u64],
     pub default_page_size: u64,
-    /// The roles that may open the section, as PHP `roles`: carried, not enforced yet (#110).
+    /// The roles that may open the section, as PHP `roles`.
     pub roles: &'static [&'static str],
 }
 
@@ -89,7 +89,7 @@ pub struct Column {
     pub order_field: Option<fn(Direction) -> Order>,
     pub editable: bool,
     pub mobile: MobileRole,
-    /// The roles that may see the column, as PHP `roles`; empty for all. Carried, not enforced yet (#110).
+    /// The roles that may see the column, as PHP `roles`; empty for all.
     pub roles: &'static [&'static str],
 }
 
@@ -141,6 +141,8 @@ pub struct SearchField {
     pub key: &'static str,
     pub label: &'static str,
     pub kind: FilterKind,
+    /// The roles that may filter by it, as PHP `roles`; empty for all.
+    pub roles: &'static [&'static str],
 }
 
 #[derive(Clone, Copy, Serialize)]
@@ -174,9 +176,13 @@ pub enum ActionAvailability {
 }
 
 impl ActionAvailability {
-    // Role enforcement is deferred to #110.
-    pub fn is_configured(&self) -> bool {
-        !matches!(self, Self::Disabled)
+    /// As PHP `AdminAcl::action`: `su` may do any configured action.
+    pub fn allows(&self, admin_user: &AdminUser) -> bool {
+        match self {
+            Self::Disabled => false,
+            Self::Enabled => true,
+            Self::WithRoles(roles) => admin_user.is_su() || admin_user.has_role(roles),
+        }
     }
 }
 
@@ -238,13 +244,89 @@ pub trait AdminList: AdminSection {
 }
 
 impl ListSection {
+    /// Whether the Admin User holds one of the section's roles, as PHP `AdminAcl::canViewSection`: the menu, the list,
+    /// the new record form and deletion ask this.
+    pub fn is_open_to(&self, admin_user: &AdminUser) -> bool {
+        allows(self.roles, admin_user)
+    }
+
+    /// As PHP `AdminEditRole`: saving and editing a record are also open to `su`.
+    pub fn is_editable_by(&self, admin_user: &AdminUser) -> bool {
+        admin_user.is_su() || self.is_open_to(admin_user)
+    }
+
     pub fn column(&self, key: &str) -> Option<&Column> {
         self.columns.iter().find(|column| column.key == key)
     }
 
-    pub fn is_editable(&self, key: &str) -> bool {
-        self.column(key).is_some_and(|column| column.editable)
+    /// The columns the Admin User may see, as PHP `AdminSectionConfig::columns`.
+    pub fn columns_for(&self, admin_user: &AdminUser) -> Vec<&Column> {
+        self.columns
+            .iter()
+            .filter(|column| allows(column.roles, admin_user))
+            .collect()
     }
+
+    /// The filters the Admin User may use, as PHP `AdminSectionConfig::searchableFields`.
+    pub fn search_for(&self, admin_user: &AdminUser) -> Vec<&SearchField> {
+        self.search
+            .iter()
+            .filter(|field| allows(field.roles, admin_user))
+            .collect()
+    }
+
+    /// The order the Admin User asked for, keeping only the orderable columns its roles show and the first mention of
+    /// each; a direction other than `desc` is ascending.
+    pub fn sorts_for(&self, order_by: &[String], order_type: &[String], admin_user: &AdminUser) -> Vec<ListSort> {
+        let columns = self.columns_for(admin_user);
+        let mut sorts: Vec<ListSort> = Vec::new();
+
+        for (index, key) in order_by.iter().enumerate() {
+            let Some(column) = columns.iter().find(|column| column.key == key.as_str()) else {
+                continue;
+            };
+            let Some(order_field) = column.order_field else {
+                continue;
+            };
+            if sorts.iter().any(|sort| sort.key == column.key) {
+                continue;
+            }
+            let direction = match order_type.get(index).map(String::as_str) {
+                Some("desc") => Direction::Desc,
+                _ => Direction::Asc,
+            };
+            sorts.push(ListSort {
+                key: column.key,
+                order_field,
+                direction,
+            });
+        }
+
+        sorts
+    }
+
+    /// Whether the Admin User may save the column `key` from the list.
+    pub fn is_editable(&self, key: &str, admin_user: &AdminUser) -> bool {
+        self.column(key)
+            .is_some_and(|column| column.editable && allows(column.roles, admin_user))
+    }
+
+    /// As PHP `AdminList::isSelectable`: selection only feeds the bulk delete.
+    pub fn is_selectable_by(&self, admin_user: &AdminUser) -> bool {
+        self.actions.selectable.allows(admin_user) && self.actions.delete.allows(admin_user)
+    }
+}
+
+/// A column the list is ordered by, as the query string asks.
+pub struct ListSort {
+    pub key: &'static str,
+    pub order_field: fn(Direction) -> Order,
+    pub direction: Direction,
+}
+
+/// PHP `cmsUserValidateRoles`: no roles is open to every Admin User, and `su` gets no exception.
+fn allows(roles: &[&str], admin_user: &AdminUser) -> bool {
+    roles.is_empty() || admin_user.has_role(roles)
 }
 
 impl Column {

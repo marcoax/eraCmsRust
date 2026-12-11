@@ -17,7 +17,7 @@ const PASSWORD: &str = "Str0ng!Passw0rd";
 const PDF: &[u8] = b"%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n";
 
 async fn logged_in(app: &Application) -> laravel::Result<TestResponse> {
-    create!(AdminUser {
+    create!(AdminUser::factory().su() {
         first_name: "Ada",
         last_name: "Lovelace",
         email: "ada@example.com",

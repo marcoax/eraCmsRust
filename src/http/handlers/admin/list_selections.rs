@@ -1,7 +1,9 @@
+use laravel::auth::Authenticated;
 use laravel::prelude::*;
 
 use crate::admin_list::AdminList;
 use crate::http::handlers::admin::Notice;
+use crate::models::AdminUser;
 
 /// The records the Admin User selected on one page of the list.
 #[laravel::input]
@@ -14,9 +16,11 @@ pub struct ListSelection {
 /// Deletes every selected record its section's rules let go, in the order the section gives.
 ///
 /// An id that no longer exists is already gone, so it counts neither as deleted nor as refused.
-pub async fn destroy<S: AdminList>(Valid(selection): Valid<ListSelection>) -> laravel::Result<Redirect> {
-    let actions = &S::LIST.actions;
-    if !(actions.selectable.is_configured() && actions.delete.is_configured()) {
+pub async fn destroy<S: AdminList>(
+    Authenticated(admin_user): Authenticated<AdminUser>,
+    Valid(selection): Valid<ListSelection>,
+) -> laravel::Result<Redirect> {
+    if !S::LIST.is_selectable_by(&admin_user) {
         laravel::abort!(403);
     }
 
