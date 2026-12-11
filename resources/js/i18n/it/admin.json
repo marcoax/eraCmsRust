@@ -46,7 +46,14 @@
         "isActive": "Pubblico",
         "sort": "Ordinamento",
         "createdAt": "Creato il",
-        "updatedAt": "Aggiornato il"
+        "updatedAt": "Aggiornato il",
+        "date": "Data",
+        "article": "Articolo",
+        "article2": "Articolo 2",
+        "image": "Immagine",
+        "readonly": "Readonly",
+        "custom": "Custom",
+        "color": "Colore"
     },
     "list": {
         "actions": "Azioni",
@@ -86,7 +93,10 @@
         "copy": "Copia",
         "view": "Vedi",
         "activeOn": "Attivo",
-        "activeOff": "Inattivo"
+        "activeOff": "Inattivo",
+        "copyToClipboard": "Copia il contenuto negli appunti",
+        "copied": "Testo copiato: {{text}}",
+        "copyFailed": "Impossibile copiare"
     },
     "dialog": {
         "deleteItem": "Elimina elemento",

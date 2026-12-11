@@ -65,6 +65,11 @@ struct Cell {
     column: &'static str,
     value: Value,
     edit: Option<CellEdit>,
+    /// The field and the model an extension Column Kind receives with the raw value.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    field: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    model: Option<&'static str>,
 }
 
 #[derive(Serialize)]
@@ -137,10 +142,11 @@ pub async fn index<S: AdminList>(
         return Ok(Redirect::to(request.full_url_with_query([("page", last_page.as_str())])).into_response());
     }
 
+    let page = S::list_page(records.items()).await?;
     let rows = records
         .items()
         .iter()
-        .map(row::<S>)
+        .map(|record| row(record, &page))
         .collect::<laravel::Result<Vec<_>>>()?;
     let from = (!rows.is_empty()).then(|| (records.current_page() - 1) * per_page + 1);
     let pagination = Pagination {
@@ -296,7 +302,7 @@ fn page_actions<S: AdminList>() -> laravel::Result<Vec<Action>> {
 }
 
 /// The row's cells and actions, the actions in the button order of PHP `ListRowAction`.
-fn row<S: AdminList>(record: &S) -> laravel::Result<Row> {
+fn row<S: AdminList>(record: &S, page: &S::Page) -> laravel::Result<Row> {
     let config = S::LIST;
     let id = record.id();
     let change_url = route!(list_changes::update::<S>, id)?;
@@ -305,13 +311,16 @@ fn row<S: AdminList>(record: &S) -> laravel::Result<Row> {
         .columns
         .iter()
         .map(|column| {
+            let is_extension = column.kind.is_extension();
             Ok(Cell {
                 column: column.key,
-                value: record.cell(column.key)?,
+                value: record.cell(column.key, page)?,
                 edit: column.editable.then(|| CellEdit {
                     url: change_url.clone(),
                     field: column.key,
                 }),
+                field: column.field.filter(|_| is_extension),
+                model: is_extension.then_some(config.model),
             })
         })
         .collect::<laravel::Result<Vec<_>>>()?;

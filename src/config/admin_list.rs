@@ -1,7 +1,7 @@
 //! The central list configuration of every Admin Section, ported from eraCms PHP `config/eraCms/admin/list.php`
 //! (`section.*`) and `config/eraCms/admin/option.php`. A new Admin Section adds an entry here, not a list page.
 //!
-//! Columns and filters whose Column Kind or filter type is not ported yet are left out (#107, #108).
+//! Filters whose type is not ported yet are left out (#108).
 
 use crate::admin_list::{
     ActionAvailability, Actions, Column, ColumnKind, Direction, FilterKind, ListSection, MobileRole, SearchField,
@@ -18,8 +18,10 @@ const ACTIVE_OPTIONS: &[(&str, &str)] = &[("0", "list.no"), ("1", "list.yes")];
 const SORT: Column = Column::new("sort", "column.sort", ColumnKind::Editable).class(SORT_CLASS);
 
 pub const ARTICLES: ListSection = ListSection {
+    model: "Article",
     columns: &[
         Column::new("id", "column.id", ColumnKind::Text).orderable(|direction| direction.of(Article::id)),
+        Column::new("image", "column.image", ColumnKind::Image),
         Column::new("parent", "column.parent", ColumnKind::Relation),
         Column::new("title", "column.title", ColumnKind::Text)
             .orderable(|direction| direction.of(ArticleTranslation::title))
@@ -81,9 +83,16 @@ pub const ARTICLES: ListSection = ListSection {
 
 /// PHP orders Examples by `article_translations.title`, a copy of the `articles` entry: here the title and the slug are
 /// the Example's own.
+///
+/// PHP declares `date` as a text column; here it is a date, in the admin's format.
 pub const EXAMPLES: ListSection = ListSection {
+    model: "Example",
     columns: &[
         Column::new("id", "column.id", ColumnKind::Text).orderable(|direction| direction.of(Example::id)),
+        Column::new("date", "column.date", ColumnKind::Date).orderable(|direction| direction.of(Example::date)),
+        Column::new("article", "column.article", ColumnKind::Relation),
+        Column::new("article_2", "column.article2", ColumnKind::Relation).roles(&["su", "admin"]),
+        Column::new("image", "column.image", ColumnKind::Image),
         Column::new("title", "column.title", ColumnKind::Text)
             .orderable(|direction| direction.of(ExampleTranslation::title)),
         Column::new("slug", "column.slug", ColumnKind::Text)
@@ -91,6 +100,18 @@ pub const EXAMPLES: ListSection = ListSection {
         Column::new("is_active", "column.isActive", ColumnKind::Boolean)
             .orderable(|direction| direction.of(Example::is_active)),
         SORT.orderable(|direction| direction.of(Example::sort)),
+        Column::new("readonly", "column.readonly", ColumnKind::Readonly)
+            .field("title")
+            .orderable(|direction| direction.of(ExampleTranslation::title)),
+        Column::new("custom", "column.custom", ColumnKind::Custom)
+            .field("title")
+            .orderable(|direction| direction.of(ExampleTranslation::title))
+            .class("w-3/12"),
+        Column::new("color", "column.color", ColumnKind::Color).orderable(|direction| direction.of(Example::color)),
+        Column::new("created_at", "column.createdAt", ColumnKind::Date)
+            .orderable(|direction| direction.of(Example::created_at)),
+        Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
+            .orderable(|direction| direction.of(Example::updated_at)),
     ],
     search: &[
         SearchField {

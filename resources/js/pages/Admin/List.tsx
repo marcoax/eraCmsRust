@@ -14,6 +14,7 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { notifyAdmin, useAdminConfirm } from '../../components/admin/AdminNotifier';
+import { CELL_KINDS, cellText, type ColumnKind, type ListCell } from '../../components/admin/list/cells';
 import AdminLayout from '../../layouts/AdminLayout';
 
 type Direction = 'asc' | 'desc';
@@ -23,10 +24,10 @@ type Column = {
     key: string;
     /** A Label key. */
     label: string;
-    type: 'text' | 'relation' | 'boolean' | 'editable' | 'date';
+    type: ColumnKind;
     class: string;
     /** Where the column sits in the card a row becomes below 768px (ListMobileRole.php). */
-    mobile: 'title' | 'meta' | 'control' | 'hidden';
+    mobile: 'media' | 'title' | 'meta' | 'control' | 'hidden';
     orderable: boolean;
     sortDirection: Direction | null;
     sortRank: number | null;
@@ -52,13 +53,7 @@ type Action = {
 };
 type ListVisitOptions = Pick<ComponentProps<typeof Link>, 'preserveScroll' | 'onStart' | 'onFinish' | 'onSuccess'>;
 
-type Cell = {
-    column: string;
-    value: string | number | boolean | null;
-    edit: { url: string; field: string } | null;
-};
-
-type Row = { id: number; label: string; cells: Cell[]; actions: Action[] };
+type Row = { id: number; label: string; cells: ListCell[]; actions: Action[] };
 
 type Props = {
     section: { key: string; label: string };
@@ -225,7 +220,7 @@ export default function List({
         visit(sortUrl(addedSorts(key)));
     }
 
-    function save(cell: Cell, value: boolean | string) {
+    function save(cell: ListCell, value: boolean | string) {
         if (!cell.edit) return;
         router.patch(
             cell.edit.url,
@@ -285,51 +280,10 @@ export default function List({
     function cell(row: Row, column: ShownColumn) {
         const current = cellOf(row, column.key);
         if (!current) return null;
-        if (current.edit && column.type === 'boolean') {
-            return (
-                <button
-                    type="button"
-                    role="switch"
-                    className="list-switch"
-                    aria-label={column.label}
-                    aria-checked={current.value === true}
-                    data-pending={busy || undefined}
-                    disabled={busy}
-                    onClick={() => save(current, !current.value)}
-                />
-            );
-        }
-        if (current.edit) {
-            const saved = String(current.value ?? '');
-            return (
-                <input
-                    key={`${row.id}-${saved}-${revision}`}
-                    type="text"
-                    className="form-control"
-                    autoComplete="off"
-                    aria-label={column.label}
-                    defaultValue={saved}
-                    disabled={busy}
-                    onBlur={(event) => {
-                        if (event.target.value !== saved) {
-                            save(current, event.target.value.trim());
-                        }
-                    }}
-                    onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
-                />
-            );
-        }
-        if (column.type === 'boolean') {
-            const status = t(current.value ? 'list.activeOn' : 'list.activeOff');
-            return (
-                <span className="bool-status">
-                    <span className={current.value ? 'bool-on' : 'bool-off'} role="img" aria-label={status}>
-                        <i className={`fa-solid fa-${current.value ? 'check' : 'times'}`} aria-hidden="true" />
-                    </span>
-                </span>
-            );
-        }
-        return current.value;
+        const Cell = CELL_KINDS[column.type];
+        return (
+            <Cell rowId={row.id} cell={current} label={column.label} busy={busy} revision={revision} onSave={save} />
+        );
     }
 
     const isBlocked = busy || loading;
@@ -569,6 +523,13 @@ export default function List({
                                                         </td>
                                                     )}
                                                     <td className="list-mobile-summary">
+                                                        {mobileColumns('media')
+                                                            .slice(0, 1)
+                                                            .map((column) => (
+                                                                <div key={column.key} className="list-mobile-media">
+                                                                    {cell(row, column)}
+                                                                </div>
+                                                            ))}
                                                         <div className="min-w-0 flex-1">
                                                             {mobileColumns('title')
                                                                 .slice(0, 1)
@@ -577,7 +538,7 @@ export default function List({
                                                                         key={column.key}
                                                                         className="truncate font-medium"
                                                                     >
-                                                                        {cellOf(row, column.key)?.value}
+                                                                        {cell(row, column)}
                                                                     </div>
                                                                 ))}
                                                             <div className="truncate font-mono text-[12px] text-muted-foreground">
@@ -586,15 +547,13 @@ export default function List({
                                                                         (column) =>
                                                                             [
                                                                                 column.key,
-                                                                                cellOf(row, column.key)?.value,
+                                                                                cellText(
+                                                                                    cellOf(row, column.key)?.value ??
+                                                                                        null,
+                                                                                ),
                                                                             ] as const,
                                                                     )
-                                                                    .filter(
-                                                                        ([, value]) =>
-                                                                            value !== null &&
-                                                                            value !== undefined &&
-                                                                            value !== '',
-                                                                    )
+                                                                    .filter(([, value]) => value !== '')
                                                                     .map(
                                                                         ([key, value]) =>
                                                                             `${key === 'id' ? '#' : ''}${value}`,
