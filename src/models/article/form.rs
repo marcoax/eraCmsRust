@@ -2,22 +2,42 @@
 
 use std::collections::HashMap;
 
+use laravel::prelude::route;
 use serde_json::{Value, json};
 
-use super::{Article, ArticleTranslation};
-use crate::admin_form::{self, FieldKind, FormField, TreeNode};
+use super::{Article, ArticleHasChildren, ArticleInput, ArticleTranslation};
+use crate::admin_form::{self, AdminSection, FieldKind, FormField, TreeNode};
 use crate::config::website_locales::WebsiteLocales;
+use crate::http::handlers::admin::articles;
 use crate::models::UploadField;
 
 const IMAGE_UPLOAD: UploadField = UploadField::image(Article::SECTION);
 const DOC_UPLOAD: UploadField = UploadField::document(Article::SECTION);
 
-impl Article {
-    /// The Admin Section of the Article form, which names its upload routes and its media folder.
-    pub const SECTION: &str = "articles";
+impl AdminSection for Article {
+    const SECTION: &'static str = "articles";
+    const PAGE_TITLE: &'static str = "Pages";
+
+    type Input = ArticleInput;
+
+    fn id(&self) -> u64 {
+        self.id
+    }
+
+    fn list_url() -> laravel::Result<String> {
+        route!(articles::index)
+    }
+
+    async fn find_for_form(id: u64) -> laravel::Result<Self> {
+        Article::with_translation().find_or_fail(id).await
+    }
+
+    fn title(&self) -> &str {
+        &self.translation.title
+    }
 
     /// The form of a new Article, or of the saved `article`.
-    pub async fn form_fields(article: Option<&Article>) -> laravel::Result<Vec<FormField>> {
+    async fn form_fields(article: Option<&Article>) -> laravel::Result<Vec<FormField>> {
         let mut fields = vec![
             FormField::new("id", "field.id", FieldKind::ReadOnly).saved_record_only(),
             FormField::new("parent_id", "field.parent", Article::parent_tree(article).await?),
@@ -69,6 +89,73 @@ impl Article {
         Ok(fields)
     }
 
+    /// What the form starts from: every field of `ArticleInput` but `template_id`, which the form never writes.
+    ///
+    /// Per-locale fields come from the translated text block: `translation` must be loaded.
+    async fn form_values(article: Option<&Article>) -> laravel::Result<Value> {
+        let mut values = Article::text_form_values(article).await?;
+        values.extend(
+            [
+                ("parent_id", json!(article.and_then(|article| article.parent_id))),
+                ("color", json!(article.and_then(|article| article.color.as_ref()))),
+                ("link", json!(article.and_then(|article| article.link.as_ref()))),
+                ("video", json!(article.and_then(|article| article.video.as_ref()))),
+                (
+                    "image_media_id",
+                    json!(article.and_then(|article| article.image_media_id)),
+                ),
+                ("doc_media_id", json!(article.and_then(|article| article.doc_media_id))),
+                ("sort", json!(article.map(|article| article.sort))),
+                ("is_active", json!(article.is_some_and(|article| article.is_active))),
+            ]
+            .map(|(name, value)| (name.to_owned(), value)),
+        );
+        if let Some(article) = article {
+            values.insert("id".into(), json!(article.id));
+        }
+
+        Ok(Value::Object(values))
+    }
+
+    /// The Article's page on the website in the Primary Locale, as eraCms PHP `ma_get_admin_preview_url` but at the
+    /// address `page_path` gives (the Website Locale's root for Home, else the slug, after the locale with more than
+    /// one Website Locale): PHP's permalink also carries the parent's slug. No preview where the Article has no address.
+    fn page_url(&self) -> Option<String> {
+        let path = self.translation.page_path()?;
+
+        Some(format!("{}{path}", laravel::config().app.url))
+    }
+
+    /// The template is not part of the form yet: whatever template id is posted is ignored.
+    async fn create_from_form(input: ArticleInput) -> laravel::Result<Self> {
+        Article::compose(ArticleInput {
+            template_id: None,
+            ..input
+        })
+        .await
+    }
+
+    /// The template is not part of the form yet: the Article keeps its own whatever is posted.
+    async fn update_from_form(mut self, input: ArticleInput) -> laravel::Result<()> {
+        let template_id = self.template_id;
+
+        self.revise(ArticleInput { template_id, ..input }).await
+    }
+
+    fn attached_media(&self) -> Vec<u64> {
+        [self.image_media_id, self.doc_media_id].into_iter().flatten().collect()
+    }
+
+    async fn delete_record(self) -> laravel::Result<()> {
+        self.delete().await
+    }
+
+    fn refused_deletion(error: &laravel::Error) -> Option<&'static str> {
+        error.is::<ArticleHasChildren>().then_some("list.hasChildren")
+    }
+}
+
+impl Article {
     /// The upload field of the form named `key`.
     pub fn upload_field(key: &str) -> Option<UploadField> {
         match key {
@@ -104,33 +191,5 @@ impl Article {
             .collect();
 
         Ok(admin_form::parent_tree(nodes, article.map(|article| article.id)))
-    }
-
-    /// What the form starts from: every field of `ArticleInput` but `template_id`, which the form never writes.
-    ///
-    /// Per-locale fields come from the translated text block: `translation` must be loaded.
-    pub async fn form_values(article: Option<&Article>) -> laravel::Result<Value> {
-        let mut values = Article::text_form_values(article).await?;
-        values.extend(
-            [
-                ("parent_id", json!(article.and_then(|article| article.parent_id))),
-                ("color", json!(article.and_then(|article| article.color.as_ref()))),
-                ("link", json!(article.and_then(|article| article.link.as_ref()))),
-                ("video", json!(article.and_then(|article| article.video.as_ref()))),
-                (
-                    "image_media_id",
-                    json!(article.and_then(|article| article.image_media_id)),
-                ),
-                ("doc_media_id", json!(article.and_then(|article| article.doc_media_id))),
-                ("sort", json!(article.map(|article| article.sort))),
-                ("is_active", json!(article.is_some_and(|article| article.is_active))),
-            ]
-            .map(|(name, value)| (name.to_owned(), value)),
-        );
-        if let Some(article) = article {
-            values.insert("id".into(), json!(article.id));
-        }
-
-        Ok(Value::Object(values))
     }
 }

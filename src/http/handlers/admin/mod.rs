@@ -4,6 +4,7 @@ pub mod articles;
 pub mod dashboard;
 pub mod examples;
 pub mod media;
+pub mod sections;
 pub mod sessions;
 
 use serde::Serialize;

@@ -228,8 +228,9 @@ async fn an_example_exclusively_owns_and_removes_its_attachments(app: Applicatio
         .await
         .assert_redirect();
     authenticated(app.delete(format!("{LIST}/{}", record.id)), &login)
+        .from(&format!("{LIST}?page=2"))
         .await
-        .assert_redirect_to(LIST);
+        .assert_redirect_to(format!("{LIST}?page=2"));
     assert!(Example::find(record.id).await?.is_none());
     disk.assert_missing(&final_path).await;
     disk.assert_missing("images/examples/final.png").await;
