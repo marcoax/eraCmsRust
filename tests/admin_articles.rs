@@ -119,8 +119,8 @@ async fn the_list_shows_the_columns_of_each_article(app: Application) -> laravel
         .await
         .assert_inertia()
         .component("Admin/List")
-        .equals("columns.5.key", "sort")
-        .equals("columns.5.mobile", "control")
+        .equals("columns.6.key", "sort")
+        .equals("columns.6.mobile", "control")
         .has_count("rows", 2)
         .equals("pagination.total", 2)
         .equals("pagination.perPage", 25);
@@ -128,14 +128,14 @@ async fn the_list_shows_the_columns_of_each_article(app: Application) -> laravel
     assert_eq!(
         Value::Object(rows[0].clone()),
         json!({
-            "id": company.id, "parent": null, "title": "Azienda", "slug": "azienda", "is_active": true, "sort": 0,
+            "id": company.id, "image": null, "parent": null, "title": "Azienda", "slug": "azienda", "is_active": true, "sort": 0,
             "created_at": "04/03/2026", "updated_at": "04/03/2026",
         })
     );
     assert_eq!(
         Value::Object(rows[1].clone()),
         json!({
-            "id": history.id, "parent": "Azienda", "title": "Storia", "slug": "storia", "is_active": false, "sort": 3,
+            "id": history.id, "image": null, "parent": "Azienda", "title": "Storia", "slug": "storia", "is_active": false, "sort": 3,
             "created_at": "04/03/2026", "updated_at": "04/03/2026",
         })
     );
@@ -342,12 +342,12 @@ async fn two_columns_order_the_list_together(app: Application) -> laravel::Resul
         .with_cookies_from(&login)
         .await
         .assert_inertia()
-        .equals("columns.4.key", "is_active")
-        .equals("columns.4.sortDirection", "desc")
-        .equals("columns.4.sortRank", 1)
-        .equals("columns.2.key", "title")
-        .equals("columns.2.sortDirection", "asc")
-        .equals("columns.2.sortRank", 2);
+        .equals("columns.5.key", "is_active")
+        .equals("columns.5.sortDirection", "desc")
+        .equals("columns.5.sortRank", 1)
+        .equals("columns.3.key", "title")
+        .equals("columns.3.sortDirection", "asc")
+        .equals("columns.3.sortRank", 2);
 
     Ok(())
 }

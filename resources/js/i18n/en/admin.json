@@ -46,7 +46,14 @@
         "isActive": "Active",
         "sort": "Sort",
         "createdAt": "Created at",
-        "updatedAt": "Updated at"
+        "updatedAt": "Updated at",
+        "date": "Date",
+        "article": "Article",
+        "article2": "Article 2",
+        "image": "Image",
+        "readonly": "Readonly",
+        "custom": "Custom",
+        "color": "Color"
     },
     "list": {
         "actions": "Actions",
@@ -86,7 +93,10 @@
         "copy": "Copy",
         "view": "View",
         "activeOn": "Active",
-        "activeOff": "Inactive"
+        "activeOff": "Inactive",
+        "copyToClipboard": "Copy content to clipboard",
+        "copied": "Text copied: {{text}}",
+        "copyFailed": "Unable to copy"
     },
     "dialog": {
         "deleteItem": "Delete item",

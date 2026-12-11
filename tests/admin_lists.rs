@@ -1,10 +1,19 @@
 //! The one list every Admin Section is drawn with, from its entry in the central list configuration, exercised for
 //! each section. `admin_articles.rs` covers the Articles list in depth.
 
-use app::models::{AdminUser, Article, ArticleInput, Example, ExampleInput};
-use laravel::model::create;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use app::models::{
+    AdminUser, Article, ArticleInput, ArticleTextInput, ArticleTranslation, Example, ExampleInput, ExampleTextInput,
+};
+use laravel::db;
+use laravel::http::client::Attachment;
+use laravel::model::{create, update};
+use laravel::storage;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
+use laravel::time::{Timestamp, civil::date};
 use serde_json::{Value, json};
 
 const LOGIN: &str = "/admin-era/login";
@@ -120,13 +129,64 @@ fn keys(values: &Value) -> Vec<&str> {
         .collect()
 }
 
+/// Uploads a 640×480 PNG `name`.png to the image field of `section`, answering with its media id.
+async fn upload_image(app: &Application, login: &TestResponse, section: Section, name: &str) -> u64 {
+    let response = authenticated(
+        app.post(format!("/admin-era/media/{}/image_media_id", section.name())),
+        login,
+    )
+    .header("Accept", "application/json")
+    .attach("file", Attachment::fake_image(format!("{name}.png"), 640, 480))
+    .await;
+    response.assert_ok();
+    response.json()["id"].as_u64().expect("the media id")
+}
+
+/// The image cell of `name`.png, uploaded to `section` as media `id`.
+fn image_cell(section: Section, name: &str, id: u64) -> Value {
+    json!({
+        "thumbnail": absolute(&format!("/media/images/cache/{}/{name}.png-{id}-admin.jpg", section.name())),
+        "url": absolute(&format!("/media/images/{}/{name}.png", section.name())),
+    })
+}
+
+/// An Example carrying a value in every column of the list, as the Examples factory builds it.
+async fn full_example(title: &str, image: Option<u64>) -> laravel::Result<Example> {
+    let article = Article::compose(ArticleInput {
+        title: format!("{title} articolo"),
+        ..Default::default()
+    })
+    .await?;
+    let second = Article::compose(ArticleInput {
+        title: format!("{title} articolo 2"),
+        ..Default::default()
+    })
+    .await?;
+
+    create!(Example::factory() {
+        date: date(2026, 5, 17),
+        color: "#ff8800",
+        image_media_id: image,
+        article_id: article.id,
+        article_2_id: second.id,
+        sort: 3,
+    })
+    .await
+}
+
 #[laravel::test]
 async fn the_examples_list_is_drawn_from_its_configuration_entry(app: Application) -> laravel::Result<()> {
+    storage::fake("media")?;
     let login = logged_in(&app).await?;
-    let id = Section::Examples.create("Esempio", 4).await?;
+    app.travel_to("2026-03-04T10:00:00Z".parse::<Timestamp>()?);
+    let image = upload_image(&app, &login, Section::Examples, "foto").await;
+    let example = full_example("Pieno", Some(image)).await?;
+    let empty = Example::factory().create().await?;
+    let full_title = example.translation.title.clone();
+    let empty_title = empty.translation.title.clone();
 
     let page = app
-        .get(Section::Examples.list())
+        .get(format!("{}?order_by[]=id&order_type[]=asc", Section::Examples.list()))
         .with_cookies_from(&login)
         .await
         .assert_inertia();
@@ -134,19 +194,44 @@ async fn the_examples_list_is_drawn_from_its_configuration_entry(app: Applicatio
     page.component("Admin/List")
         .equals("section", json!({ "key": "examples", "label": "section.examples" }))
         .equals("selectable", true)
-        .equals("columns.3.type", "boolean")
-        .equals("columns.4.type", "editable")
-        .equals("columns.4.mobile", "hidden")
+        .equals("columns.4.type", "image")
+        .equals("columns.4.mobile", "media")
+        .equals("columns.7.type", "boolean")
+        .equals("columns.8.type", "editable")
+        .equals("columns.8.mobile", "hidden")
+        .equals("columns.10.class", "w-3/12")
+        .equals("customTitles", json!([full_title, empty_title]))
         .equals(
             "rows.0.cells",
             json!([
-                { "column": "id", "value": id, "edit": null },
-                { "column": "title", "value": "Esempio", "edit": null },
-                { "column": "slug", "value": "esempio", "edit": null },
-                { "column": "is_active", "value": false, "edit": null },
-                { "column": "sort", "value": 4, "edit": { "url": absolute(&Section::Examples.row(id)), "field": "sort" } },
+                { "column": "id", "value": example.id, "edit": null },
+                { "column": "date", "value": "17/05/2026", "edit": null },
+                { "column": "article", "value": "Pieno articolo", "edit": null },
+                { "column": "article_2", "value": "Pieno articolo 2", "edit": null },
+                { "column": "image", "value": image_cell(Section::Examples, "foto", image), "edit": null },
+                { "column": "title", "value": full_title, "edit": null },
+                { "column": "slug", "value": example.translation.slug, "edit": null },
+                { "column": "is_active", "value": example.is_active, "edit": null },
+                { "column": "sort", "value": 3, "edit": { "url": absolute(&Section::Examples.row(example.id)), "field": "sort" } },
+                { "column": "readonly", "value": full_title, "edit": null, "field": "title", "model": "Example" },
+                {
+                    "column": "custom",
+                    "value": full_title,
+                    "edit": null,
+                    "field": "title",
+                    "model": "Example",
+                },
+                { "column": "color", "value": "#ff8800", "edit": null },
+                { "column": "created_at", "value": "04/03/2026", "edit": null },
+                { "column": "updated_at", "value": "04/03/2026", "edit": null },
             ]),
         )
+        .equals("rows.1.cells.1.value", Value::Null)
+        .equals("rows.1.cells.2.value", Value::Null)
+        .equals("rows.1.cells.3.value", Value::Null)
+        .equals("rows.1.cells.4.value", Value::Null)
+        .equals("rows.1.cells.10.value", empty_title)
+        .equals("rows.1.cells.11.value", Value::Null)
         .equals(
             "actions",
             json!([
@@ -157,17 +242,228 @@ async fn the_examples_list_is_drawn_from_its_configuration_entry(app: Applicatio
         .equals(
             "rows.0.actions",
             json!([
-                { "key": "edit", "label": "list.edit", "icon": "fa-edit", "mode": "link", "url": absolute(&Section::Examples.edit(id)), "method": "GET" },
+                { "key": "edit", "label": "list.edit", "icon": "fa-edit", "mode": "link", "url": absolute(&Section::Examples.edit(example.id)), "method": "GET" },
                 { "key": "view", "label": "list.view", "icon": "fa-eye", "mode": "link", "url": null, "method": "GET" },
                 { "key": "copy", "label": "list.copy", "icon": "fa-copy", "mode": "link", "url": null, "method": "POST" },
-                { "key": "delete", "label": "list.delete", "icon": "fa-trash", "mode": "link", "url": absolute(&Section::Examples.row(id)), "method": "DELETE" },
+                { "key": "delete", "label": "list.delete", "icon": "fa-trash", "mode": "link", "url": absolute(&Section::Examples.row(example.id)), "method": "DELETE" },
             ]),
         );
     assert_eq!(
         keys(page.prop("columns").unwrap()),
-        ["id", "title", "slug", "is_active", "sort"]
+        [
+            "id",
+            "date",
+            "article",
+            "article_2",
+            "image",
+            "title",
+            "slug",
+            "is_active",
+            "sort",
+            "readonly",
+            "custom",
+            "color",
+            "created_at",
+            "updated_at",
+        ]
     );
     assert_eq!(keys(page.prop("search.fields").unwrap()), ["title", "slug"]);
+
+    Ok(())
+}
+
+fn primary_italian() -> Application {
+    app::testing::configure()
+        .with_env("WEBSITE_PRIMARY_LOCALE", "it")
+        .create()
+}
+
+#[laravel::test(app = primary_italian)]
+async fn custom_titles_follow_the_admin_locale_even_when_the_website_uses_italian(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    for (italian, english) in [("Uno", Some("One")), ("Due", Some("Two")), ("Tre", None)] {
+        Example::save_form(
+            None,
+            ExampleInput {
+                title: italian.into(),
+                secondary: english.map(|title| ExampleTextInput {
+                    title: Some(title.into()),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+        )
+        .await?;
+    }
+
+    app.get(format!("{}?title=Uno", Section::Examples.list()))
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .has_count("rows", 1)
+        .equals("rows.0.cells.5.value", "Uno")
+        .equals("customTitles", json!(["One", "Two"]));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_examples_list_leaves_the_related_title_empty_if_its_primary_translation_is_missing(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let related = Article::compose(ArticleInput {
+        title: "Primary title".into(),
+        secondary: Some(ArticleTextInput {
+            title: Some("Titolo secondario".into()),
+            ..Default::default()
+        }),
+        ..Default::default()
+    })
+    .await?;
+    let example = create!(Example::factory() { article_id: related.id, article_2_id: related.id }).await?;
+    let list = Section::Examples.list();
+    app.get(&list)
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("rows.0.cells.2.value", "Primary title")
+        .equals("rows.0.cells.3.value", "Primary title");
+
+    // Simulate content saved before the website's Primary Locale changed.
+    ArticleTranslation::query()
+        .filter(ArticleTranslation::article_id.eq(related.id) & ArticleTranslation::locale.eq("en"))
+        .delete()
+        .await?;
+
+    app.get(&list)
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("rows.0.id", example.id)
+        .equals("rows.0.cells.2.value", Value::Null)
+        .equals("rows.0.cells.3.value", Value::Null);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_examples_list_orders_by_its_new_columns_with_the_id_as_tie_breaker(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let list = Section::Examples.list();
+    app.travel_to("2026-03-05T10:00:00Z".parse::<Timestamp>()?);
+    let first = create!(Example::factory() { date: date(2026, 5, 1), color: "#000000" }).await?;
+    app.travel_to("2026-03-04T10:00:00Z".parse::<Timestamp>()?);
+    let mut second = create!(Example::factory() { date: date(2026, 4, 1), color: "#ffffff" }).await?;
+    let third = create!(Example::factory() { date: date(2026, 5, 1), color: "#000000" }).await?;
+    app.travel_to("2026-03-06T10:00:00Z".parse::<Timestamp>()?);
+    update!(second { sort: 11 }).await?;
+    let title = |example: &Example| example.translation.title.clone();
+    let mut by_title = [&first, &second, &third];
+    by_title.sort_by_key(|example| (title(example), example.id));
+    let by_title: Vec<String> = by_title.into_iter().map(title).collect();
+
+    for (key, ascending) in [
+        ("date", vec![title(&second), title(&first), title(&third)]),
+        ("color", vec![title(&first), title(&third), title(&second)]),
+        ("created_at", vec![title(&second), title(&third), title(&first)]),
+        ("updated_at", vec![title(&third), title(&first), title(&second)]),
+        ("readonly", by_title.clone()),
+        ("custom", by_title.clone()),
+    ] {
+        let shown = labels(&app, &login, &format!("{list}?order_by[]={key}&order_type[]=asc")).await;
+        assert_eq!(shown, ascending, "{key} asc");
+    }
+    let by_date_desc = labels(&app, &login, &format!("{list}?order_by[]=date&order_type[]=desc")).await;
+    assert_eq!(
+        by_date_desc,
+        [title(&first), title(&third), title(&second)],
+        "date desc keeps the id order"
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_page_of_examples_reads_the_same_number_of_queries_whatever_its_rows(
+    app: Application,
+) -> laravel::Result<()> {
+    storage::fake("media")?;
+    let login = logged_in(&app).await?;
+    let queries = Arc::new(AtomicUsize::new(0));
+    let article_queries = Arc::new(AtomicUsize::new(0));
+    let counter = Arc::clone(&queries);
+    let article_counter = Arc::clone(&article_queries);
+    db::listen(move |query| {
+        counter.fetch_add(1, Ordering::SeqCst);
+        if query.sql.contains("\"articles\"") || query.sql.contains("\"article_translations\"") {
+            article_counter.fetch_add(1, Ordering::SeqCst);
+        }
+    });
+    let count_list = async || {
+        queries.store(0, Ordering::SeqCst);
+        article_queries.store(0, Ordering::SeqCst);
+        app.get(Section::Examples.list())
+            .with_cookies_from(&login)
+            .await
+            .assert_ok();
+        assert_eq!(article_queries.load(Ordering::SeqCst), 1);
+        queries.load(Ordering::SeqCst)
+    };
+
+    let image = upload_image(&app, &login, Section::Examples, "uno").await;
+    full_example("Uno", Some(image)).await?;
+    let one_row = count_list().await;
+    for name in ["due", "tre", "quattro"] {
+        let image = upload_image(&app, &login, Section::Examples, name).await;
+        full_example(name, Some(image)).await?;
+    }
+    let four_rows = count_list().await;
+
+    assert!(one_row > 0, "the listener sees the list's queries");
+    assert_eq!(four_rows, one_row);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_articles_list_shows_the_image_thumbnail_after_the_id(app: Application) -> laravel::Result<()> {
+    storage::fake("media")?;
+    let login = logged_in(&app).await?;
+    let image = upload_image(&app, &login, Section::Articles, "copertina").await;
+    let with_image = Article::compose(ArticleInput {
+        title: "Con immagine".into(),
+        image_media_id: Some(image),
+        sort: Some(0),
+        ..Default::default()
+    })
+    .await?;
+    Section::Articles.create("Senza immagine", 1).await?;
+
+    let page = app
+        .get(Section::Articles.list())
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia();
+
+    page.equals("columns.1.key", "image")
+        .equals("columns.1.type", "image")
+        .equals("columns.1.label", "column.image")
+        .equals("columns.1.mobile", "media")
+        .equals("columns.1.orderable", false)
+        .equals("rows.0.id", with_image.id)
+        .equals(
+            "rows.0.cells.1",
+            json!({ "column": "image", "value": image_cell(Section::Articles, "copertina", image), "edit": null }),
+        )
+        .equals(
+            "rows.1.cells.1",
+            json!({ "column": "image", "value": null, "edit": null }),
+        );
 
     Ok(())
 }
@@ -189,7 +485,7 @@ async fn the_examples_list_reads_by_title_then_sort_then_id_and_filters_by_title
         .map(|row| {
             (
                 row["label"].as_str().unwrap().to_owned(),
-                row["cells"][4]["value"].as_i64().unwrap(),
+                row["cells"][8]["value"].as_i64().unwrap(),
                 row["id"].as_u64().unwrap(),
             )
         })
@@ -235,12 +531,13 @@ async fn an_undeclared_sort_or_filter_key_is_ignored_and_equal_values_keep_the_i
         let default = labels(&app, &login, &list).await;
         let mut queries = vec![
             "?order_by[]=parent&order_type[]=desc",
-            "?order_by[]=color&order_type[]=desc",
+            "?order_by[]=image&order_type[]=desc",
             "?order_by[]=created_at;drop&order_type[]=desc",
             "?color=%23ffffff&parent=1&code=x",
         ];
-        if let Section::Examples = section {
-            queries.extend(["?order_by[]=created_at&order_type[]=desc", "?sort=2&is_active=1"]);
+        match section {
+            Section::Articles => queries.push("?order_by[]=color&order_type[]=desc"),
+            Section::Examples => queries.push("?sort=2&is_active=1"),
         }
         for query in queries {
             let shown = labels(&app, &login, &format!("{list}{query}")).await;

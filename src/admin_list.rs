@@ -4,15 +4,19 @@
 //!
 //! Requested sort and filter keys select only mappings declared by the section configuration.
 
+use std::collections::HashMap;
+
 use laravel::db::{Builder, Decode, Order};
 use laravel::http::QueryInput;
 use laravel::model::Column as ModelColumn;
-use laravel::time::{Dates, Timestamp};
+use laravel::time::{Dates, Timestamp, civil::Date};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::admin_form::AdminSection;
+use crate::config::media as presets;
+use crate::models::{IMAGES, Media};
 
 const DATE_FORMAT: &str = "%d/%m/%Y";
 /// The timezone of the eraCms PHP admin, whose dates the list shows.
@@ -20,6 +24,8 @@ const TIME_ZONE: &str = "Europe/Rome";
 
 /// A section's entry in the central list configuration, as one `section.*` of eraCms PHP `config/eraCms/admin/list.php`.
 pub struct ListSection {
+    /// The section's model name, as PHP `model`, which the extension Column Kinds receive.
+    pub model: &'static str,
     pub columns: &'static [Column],
     /// PHP `field_searchable`, in the order the search bar shows them.
     pub search: &'static [SearchField],
@@ -39,28 +45,53 @@ pub struct Column {
     /// The Label key of its header, translated by the page.
     pub label: &'static str,
     pub kind: ColumnKind,
+    /// The record field an extension Column Kind shows, as PHP `field`.
+    pub field: Option<&'static str>,
     pub class: Option<&'static str>,
     pub order_field: Option<fn(Direction) -> Order>,
     pub editable: bool,
     pub mobile: MobileRole,
+    /// The roles that may see the column, as PHP `roles`; empty for all. Carried, not enforced yet (#110).
+    pub roles: &'static [&'static str],
 }
 
-/// A Column Kind: how a column draws its cell, each drawn by the generic `Admin/List` page.
+/// A Column Kind: how a column draws its cell, each drawn by its component in the cell registry of the `Admin/List`
+/// page.
 #[derive(Clone, Copy, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ColumnKind {
     Text,
+    /// The title of a related record, `null` without one.
     Relation,
     Boolean,
     /// A text input saving the value from the list.
     Editable,
+    /// A date in the admin's format.
     Date,
+    /// The thumbnail of the record's image, linking to the file.
+    Image,
+    /// A swatch of the stored colour, with its value.
+    Color,
+    /// A read-only input with a copy button.
+    Readonly,
+    /// The section's own cell, the demo view of eraCms PHP.
+    Custom,
+}
+
+impl ColumnKind {
+    /// PHP draws these through a Blade view: here their cell carries the raw value with its field and model, and the
+    /// page's registry draws it.
+    pub fn is_extension(self) -> bool {
+        matches!(self, Self::Readonly | Self::Custom)
+    }
 }
 
 /// Where a column appears in the card a row becomes below 768px, as PHP `ListMobileRole`.
 #[derive(Clone, Copy, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MobileRole {
+    /// The thumbnail at the start of the card.
+    Media,
     Title,
     Meta,
     Control,
@@ -138,8 +169,18 @@ pub trait AdminList: AdminSection {
     /// The section's filters, as the query string carries them.
     type Filters: QueryInput + DeserializeOwned + Serialize + Send;
 
+    /// What the cells of a page read beyond their own record, loaded once per page whatever its number of rows.
+    type Page: Send + Sync;
+
     /// Every record the list may show, with what its cells read loaded.
     fn list_query() -> Builder<Self>;
+
+    /// Loads what the cells of `records`, one page of the list, share.
+    fn list_page(records: &[Self]) -> impl Future<Output = laravel::Result<Self::Page>> + Send;
+
+    fn custom_titles(_page: &Self::Page) -> &[String] {
+        &[]
+    }
 
     /// Narrows by the filter `key` of the configuration entry.
     fn filter(query: Builder<Self>, key: &str, filters: &Self::Filters) -> Builder<Self>;
@@ -150,7 +191,7 @@ pub trait AdminList: AdminSection {
     }
 
     /// The value of the column `key` in the record's row.
-    fn cell(&self, key: &str) -> laravel::Result<Value>;
+    fn cell(&self, key: &str, page: &Self::Page) -> laravel::Result<Value>;
 
     fn change(self, change: ListChange) -> impl Future<Output = laravel::Result<()>> + Send;
 
@@ -174,10 +215,12 @@ impl Column {
             key,
             label,
             kind,
+            field: None,
             class: None,
             order_field: None,
             editable: matches!(kind, ColumnKind::Editable),
             mobile: MobileRole::default_for(key, kind),
+            roles: &[],
         }
     }
 
@@ -193,6 +236,14 @@ impl Column {
         Self { editable: true, ..self }
     }
 
+    /// The record field an extension Column Kind shows.
+    pub const fn field(self, field: &'static str) -> Self {
+        Self {
+            field: Some(field),
+            ..self
+        }
+    }
+
     pub const fn class(self, class: &'static str) -> Self {
         Self {
             class: Some(class),
@@ -203,12 +254,17 @@ impl Column {
     pub const fn mobile(self, mobile: MobileRole) -> Self {
         Self { mobile, ..self }
     }
+
+    pub const fn roles(self, roles: &'static [&'static str]) -> Self {
+        Self { roles, ..self }
+    }
 }
 
 impl MobileRole {
     /// PHP `ListMobileRole::forColumn` for a column without its own `mobile`.
     const fn default_for(key: &str, kind: ColumnKind) -> Self {
         match kind {
+            ColumnKind::Image => Self::Media,
             ColumnKind::Boolean => Self::Control,
             _ if is(key, "title") || is(key, "name") => Self::Title,
             ColumnKind::Relation => Self::Meta,
@@ -239,6 +295,43 @@ impl ListChange {
 /// A date cell, in the admin's timezone.
 pub fn date(timestamp: &Timestamp) -> laravel::Result<Value> {
     Ok(Value::from(timestamp.in_tz(TIME_ZONE)?.format(DATE_FORMAT).to_string()))
+}
+
+/// A date cell of a calendar date, empty without one.
+pub fn calendar_date(date: Option<Date>) -> Value {
+    date.map_or(Value::Null, |date| Value::from(date.strftime(DATE_FORMAT).to_string()))
+}
+
+/// The image cells of a page: the `admin` thumbnail the form shows and the file it links to, keyed by media id.
+#[derive(Default)]
+pub struct Thumbnails(HashMap<u64, Value>);
+
+impl Thumbnails {
+    /// Reads the images in one query, whatever the number of rows; an image whose thumbnail cannot be made has none.
+    pub async fn of(media_ids: impl IntoIterator<Item = Option<u64>>) -> laravel::Result<Self> {
+        let ids: Vec<u64> = media_ids.into_iter().flatten().collect();
+        if ids.is_empty() {
+            return Ok(Self::default());
+        }
+        let images = Media::query()
+            .filter(Media::id.is_in(&ids) & Media::collection_name.eq(IMAGES))
+            .get()
+            .await?;
+
+        let mut thumbnails = HashMap::new();
+        for image in images {
+            if let Some(thumbnail) = image.variant_url(presets::ADMIN).await {
+                thumbnails.insert(image.id, json!({ "thumbnail": thumbnail, "url": image.url().await? }));
+            }
+        }
+
+        Ok(Self(thumbnails))
+    }
+
+    /// The image cell of `media_id`, empty without an image.
+    pub fn cell(&self, media_id: Option<u64>) -> Value {
+        media_id.and_then(|id| self.0.get(&id)).cloned().unwrap_or(Value::Null)
+    }
 }
 
 const fn is(key: &str, name: &str) -> bool {

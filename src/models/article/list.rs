@@ -8,7 +8,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::{Article, ArticleTranslation};
-use crate::admin_list::{self, AdminList, FilterOption, ListChange, ListSection};
+use crate::admin_list::{self, AdminList, FilterOption, ListChange, ListSection, Thumbnails};
 use crate::config::admin_list::ARTICLES;
 use crate::config::website_locales::WebsiteLocales;
 
@@ -33,6 +33,8 @@ impl AdminList for Article {
 
     type Filters = ArticleFilters;
 
+    type Page = Thumbnails;
+
     fn list_query() -> Builder<Article> {
         let config = laravel::config();
         let primary = config.section::<WebsiteLocales>().primary.clone();
@@ -43,6 +45,10 @@ impl AdminList for Article {
                 ArticleTranslation::article_id.eq(Article::id) & ArticleTranslation::locale.eq(primary),
             )
             .with((Article::translation, Article::parent.with(Article::translation)))
+    }
+
+    async fn list_page(articles: &[Article]) -> laravel::Result<Thumbnails> {
+        Thumbnails::of(articles.iter().map(|article| article.image_media_id)).await
     }
 
     fn filter(query: Builder<Article>, key: &str, filters: &ArticleFilters) -> Builder<Article> {
@@ -84,9 +90,10 @@ impl AdminList for Article {
         Ok(options)
     }
 
-    fn cell(&self, key: &str) -> laravel::Result<Value> {
+    fn cell(&self, key: &str, thumbnails: &Thumbnails) -> laravel::Result<Value> {
         Ok(match key {
             "id" => json!(self.id),
+            "image" => thumbnails.cell(self.image_media_id),
             "parent" => json!(self.parent.as_ref().map(|parent| &parent.translation.title)),
             "title" => json!(self.translation.title),
             "slug" => json!(self.translation.slug),
