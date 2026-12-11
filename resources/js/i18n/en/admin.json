@@ -126,7 +126,11 @@
         "isActive": "Active",
         "doc": "Document",
         "image": "Image",
-        "description2": "Rich text"
+        "description2": "Rich text",
+        "articleRelation": "Relation with another model",
+        "searchableArticleRelation": "Relation with another model and selectize",
+        "articleRelationTree": "Relation tree with another model",
+        "articleRelationCheckboxes": "CheckBoxes Multiple relation"
     },
     "media": {
         "drop": "Drop files here or",
@@ -156,6 +160,10 @@
         "edit": "Edit",
         "breadcrumb": "Breadcrumb",
         "clear": "Clear",
+        "select": "Select",
+        "selectOption": "Select an option",
+        "selectAllOptions": "Select all options",
+        "noResults": "No results",
         "yes": "Yes",
         "no": "No",
         "linkHelp": "Full Url, such as https://example.com",

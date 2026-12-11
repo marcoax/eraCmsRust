@@ -40,7 +40,11 @@ impl AdminSection for Article {
     async fn form_fields(article: Option<&Article>) -> laravel::Result<Vec<FormField>> {
         let mut fields = vec![
             FormField::new("id", "field.id", FieldKind::ReadOnly).saved_record_only(),
-            FormField::new("parent_id", "field.parent", Article::parent_tree(article).await?),
+            FormField::new(
+                "parent_id",
+                "field.parent",
+                admin_form::parent_tree(Article::tree_nodes().await?, article.map(|article| article.id)),
+            ),
             FormField::new("color", "field.color", FieldKind::Colour),
             FormField::new("menu_title", "field.menuTitle", FieldKind::Input).per_locale(),
             FormField::new("title", "field.title", FieldKind::Input)
@@ -168,7 +172,7 @@ impl Article {
     /// Every Article titled in the Primary Locale, read with two queries whatever the size of the tree.
     ///
     /// Titles are matched here rather than eager loaded: `with(Article::translation)` grew quadratically past a thousand Articles...
-    async fn parent_tree(article: Option<&Article>) -> laravel::Result<FieldKind> {
+    pub(in crate::models) async fn tree_nodes() -> laravel::Result<Vec<TreeNode>> {
         let config = laravel::config();
         let primary = &config.section::<WebsiteLocales>().primary;
         let mut titles: HashMap<u64, String> = ArticleTranslation::query()
@@ -190,6 +194,6 @@ impl Article {
             })
             .collect();
 
-        Ok(admin_form::parent_tree(nodes, article.map(|article| article.id)))
+        Ok(nodes)
     }
 }

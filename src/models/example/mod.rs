@@ -1,4 +1,7 @@
+use std::collections::HashSet;
+
 use super::{
+    Article,
     article::lock_article_writes,
     media::{attachment_rules, delete_unless_kept},
     translated_text::{no_reserved_slug, translated_text},
@@ -7,7 +10,7 @@ use crate::config::website_locales::WebsiteLocales;
 use laravel::db;
 use laravel::http::Request;
 use laravel::model::{
-    BelongsTo, Changes, Draft, Faker, HasMany, HasOne, Hooks, IntoCreate, create, factory, model, update,
+    BelongsTo, BelongsToMany, Changes, Draft, Faker, HasMany, HasOne, Hooks, IntoCreate, create, factory, model, update,
 };
 use laravel::numeric::Decimal;
 use laravel::time::{
@@ -47,6 +50,8 @@ pub struct Example {
     pub translations: HasMany<ExampleTranslation>,
     #[has_one(filter = ExampleTranslation::locale.eq(&laravel::config().section::<WebsiteLocales>().primary))]
     pub translation: HasOne<ExampleTranslation>,
+    #[belongs_to_many(table = "example_article")]
+    pub articles: BelongsToMany<Article>,
 }
 translated_text! {
     record: Example,
@@ -64,6 +69,12 @@ translated_text! {
 #[laravel::input]
 #[derive(Debug, Default, Clone)]
 pub struct ExampleInput {
+    pub article_id: Option<u64>,
+    #[validate(required.message("Choose an Article."))]
+    pub article_2_id: Option<u64>,
+    pub article_3_id: Option<u64>,
+    #[serde(default)]
+    pub example_articles: Vec<u64>,
     #[validate(regex(r"\A#[0-9a-fA-F]{6}\z"))]
     pub color: Option<String>,
     #[validate(url, max_length(255))]
@@ -94,6 +105,7 @@ impl Example {
         let texts = input.take_validated_texts(config.section::<WebsiteLocales>()).await?;
         db::transaction_with_attempts(3, async |_| {
             lock_article_writes().await?;
+            input.validate_articles().await?;
             super::media::validate_attachment_owners(input.image_media_id, input.doc_media_id, None, id).await?;
             let example = if let Some(id) = id {
                 let mut record = Example::find_or_fail(id).await?;
@@ -101,6 +113,9 @@ impl Example {
                 let old_doc = record.doc_media_id;
                 let sort = input.sort.unwrap_or(record.sort);
                 update!(record {
+                    article_id: input.article_id,
+                    article_2_id: input.article_2_id,
+                    article_3_id: input.article_3_id,
                     color: input.color.clone(),
                     link: input.link.clone(),
                     image_media_id: input.image_media_id,
@@ -123,6 +138,9 @@ impl Example {
                         .ok_or_else(|| InvalidInput::new().with("sort", "No automatic sort value is available."))?,
                 };
                 create!(Example {
+                    article_id: input.article_id,
+                    article_2_id: input.article_2_id,
+                    article_3_id: input.article_3_id,
                     color: input.color.clone(),
                     link: input.link.clone(),
                     image_media_id: input.image_media_id,
@@ -133,9 +151,54 @@ impl Example {
                 .await?
             };
             example.save_texts(&texts).await?;
+            example.articles().sync(&input.example_articles).await?;
             Ok(example)
         })
         .await
+    }
+}
+
+impl ExampleInput {
+    async fn validate_articles(&self) -> laravel::Result<()> {
+        let singles = [
+            ("article_id", self.article_id),
+            ("article_2_id", self.article_2_id),
+            ("article_3_id", self.article_3_id),
+        ];
+        let mut ids: Vec<_> = singles
+            .iter()
+            .filter_map(|(_, id)| *id)
+            .chain(self.example_articles.iter().copied())
+            .filter(|&id| i64::try_from(id).is_ok())
+            .collect();
+        ids.sort_unstable();
+        ids.dedup();
+        let mut existing = HashSet::with_capacity(ids.len());
+        for chunk in ids.chunks(1_000) {
+            existing.extend(
+                Article::query()
+                    .filter(Article::id.is_in(chunk))
+                    .pluck(Article::id)
+                    .await?,
+            );
+        }
+
+        let mut errors = InvalidInput::new();
+        if self.article_2_id.is_none() {
+            errors.add("article_2_id", "Choose an Article.");
+        }
+        for (field, id) in singles {
+            if id.is_some_and(|id| !existing.contains(&id)) {
+                errors.add(field, "The selected Article does not exist.");
+            }
+        }
+        if self.example_articles.iter().any(|id| !existing.contains(id)) {
+            errors.add("example_articles", "One or more selected Articles do not exist.");
+        }
+        if !errors.is_empty() {
+            return Err(errors.into());
+        }
+        Ok(())
     }
 }
 

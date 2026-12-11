@@ -14,7 +14,9 @@ import InputField from './InputField';
 import LinkField from './LinkField';
 import ParentTreeField from './ParentTreeField';
 import ReadOnlyField from './ReadOnlyField';
+import RelationCheckboxesField from './RelationCheckboxesField';
 import RichTextField from './RichTextField';
+import SearchableSelectField from './SearchableSelectField';
 import SortField from './SortField';
 import SwitchField from './SwitchField';
 import type { FieldKind, FieldProps, FieldValue, FormField, FormTab } from './types';
@@ -39,7 +41,10 @@ const FIELD_KINDS: Record<FieldKind, KindDrawing> = {
     link: { component: LinkField, labelFor: true, hint: 'form.linkHelp' },
     sort: { component: SortField, labelFor: true },
     checkbox: { component: CheckboxField, labelFor: false },
+    select: { component: ParentTreeField, labelFor: true },
+    searchableSelect: { component: SearchableSelectField, labelFor: true },
     parentTree: { component: ParentTreeField, labelFor: true },
+    relationCheckboxes: { component: RelationCheckboxesField, labelFor: false },
     richText: { component: RichTextField, labelFor: false },
     countedText: { component: CountedTextField, labelFor: true },
     switch: { component: SwitchField, labelFor: true, fullRow: true },
@@ -92,7 +97,7 @@ function valueAt(values: AdminFormValues, name: string): FieldValue {
     const [key, nested] = name.split('.');
     const value = values[key];
     if (nested === undefined) return (value as FieldValue) ?? null;
-    return value !== null && typeof value === 'object' ? (value[nested] ?? null) : null;
+    return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value[nested] ?? null) : null;
 }
 
 /** Fields sharing a row, as the container does: a field opens one unless it continues (`column`) or closes (`stop`) the

@@ -59,10 +59,12 @@ impl Section {
                 .id
             }
             Self::Examples => {
+                let article = Article::factory().create().await?;
                 Example::save_form(
                     None,
                     ExampleInput {
                         title: title.into(),
+                        article_2_id: Some(article.id),
                         sort: Some(sort),
                         ..Default::default()
                     },
@@ -283,11 +285,13 @@ async fn custom_titles_follow_the_admin_locale_even_when_the_website_uses_italia
     app: Application,
 ) -> laravel::Result<()> {
     let login = logged_in(&app).await?;
+    let article = Article::factory().create().await?;
     for (italian, english) in [("Uno", Some("One")), ("Due", Some("Two")), ("Tre", None)] {
         Example::save_form(
             None,
             ExampleInput {
                 title: italian.into(),
+                article_2_id: Some(article.id),
                 secondary: english.map(|title| ExampleTextInput {
                     title: Some(title.into()),
                     ..Default::default()
@@ -499,10 +503,12 @@ async fn the_examples_list_reads_by_title_then_sort_then_id_and_filters_by_title
     assert_eq!(labels(&app, &login, &format!("{list}?title=AMM")).await, ["Gamma"]);
     assert_eq!(labels(&app, &login, &format!("{list}?slug=bet")).await, ["Beta"]);
 
+    let article = Article::factory().create().await?;
     Example::save_form(
         None,
         ExampleInput {
             title: "Zeta".into(),
+            article_2_id: Some(article.id),
             slug: Some("aaa".into()),
             ..Default::default()
         },
@@ -693,9 +699,14 @@ async fn a_paginated_filtered_and_sorted_list_survives_edit_and_save(app: Applic
         assert_eq!(edit, absolute(&section.edit(ids[1])));
 
         let edit_page = format!("{}{query}", section.edit(ids[1]));
+        let mut values = vec![("title", "Record 1".to_owned()), ("is_active", "1".to_owned())];
+        if matches!(section, Section::Examples) {
+            let example = Example::find_or_fail(ids[1]).await?;
+            values.push(("article_2_id", example.article_2_id.unwrap().to_string()));
+        }
         authenticated(app.put(&edit_page), &login)
             .from(&edit_page)
-            .form([("title", "Record 1"), ("is_active", "1")])
+            .form(values)
             .await
             .assert_redirect_to(absolute(&edit_page));
         let form = app.get(&edit_page).with_cookies_from(&login).await.assert_inertia();
