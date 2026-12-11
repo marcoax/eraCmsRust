@@ -1,7 +1,7 @@
 use super::{
-    article::{clean_html, drop_blank, lock_article_writes, reject_taken_slug},
+    article::lock_article_writes,
     media::{attachment_rules, delete_unless_kept},
-    slug::slug_from_title,
+    translated_text::{no_reserved_slug, translated_text},
 };
 use crate::config::website_locales::WebsiteLocales;
 use laravel::db;
@@ -47,151 +47,47 @@ pub struct Example {
     #[has_one(filter = ExampleTranslation::locale.eq(&laravel::config().section::<WebsiteLocales>().primary))]
     pub translation: HasOne<ExampleTranslation>,
 }
-// Laravel's Validate derive requires the Primary Locale fields to be declared directly in ExampleInput.
-macro_rules! example_text_fields {
-    ($($(#[$rule:meta])* $field:ident $(=> $fill:ident)?,)+) => {
-        #[model(hooks)]
-        pub struct ExampleTranslation {
-            pub id: u64,
-            pub example_id: u64,
-            pub locale: String,
-            pub title: String,
-            $(pub $field: Option<String>,)+
-            #[default]
-            pub seo_no_index: bool,
-            pub created_at: Timestamp,
-            pub updated_at: Timestamp,
-
-            #[belongs_to]
-            pub example: BelongsTo<Example>,
-        }
-
-        #[laravel::input]
-        #[derive(Debug, Default, Clone)]
-        pub struct ExampleInput {
-            #[validate(regex(r"\A#[0-9a-fA-F]{6}\z"))]
-            pub color: Option<String>,
-            #[validate(url, max_length(255))]
-            pub link: Option<String>,
-            pub image_media_id: Option<u64>,
-            pub doc_media_id: Option<u64>,
-            #[validate(min_value(0))]
-            pub sort: Option<i32>,
-            pub is_active: bool,
-            #[validate(required, max_length(255))]
-            pub title: String,
-            $(
-                $(#[$rule])*
-                pub $field: Option<String>,
-            )+
-            #[serde(default)]
-            pub seo_no_index: bool,
-            pub secondary: Option<ExampleTextInput>,
-        }
-
-        /// Optional Secondary Locale input and the text used to write either Website Locale.
-        #[laravel::input(fills = ExampleTranslation)]
-        #[derive(Debug, Default, Clone)]
-        pub struct ExampleTextInput {
-            #[fill(skip)]
-            #[validate(Rule::required_with([$(stringify!($field).trim_start_matches("r#")),+]), max_length(255))]
-            pub title: Option<String>,
-            $(
-                $(#[$rule])*
-                $(#[fill($fill)])?
-                pub $field: Option<String>,
-            )+
-            #[serde(default)]
-            pub seo_no_index: bool,
-        }
-
-        impl ExampleInput {
-            fn take_primary_text(&mut self) -> ExampleTextInput {
-                ExampleTextInput {
-                    title: Some(std::mem::take(&mut self.title)),
-                    $($field: self.$field.take(),)+
-                    seo_no_index: self.seo_no_index,
-                }
-            }
-        }
-
-        impl ExampleTextInput {
-            fn is_blank(&self) -> bool {
-                [&self.title, $(&self.$field,)+]
-                    .into_iter()
-                    .all(|field| drop_blank(field.as_deref()).is_none())
-            }
-        }
-
-        impl ExampleTranslation {
-            fn form_text_values(text: Option<&Self>) -> Map<String, Value> {
-                Map::from_iter([
-                    ("title".into(), json!(text.map(|text| &text.title))),
-                    $(
-                        (
-                            stringify!($field).trim_start_matches("r#").into(),
-                            json!(text.and_then(|text| text.$field.as_ref())),
-                        ),
-                    )+
-                    ("seo_no_index".into(), json!(text.is_some_and(|text| text.seo_no_index))),
-                ])
-            }
-        }
-    };
+translated_text! {
+    record: Example,
+    translation: ExampleTranslation(example_id, example),
+    text_input: ExampleTextInput,
+    reserved_slug: no_reserved_slug,
+    rich_text: [description_2],
+    text_fields: {
+        description_2,
+        description,
+    },
+    input: ExampleInput,
 }
 
-example_text_fields! {
+#[laravel::input]
+#[derive(Debug, Default, Clone)]
+pub struct ExampleInput {
+    #[validate(regex(r"\A#[0-9a-fA-F]{6}\z"))]
+    pub color: Option<String>,
+    #[validate(url, max_length(255))]
+    pub link: Option<String>,
+    pub image_media_id: Option<u64>,
+    pub doc_media_id: Option<u64>,
+    #[validate(min_value(0))]
+    pub sort: Option<i32>,
+    pub is_active: bool,
+    #[validate(required, max_length(255))]
+    pub title: String,
     #[validate(regex(r"\A[a-z0-9-]+\z"), max_length(255))]
-    slug => skip,
-    description_2,
-    description,
+    pub slug: Option<String>,
+    pub description_2: Option<String>,
+    pub description: Option<String>,
     #[validate(max_length(255))]
-    seo_title,
+    pub seo_title: Option<String>,
     #[validate(max_length(255))]
-    seo_description,
-}
-
-struct Texts<'a> {
-    written: Vec<(&'a str, ExampleTextInput)>,
-    removed: Option<&'a str>,
-}
-
-impl ExampleInput {
-    async fn take_validated_texts<'a>(&mut self, locales: &'a WebsiteLocales) -> laravel::Result<Texts<'a>> {
-        self.validate().await?;
-        let mut texts = Texts {
-            written: vec![(locales.primary.as_str(), self.take_primary_text())],
-            removed: None,
-        };
-        match self.secondary.take() {
-            None => {}
-            Some(text) if text.is_blank() => {
-                if text.seo_no_index {
-                    return Err(InvalidInput::new()
-                        .with("secondary.seo_no_index", "seo.noIndexNeedsTitle")
-                        .into());
-                }
-                texts.removed = locales.secondary();
-            }
-            Some(text) => {
-                let locale = locales
-                    .secondary()
-                    .ok_or_else(|| InvalidInput::new().with("secondary", "No Secondary Locale is configured."))?;
-                texts.written.push((locale, text));
-            }
-        }
-        Ok(texts)
-    }
+    pub seo_description: Option<String>,
+    #[serde(default)]
+    pub seo_no_index: bool,
+    pub secondary: Option<ExampleTextInput>,
 }
 
 impl Example {
-    pub async fn translation_in(&self, locale: &str) -> laravel::Result<Option<ExampleTranslation>> {
-        self.translations()
-            .filter(ExampleTranslation::locale.eq(locale))
-            .first()
-            .await
-    }
-
     pub async fn save_form(id: Option<u64>, mut input: ExampleInput) -> laravel::Result<Example> {
         let config = laravel::config();
         let texts = input.take_validated_texts(config.section::<WebsiteLocales>()).await?;
@@ -235,15 +131,7 @@ impl Example {
                 })
                 .await?
             };
-            for (locale, text) in &texts.written {
-                let existing = example.translation_in(locale).await?;
-                save_text(&example, locale, text.clone(), existing).await?;
-            }
-            if let Some(locale) = texts.removed
-                && let Some(text) = example.translation_in(locale).await?
-            {
-                text.delete().await?;
-            }
+            example.save_texts(&texts).await?;
             Ok(example)
         })
         .await
@@ -259,51 +147,6 @@ impl ValidatesRequest for ExampleInput {
     }
 }
 
-async fn save_text(
-    example: &Example,
-    locale: &str,
-    mut text: ExampleTextInput,
-    translation: Option<ExampleTranslation>,
-) -> laravel::Result<()> {
-    let slug_field = if locale == laravel::config().section::<WebsiteLocales>().primary {
-        "slug"
-    } else {
-        "secondary.slug"
-    };
-    let title = text.title.take().unwrap_or_default();
-    let own = translation.as_ref();
-    let slug = match drop_blank(text.slug.take()) {
-        Some(slug) => slug,
-        None => {
-            slug_from_title(&title, slug_field, |slug| async move {
-                ExampleTranslation::query()
-                    .filter(ExampleTranslation::locale.eq(locale) & ExampleTranslation::slug.eq(slug))
-                    .filter(own.map(|own| ExampleTranslation::id.ne(own.id)))
-                    .exists()
-                    .await
-            })
-            .await?
-        }
-    };
-
-    text.seo_title = drop_blank(text.seo_title);
-    text.seo_description = drop_blank(text.seo_description);
-
-    if let Some(mut translation) = translation {
-        update!(translation {
-            title: title,
-            slug: Some(slug),
-            ..text
-        })
-        .await
-    } else {
-        create!(example.translations() { locale: locale, title: title, slug: Some(slug), ..text })
-            .await
-            .map(drop)
-    }
-    .map_err(|error| reject_taken_slug(error, slug_field))
-}
-
 #[factory(Example)]
 pub struct ExampleFactory;
 
@@ -316,18 +159,5 @@ impl ExampleFactory {
                 slug: fake.unique().slug(),
             },
         })
-    }
-}
-
-impl Hooks for ExampleTranslation {
-    async fn creating(text: &mut Draft<Self>) -> laravel::Result<()> {
-        if let Some(cleaned) = text.get(Self::description_2).map(clean_html) {
-            text.set(Self::description_2, cleaned);
-        }
-        Ok(())
-    }
-    async fn updating(&mut self, _: &Changes<Self>) -> laravel::Result<()> {
-        self.description_2 = clean_html(&self.description_2);
-        Ok(())
     }
 }

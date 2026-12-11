@@ -108,11 +108,9 @@ impl Article {
 
     /// What the form starts from: every field of `ArticleInput` but `template_id`, which the form never writes.
     ///
-    /// Per-locale fields hold the Primary Locale text (`translation` must be loaded) and, on a multilingual installation,
-    /// `secondary` holds the Secondary Locale text, blank when the Article has none: the form always posts it back.
+    /// Per-locale fields come from the translated text block: `translation` must be loaded.
     pub async fn form_values(article: Option<&Article>) -> laravel::Result<Value> {
-        let config = laravel::config();
-        let mut values = ArticleTranslation::form_text_values(article.map(|article| &*article.translation));
+        let mut values = Article::text_form_values(article).await?;
         values.extend(
             [
                 ("parent_id", json!(article.and_then(|article| article.parent_id))),
@@ -131,20 +129,8 @@ impl Article {
         );
         if let Some(article) = article {
             values.insert("id".into(), json!(article.id));
-        } else {
-            values.insert("title".into(), json!(""));
         }
 
-        if let Some(locale) = config.section::<WebsiteLocales>().secondary() {
-            let text = match article {
-                Some(article) => article.translation_in(locale).await?,
-                None => None,
-            };
-            values.insert(
-                "secondary".into(),
-                Value::Object(ArticleTranslation::form_text_values(text.as_ref())),
-            );
-        }
         Ok(Value::Object(values))
     }
 }

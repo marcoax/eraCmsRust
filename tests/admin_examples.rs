@@ -1,4 +1,4 @@
-use app::models::{AdminUser, Article, ArticleInput, Example, Media};
+use app::models::{AdminUser, Article, ArticleInput, Example, ExampleInput, ExampleTextInput, Media};
 use laravel::http::client::Attachment;
 use laravel::model::create;
 use laravel::storage;
@@ -260,5 +260,166 @@ async fn deleting_a_referenced_article_keeps_the_example(_app: Application) -> l
         (None, None, None)
     );
     assert_eq!(laravel::db::table("example_article").count().await?, 0);
+    Ok(())
+}
+
+/// An Example with its text in the Secondary Locale as well.
+async fn bilingual() -> laravel::Result<Example> {
+    Example::save_form(
+        None,
+        ExampleInput {
+            title: "About us".into(),
+            secondary: Some(ExampleTextInput {
+                title: Some("Chi siamo".into()),
+                description: Some("Testo".into()),
+                ..Default::default()
+            }),
+            ..Default::default()
+        },
+    )
+    .await
+}
+
+/// What the form posts with the Secondary Locale panel as given.
+fn with_secondary_panel(panel: &[(&'static str, &str)]) -> Vec<(&'static str, String)> {
+    let mut input = vec![("title", "About us".to_owned()), ("is_active", "1".to_owned())];
+    input.extend(panel.iter().map(|(name, value)| (*name, (*value).to_owned())));
+    input
+}
+
+const EMPTY_SECONDARY_PANEL: [(&str, &str); 7] = [
+    ("secondary[title]", ""),
+    ("secondary[slug]", ""),
+    ("secondary[description]", ""),
+    ("secondary[description_2]", ""),
+    ("secondary[seo_title]", ""),
+    ("secondary[seo_description]", ""),
+    ("secondary[seo_no_index]", "0"),
+];
+
+#[laravel::test]
+async fn an_update_without_the_secondary_locale_panel_keeps_the_secondary_text(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let example = bilingual().await?;
+
+    authenticated(app.put(edit(example.id)), &login)
+        .from(&edit(example.id))
+        .form(with_secondary_panel(&[]))
+        .await
+        .assert_redirect();
+
+    let kept = example.translation_in("it").await?.expect("Secondary Locale text kept");
+    assert_eq!(kept.title, "Chi siamo");
+    assert_eq!(kept.description.as_deref(), Some("Testo"));
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_empty_secondary_locale_panel_removes_the_secondary_text_and_creates_none(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let example = bilingual().await?;
+
+    authenticated(app.put(edit(example.id)), &login)
+        .from(&edit(example.id))
+        .form(with_secondary_panel(&EMPTY_SECONDARY_PANEL))
+        .await
+        .assert_redirect();
+    assert!(example.translation_in("it").await?.is_none());
+    assert!(example.translation_in("en").await?.is_some());
+
+    authenticated(app.post(CREATE), &login)
+        .from(CREATE)
+        .form(with_secondary_panel(&EMPTY_SECONDARY_PANEL))
+        .await
+        .assert_redirect();
+    app.assert_database_count("example_translations", 2).await;
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_secondary_locale_panel_with_content_but_no_title_is_refused(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let example = bilingual().await?;
+    let mut description_only = EMPTY_SECONDARY_PANEL;
+    description_only[2] = ("secondary[description]", "Solo il testo");
+    let mut exclusion_only = EMPTY_SECONDARY_PANEL;
+    exclusion_only[6] = ("secondary[seo_no_index]", "1");
+
+    for (panel, error) in [
+        (description_only, "secondary.title"),
+        (exclusion_only, "secondary.seo_no_index"),
+    ] {
+        for (url, request) in [
+            (CREATE.to_owned(), app.post(CREATE)),
+            (edit(example.id), app.put(edit(example.id))),
+        ] {
+            authenticated(request, &login)
+                .from(&url)
+                .form(with_secondary_panel(&panel))
+                .await
+                .assert_redirect_back_with_errors(&[error]);
+        }
+    }
+
+    assert_eq!(Example::query().count().await?, 1);
+    let kept = example.translation_in("it").await?.expect("Secondary Locale text kept");
+    assert_eq!(kept.description.as_deref(), Some("Testo"));
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_rich_text_is_sanitized_on_create_and_update_in_both_locales(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let panel = [
+        ("description_2", "<p>Primary</p><script>bad()</script>"),
+        ("secondary[title]", "Chi siamo"),
+        ("secondary[description_2]", "<p onclick=\"steal()\">Secondary</p>"),
+    ];
+
+    authenticated(app.post(CREATE), &login)
+        .from(CREATE)
+        .form(with_secondary_panel(&panel))
+        .await
+        .assert_redirect();
+    let created = Example::query().first_or_fail().await?;
+    let example = bilingual().await?;
+    authenticated(app.put(edit(example.id)), &login)
+        .from(&edit(example.id))
+        .form(with_secondary_panel(&panel))
+        .await
+        .assert_redirect();
+
+    for example in [created, example] {
+        let primary = example.translation_in("en").await?.expect("Primary Locale text");
+        let secondary = example.translation_in("it").await?.expect("Secondary Locale text");
+        assert_eq!(primary.description_2.as_deref(), Some("<p>Primary</p>"));
+        assert_eq!(secondary.description_2.as_deref(), Some("<p>Secondary</p>"));
+    }
+    Ok(())
+}
+
+fn single_website_locale() -> Application {
+    app::testing::configure().with_env("WEBSITE_LOCALES", "en").create()
+}
+
+#[laravel::test(app = single_website_locale)]
+async fn with_a_single_website_locale_the_example_form_has_no_secondary_locale_panel(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let example = Example::factory().create().await?;
+
+    for page in [CREATE.to_owned(), edit(example.id)] {
+        app.get(page)
+            .with_cookies_from(&login)
+            .await
+            .assert_inertia()
+            .equals("locales", json!(["en"]))
+            .missing("values.secondary");
+    }
     Ok(())
 }

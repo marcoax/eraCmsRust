@@ -1,8 +1,7 @@
 use serde_json::{Value, json};
 
-use super::{Example, ExampleTranslation};
+use super::Example;
 use crate::admin_form::{self, FieldKind, FormField};
-use crate::config::website_locales::WebsiteLocales;
 use crate::models::UploadField;
 
 const IMAGE_UPLOAD: UploadField = UploadField::image(Example::SECTION);
@@ -77,8 +76,7 @@ impl Example {
     }
 
     pub async fn form_values(example: Option<&Example>) -> laravel::Result<Value> {
-        let config = laravel::config();
-        let mut values = ExampleTranslation::form_text_values(example.map(|example| &*example.translation));
+        let mut values = Example::text_form_values(example).await?;
         values.extend(
             [
                 ("color", json!(example.and_then(|example| example.color.as_ref()))),
@@ -97,20 +95,8 @@ impl Example {
             values.insert("id".into(), json!(example.id));
             values.insert("created_at".into(), json!(example.created_at.to_string()));
             values.insert("updated_at".into(), json!(example.updated_at.to_string()));
-        } else {
-            values.insert("title".into(), json!(""));
         }
 
-        if let Some(locale) = config.section::<WebsiteLocales>().secondary() {
-            let text = match example {
-                Some(example) => example.translation_in(locale).await?,
-                None => None,
-            };
-            values.insert(
-                "secondary".into(),
-                Value::Object(ExampleTranslation::form_text_values(text.as_ref())),
-            );
-        }
         Ok(Value::Object(values))
     }
 }
