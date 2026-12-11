@@ -56,6 +56,7 @@ const section: AdminNavigationSection = {
     home: true,
     listUrl: '/admin-era/list/articles',
     createUrl: '/admin-era/create/articles',
+    dashboardCreateUrl: '/admin-era/create/articles',
 };
 
 test('AdminSidebar hides the section when top-bar.show is disabled', () => {
@@ -77,18 +78,19 @@ test('Dashboard hides the card when menu.home is disabled, without hiding its si
     const shown = render(createElement(Dashboard));
     expect(shown).toContain(`href="${section.listUrl}"`);
     expect(shown).toContain('>0</p>');
-    expect(shown).toContain(`href="${section.createUrl}"`);
+    expect(shown).toContain(`href="${section.dashboardCreateUrl}"`);
 
     page.props.sections = [{ ...section, home: false }];
     expect(render(createElement(Dashboard))).not.toContain(section.listUrl);
     expect(render(createElement(AdminSidebar))).toContain(section.listUrl);
 });
 
-test('AdminSidebar and Dashboard do not offer a create link without a create URL', () => {
+test('AdminSidebar and Dashboard use independent create URLs', () => {
+    page.props.sections = [{ ...section, dashboardCreateUrl: null }];
+    expect(render(createElement(AdminSidebar))).toContain(`href="${section.createUrl}"`);
+    expect(render(createElement(Dashboard))).not.toContain(section.dashboardCreateUrl);
+
     page.props.sections = [{ ...section, createUrl: null }];
-    for (const component of [AdminSidebar, Dashboard]) {
-        const shown = render(createElement(component));
-        expect(shown).toContain(section.listUrl);
-        expect(shown).not.toContain(section.createUrl);
-    }
+    expect(render(createElement(AdminSidebar))).not.toContain(section.createUrl);
+    expect(render(createElement(Dashboard))).toContain(`href="${section.dashboardCreateUrl}"`);
 });

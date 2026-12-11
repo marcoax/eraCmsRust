@@ -752,11 +752,13 @@ async fn admin_navigation_shares_ordered_sections_and_counts_only_on_the_dashboa
             "key": "articles", "title": "section.articles", "icon": "fas fa-newspaper", "group": "group.cms",
             "home": true, "topBar": true, "groupInSidebar": true,
             "listUrl": absolute("/admin-era/list/articles"), "createUrl": absolute("/admin-era/create/articles"),
+            "dashboardCreateUrl": absolute("/admin-era/create/articles"),
         }))
         .equals("sections.1", json!({
             "key": "examples", "title": "section.examples", "icon": "fas fa-graduation-cap", "group": "group.example",
             "home": true, "topBar": true, "groupInSidebar": false,
             "listUrl": absolute("/admin-era/list/examples"), "createUrl": absolute("/admin-era/create/examples"),
+            "dashboardCreateUrl": absolute("/admin-era/create/examples"),
         }));
 
     app.get("/admin-era/list/articles")

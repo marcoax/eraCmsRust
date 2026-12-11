@@ -42,7 +42,7 @@ export default function Dashboard() {
                 iconClass: section.icon,
                 section: section.group,
                 sectionLabel: t(section.group),
-                createUrl: section.createUrl,
+                createUrl: section.dashboardCreateUrl,
                 count: props.sectionCounts[section.key],
             })),
     ];

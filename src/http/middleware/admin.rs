@@ -5,6 +5,7 @@ use laravel::inertia::{self, props};
 use laravel::prelude::*;
 use serde::Serialize;
 
+use crate::admin_list::ListSection;
 use crate::config::admin_list::SECTIONS;
 use crate::http::guards::AdminSession;
 use crate::http::handlers::admin::{dashboard, sessions};
@@ -21,25 +22,34 @@ struct SectionNavigation {
     group_in_sidebar: bool,
     list_url: String,
     create_url: Option<String>,
+    dashboard_create_url: Option<String>,
+}
+
+impl SectionNavigation {
+    fn from_section(section: &ListSection) -> laravel::Result<Self> {
+        let menu = &section.menu;
+        let create_url = (menu.top_bar.add || section.actions.create)
+            .then(menu.create_url)
+            .transpose()?;
+        Ok(Self {
+            key: menu.key,
+            title: menu.title,
+            icon: menu.icon,
+            group: menu.group,
+            home: menu.home,
+            top_bar: menu.top_bar.show,
+            group_in_sidebar: menu.top_bar.group,
+            list_url: (menu.list_url)()?,
+            create_url: create_url.as_ref().filter(|_| menu.top_bar.add).cloned(),
+            dashboard_create_url: create_url.filter(|_| section.actions.create),
+        })
+    }
 }
 
 fn section_navigation() -> laravel::Result<Vec<SectionNavigation>> {
     SECTIONS
         .iter()
-        .map(|section| {
-            let menu = &section.menu;
-            Ok(SectionNavigation {
-                key: menu.key,
-                title: menu.title,
-                icon: menu.icon,
-                group: menu.group,
-                home: menu.home,
-                top_bar: menu.top_bar.show,
-                group_in_sidebar: menu.top_bar.group,
-                list_url: (menu.list_url)()?,
-                create_url: menu.top_bar.add.then(menu.create_url).transpose()?,
-            })
-        })
+        .map(|section| SectionNavigation::from_section(section))
         .collect()
 }
 
@@ -91,4 +101,40 @@ pub async fn require_csrf_token(mut request: Request, next: Next) -> laravel::Re
     // Force the framework's session-token check even for same-origin writes...
     request.headers_mut().remove("sec-fetch-site");
     PreventRequestForgery::new().handle(request, next).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::admin_list::{Actions, SectionMenu, TopBar};
+    use crate::config::admin_list::ARTICLES;
+
+    #[test]
+    fn section_navigation_gates_create_urls_independently() -> laravel::Result<()> {
+        for (add, create) in [(true, false), (false, true)] {
+            let section = ListSection {
+                menu: SectionMenu {
+                    top_bar: TopBar {
+                        add,
+                        ..ARTICLES.menu.top_bar
+                    },
+                    list_url: || Ok("/list/articles".into()),
+                    create_url: || Ok("/create/articles".into()),
+                    ..ARTICLES.menu
+                },
+                actions: Actions {
+                    create,
+                    ..ARTICLES.actions
+                },
+                ..ARTICLES
+            };
+            let navigation = SectionNavigation::from_section(&section)?;
+            assert_eq!(navigation.create_url.as_deref(), add.then_some("/create/articles"));
+            assert_eq!(
+                navigation.dashboard_create_url.as_deref(),
+                create.then_some("/create/articles")
+            );
+        }
+        Ok(())
+    }
 }
