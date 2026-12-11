@@ -112,6 +112,15 @@ pub enum FieldKind {
     Link,
     Sort,
     Checkbox,
+    Select {
+        options: Vec<RelationOption>,
+    },
+    SearchableSelect {
+        options: Vec<RelationOption>,
+    },
+    RelationCheckboxes {
+        options: Vec<RelationOption>,
+    },
     /// Text with a live length counter against a recommended length, past which it warns without refusing, as eraCms
     /// PHP `SeoInputComponent` (one line) and `SeoTextComponent` (`lines` rows).
     #[serde(rename_all = "camelCase")]
@@ -160,6 +169,12 @@ pub struct StoredFile {
     pub url: Option<String>,
     /// The `admin` variant of an image, which opens the preview dialog too.
     pub thumbnail: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct RelationOption {
+    pub value: u64,
+    pub label: String,
 }
 
 /// An entry of the parent tree: `value: None` is the empty entry that puts the record at the root.

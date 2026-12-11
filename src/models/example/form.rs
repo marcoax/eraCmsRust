@@ -1,8 +1,8 @@
 use laravel::prelude::route;
 use serde_json::{Value, json};
 
-use super::{Example, ExampleInput};
-use crate::admin_form::{self, AdminSection, FieldKind, FormField};
+use super::{Article, Example, ExampleInput};
+use crate::admin_form::{self, AdminSection, FieldKind, FormField, RelationOption};
 use crate::http::handlers::admin::lists;
 use crate::models::UploadField;
 
@@ -33,8 +33,34 @@ impl AdminSection for Example {
 
     /// The form of a new Example, or of the saved `example`.
     async fn form_fields(example: Option<&Example>) -> laravel::Result<Vec<FormField>> {
+        let mut nodes = Article::tree_nodes().await?;
+        nodes.sort_by(|a, b| a.title.cmp(&b.title).then(a.id.cmp(&b.id)));
+        let options: Vec<_> = nodes
+            .iter()
+            .map(|node| RelationOption {
+                value: node.id,
+                label: node.title.clone(),
+            })
+            .collect();
+        let tree = admin_form::parent_tree(nodes, None);
         let mut fields = vec![
             FormField::new("id", "field.id", FieldKind::ReadOnly).saved_record_only(),
+            FormField::new(
+                "article_id",
+                "field.articleRelation",
+                FieldKind::Select {
+                    options: options.clone(),
+                },
+            ),
+            FormField::new(
+                "article_2_id",
+                "field.searchableArticleRelation",
+                FieldKind::SearchableSelect {
+                    options: options.clone(),
+                },
+            )
+            .required(),
+            FormField::new("article_3_id", "field.articleRelationTree", tree),
             FormField::new("title", "field.title", FieldKind::Input)
                 .required()
                 .per_locale(),
@@ -65,10 +91,14 @@ impl AdminSection for Example {
             ),
             FormField::new("link", "field.extUrl", FieldKind::Link),
             FormField::new("color", "field.color", FieldKind::Colour),
-            FormField::new("sort", "field.sort", FieldKind::Sort).start_row(),
+            FormField::new("sort", "field.sort", FieldKind::Sort),
+            FormField::new(
+                "example_articles",
+                "field.articleRelationCheckboxes",
+                FieldKind::RelationCheckboxes { options },
+            ),
             FormField::new("is_active", "field.isActive", FieldKind::Checkbox)
-                .width("col-span-12 md:col-span-2 justify-end")
-                .stop_row(),
+                .width("col-span-12 md:col-span-2 justify-end"),
         ];
         fields.extend(admin_form::seo_fields());
         fields.extend(["created_at", "updated_at"].map(|key| {
@@ -88,8 +118,23 @@ impl AdminSection for Example {
 
     async fn form_values(example: Option<&Example>) -> laravel::Result<Value> {
         let mut values = Example::text_form_values(example).await?;
+        let example_articles = match example {
+            Some(example) => {
+                example
+                    .articles()
+                    .query()
+                    .order_by(Article::id.asc())
+                    .pluck(Article::id)
+                    .await?
+            }
+            None => Vec::new(),
+        };
         values.extend(
             [
+                ("article_id", json!(example.and_then(|example| example.article_id))),
+                ("article_2_id", json!(example.and_then(|example| example.article_2_id))),
+                ("article_3_id", json!(example.and_then(|example| example.article_3_id))),
+                ("example_articles", json!(example_articles)),
                 ("color", json!(example.and_then(|example| example.color.as_ref()))),
                 ("link", json!(example.and_then(|example| example.link.as_ref()))),
                 (

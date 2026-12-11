@@ -1,5 +1,4 @@
-// Port of eraCmsPhp Admin/Decorators/AdminForm/RelationTreeComponent.php as SelectBaseComponent draws it: a select of the
-// section's records in tree order, the empty entry first. The record being edited and its descendants come disabled.
+// Native relation select, as eraCms PHP SelectBaseComponent draws both flat and tree choices.
 import { controlAttributes, type FieldProps } from './types';
 
 const ROOT = '';
@@ -14,6 +13,7 @@ export default function ParentTreeField(props: FieldProps) {
             value={value}
             onChange={(event) => props.onChange(event.target.value === ROOT ? null : Number(event.target.value))}
         >
+            {props.field.kind === 'select' && <option value={ROOT} />}
             {(props.field.options ?? []).map((option) => (
                 <option key={option.value ?? ROOT} value={option.value ?? ROOT} disabled={option.disabled}>
                     {option.label}

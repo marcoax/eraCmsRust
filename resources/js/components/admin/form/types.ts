@@ -15,8 +15,8 @@ export type FormField = {
     rowItem: 'start' | 'column' | 'stop' | null;
     /** The tab of the form page holding the field. */
     tab: FormTab;
-    /** The entries of a `parentTree` field. */
-    options?: TreeOption[];
+    /** Choices for a relation control. */
+    options?: RelationOption[];
     /** A `countedText` field's length past which the counter warns. */
     recommendedLength?: number;
     /** A `countedText` field's rows: `null` is a one-line input. */
@@ -53,21 +53,23 @@ export type FieldKind =
     | 'link'
     | 'sort'
     | 'checkbox'
+    | 'select'
+    | 'searchableSelect'
     | 'parentTree'
+    | 'relationCheckboxes'
     | 'richText'
     | 'countedText'
     | 'switch'
     | 'documentUpload'
     | 'imageUpload';
 
-/** An entry of the parent tree, its label already indented; `value: null` puts the record at the root. */
-export type TreeOption = {
+export type RelationOption = {
     value: number | null;
     label: string;
-    disabled: boolean;
+    disabled?: boolean;
 };
 
-export type FieldValue = string | number | boolean | null;
+export type FieldValue = string | number | boolean | number[] | null;
 
 /** What every Field Kind component receives: the ids tie it to its label and error, as `AdminForm::accessibilityIds` in PHP. */
 export type FieldProps = {

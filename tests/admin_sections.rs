@@ -72,12 +72,21 @@ fn absolute(path: &str) -> String {
 }
 
 /// The form filled in both Website Locales.
-fn bilingual(title: &str, secondary_title: &str) -> Vec<(&'static str, String)> {
-    vec![
+async fn bilingual(
+    section: &Section,
+    title: &str,
+    secondary_title: &str,
+) -> laravel::Result<Vec<(&'static str, String)>> {
+    let mut fields = vec![
         ("title", title.to_owned()),
         ("is_active", "1".to_owned()),
         ("secondary[title]", secondary_title.to_owned()),
-    ]
+    ];
+    if section.name == "examples" {
+        let article = Article::factory().create().await?;
+        fields.push(("article_2_id", article.id.to_string()));
+    }
+    Ok(fields)
 }
 
 /// Creates a record of `section` through its form, in both Website Locales.
@@ -86,7 +95,7 @@ async fn stored(app: &Application, login: &TestResponse, section: &Section) -> l
         .from(&section.create())
         .with_cookies_from(login)
         .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
-        .form(bilingual("Stored", "Salvato"))
+        .form(bilingual(section, "Stored", "Salvato").await?)
         .await
         .assert_redirect();
 
@@ -129,7 +138,7 @@ async fn store_leads_to_the_edit_page_keeping_the_list_query(app: Application) -
             .from(&page)
             .with_cookies_from(&login)
             .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
-            .form(bilingual("Chi siamo", "Who we are"))
+            .form(bilingual(&section, "Chi siamo", "Who we are").await?)
             .await;
 
         let id = section.newest_id().await?;
@@ -168,7 +177,7 @@ async fn update_saves_and_stays_on_the_edit_page_keeping_the_list_query(app: App
             .from(&edit)
             .with_cookies_from(&login)
             .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
-            .form(bilingual("Revised", "Rivisto"))
+            .form(bilingual(&section, "Revised", "Rivisto").await?)
             .await;
 
         response.assert_redirect_to(absolute(&edit));
@@ -198,7 +207,7 @@ async fn a_rejected_save_keeps_the_stored_record_and_reports_the_locale_panel_of
     for section in SECTIONS {
         let id = stored(&app, &login, &section).await?;
         let edit = format!("{}{LIST_QUERY}", section.edit(id));
-        let mut refused = bilingual("Changed", "");
+        let mut refused = bilingual(&section, "Changed", "").await?;
         refused.push(("secondary[slug]", "cambiato".to_owned()));
 
         let response = app

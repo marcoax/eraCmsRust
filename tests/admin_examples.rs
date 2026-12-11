@@ -1,4 +1,4 @@
-use app::models::{AdminUser, Article, ArticleInput, Example, ExampleInput, ExampleTextInput, Media};
+use app::models::{AdminUser, Article, ArticleInput, ArticleTextInput, Example, ExampleInput, ExampleTextInput, Media};
 use laravel::http::client::Attachment;
 use laravel::model::create;
 use laravel::storage;
@@ -72,6 +72,7 @@ fn authenticated(request: TestRequest, login: &TestResponse) -> TestRequest {
 #[laravel::test]
 async fn the_example_form_saves_localized_text_and_an_optional_url(app: Application) -> laravel::Result<()> {
     let login = logged_in(&app).await?;
+    let article = Article::factory().create().await?;
     let create = app.get(CREATE).with_cookies_from(&login).await.assert_inertia();
     create
         .component("Admin/Edit")
@@ -85,6 +86,9 @@ async fn the_example_form_saves_localized_text_and_an_optional_url(app: Applicat
     assert_eq!(
         declaration,
         [
+            ("article_id", "select"),
+            ("article_2_id", "searchableSelect"),
+            ("article_3_id", "parentTree"),
             ("title", "input"),
             ("slug", "clearableInput"),
             ("description", "textarea"),
@@ -94,6 +98,7 @@ async fn the_example_form_saves_localized_text_and_an_optional_url(app: Applicat
             ("link", "link"),
             ("color", "colour"),
             ("sort", "sort"),
+            ("example_articles", "relationCheckboxes"),
             ("is_active", "checkbox"),
             ("seo_title", "countedText"),
             ("seo_description", "countedText"),
@@ -108,6 +113,7 @@ async fn the_example_form_saves_localized_text_and_an_optional_url(app: Applicat
     assert_eq!(Example::query().count().await?, 0);
     let values = json!({
         "title": "Un esempio",
+        "article_2_id": article.id,
         "is_active": true,
         "description": "Plain\ntext",
         "description_2": "<p>Formatted</p><script>bad()</script>",
@@ -142,7 +148,7 @@ async fn the_example_form_saves_localized_text_and_an_optional_url(app: Applicat
         .equals("rows.1.cells.8.column", "sort")
         .equals("rows.1.cells.8.value", 1);
     authenticated(app.put(edit(example.id)), &login)
-        .json(json!({"title":"Revised","slug":"un-esempio","is_active":false}))
+        .json(json!({"title":"Revised","slug":"un-esempio","is_active":false,"article_2_id":article.id}))
         .await
         .assert_redirect();
     app.get(edit(example.id))
@@ -178,9 +184,11 @@ async fn example_routes_require_an_admin_user(app: Application) -> laravel::Resu
 async fn an_example_exclusively_owns_and_removes_its_attachments(app: Application) -> laravel::Result<()> {
     let disk = storage::fake("media")?;
     let login = logged_in(&app).await?;
+    let article = Article::factory().create().await?;
     let image = upload(&app, &login, "first.png").await;
     let doc = upload_doc(&app, &login).await;
-    let values = json!({"title":"Sample","is_active":true,"image_media_id":image,"doc_media_id":doc});
+    let values =
+        json!({"title":"Sample","is_active":true,"image_media_id":image,"doc_media_id":doc,"article_2_id":article.id});
     authenticated(app.post(CREATE), &login)
         .json(&values)
         .await
@@ -196,7 +204,7 @@ async fn an_example_exclusively_owns_and_removes_its_attachments(app: Applicatio
     let second = upload(&app, &login, "second.png").await;
     let second_doc = upload_doc(&app, &login).await;
     let doc_path = Media::find_or_fail(second_doc).await?.file_name;
-    let replaced = json!({"title":"Sample","is_active":true,"image_media_id":second,"doc_media_id":second_doc});
+    let replaced = json!({"title":"Sample","is_active":true,"image_media_id":second,"doc_media_id":second_doc,"article_2_id":article.id});
     authenticated(app.put(edit(record.id)), &login)
         .json(&replaced)
         .await
@@ -206,14 +214,14 @@ async fn an_example_exclusively_owns_and_removes_its_attachments(app: Applicatio
     disk.assert_missing("docs/examples/scheda.pdf").await;
     assert!(Media::find(image).await?.is_none() && Media::find(doc).await?.is_none());
     authenticated(app.put(edit(record.id)), &login)
-        .json(json!({"title":"Sample","is_active":true}))
+        .json(json!({"title":"Sample","is_active":true,"article_2_id":article.id}))
         .await
         .assert_redirect();
     disk.assert_missing("images/examples/second.png").await;
     disk.assert_missing(&doc_path).await;
     let third = upload(&app, &login, "third.png").await;
     let third_doc = upload_doc(&app, &login).await;
-    let last = json!({"title":"Last","is_active":true,"image_media_id":third,"doc_media_id":third_doc});
+    let last = json!({"title":"Last","is_active":true,"image_media_id":third,"doc_media_id":third_doc,"article_2_id":article.id});
     authenticated(app.post("/admin-era/create/articles"), &login)
         .json(&last)
         .await
@@ -226,7 +234,7 @@ async fn an_example_exclusively_owns_and_removes_its_attachments(app: Applicatio
     let final_doc = upload_doc(&app, &login).await;
     let final_path = Media::find_or_fail(final_doc).await?.file_name;
     authenticated(app.put(edit(record.id)), &login)
-        .json(json!({"title":"Final","is_active":true,"image_media_id":final_image,"doc_media_id":final_doc}))
+        .json(json!({"title":"Final","is_active":true,"image_media_id":final_image,"doc_media_id":final_doc,"article_2_id":article.id}))
         .await
         .assert_redirect();
     authenticated(app.delete(format!("{LIST}/{}", record.id)), &login)
@@ -241,37 +249,227 @@ async fn an_example_exclusively_owns_and_removes_its_attachments(app: Applicatio
 }
 
 #[laravel::test]
-async fn deleting_a_referenced_article_keeps_the_example(_app: Application) -> laravel::Result<()> {
+async fn the_example_form_lists_and_saves_all_four_article_relations(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let parent = Article::compose(ArticleInput {
+        title: "Parent".into(),
+        is_active: true,
+        ..Default::default()
+    })
+    .await?;
+    let zebra = Article::compose(ArticleInput {
+        title: "Zebra".into(),
+        parent_id: Some(parent.id),
+        sort: Some(1),
+        secondary: Some(ArticleTextInput {
+            title: Some("AAA secondary".into()),
+            ..Default::default()
+        }),
+        ..Default::default()
+    })
+    .await?;
+    let apple = Article::compose(ArticleInput {
+        title: "Apple".into(),
+        parent_id: Some(parent.id),
+        sort: Some(2),
+        ..Default::default()
+    })
+    .await?;
+    let create = app.get(CREATE).with_cookies_from(&login).await.assert_inertia();
+    create
+        .equals("values.article_id", Value::Null)
+        .equals("values.article_2_id", Value::Null)
+        .equals("values.article_3_id", Value::Null)
+        .equals("values.example_articles", json!([]));
+
+    authenticated(app.post(CREATE), &login)
+        .json(
+            json!({"title":"Relations","is_active":true,"article_id":parent.id,"article_2_id":zebra.id,
+            "article_3_id":apple.id,"example_articles":[zebra.id,parent.id,zebra.id]}),
+        )
+        .await
+        .assert_redirect();
+    let example = Example::query().first_or_fail().await?;
+    assert_eq!(
+        (example.article_id, example.article_2_id, example.article_3_id),
+        (Some(parent.id), Some(zebra.id), Some(apple.id))
+    );
+    app.assert_database_count("example_article", 2).await;
+    let url = edit(example.id);
+    let saved = app.get(&url).with_cookies_from(&login).await.assert_inertia();
+    saved
+        .equals("values.article_id", parent.id)
+        .equals("values.article_2_id", zebra.id)
+        .equals("values.article_3_id", apple.id)
+        .equals("values.example_articles", json!([parent.id, zebra.id]));
+    let flat = json!([
+        {"value":apple.id,"label":"Apple"}, {"value":parent.id,"label":"Parent"}, {"value":zebra.id,"label":"Zebra"}
+    ]);
+    let tree = json!([
+        {"value":null,"label":"","disabled":false},
+        {"value":parent.id,"label":"Parent","disabled":false},
+        {"value":zebra.id,"label":"|____Zebra","disabled":false},
+        {"value":apple.id,"label":"|____Apple","disabled":false}
+    ]);
+    for page in [create, saved] {
+        let fields = page.prop("fields").and_then(Value::as_array).unwrap();
+        for (key, kind, options, required) in [
+            ("article_id", "select", &flat, false),
+            ("article_2_id", "searchableSelect", &flat, true),
+            ("article_3_id", "parentTree", &tree, false),
+            ("example_articles", "relationCheckboxes", &flat, false),
+        ] {
+            let field = fields.iter().find(|field| field["key"] == key).unwrap();
+            assert_eq!(field["kind"], kind);
+            assert_eq!(field["required"], required);
+            assert_eq!(&field["options"], options);
+        }
+    }
+
+    authenticated(app.put(&url), &login)
+        .json(
+            json!({"title":"Relations","is_active":true,"article_id":apple.id,"article_2_id":parent.id,
+            "article_3_id":zebra.id,"example_articles":[apple.id]}),
+        )
+        .await
+        .assert_redirect();
+    app.get(&url)
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("values.article_id", apple.id)
+        .equals("values.article_2_id", parent.id)
+        .equals("values.article_3_id", zebra.id)
+        .equals("values.example_articles", json!([apple.id]));
+    authenticated(app.put(&url), &login)
+        .json(
+            json!({"title":"Relations","is_active":true,"article_id":null,"article_2_id":parent.id,
+            "article_3_id":null,"example_articles":[]}),
+        )
+        .await
+        .assert_redirect();
+    let cleared = Example::find_or_fail(example.id).await?;
+    assert_eq!(
+        (cleared.article_id, cleared.article_2_id, cleared.article_3_id),
+        (None, Some(parent.id), None)
+    );
+    app.assert_database_count("example_article", 0).await;
+    Ok(())
+}
+
+#[laravel::test]
+async fn invalid_example_article_relations_leave_the_record_and_pivot_untouched(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let article = Article::factory().create().await?;
+    let example = Example::save_form(
+        None,
+        ExampleInput {
+            title: "Existing".into(),
+            article_id: Some(article.id),
+            article_2_id: Some(article.id),
+            article_3_id: Some(article.id),
+            example_articles: vec![article.id],
+            ..Default::default()
+        },
+    )
+    .await?;
+    let url = edit(example.id);
+    let missing = json!({"title":"Unsaved","is_active":true});
+    let invalid = json!({"title":"Unsaved","is_active":true,"article_id":0,"article_2_id":0,
+        "article_3_id":0,"example_articles":[article.id,0]});
+    for (form, errors) in [
+        (&missing, ["article_2_id"].as_slice()),
+        (
+            &invalid,
+            ["article_id", "article_2_id", "article_3_id", "example_articles"].as_slice(),
+        ),
+    ] {
+        authenticated(app.post(CREATE), &login)
+            .json(form)
+            .await
+            .assert_invalid(errors);
+        authenticated(app.put(&url), &login)
+            .json(form)
+            .await
+            .assert_invalid(errors);
+    }
+    assert_eq!(Example::query().count().await?, 1);
+    app.get(&url)
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("values.title", "Existing")
+        .equals("values.is_active", false)
+        .equals("values.article_id", article.id)
+        .equals("values.article_2_id", article.id)
+        .equals("values.article_3_id", article.id)
+        .equals("values.example_articles", json!([article.id]));
+    Ok(())
+}
+
+#[laravel::test]
+async fn deleting_a_referenced_article_clears_the_example_relations_and_requires_a_replacement(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
     let article = Article::compose(ArticleInput {
         title: "Referenced".into(),
         ..Default::default()
     })
     .await?;
-    let example = create!(Example {
-        article_id: article.id,
-        article_2_id: article.id,
-        article_3_id: article.id
-    })
+    let example = Example::save_form(
+        None,
+        ExampleInput {
+            title: "Referring Example".into(),
+            article_id: Some(article.id),
+            article_2_id: Some(article.id),
+            article_3_id: Some(article.id),
+            example_articles: vec![article.id],
+            ..Default::default()
+        },
+    )
     .await?;
-    laravel::db::table("example_article")
-        .insert(laravel::db::values! {example_id:example.id,article_id:article.id})
-        .await?;
-    article.delete().await?;
-    let record = Example::find_or_fail(example.id).await?;
+    authenticated(app.delete(format!("/admin-era/list/articles/{}", article.id)), &login)
+        .from("/admin-era/list/articles")
+        .await
+        .assert_redirect();
+    assert!(Article::find(article.id).await?.is_none());
+    let url = edit(example.id);
+    app.get(&url)
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("values.article_id", Value::Null)
+        .equals("values.article_2_id", Value::Null)
+        .equals("values.article_3_id", Value::Null)
+        .equals("values.example_articles", json!([]));
+    app.assert_database_count("example_article", 0).await;
+    authenticated(app.put(&url), &login)
+        .json(json!({"title":"Still editable","is_active":true}))
+        .await
+        .assert_invalid(&["article_2_id"]);
+    let replacement = Article::factory().create().await?;
+    authenticated(app.put(&url), &login)
+        .json(json!({"title":"Still editable","is_active":true,"article_2_id":replacement.id}))
+        .await
+        .assert_redirect();
     assert_eq!(
-        (record.article_id, record.article_2_id, record.article_3_id),
-        (None, None, None)
+        Example::find_or_fail(example.id).await?.article_2_id,
+        Some(replacement.id)
     );
-    assert_eq!(laravel::db::table("example_article").count().await?, 0);
     Ok(())
 }
 
 /// An Example with its text in the Secondary Locale as well.
 async fn bilingual() -> laravel::Result<Example> {
+    let article = Article::factory().create().await?;
     Example::save_form(
         None,
         ExampleInput {
             title: "About us".into(),
+            article_2_id: Some(article.id),
             secondary: Some(ExampleTextInput {
                 title: Some("Chi siamo".into()),
                 description: Some("Testo".into()),
@@ -284,8 +482,12 @@ async fn bilingual() -> laravel::Result<Example> {
 }
 
 /// What the form posts with the Secondary Locale panel as given.
-fn with_secondary_panel(panel: &[(&'static str, &str)]) -> Vec<(&'static str, String)> {
-    let mut input = vec![("title", "About us".to_owned()), ("is_active", "1".to_owned())];
+fn with_secondary_panel(example: &Example, panel: &[(&'static str, &str)]) -> Vec<(&'static str, String)> {
+    let mut input = vec![
+        ("title", "About us".to_owned()),
+        ("is_active", "1".to_owned()),
+        ("article_2_id", example.article_2_id.unwrap().to_string()),
+    ];
     input.extend(panel.iter().map(|(name, value)| (*name, (*value).to_owned())));
     input
 }
@@ -309,7 +511,7 @@ async fn an_update_without_the_secondary_locale_panel_keeps_the_secondary_text(
 
     authenticated(app.put(edit(example.id)), &login)
         .from(&edit(example.id))
-        .form(with_secondary_panel(&[]))
+        .form(with_secondary_panel(&example, &[]))
         .await
         .assert_redirect();
 
@@ -328,7 +530,7 @@ async fn an_empty_secondary_locale_panel_removes_the_secondary_text_and_creates_
 
     authenticated(app.put(edit(example.id)), &login)
         .from(&edit(example.id))
-        .form(with_secondary_panel(&EMPTY_SECONDARY_PANEL))
+        .form(with_secondary_panel(&example, &EMPTY_SECONDARY_PANEL))
         .await
         .assert_redirect();
     assert!(example.translation_in("it").await?.is_none());
@@ -336,7 +538,7 @@ async fn an_empty_secondary_locale_panel_removes_the_secondary_text_and_creates_
 
     authenticated(app.post(CREATE), &login)
         .from(CREATE)
-        .form(with_secondary_panel(&EMPTY_SECONDARY_PANEL))
+        .form(with_secondary_panel(&example, &EMPTY_SECONDARY_PANEL))
         .await
         .assert_redirect();
     app.assert_database_count("example_translations", 2).await;
@@ -362,7 +564,7 @@ async fn a_secondary_locale_panel_with_content_but_no_title_is_refused(app: Appl
         ] {
             authenticated(request, &login)
                 .from(&url)
-                .form(with_secondary_panel(&panel))
+                .form(with_secondary_panel(&example, &panel))
                 .await
                 .assert_redirect_back_with_errors(&[error]);
         }
@@ -383,16 +585,19 @@ async fn the_rich_text_is_sanitized_on_create_and_update_in_both_locales(app: Ap
         ("secondary[description_2]", "<p onclick=\"steal()\">Secondary</p>"),
     ];
 
+    let example = bilingual().await?;
     authenticated(app.post(CREATE), &login)
         .from(CREATE)
-        .form(with_secondary_panel(&panel))
+        .form(with_secondary_panel(&example, &panel))
         .await
         .assert_redirect();
-    let created = Example::query().first_or_fail().await?;
-    let example = bilingual().await?;
+    let created = Example::query()
+        .filter(Example::id.ne(example.id))
+        .first_or_fail()
+        .await?;
     authenticated(app.put(edit(example.id)), &login)
         .from(&edit(example.id))
-        .form(with_secondary_panel(&panel))
+        .form(with_secondary_panel(&example, &panel))
         .await
         .assert_redirect();
 

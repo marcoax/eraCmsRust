@@ -126,7 +126,11 @@
         "isActive": "Pubblico",
         "doc": "Documento",
         "image": "Immagine",
-        "description2": "Testo formattato"
+        "description2": "Testo formattato",
+        "articleRelation": "Relazione con un altro modello",
+        "searchableArticleRelation": "Relazione con un altro modello e selectize",
+        "articleRelationTree": "Relazione ad albero con un altro modello",
+        "articleRelationCheckboxes": "Relazione multipla con caselle di selezione"
     },
     "media": {
         "drop": "Trascina qui i file o",
@@ -156,6 +160,10 @@
         "edit": "Modifica",
         "breadcrumb": "Percorso",
         "clear": "Svuota",
+        "select": "Seleziona",
+        "selectOption": "Seleziona un’opzione",
+        "selectAllOptions": "Seleziona tutte le opzioni",
+        "noResults": "Nessun risultato",
         "yes": "Sì",
         "no": "No",
         "linkHelp": "Url completo, come https://example.com",
