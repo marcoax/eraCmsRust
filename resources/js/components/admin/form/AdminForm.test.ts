@@ -62,4 +62,13 @@ describe('firstError', () => {
             id: 'field-title',
         });
     });
+
+    it('focuses the end date of a range refused only on its end', () => {
+        const range: FormField = { ...field('date_start', false), kind: 'dateRange', end: 'date_end' };
+        expect(firstError([...FIELDS, range], LOCALES, { date_end: 'reversed' })).toEqual({
+            tab: 'content',
+            locale: null,
+            id: 'field-date_end',
+        });
+    });
 });

@@ -8,6 +8,9 @@ import CheckboxField from './CheckboxField';
 import ClearableInputField from './ClearableInputField';
 import ColourField from './ColourField';
 import CountedTextField from './CountedTextField';
+import DateField from './DateField';
+import DateRangeField from './DateRangeField';
+import FieldTip from './FieldTip';
 import MediaUploadField from './MediaUploadField';
 import TextareaField from './TextareaField';
 import InputField from './InputField';
@@ -19,6 +22,7 @@ import RichTextField from './RichTextField';
 import SearchableSelectField from './SearchableSelectField';
 import SortField from './SortField';
 import SwitchField from './SwitchField';
+import TimeField from './TimeField';
 import type { FieldKind, FieldProps, FieldValue, FormField, FormTab } from './types';
 
 type KindDrawing = {
@@ -29,6 +33,8 @@ type KindDrawing = {
     hint?: 'form.linkHelp';
     /** Draws its own label across the whole row (`is_full_component`). */
     fullRow?: boolean;
+    /** Places its errors under its own controls. */
+    ownsErrors?: boolean;
 };
 
 /** One React component per Field Kind: a new kind adds its entry here and its variant to `FieldKind` in src/admin_form.rs. */
@@ -50,6 +56,9 @@ const FIELD_KINDS: Record<FieldKind, KindDrawing> = {
     switch: { component: SwitchField, labelFor: true, fullRow: true },
     documentUpload: { component: MediaUploadField, labelFor: false },
     imageUpload: { component: MediaUploadField, labelFor: false },
+    date: { component: DateField, labelFor: true },
+    dateRange: { component: DateRangeField, labelFor: true, ownsErrors: true },
+    time: { component: TimeField, labelFor: true },
 };
 
 /** The tabs of the form page in their order, as edit-form.blade.php. */
@@ -185,8 +194,10 @@ export function firstError(
 ): { tab: FormTab; locale: string | null; id: string } | null {
     for (const tab of FORM_TABS) {
         const inTab = fields.filter((field) => field.tab === tab);
-        const first = placedIn(partsOf(inTab, locales)).find((placed) => errors[placed.name]);
-        if (first) return { tab, locale: first.locale, id: `field-${first.name}` };
+        for (const placed of placedIn(partsOf(inTab, locales))) {
+            const refused = [placed.name, placed.field.end].find((name) => name && errors[name]);
+            if (refused) return { tab, locale: placed.locale, id: `field-${refused}` };
+        }
     }
     return null;
 }
@@ -330,11 +341,31 @@ function FieldRows({
         <div key={placedBy.get(row[0])!.name} className="grid grid-cols-12 gap-x-6 cssRow mb-3">
             {row.map((field) => {
                 const { name } = placedBy.get(field)!;
-                const { component: Field, labelFor, hint, fullRow } = FIELD_KINDS[field.kind];
+                const { component: Field, labelFor, hint, fullRow, ownsErrors } = FIELD_KINDS[field.kind];
                 const id = `field-${name}`;
                 const label = String(t(field.label as 'form.save'));
                 const error = errors[name];
                 const errorId = error ? `${name}-error` : undefined;
+                const tipId = field.tip ? `${id}-help` : undefined;
+                const drawError = (text: string | undefined, messageId: string | undefined) =>
+                    text && (
+                        <p id={messageId} className="mt-1 text-[13px] text-destructive">
+                            {message(text)}
+                        </p>
+                    );
+                const errorMessage = drawError(error, errorId);
+                const endError = field.end ? errors[field.end] : undefined;
+                const end = field.end
+                    ? {
+                          name: field.end,
+                          id: `field-${field.end}`,
+                          value: valueAt(values, field.end),
+                          onChange: (value: FieldValue) => onChange(field.end!, value),
+                          invalid: Boolean(endError),
+                          errorId: endError ? `${field.end}-error` : undefined,
+                          error: drawError(endError, endError ? `${field.end}-error` : undefined),
+                      }
+                    : undefined;
                 const control = (
                     <Field
                         field={field}
@@ -347,12 +378,10 @@ function FieldRows({
                         required={field.required}
                         invalid={Boolean(error)}
                         errorId={errorId}
+                        tipId={tipId}
+                        error={errorMessage}
+                        end={end}
                     />
-                );
-                const errorMessage = error && (
-                    <p id={errorId} className="mt-1 text-[13px] text-destructive">
-                        {message(error)}
-                    </p>
                 );
 
                 if (fullRow)
@@ -365,6 +394,7 @@ function FieldRows({
 
                 return [
                     <div key={`${name}-label`} className={LABEL_CLASS}>
+                        {field.tip && tipId && <FieldTip id={tipId} text={String(t(field.tip as 'form.save'))} />}
                         <label id={`${id}-label`} htmlFor={labelFor ? id : undefined} className="form-label sm:mb-0">
                             {label}
                             {field.required && SPACE}
@@ -379,7 +409,7 @@ function FieldRows({
                     </div>,
                     <div key={`${name}-control`} className={field.width ?? CONTROL_CLASS}>
                         {control}
-                        {errorMessage}
+                        {!ownsErrors && errorMessage}
                     </div>,
                 ];
             })}

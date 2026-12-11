@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 /** A field of an admin form as its section declares it: see `FormField` in src/admin_form.rs. */
 export type FormField = {
     key: string;
@@ -21,6 +23,12 @@ export type FormField = {
     recommendedLength?: number;
     /** A `countedText` field's rows: `null` is a one-line input. */
     lines?: number | null;
+    /** The Label key of the tip behind the info icon above the label. */
+    tip?: string;
+    /** A `dateRange` field's key of its end date: the field's own key is its start. */
+    end?: string;
+    /** A `dateRange` field's Label key of its end date. */
+    endLabel?: string;
     /** A `countedText` field's Label key of the hint beside the counter. */
     hint?: string;
     /** Where an upload field sends the chosen file, answered with the media id the form saves. */
@@ -60,6 +68,9 @@ export type FieldKind =
     | 'richText'
     | 'countedText'
     | 'switch'
+    | 'date'
+    | 'dateRange'
+    | 'time'
     | 'documentUpload'
     | 'imageUpload';
 
@@ -84,16 +95,34 @@ export type FieldProps = {
     required: boolean;
     invalid: boolean;
     errorId?: string;
+    /** The id of the screen reader copy of the field's tip. */
+    tipId?: string;
+    /** The field's error, drawn by a control that places it itself (`ownsError`). */
+    error?: ReactNode;
+    /** The second control of a `dateRange` field, posted under the field's `end` key. */
+    end?: PairedControl;
+};
+
+/** A control drawn beside the field's own, with its own name, value and error. */
+export type PairedControl = {
+    name: string;
+    id: string;
+    value: FieldValue;
+    onChange: (value: FieldValue) => void;
+    invalid: boolean;
+    errorId?: string;
+    /** The drawn error message, under the control. */
+    error: ReactNode;
 };
 
 /** The attributes of a control the field label points at. */
-export function controlAttributes({ name, id, required, invalid, errorId }: FieldProps) {
+export function controlAttributes({ name, id, required, invalid, errorId, tipId }: FieldProps) {
     return {
         id,
         name,
         'aria-required': required || undefined,
         'aria-invalid': invalid || undefined,
-        'aria-describedby': errorId,
+        'aria-describedby': [tipId, errorId].filter(Boolean).join(' ') || undefined,
     };
 }
 
