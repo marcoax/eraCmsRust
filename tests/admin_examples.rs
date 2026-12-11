@@ -372,24 +372,33 @@ async fn a_secondary_locale_panel_with_content_but_no_title_is_refused(app: Appl
 }
 
 #[laravel::test]
-async fn the_rich_text_is_sanitized_on_update_in_both_locales(app: Application) -> laravel::Result<()> {
+async fn the_rich_text_is_sanitized_on_create_and_update_in_both_locales(app: Application) -> laravel::Result<()> {
     let login = logged_in(&app).await?;
-    let example = bilingual().await?;
+    let panel = [
+        ("description_2", "<p>Primary</p><script>bad()</script>"),
+        ("secondary[title]", "Chi siamo"),
+        ("secondary[description_2]", "<p onclick=\"steal()\">Secondary</p>"),
+    ];
 
+    authenticated(app.post(CREATE), &login)
+        .from(CREATE)
+        .form(with_secondary_panel(&panel))
+        .await
+        .assert_redirect();
+    let created = Example::query().first_or_fail().await?;
+    let example = bilingual().await?;
     authenticated(app.put(edit(example.id)), &login)
         .from(&edit(example.id))
-        .form(with_secondary_panel(&[
-            ("description_2", "<p>Primary</p><script>bad()</script>"),
-            ("secondary[title]", "Chi siamo"),
-            ("secondary[description_2]", "<p onclick=\"steal()\">Secondary</p>"),
-        ]))
+        .form(with_secondary_panel(&panel))
         .await
         .assert_redirect();
 
-    let primary = example.translation_in("en").await?.expect("Primary Locale text");
-    let secondary = example.translation_in("it").await?.expect("Secondary Locale text");
-    assert_eq!(primary.description_2.as_deref(), Some("<p>Primary</p>"));
-    assert_eq!(secondary.description_2.as_deref(), Some("<p>Secondary</p>"));
+    for example in [created, example] {
+        let primary = example.translation_in("en").await?.expect("Primary Locale text");
+        let secondary = example.translation_in("it").await?.expect("Secondary Locale text");
+        assert_eq!(primary.description_2.as_deref(), Some("<p>Primary</p>"));
+        assert_eq!(secondary.description_2.as_deref(), Some("<p>Secondary</p>"));
+    }
     Ok(())
 }
 
