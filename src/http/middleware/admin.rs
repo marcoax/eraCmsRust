@@ -1,4 +1,4 @@
-use laravel::auth::RequestGuard;
+use laravel::auth::{Authenticated, RequestGuard};
 use laravel::http::middleware::PreventRequestForgery;
 use laravel::http::{Next, Response, middleware};
 use laravel::inertia::{self, props};
@@ -9,6 +9,7 @@ use crate::admin_list::ListSection;
 use crate::config::admin_list::SECTIONS;
 use crate::http::guards::AdminSession;
 use crate::http::handlers::admin::{dashboard, sessions};
+use crate::models::AdminUser;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -42,9 +43,11 @@ impl SectionNavigation {
     }
 }
 
-fn section_navigation() -> laravel::Result<Vec<SectionNavigation>> {
+/// The sections the Admin User may open, as PHP `NavigationBaseComponent::isVisible`.
+fn section_navigation(admin_user: &AdminUser) -> laravel::Result<Vec<SectionNavigation>> {
     SECTIONS
         .iter()
+        .filter(|section| section.is_open_to(admin_user))
         .map(|section| SectionNavigation::from_section(section))
         .collect()
 }
@@ -74,9 +77,51 @@ pub async fn authenticate_admin(
     )?;
     inertia::share("adminDashboardUrl", route!(dashboard::show)?)?;
     inertia::share("adminLogoutUrl", route!(sessions::destroy)?)?;
-    inertia::share("sections", inertia::lazy(async || section_navigation()))?;
+    inertia::share("sections", inertia::lazy(async move || section_navigation(&admin_user)))?;
 
     Ok(next.run(request).await)
+}
+
+/// Which eraCms PHP `AdminRole` middleware a route of an Admin Section follows.
+#[derive(Clone, Copy)]
+pub enum SectionAccess {
+    /// The list, as `AdminRole`.
+    List,
+    /// The new record form, as `AdminCreateRole`.
+    Create,
+    /// The edit form and the form saves, as `AdminEditRole` and `AdminStoreRole`.
+    Edit,
+    /// A save from the list, as `AdminJsonStoreRole`.
+    ListEdit,
+    /// A delete from the list, one row or the selection, as `AdminJsonDeleteRole`.
+    Delete,
+}
+
+/// Lets through an Admin User the section's roles allow. As PHP, a refused page goes back to the dashboard and a
+/// refused list write answers 403.
+#[middleware]
+pub async fn require_section_role(
+    Authenticated(admin_user): Authenticated<AdminUser>,
+    request: Request,
+    next: Next,
+    section: &'static ListSection,
+    access: SectionAccess,
+) -> laravel::Result<Response> {
+    let allowed = match access {
+        SectionAccess::List | SectionAccess::Create => section.is_open_to(&admin_user),
+        SectionAccess::Edit | SectionAccess::ListEdit => section.is_editable_by(&admin_user),
+        SectionAccess::Delete => section.is_open_to(&admin_user) && section.actions.delete.allows(&admin_user),
+    };
+    if allowed {
+        return Ok(next.run(request).await);
+    }
+
+    match access {
+        SectionAccess::List | SectionAccess::Create | SectionAccess::Edit => {
+            Ok(redirect!(dashboard::show).into_response())
+        }
+        SectionAccess::ListEdit | SectionAccess::Delete => laravel::abort!(403),
+    }
 }
 
 #[middleware]

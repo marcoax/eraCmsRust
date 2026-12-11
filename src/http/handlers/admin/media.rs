@@ -4,7 +4,8 @@ use laravel::validation::{Field, Rule, RuleError, Rules, ValidRequest, Validates
 use serde::Serialize;
 
 use crate::admin_form::AdminSection;
-use crate::models::{Article, Example, Media, UploadField, image_dimensions};
+use crate::config::admin_list::SECTIONS;
+use crate::models::{AdminUser, Article, Example, Media, UploadField, image_dimensions};
 
 /// A file the upload field of an admin form sends as soon as it is chosen, before the form is saved.
 #[laravel::input]
@@ -36,10 +37,17 @@ fn upload_field(request: &Request) -> Option<UploadField> {
     }
 }
 
-/// Any Admin User may upload: the admin routes already require the admin login.
+/// Uploading saves into a section's record, so it asks what saving the form does, as PHP `AdminJsonStoreRole`.
 impl ValidatesRequest for MediaUpload {
-    async fn authorize(_request: &Request) -> laravel::Result<bool> {
-        Ok(true)
+    async fn authorize(request: &Request) -> laravel::Result<bool> {
+        let Some(admin_user) = request.user::<AdminUser>().await? else {
+            return Ok(false);
+        };
+        let section = request
+            .route("section")
+            .and_then(|key| SECTIONS.iter().find(|section| section.menu.key == key));
+
+        Ok(section.is_none_or(|section| section.is_editable_by(&admin_user)))
     }
 
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {

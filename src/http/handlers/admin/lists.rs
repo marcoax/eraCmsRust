@@ -1,6 +1,7 @@
 //! The one list page of every Admin Section, as eraCms PHP `AdminList` with the props of `AdminListData::toArray`:
 //! the server filters, orders and pages from the section's configuration entry, and `Admin/List` draws the result.
 
+use laravel::auth::Authenticated;
 use laravel::db::{Builder, Order};
 use laravel::head::{self, Head};
 use laravel::http::Response;
@@ -10,7 +11,8 @@ use serde::Serialize;
 use serde_json::Value;
 
 use super::{list_changes, list_selections, sections};
-use crate::admin_list::{AdminList, Column, ColumnKind, Direction, FilterKind, FilterOption, MobileRole};
+use crate::admin_list::{AdminList, Column, ColumnKind, Direction, FilterKind, FilterOption, MobileRole, SearchField};
+use crate::models::AdminUser;
 
 /// The list's order and page size, as the query string carries them; the filters are the section's own.
 #[laravel::query]
@@ -120,20 +122,23 @@ struct Pagination {
     page_sizes: &'static [u64],
 }
 
+/// The columns and filters are those the Admin User's roles allow: any other sort or filter key is ignored.
 pub async fn index<S: AdminList>(
+    Authenticated(admin_user): Authenticated<AdminUser>,
     Query(list): Query<ListQuery>,
     Query(filters): Query<S::Filters>,
     request: Request,
 ) -> laravel::Result<Response> {
     let config = S::LIST;
-    let sorts = list.sorts::<S>();
+    let columns = config.columns_for(&admin_user);
+    let search = config.search_for(&admin_user);
+    let sorts = list.sorts(&columns);
     let per_page = list
         .per_page
         .filter(|size| config.page_sizes.contains(size))
         .unwrap_or(config.default_page_size);
 
-    let filtered = config
-        .search
+    let filtered = search
         .iter()
         .fold(S::list_query(), |query, field| S::filter(query, field.key, &filters));
     let records = ordered::<S>(filtered, &sorts).paginate(per_page).await?;
@@ -146,7 +151,7 @@ pub async fn index<S: AdminList>(
     let rows = records
         .items()
         .iter()
-        .map(|record| row(record, &page))
+        .map(|record| row(record, &page, &columns, &admin_user))
         .collect::<laravel::Result<Vec<_>>>()?;
     let from = (!rows.is_empty()).then(|| (records.current_page() - 1) * per_page + 1);
     let pagination = Pagination {
@@ -165,9 +170,9 @@ pub async fn index<S: AdminList>(
         "Admin/List",
         props! {
             section => props! { key => S::SECTION, label => format!("section.{}", S::SECTION) },
-            columns => columns(config.columns, &sorts),
-            search => search_fields::<S>(&filters).await?,
-            selectable => config.actions.selectable.is_configured() && config.actions.delete.is_configured(),
+            columns => column_props(&columns, &sorts),
+            search => search_fields::<S>(&search, &filters).await?,
+            selectable => config.is_selectable_by(&admin_user),
             actions => page_actions::<S>()?,
             rows,
             "customTitles" => S::custom_titles(&page),
@@ -180,13 +185,12 @@ pub async fn index<S: AdminList>(
 }
 
 impl ListQuery {
-    /// The order the Admin User asked for, keeping only the orderable columns of the section and the first mention of
-    /// each.
-    fn sorts<S: AdminList>(&self) -> Vec<ListSort> {
+    /// The order the Admin User asked for, keeping only the orderable `columns` and the first mention of each.
+    fn sorts(&self, columns: &[&Column]) -> Vec<ListSort> {
         let mut sorts: Vec<ListSort> = Vec::new();
 
         for (index, key) in self.order_by.iter().enumerate() {
-            let Some(column) = S::LIST.column(key) else {
+            let Some(column) = columns.iter().find(|column| column.key == key.as_str()) else {
                 continue;
             };
             let Some(order_field) = column.order_field else {
@@ -230,7 +234,7 @@ fn ordered<S: AdminList>(query: Builder<S>, sorts: &[ListSort]) -> Builder<S> {
     query.order_by(S::META.key.asc())
 }
 
-fn columns(columns: &'static [Column], sorts: &[ListSort]) -> Vec<ColumnProps> {
+fn column_props(columns: &[&Column], sorts: &[ListSort]) -> Vec<ColumnProps> {
     columns
         .iter()
         .map(|column| {
@@ -249,11 +253,11 @@ fn columns(columns: &'static [Column], sorts: &[ListSort]) -> Vec<ColumnProps> {
         .collect()
 }
 
-async fn search_fields<S: AdminList>(filters: &S::Filters) -> laravel::Result<Value> {
+async fn search_fields<S: AdminList>(search: &[&SearchField], filters: &S::Filters) -> laravel::Result<Value> {
     let values = serde_json::to_value(filters)?;
     let mut fields = Vec::new();
 
-    for field in S::LIST.search {
+    for field in search {
         let (kind, options) = match field.kind {
             FilterKind::Text => ("text", Vec::new()),
             FilterKind::Number => ("number", Vec::new()),
@@ -303,13 +307,12 @@ fn page_actions<S: AdminList>() -> laravel::Result<Vec<Action>> {
 }
 
 /// The row's cells and actions, the actions in the button order of PHP `ListRowAction`.
-fn row<S: AdminList>(record: &S, page: &S::Page) -> laravel::Result<Row> {
+fn row<S: AdminList>(record: &S, page: &S::Page, columns: &[&Column], admin_user: &AdminUser) -> laravel::Result<Row> {
     let config = S::LIST;
     let id = record.id();
     let change_url = route!(list_changes::update::<S>, id)?;
 
-    let cells = config
-        .columns
+    let cells = columns
         .iter()
         .map(|column| {
             let is_extension = column.kind.is_extension();
@@ -342,7 +345,7 @@ fn row<S: AdminList>(record: &S, page: &S::Page) -> laravel::Result<Row> {
     if config.actions.copy {
         actions.push(Action::link("copy", "list.copy", "fa-copy", "POST", None));
     }
-    if config.actions.delete.is_configured() {
+    if config.actions.delete.allows(admin_user) {
         actions.push(Action::link(
             "delete",
             "list.delete",

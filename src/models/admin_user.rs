@@ -46,6 +46,13 @@ impl AdminUser {
             .is_some_and(|roles| roles.iter().any(Role::is_su))
     }
 
+    /// Whether the Admin User holds any of `names`, as PHP `hasRole` given a list; read like `is_su`.
+    pub fn has_role(&self, names: &[&str]) -> bool {
+        self.roles
+            .try_loaded()
+            .is_some_and(|roles| roles.iter().any(|role| names.contains(&role.name.as_str())))
+    }
+
     pub fn normalize_email(email: &str) -> String {
         email.trim().to_lowercase()
     }
@@ -122,10 +129,23 @@ impl AdminUserFactory {
     }
 
     pub fn su(self) -> Self {
-        self.after_creating(|admin_user| async move {
-            let su = Role::su().first_or_fail().await?;
+        self.role(Role::SU)
+    }
 
-            admin_user.roles().attach(&su).await?;
+    /// Gives the role `name`, creating it if missing: only `su` is inserted by the migrations.
+    pub fn role(self, name: &'static str) -> Self {
+        self.after_creating(move |admin_user| async move {
+            let role = Role::first_or_create(
+                Role::name.eq(name),
+                create!(Role {
+                    name,
+                    display_name: None,
+                    description: None,
+                }),
+            )
+            .await?;
+
+            admin_user.roles().attach(&role).await?;
 
             Ok(())
         })

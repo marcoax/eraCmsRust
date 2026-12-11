@@ -55,26 +55,31 @@ pub const ARTICLES: ListSection = ListSection {
             key: "parent_id",
             label: "column.parent",
             kind: FilterKind::Relation,
+            roles: &[],
         },
         SearchField {
             key: "is_active",
             label: "column.isActive",
             kind: FilterKind::Select(ACTIVE_OPTIONS),
+            roles: &[],
         },
         SearchField {
             key: "title",
             label: "column.title",
             kind: FilterKind::Text,
+            roles: &[],
         },
         SearchField {
             key: "slug",
             label: "column.slug",
             kind: FilterKind::Text,
+            roles: &[],
         },
         SearchField {
             key: "sort",
             label: "column.sort",
             kind: FilterKind::Number,
+            roles: &[],
         },
     ],
     actions: Actions {
@@ -137,11 +142,13 @@ pub const EXAMPLES: ListSection = ListSection {
             key: "title",
             label: "column.title",
             kind: FilterKind::Text,
+            roles: &[],
         },
         SearchField {
             key: "slug",
             label: "column.slug",
             kind: FilterKind::Text,
+            roles: &[],
         },
     ],
     actions: Actions {
