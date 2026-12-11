@@ -27,15 +27,15 @@ On a fresh checkout, or a database that has no Admin User yet:
 
 ```shell
 cargo run -- migrate
-cargo run -- db:seed
+APP_ENV=local cargo run -- db:seed
 ```
 
-The default seeder is safe to run again. It creates the sample Home Article and the development `su` Admin User.
+The default seeder is safe to run again. It creates the sample Home Article and, only when `APP_ENV` is `local`, the development `su` Admin User.
 
 ## Log in to the admin
 
 - Admin: <http://localhost:8010/admin-era> (the Admin Path is `ERACMS_ADMIN_PATH`, `admin-era` unless `.env` sets another)
-- Email `admin@example.com`, password `password` (from `database/seeders/mod.rs`; development only)
+- Email `admin@example.com`, password `password` (from `database/seeders/mod.rs`; seeded only in a local environment)
 
 ## Compare with eraCms PHP
 
