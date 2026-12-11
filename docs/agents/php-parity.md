@@ -1,0 +1,41 @@
+# eraCms PHP parity
+
+eraCmsRust ports eraCms PHP. Read this before any task that ports, matches or compares a behaviour or a screen of the PHP version.
+
+## Where the PHP checkout is
+
+The PHP checkout sits next to this repo, at `../eraCmsPhp` (`~/web/eraCms/eraCmsPhp` on the maintainer's machine). Treat it as read-only. Paths below are relative to it.
+
+The running PHP app, for side-by-side comparison, is described in the `running-the-app` skill (`.agents/skills/running-the-app/SKILL.md`).
+
+## Parity rules
+
+1. **The admin UI copies PHP eraCms.** Layout, CSS classes, element order, labels and icons of the admin come from the PHP source: read the Blade, Vue and CSS, and the code that assembles them, before writing admin UI. Do not redesign or fill an unknown detail by guesswork. Where Rust cannot match (a field the model lacks, a Vue-only library), say so in the handoff instead of improvising.
+2. **PHP is the tiebreaker for behaviour.** When a behaviour is in doubt, look up what PHP does and make that the default. A deliberate departure from PHP is allowed only when the issue or the maintainer states it. Port behaviour, not code: never translate the PHP implementation line by line.
+3. **Admin lists come from one central configuration**, as PHP's `config/eraCms/admin/list.php` drives its generic list. A new Admin Section adds a configuration entry, not a bespoke list page.
+
+## Where each area lives
+
+| Area in this repo | eraCms PHP counterpart |
+| --- | --- |
+| Admin layout, navbar, sidebar, dashboard (`resources/js/layouts/`, `resources/js/components/admin/`, `resources/js/pages/Admin/Dashboard.tsx`) | `resources/views/admin/master.blade.php`, `resources/views/admin/home.blade.php`, `app/eraCms/Admin/NavBarComponent.php`, `app/eraCms/Admin/DashBoardComponent.php`, `resources/js/components/admin/AdminSidebar.vue`, `resources/js/components/admin/Dashboard/` |
+| Admin lists (`src/http/handlers/admin/sections.rs`, `resources/js/pages/Admin/Articles/`, `resources/js/pages/Admin/Examples/`) | `config/eraCms/admin/list.php`, `app/eraCms/Admin/AdminList.php`, `app/eraCms/Admin/AdminListData.php`, `resources/views/admin/list.blade.php`, `resources/js/components/admin/AdminList*.vue` |
+| Admin create and edit form (`src/admin_form.rs`, `src/models/*/form.rs`, `resources/js/pages/Admin/Edit.tsx`, `resources/js/components/admin/form/`) | `app/eraCms/Admin/AdminForm.php` (field and selector order in `initForm()`), `app/eraCms/Admin/AdminFormLanguageSection.php`, `app/eraCms/Admin/Decorators/AdminForm/`, each model's `$fieldspec` in `app/Models/`, `resources/views/admin/edit.blade.php`, `resources/views/admin/inputs/` |
+| Admin form behaviour in the browser (unsaved-changes warning, locale tabs, field errors) | `resources/js/admin/unsaved-changes.ts`, `resources/js/admin/locale-tabs.ts`, `resources/js/admin/field-errors.ts`, `resources/js/admin/edit-actions.ts` |
+| Rich text editor and the markup it may write (`resources/js/components/admin/form/RichTextEditor.tsx`, `richTextAllowlist.json`) | TinyMCE configuration in `resources/js/admin/cms.js` (toolbar, plugins), `resources/js/admin/tinymce-theme.ts`. PHP has no server-side sanitizer: `src/models/translated_text/rich_text.rs` has no PHP counterpart and follows the editor. |
+| Admin CSS (`resources/css/admin/`) | `resources/css/admin/` (same file names) |
+| Admin labels and translations (`resources/js/i18n/`) | `resources/lang/it/admin.php`, `resources/lang/en/admin.php`, `resources/js/admin/lang/` |
+| Admin login, session and roles (`src/http/handlers/admin/sessions.rs`, `src/http/guards.rs`, `src/models/admin_user.rs`, `src/models/role.rs`) | `app/eraCms/Admin/Controllers/AuthController.php`, `app/eraCms/Admin/Middleware/`, `app/Models/AdminUser.php`, `app/Models/Role.php`, `resources/views/admin/auth/` |
+| Admin Path (`ERACMS_ADMIN_PATH`, `src/config/`) | `config/eraCms/admin/path.php`, `config/eraCms/admin/path_shared.php` |
+| Admin routes (`src/routes/admin.rs`) | `routes/admin/index.php` |
+| Articles (`src/models/article/`, `src/http/handlers/admin/articles.rs`) | `app/Models/Article.php`, `app/Models/ArticleTranslation.php`, `app/eraCms/Domain/Article/` |
+| Examples (`src/models/example/`, `src/http/handlers/admin/examples.rs`) | `app/Models/Example.php`, `app/Models/ExampleTranslation.php` |
+| Media and image variants (`src/models/media/`, `src/config/media.rs`, `src/http/handlers/admin/media.rs`) | `app/Models/Media.php`, `config/eraCms/media.php`, `config/eraCms/image.php`, `resources/js/admin/media-upload-field.ts` |
+| Translated Text and website locales (`src/models/translated_text/`, `src/config/website_locales.rs`) | `app/eraCms/Translatable/`, `config/translatable.php`, `config/laravellocalization.php` |
+| Slugs (`src/models/slug.rs`) | `app/eraCms/Sluggable/`, `config/eraCms/slug.php` |
+| Website pages (`src/http/handlers/home.rs`, `src/http/handlers/articles.rs`, `src/routes/web.rs`, `resources/js/pages/`) | `app/eraCms/Website/Controllers/PagesController.php`, `routes/frontend/index.php`, `resources/views/website/` |
+| Website labels (`resources/js/i18n/`) | `resources/lang/it/website.php`, `resources/lang/en/website.php` |
+| Migrations (`database/migrations/`) | `database/migrations/` |
+| First Administrator command (`src/console/create_admin.rs`) | `app/Console/Commands/EraCreateAdmin.php` |
+
+When an area is missing from the table, search the PHP checkout by the glossary term (`GLOSSARY.md` in both repos) and add the row you found to this table.

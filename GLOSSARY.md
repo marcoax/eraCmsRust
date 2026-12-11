@@ -74,6 +74,10 @@ _Avoid_: Module, section (alone), CRUD
 A kind of field an admin form can show, such as plain text, rich text, the parent tree, a checkbox, or the sort position, reusable in every Admin Section.
 _Avoid_: Input type, widget, data type
 
+**Column Kind**:
+A kind of column an admin list can show, such as text, a publish toggle, an editable sort position, an image, a colour, or a related record's title, reusable in every Admin Section.
+_Avoid_: List field type, cell type
+
 **Example**:
 The showcase of the administration interface: a record with no page on the website, whose form carries one field of every Field Kind. A new Field Kind enters Example in the same change that introduces it. An Example can always be deleted.
 _Avoid_: Demo, sample, kitchen sink

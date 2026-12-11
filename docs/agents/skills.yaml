@@ -4,3 +4,8 @@ skills:
         categories: [implementation]
         use_when:
             - Implementing an eraCmsRust ticket or bounded specification with evidence for each acceptance criterion
+    project/running-the-app:
+        path: .agents/skills/running-the-app/SKILL.md
+        categories: [verification]
+        use_when:
+            - Starting eraCmsRust locally, logging in to its admin, or comparing it with eraCms PHP in the browser

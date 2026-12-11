@@ -66,6 +66,10 @@ jobs:
                   node-version: 24
                   cache: npm
 
+            # The npm version package.json pins, so CI resolves the lockfile as local installs do.
+            - name: Use the pinned npm
+              run: npm install -g "$(node -p 'require("./package.json").packageManager')"
+
             - name: Install dependencies
               run: npm ci
 

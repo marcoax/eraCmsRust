@@ -2,7 +2,7 @@ use laravel::db::seeder;
 use laravel::model::create;
 
 use crate::config::website_locales::WebsiteLocales;
-use crate::models::{Article, ArticleInput, ArticleTextInput, ArticleTranslation, HOME_SLUG, User};
+use crate::models::{AdminUser, Article, ArticleInput, ArticleTextInput, ArticleTranslation, HOME_SLUG, User};
 
 #[seeder(default, without_events)]
 pub async fn database() -> laravel::Result<()> {
@@ -17,7 +17,32 @@ pub async fn database() -> laravel::Result<()> {
     )
     .await?;
 
+    admin_user().await?;
     home_article().await?;
+
+    Ok(())
+}
+
+/// The `su` Admin User agents and developers log in to the admin with. Its password is public, so only a local
+/// environment gets it.
+#[seeder]
+pub async fn admin_user() -> laravel::Result<()> {
+    if !laravel::config().app.env.is_local() {
+        return Ok(());
+    }
+    if AdminUser::query()
+        .filter(AdminUser::email.eq("admin@example.com"))
+        .exists()
+        .await?
+    {
+        return Ok(());
+    }
+    create!(AdminUser::factory().su() {
+        first_name: "Admin",
+        last_name: "eraCms",
+        email: "admin@example.com",
+    })
+    .await?;
 
     Ok(())
 }

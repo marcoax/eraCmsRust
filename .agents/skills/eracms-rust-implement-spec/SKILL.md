@@ -13,7 +13,7 @@ Record the starting revision, branch, and staged, unstaged, and untracked change
 
 ## Trace the behavior
 
-Follow `docs/agents/domain.md` for the relevant vocabulary and decisions. For a port, take behavior from the original eraCms when the spec calls for parity, and implementation from the Rust checkout.
+Follow `docs/agents/domain.md` for the relevant vocabulary and decisions. For a port, take behavior from the original eraCms when the spec calls for parity, and implementation from the Rust checkout. `docs/agents/php-parity.md` gives the PHP checkout, the parity rules and where each area lives in it.
 
 Trace each acceptance criterion from its real entry point to the result the caller observes. Before editing, give a short brief naming the paths or symbols to reuse, the changes they need, and the evidence planned for each criterion. If an existing decision contradicts a criterion or extending a shared mechanism would change behavior outside the ticket, identify the conflict and resolve the scope with the caller.
 
@@ -25,7 +25,7 @@ Choose checks from the behavior that changes:
 
 - For shared model fields or queries, trace writers and readers, including existing records. Exercise a schema change against a disposable test database using the project's migration setup.
 - For access changes, exercise the protected route with the relevant identities and assert the resulting access decision. For rejected writes, verify the expected error and persisted state.
-- For Inertia pages, verify the response props and the consuming page together. For visual or interaction criteria, exercise the affected state in the browser and record what was observed.
+- For Inertia pages, verify the response props and the consuming page together. For visual or interaction criteria, exercise the affected state in the browser and record what was observed. Start the app as the `running-the-app` skill says. Check structure, text and state through DOM reads first (the accessibility tree, page text, or a script querying the element); take a screenshot, at reduced scale, only for the final visual result or a comparison with eraCms PHP.
 - For scheduled or queued work, verify dispatch at the boundary and the resulting behavior where the work executes.
 
 Run the ticket's requested tests and the applicable project checks from `AGENTS.md` and `.github/workflows/ci.yml`. Verify that a filtered test command actually ran the intended tests. If two attempted fixes fail the same check, verify their shared assumption against the code or failure before trying another.
