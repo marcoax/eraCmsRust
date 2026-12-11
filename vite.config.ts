@@ -39,6 +39,9 @@ export default defineConfig({
         singleQuote: true,
         ignorePatterns: ['**/*.md', 'resources/views/**'],
     },
+    test: {
+        include: ['resources/js/**/*.test.{ts,tsx}'],
+    },
     plugins: lazyPlugins(() => [
         laravel({
             input: ['resources/js/app.tsx', 'resources/css/app.css', 'resources/css/admin/app.css'],
