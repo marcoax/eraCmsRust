@@ -37,7 +37,8 @@ fn upload_field(request: &Request) -> Option<UploadField> {
     }
 }
 
-/// Uploading saves into a section's record, so it asks what saving the form does, as PHP `AdminJsonStoreRole`.
+/// Uploading saves into a section's record, so it asks what saving the form does, as PHP `AdminCrudRole`: an unknown
+/// section is a 404.
 impl ValidatesRequest for MediaUpload {
     async fn authorize(request: &Request) -> laravel::Result<bool> {
         let Some(admin_user) = request.user::<AdminUser>().await? else {
@@ -45,9 +46,10 @@ impl ValidatesRequest for MediaUpload {
         };
         let section = request
             .route("section")
-            .and_then(|key| SECTIONS.iter().find(|section| section.menu.key == key));
+            .and_then(|key| SECTIONS.iter().find(|section| section.menu.key == key))
+            .or_abort(404)?;
 
-        Ok(section.is_none_or(|section| section.is_editable_by(&admin_user)))
+        Ok(section.is_editable_by(&admin_user))
     }
 
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {

@@ -2,9 +2,9 @@
 //! and its actions. Examples is `su` only and Articles is open to `su`, `admin` and `user`.
 
 use app::admin_form::AdminSection;
-use app::admin_list::{ActionAvailability, Actions, FilterKind, ListSection, SearchField};
+use app::admin_list::{ActionAvailability, Actions, Column, ColumnKind, FilterKind, ListSection, SearchField};
 use app::config::admin_list::EXAMPLES;
-use app::models::{AdminUser, Article, Example};
+use app::models::{AdminUser, Article, Example, ExampleTranslation};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
@@ -228,6 +228,36 @@ async fn columns_filters_and_actions_follow_their_own_roles(_app: Application) -
         only_admin.is_editable_by(&su),
         "su may always edit, as PHP AdminEditRole"
     );
+
+    Ok(())
+}
+
+/// Open Examples with an orderable column only `su` may see.
+const SORTED_EXAMPLES: ListSection = ListSection {
+    columns: &[
+        Column::new("title", "column.title", ColumnKind::Text)
+            .orderable(|direction| direction.of(ExampleTranslation::title)),
+        Column::new("color", "column.color", ColumnKind::Color)
+            .orderable(|direction| direction.of(Example::color))
+            .roles(&["su"]),
+    ],
+    ..OPEN_EXAMPLES
+};
+
+#[laravel::test]
+async fn the_list_ignores_an_order_by_a_column_the_roles_hide(_app: Application) -> laravel::Result<()> {
+    let order_by = ["color".to_owned(), "title".to_owned()];
+    let order_type = ["desc".to_owned(), "asc".to_owned()];
+    let sorted_by = |admin_user: &AdminUser| {
+        SORTED_EXAMPLES
+            .sorts_for(&order_by, &order_type, admin_user)
+            .iter()
+            .map(|sort| sort.key)
+            .collect::<Vec<_>>()
+    };
+
+    assert_eq!(sorted_by(&admin_user("su").await?), ["color", "title"]);
+    assert_eq!(sorted_by(&admin_user("user").await?), ["title"]);
 
     Ok(())
 }

@@ -2,7 +2,7 @@
 //! the server filters, orders and pages from the section's configuration entry, and `Admin/List` draws the result.
 
 use laravel::auth::Authenticated;
-use laravel::db::{Builder, Order};
+use laravel::db::Builder;
 use laravel::head::{self, Head};
 use laravel::http::Response;
 use laravel::inertia::{self, props};
@@ -11,7 +11,9 @@ use serde::Serialize;
 use serde_json::Value;
 
 use super::{list_changes, list_selections, sections};
-use crate::admin_list::{AdminList, Column, ColumnKind, Direction, FilterKind, FilterOption, MobileRole, SearchField};
+use crate::admin_list::{
+    AdminList, Column, ColumnKind, Direction, FilterKind, FilterOption, ListSort, MobileRole, SearchField,
+};
 use crate::models::AdminUser;
 
 /// The list's order and page size, as the query string carries them; the filters are the section's own.
@@ -22,12 +24,6 @@ pub struct ListQuery {
     order_by: Vec<String>,
     #[default]
     order_type: Vec<String>,
-}
-
-struct ListSort {
-    key: &'static str,
-    order_field: fn(Direction) -> Order,
-    direction: Direction,
 }
 
 #[derive(Serialize)]
@@ -132,7 +128,7 @@ pub async fn index<S: AdminList>(
     let config = S::LIST;
     let columns = config.columns_for(&admin_user);
     let search = config.search_for(&admin_user);
-    let sorts = list.sorts(&columns);
+    let sorts = config.sorts_for(&list.order_by, &list.order_type, &admin_user);
     let per_page = list
         .per_page
         .filter(|size| config.page_sizes.contains(size))
@@ -182,36 +178,6 @@ pub async fn index<S: AdminList>(
         },
     )
     .into_response())
-}
-
-impl ListQuery {
-    /// The order the Admin User asked for, keeping only the orderable `columns` and the first mention of each.
-    fn sorts(&self, columns: &[&Column]) -> Vec<ListSort> {
-        let mut sorts: Vec<ListSort> = Vec::new();
-
-        for (index, key) in self.order_by.iter().enumerate() {
-            let Some(column) = columns.iter().find(|column| column.key == key.as_str()) else {
-                continue;
-            };
-            let Some(order_field) = column.order_field else {
-                continue;
-            };
-            if sorts.iter().any(|sort| sort.key == column.key) {
-                continue;
-            }
-            let direction = match self.order_type.get(index).map(String::as_str) {
-                Some("desc") => Direction::Desc,
-                _ => Direction::Asc,
-            };
-            sorts.push(ListSort {
-                key: column.key,
-                order_field,
-                direction,
-            });
-        }
-
-        sorts
-    }
 }
 
 fn ordered<S: AdminList>(query: Builder<S>, sorts: &[ListSort]) -> Builder<S> {

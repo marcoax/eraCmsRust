@@ -275,6 +275,36 @@ impl ListSection {
             .collect()
     }
 
+    /// The order the Admin User asked for, keeping only the orderable columns its roles show and the first mention of
+    /// each; a direction other than `desc` is ascending.
+    pub fn sorts_for(&self, order_by: &[String], order_type: &[String], admin_user: &AdminUser) -> Vec<ListSort> {
+        let columns = self.columns_for(admin_user);
+        let mut sorts: Vec<ListSort> = Vec::new();
+
+        for (index, key) in order_by.iter().enumerate() {
+            let Some(column) = columns.iter().find(|column| column.key == key.as_str()) else {
+                continue;
+            };
+            let Some(order_field) = column.order_field else {
+                continue;
+            };
+            if sorts.iter().any(|sort| sort.key == column.key) {
+                continue;
+            }
+            let direction = match order_type.get(index).map(String::as_str) {
+                Some("desc") => Direction::Desc,
+                _ => Direction::Asc,
+            };
+            sorts.push(ListSort {
+                key: column.key,
+                order_field,
+                direction,
+            });
+        }
+
+        sorts
+    }
+
     /// Whether the Admin User may save the column `key` from the list.
     pub fn is_editable(&self, key: &str, admin_user: &AdminUser) -> bool {
         self.column(key)
@@ -285,6 +315,13 @@ impl ListSection {
     pub fn is_selectable_by(&self, admin_user: &AdminUser) -> bool {
         self.actions.selectable.allows(admin_user) && self.actions.delete.allows(admin_user)
     }
+}
+
+/// A column the list is ordered by, as the query string asks.
+pub struct ListSort {
+    pub key: &'static str,
+    pub order_field: fn(Direction) -> Order,
+    pub direction: Direction,
 }
 
 /// PHP `cmsUserValidateRoles`: no roles is open to every Admin User, and `su` gets no exception.
