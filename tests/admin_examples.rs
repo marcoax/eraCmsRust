@@ -376,11 +376,13 @@ async fn invalid_example_article_relations_leave_the_record_and_pivot_untouched(
     )
     .await?;
     let url = edit(example.id);
-    let missing = json!({"title":"Unsaved","is_active":true});
+    let missing_title_and_article = json!({"is_active":true});
+    let missing_article = json!({"title":"Unsaved","is_active":true});
     let invalid = json!({"title":"Unsaved","is_active":true,"article_id":0,"article_2_id":0,
         "article_3_id":0,"example_articles":[article.id,0]});
     for (form, errors) in [
-        (&missing, ["article_2_id"].as_slice()),
+        (&missing_title_and_article, ["title", "article_2_id"].as_slice()),
+        (&missing_article, ["article_2_id"].as_slice()),
         (
             &invalid,
             ["article_id", "article_2_id", "article_3_id", "example_articles"].as_slice(),

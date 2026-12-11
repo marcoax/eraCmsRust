@@ -70,6 +70,7 @@ translated_text! {
 #[derive(Debug, Default, Clone)]
 pub struct ExampleInput {
     pub article_id: Option<u64>,
+    #[validate(required.message("Choose an Article."))]
     pub article_2_id: Option<u64>,
     pub article_3_id: Option<u64>,
     #[serde(default)]
