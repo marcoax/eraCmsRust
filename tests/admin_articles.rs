@@ -119,8 +119,11 @@ async fn the_list_shows_the_columns_of_each_article(app: Application) -> laravel
         .await
         .assert_inertia()
         .component("Admin/List")
-        .equals("columns.6.key", "sort")
+        .equals("columns.6.key", "top_menu")
         .equals("columns.6.mobile", "control")
+        .equals("rows.0.cells.6.edit.field", "top_menu")
+        .equals("columns.7.key", "sort")
+        .equals("columns.7.mobile", "hidden")
         .has_count("rows", 2)
         .equals("pagination.total", 2)
         .equals("pagination.perPage", 25);
@@ -128,14 +131,14 @@ async fn the_list_shows_the_columns_of_each_article(app: Application) -> laravel
     assert_eq!(
         Value::Object(rows[0].clone()),
         json!({
-            "id": company.id, "image": null, "parent": null, "title": "Azienda", "slug": "azienda", "is_active": true, "sort": 0,
+            "id": company.id, "image": null, "parent": null, "title": "Azienda", "slug": "azienda", "is_active": true, "top_menu": true, "sort": 0,
             "created_at": "04/03/2026", "updated_at": "04/03/2026",
         })
     );
     assert_eq!(
         Value::Object(rows[1].clone()),
         json!({
-            "id": history.id, "image": null, "parent": "Azienda", "title": "Storia", "slug": "storia", "is_active": false, "sort": 3,
+            "id": history.id, "image": null, "parent": "Azienda", "title": "Storia", "slug": "storia", "is_active": false, "top_menu": true, "sort": 3,
             "created_at": "04/03/2026", "updated_at": "04/03/2026",
         })
     );
@@ -283,6 +286,7 @@ async fn each_sortable_column_sorts_both_ways(app: Application) -> laravel::Resu
     app.travel_to("2026-01-02T00:00:00Z".parse::<Timestamp>()?);
     Article::compose(ArticleInput {
         slug: Some("a-slug".into()),
+        top_menu: Some(false),
         ..article("Gamma", 9)
     })
     .await?;
@@ -302,6 +306,7 @@ async fn each_sortable_column_sorts_both_ways(app: Application) -> laravel::Resu
         ("title", ["Alfa", "Beta", "Gamma"], ["Gamma", "Beta", "Alfa"]),
         ("slug", ["Gamma", "Alfa", "Beta"], ["Beta", "Alfa", "Gamma"]),
         ("is_active", ["Gamma", "Alfa", "Beta"], ["Beta", "Gamma", "Alfa"]),
+        ("top_menu", ["Gamma", "Beta", "Alfa"], ["Beta", "Alfa", "Gamma"]),
         ("sort", ["Alfa", "Beta", "Gamma"], ["Gamma", "Beta", "Alfa"]),
         ("created_at", ["Beta", "Gamma", "Alfa"], ["Alfa", "Gamma", "Beta"]),
         ("updated_at", ["Gamma", "Alfa", "Beta"], ["Beta", "Alfa", "Gamma"]),
@@ -398,6 +403,25 @@ async fn a_page_past_the_end_leads_to_the_last_page(app: Application) -> laravel
         .await
         .assert_redirect_to(format!("{LIST}?per_page=5&page=2"));
 
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_menu_switch_does_not_publish_the_article(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let page = Article::compose(article("Storia", 3)).await?;
+    for enabled in [false, true] {
+        app.patch(row(page.id))
+            .from(LIST)
+            .with_cookies_from(&login)
+            .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+            .form([("top_menu", enabled.to_string())])
+            .await
+            .assert_redirect_to(LIST);
+        let saved = Article::find_or_fail(page.id).await?;
+        assert_eq!(saved.top_menu, enabled);
+        assert!(!saved.is_active);
+    }
     Ok(())
 }
 

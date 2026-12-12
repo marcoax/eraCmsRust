@@ -51,6 +51,7 @@ fn filled_in() -> Vec<(&'static str, String)> {
         ("slug", "chi-siamo"),
         ("link", "https://example.com/storia"),
         ("video", "https://www.youtube.com/watch?v=abc"),
+        ("top_menu", "0"),
         ("sort", "7"),
         ("is_active", "1"),
     ]
@@ -145,6 +146,7 @@ async fn the_create_page_draws_the_declared_fields_without_the_id(app: Applicati
                 "image_media_id",
                 "doc_media_id",
                 "video",
+                "top_menu",
                 "sort",
                 "is_active",
                 "seo_title",
@@ -290,6 +292,7 @@ async fn the_create_page_draws_the_declared_fields_without_the_id(app: Applicati
             }),
         )
         .equals("values.title", "")
+        .equals("values.top_menu", true)
         .equals("values.is_active", false)
         .equals("values.sort", Value::Null);
 
@@ -352,6 +355,7 @@ async fn the_edit_page_shows_the_read_only_id_and_the_saved_values(app: Applicat
                 .equals("image_media_id", Value::Null)
                 .equals("doc_media_id", Value::Null)
                 .equals("sort", 4)
+                .equals("top_menu", true)
                 .equals("is_active", true)
                 .equals("abstract", "<ul><li>Uno</li></ul>")
                 .equals("description", "<p>Testo <strong>in grassetto</strong></p>")
@@ -408,6 +412,7 @@ async fn store_creates_the_article_and_leads_to_its_edit_page(app: Application) 
     assert_eq!(article.video.as_deref(), Some("https://www.youtube.com/watch?v=abc"));
     assert_eq!(article.sort, 7);
     assert!(article.is_active);
+    assert!(!article.top_menu);
     assert_eq!(article.translation.title, "Chi siamo davvero");
     assert_eq!(article.translation.menu_title.as_deref(), Some("Chi siamo"));
     assert_eq!(article.translation.subtitle.as_deref(), Some("La nostra storia"));
@@ -454,12 +459,14 @@ async fn update_saves_and_stays_on_the_edit_page_with_the_notice(app: Applicatio
             "notice",
             json!({ "kind": "success", "label": "message.dataUpdated", "params": {} }),
         )
+        .equals("values.top_menu", false)
         .equals("values.title", "Chi siamo davvero");
 
     let history = Article::with_translation().find_or_fail(history.id).await?;
     assert_eq!(history.parent_id, Some(company.id));
     assert_eq!(history.sort, 7);
     assert!(history.is_active);
+    assert!(!history.top_menu);
     assert_eq!(history.translation.title, "Chi siamo davvero");
     assert_eq!(history.translation.slug.as_deref(), Some("chi-siamo"));
     assert_eq!(history.translation.description.as_deref(), Some("<p>Testo</p>"));

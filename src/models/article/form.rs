@@ -84,6 +84,7 @@ impl AdminSection for Article {
                 .await?,
             ),
             FormField::new("video", "field.video", FieldKind::Input),
+            FormField::new("top_menu", "field.topMenu", FieldKind::Checkbox).width("col-span-12 md:col-span-2"),
             FormField::new("sort", "field.sort", FieldKind::Sort).start_row(),
             FormField::new("is_active", "field.isActive", FieldKind::Checkbox)
                 .width("col-span-12 md:col-span-2 justify-end")
@@ -110,6 +111,7 @@ impl AdminSection for Article {
                 ),
                 ("doc_media_id", json!(article.and_then(|article| article.doc_media_id))),
                 ("sort", json!(article.map(|article| article.sort))),
+                ("top_menu", json!(article.is_none_or(|article| article.top_menu))),
                 ("is_active", json!(article.is_some_and(|article| article.is_active))),
             ]
             .map(|(name, value)| (name.to_owned(), value)),

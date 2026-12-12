@@ -2,8 +2,8 @@
 //! (`section.*`) and `config/eraCms/admin/option.php`. A new Admin Section adds an entry here, not a list page.
 
 use crate::admin_list::{
-    ActionAvailability, Actions, Column, ColumnKind, Direction, FilterKind, ListSection, MobileRole, SearchField,
-    SectionMenu, TopBar,
+    ActionAvailability, Actions, Column, ColumnKind, Direction, FilterKind, ListSection, SearchField, SectionMenu,
+    TopBar,
 };
 use crate::models::{Article, ArticleTranslation, Example, ExampleTranslation};
 
@@ -40,9 +40,10 @@ pub const ARTICLES: ListSection = ListSection {
         Column::new("is_active", "column.isActive", ColumnKind::Boolean)
             .orderable(|direction| direction.of(Article::is_active))
             .editable(),
-        // Preserve the mobile Sort input shipped for Articles in #43.
-        SORT.orderable(|direction| direction.of(Article::sort))
-            .mobile(MobileRole::Control),
+        Column::new("top_menu", "column.topMenu", ColumnKind::Boolean)
+            .orderable(|direction| direction.of(Article::top_menu))
+            .editable(),
+        SORT.orderable(|direction| direction.of(Article::sort)),
         Column::new("created_at", "column.createdAt", ColumnKind::Date)
             .orderable(|direction| direction.of(Article::created_at)),
         Column::new("updated_at", "column.updatedAt", ColumnKind::Date)

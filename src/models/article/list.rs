@@ -102,6 +102,7 @@ impl AdminList for Article {
             "title" => json!(self.translation.title),
             "slug" => json!(self.translation.slug),
             "is_active" => json!(self.is_active),
+            "top_menu" => json!(self.top_menu),
             "sort" => json!(self.sort),
             "created_at" => admin_list::date(&self.created_at)?,
             "updated_at" => admin_list::date(&self.updated_at)?,
@@ -112,6 +113,7 @@ impl AdminList for Article {
     async fn change(mut self, change: ListChange) -> laravel::Result<()> {
         match change {
             ListChange::IsActive(is_active) => update!(self { is_active: is_active }).await?,
+            ListChange::TopMenu(top_menu) => update!(self { top_menu: top_menu }).await?,
             ListChange::Sort(sort) => update!(self { sort: sort }).await?,
         };
 

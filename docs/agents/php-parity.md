@@ -16,7 +16,7 @@ The running PHP app, for side-by-side comparison, is described in the `running-t
 
 ## Articles list
 
-The Articles list keeps its mobile Sort input from #43. PHP hides that input by default. Rust also uses a native select for the Parent filter and omits the `top_menu` toggle because the Article model has no corresponding field.
+Sort is hidden in mobile cards in both sections (#113). The Articles list uses a native select for the Parent filter. The PHP Dummy item action (`placeholder_content`) is deferred to a separate spec covering permissions, sample generation and the fields to populate.
 
 ## Where each area lives
 

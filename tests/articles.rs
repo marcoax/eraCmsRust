@@ -334,6 +334,18 @@ async fn a_video_is_accepted_only_as_a_complete_http_address(_app: Application) 
 }
 
 #[laravel::test]
+async fn revising_without_a_menu_choice_keeps_the_saved_setting(_app: Application) -> laravel::Result<()> {
+    let mut article = Article::compose(ArticleInput {
+        top_menu: Some(false),
+        ..titled("Storia")
+    })
+    .await?;
+    article.revise(titled("La nostra storia")).await?;
+    assert!(!Article::find_or_fail(article.id).await?.top_menu);
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_sort_is_accepted_only_from_zero_upwards(_app: Application) -> laravel::Result<()> {
     let sorted = |sort: i32| ArticleInput {
         sort: Some(sort),

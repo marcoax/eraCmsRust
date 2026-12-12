@@ -210,6 +210,7 @@ pub struct Suggestion {
 /// A value the list saves on a row, from an editable column.
 pub enum ListChange {
     IsActive(bool),
+    TopMenu(bool),
     Sort(i32),
 }
 
@@ -387,10 +388,6 @@ impl Column {
         }
     }
 
-    pub const fn mobile(self, mobile: MobileRole) -> Self {
-        Self { mobile, ..self }
-    }
-
     pub const fn roles(self, roles: &'static [&'static str]) -> Self {
         Self { roles, ..self }
     }
@@ -423,6 +420,7 @@ impl ListChange {
     pub fn column(&self) -> &'static str {
         match self {
             Self::IsActive(_) => "is_active",
+            Self::TopMenu(_) => "top_menu",
             Self::Sort(_) => "sort",
         }
     }
