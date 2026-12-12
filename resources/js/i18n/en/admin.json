@@ -57,6 +57,22 @@
         "custom": "Custom",
         "color": "Color"
     },
+    "placeholderContent": {
+        "open": "Dummy item",
+        "title": "Generate dummy items",
+        "intro": "Items are saved unpublished, filled in every language.",
+        "quantity": "Items",
+        "size": "Text size",
+        "sizes": {
+            "small": "Short",
+            "medium": "Medium",
+            "large": "Long"
+        },
+        "generate": "Generate",
+        "progress": "Generated {{done}} of {{total}}",
+        "failed": "Could not generate the item.",
+        "noPool": "No placeholder text is available."
+    },
     "list": {
         "dateFrom": "from (dd-mm-yyyy)",
         "dateTo": "to (dd-mm-yyyy)",

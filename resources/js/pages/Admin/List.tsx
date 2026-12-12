@@ -15,6 +15,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { notifyAdmin, useAdminConfirm } from '../../components/admin/AdminNotifier';
 import { CELL_KINDS, cellText, type ColumnKind, type ListCell } from '../../components/admin/list/cells';
+import PlaceholderContentDialog from '../../components/admin/list/PlaceholderContentDialog';
 import SearchableSelect from '../../components/admin/SearchableSelect';
 import AdminLayout from '../../layouts/AdminLayout';
 
@@ -49,7 +50,7 @@ type Action = {
     key: string;
     label: string;
     icon: string;
-    mode: 'link';
+    mode: 'link' | 'dialog';
     url: string | null;
     method: 'GET' | 'POST' | 'DELETE';
 };
@@ -120,6 +121,7 @@ export default function List({
     const showsRank = sorts.length > 1;
     const appliedUrl = new URL(page.url, 'http://admin.invalid');
     const createAction = actions.find((action) => action.key === 'create');
+    const placeholder = actions.find((action) => action.key === 'placeholderContent');
     const exportAction = actions.find((action) => action.key === 'export');
     const cellOf = (row: Row, key: string) => row.cells.find((cell) => cell.column === key);
     const mobileColumns = (role: Column['mobile']) => columns.filter((column) => column.mobile === role);
@@ -311,6 +313,15 @@ export default function List({
                             {pagination.total}
                         </span>
                         <div className="actions ml-auto flex shrink-0 items-center gap-2">
+                            {placeholder?.url && (
+                                <PlaceholderContentDialog
+                                    url={placeholder.url}
+                                    label={label(placeholder.label)}
+                                    icon={placeholder.icon}
+                                    disabled={busy || loading}
+                                    onGenerated={() => router.reload(listVisitOptions)}
+                                />
+                            )}
                             {exportAction && (
                                 <div className="btn-group">
                                     <button

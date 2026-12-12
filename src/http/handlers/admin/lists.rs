@@ -10,7 +10,7 @@ use laravel::prelude::*;
 use serde::Serialize;
 use serde_json::Value;
 
-use super::{list_changes, list_selections, list_suggestions, sections};
+use super::{list_changes, list_selections, list_suggestions, placeholder_content, sections};
 use crate::admin_list::{
     AdminList, Column, ColumnKind, Direction, FilterKind, FilterOption, ListSort, MobileRole, SearchField,
 };
@@ -171,7 +171,7 @@ pub async fn index<S: AdminList>(
             columns => column_props(&columns, &sorts),
             search => search_fields::<S>(&search, &filters, &page).await?,
             selectable => config.is_selectable_by(&admin_user),
-            actions => page_actions::<S>()?,
+            actions => page_actions::<S>(&admin_user)?,
             rows,
             "customTitles" => S::custom_titles(&page),
             pagination,
@@ -266,10 +266,20 @@ async fn search_fields<S: AdminList>(
     Ok(serde_json::json!({ "fields": fields, "activeCount": active_count }))
 }
 
-fn page_actions<S: AdminList>() -> laravel::Result<Vec<Action>> {
+fn page_actions<S: AdminList>(admin_user: &AdminUser) -> laravel::Result<Vec<Action>> {
     let actions = &S::LIST.actions;
     let mut page = Vec::new();
 
+    if S::LIST.can_generate_placeholder_content(admin_user) {
+        page.push(Action {
+            key: "placeholderContent",
+            label: "placeholderContent.open",
+            icon: "fa-paragraph",
+            mode: "dialog",
+            method: "POST",
+            url: Some(route!(placeholder_content::store)?),
+        });
+    }
     if actions.export {
         page.push(Action::link("export", "list.export", "fa-file-excel", "GET", None));
     }

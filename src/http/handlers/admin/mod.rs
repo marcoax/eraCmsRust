@@ -4,6 +4,7 @@ pub mod list_selections;
 pub mod list_suggestions;
 pub mod lists;
 pub mod media;
+pub mod placeholder_content;
 pub mod sections;
 pub mod sessions;
 

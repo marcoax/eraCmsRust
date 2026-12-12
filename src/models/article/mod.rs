@@ -15,6 +15,7 @@ use crate::config::website_locales::WebsiteLocales;
 
 mod form;
 mod list;
+pub(crate) mod placeholder_content;
 
 pub const HOME_SLUG: &str = "home";
 

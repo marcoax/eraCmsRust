@@ -84,6 +84,7 @@ pub const ARTICLES: ListSection = ListSection {
     actions: Actions {
         edit: true,
         create: true,
+        placeholder_content: ActionAvailability::WithRoles(&["su", "admin"]),
         delete: ActionAvailability::Enabled,
         selectable: ActionAvailability::Enabled,
         export: true,
@@ -183,6 +184,7 @@ pub const EXAMPLES: ListSection = ListSection {
     actions: Actions {
         edit: true,
         create: true,
+        placeholder_content: ActionAvailability::Disabled,
         delete: ActionAvailability::WithRoles(&["su", "admin"]),
         selectable: ActionAvailability::WithRoles(&["su", "admin"]),
         export: true,

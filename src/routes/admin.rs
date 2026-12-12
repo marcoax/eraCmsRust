@@ -6,7 +6,7 @@ use crate::admin_list::AdminList;
 use crate::config::admin_path::Prefix;
 use crate::http::guards::AdminSession;
 use crate::http::handlers::admin::{
-    dashboard, list_changes, list_selections, list_suggestions, lists, media, sections, sessions,
+    dashboard, list_changes, list_selections, list_suggestions, lists, media, placeholder_content, sections, sessions,
 };
 use crate::http::middleware::{
     SectionAccess, authenticate_admin, redirect_authenticated_admin, require_csrf_token, require_section_role,
@@ -65,6 +65,7 @@ pub(crate) fn routes(route: &mut Router, prefix: &Prefix) {
                         route
                             .delete("/list/examples/{example}", sections::destroy::<Example>)
                             .middleware(require_section_role(Example::LIST, SectionAccess::Delete));
+                        route.post("/list/articles/placeholder-content", placeholder_content::store);
                         route.post("/logout", sessions::destroy);
                         route
                             .delete("/list/articles", list_selections::destroy::<Article>)

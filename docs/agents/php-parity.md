@@ -16,7 +16,7 @@ The running PHP app, for side-by-side comparison, is described in the `running-t
 
 ## Articles list
 
-Sort is hidden in mobile cards in both sections (#113). The Articles list uses a native select for the Parent filter. The PHP Dummy item action (`placeholder_content`) is deferred to a separate spec covering permissions, sample generation and the fields to populate.
+Sort is hidden in mobile cards in both sections (#113). The Articles list uses a native select for the Parent filter. Dummy item is opt-in with `ERACMS_PLACEHOLDER_CONTENT=true` on Pages.
 
 ## Where each area lives
 
@@ -24,6 +24,7 @@ Sort is hidden in mobile cards in both sections (#113). The Articles list uses a
 | --- | --- |
 | Admin layout, navbar, sidebar, dashboard (`resources/js/layouts/`, `resources/js/components/admin/`, `resources/js/pages/Admin/Dashboard.tsx`) | `resources/views/admin/master.blade.php`, `resources/views/admin/home.blade.php`, `app/eraCms/Admin/NavBarComponent.php`, `app/eraCms/Admin/DashBoardComponent.php`, `resources/js/components/admin/AdminSidebar.vue`, `resources/js/components/admin/Dashboard/` |
 | Admin lists (`src/config/admin_list.rs`, `src/admin_list.rs`, `src/http/handlers/admin/lists.rs`, `src/models/*/list.rs`, `resources/js/pages/Admin/List.tsx`) | `config/eraCms/admin/list.php`, `app/eraCms/Admin/AdminList.php`, `app/eraCms/Admin/AdminListData.php`, `resources/views/admin/list.blade.php`, `resources/js/components/admin/AdminList*.vue` |
+| Dummy item (`src/models/article/placeholder_content.rs`, `resources/placeholder-content/`, `PlaceholderContentDialog.tsx`) | `app/eraCms/Domain/Admin/PlaceholderContent/`, `resources/placeholder-content/`, `resources/js/components/admin/AdminListPlaceholderContentDialog.vue` |
 | Admin create and edit form (`src/admin_form.rs`, `src/models/*/form.rs`, `resources/js/pages/Admin/Edit.tsx`, `resources/js/components/admin/form/`) | `app/eraCms/Admin/AdminForm.php` (field and selector order in `initForm()`), `app/eraCms/Admin/AdminFormLanguageSection.php`, `app/eraCms/Admin/Decorators/AdminForm/`, each model's `$fieldspec` in `app/Models/`, `resources/views/admin/edit.blade.php`, `resources/views/admin/inputs/` |
 | Admin form behaviour in the browser (unsaved-changes warning, locale tabs, field errors) | `resources/js/admin/unsaved-changes.ts`, `resources/js/admin/locale-tabs.ts`, `resources/js/admin/field-errors.ts`, `resources/js/admin/edit-actions.ts` |
 | Rich text editor and the markup it may write (`resources/js/components/admin/form/RichTextEditor.tsx`, `richTextAllowlist.json`) | TinyMCE configuration in `resources/js/admin/cms.js` (toolbar, plugins), `resources/js/admin/tinymce-theme.ts`. PHP has no server-side sanitizer: `src/models/translated_text/rich_text.rs` has no PHP counterpart and follows the editor. |
