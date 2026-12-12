@@ -70,6 +70,10 @@ _Avoid_: Backend language, user locale
 The part of the administration interface devoted to one kind of record: its list and its form, the form opening as a page or as a modal depending on the section.
 _Avoid_: Module, section (alone), CRUD
 
+**Tool Menu**:
+The menu of the administration interface that gathers the Admin Sections devoted to configuring the installation rather than to its content, in a fixed order.
+_Avoid_: Settings menu, tech menu, admin tools
+
 **Field Kind**:
 A kind of field an admin form can show, such as plain text, rich text, the parent tree, a checkbox, or the sort position, reusable in every Admin Section.
 _Avoid_: Input type, widget, data type
@@ -77,6 +81,14 @@ _Avoid_: Input type, widget, data type
 **Column Kind**:
 A kind of column an admin list can show, such as text, a publish toggle, an editable sort position, an image, a colour, or a related record's title, reusable in every Admin Section.
 _Avoid_: List field type, cell type
+
+**Domain**:
+A named list of Domain Values, such as `template`, from which a record picks one value of a given kind. Its name is all it has: a Domain exists as long as at least one Domain Value carries that name.
+_Avoid_: Lookup, enum, option list, domain (as a word for organising code)
+
+**Domain Value**:
+One entry of a Domain: a title in each Website Locale, the value a record stores when it picks it, a sort position within its Domain, and a Published state. Only Published Domain Values can be picked.
+_Avoid_: Domain item, option, lookup value
 
 **Example**:
 The showcase of the administration interface: a record with no page on the website, whose form carries one field of every Field Kind. A new Field Kind enters Example in the same change that introduces it. An Example can always be deleted.
