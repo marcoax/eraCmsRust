@@ -173,6 +173,7 @@ impl AdminList for Example {
     async fn change(mut self, change: ListChange) -> laravel::Result<()> {
         match change {
             ListChange::IsActive(is_active) => update!(self { is_active: is_active }).await?,
+            ListChange::TopMenu(_) => laravel::abort!(403),
             ListChange::Sort(sort) => update!(self { sort: sort }).await?,
         };
 

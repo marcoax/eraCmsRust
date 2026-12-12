@@ -32,6 +32,8 @@ pub struct Article {
     pub sort: i32,
     #[default]
     pub is_active: bool,
+    #[default]
+    pub top_menu: bool,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -86,6 +88,7 @@ pub struct ArticleInput {
     pub doc_media_id: Option<u64>,
     #[validate(min_value(0))]
     pub sort: Option<i32>,
+    pub top_menu: Option<bool>,
     pub is_active: bool,
     #[validate(required, max_length(255))]
     pub title: String,
@@ -167,6 +170,7 @@ impl Article {
                 doc_media_id: input.doc_media_id,
                 sort: sort,
                 is_active: input.is_active,
+                top_menu: input.top_menu.unwrap_or(true),
             })
             .await?;
 
@@ -213,6 +217,7 @@ impl Article {
                 doc_media_id: input.doc_media_id,
                 sort: sort,
                 is_active: input.is_active,
+                top_menu: input.top_menu.unwrap_or(article.top_menu),
             })
             .await?;
             delete_unless_kept(stored_image, input.image_media_id).await?;

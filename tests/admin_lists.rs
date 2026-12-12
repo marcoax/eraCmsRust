@@ -725,6 +725,12 @@ async fn only_an_editable_column_is_saved_from_the_examples_list(app: Applicatio
         .await
         .assert_forbidden();
 
+    authenticated(app.patch(Section::Examples.row(id)), &login)
+        .from(&list)
+        .form([("top_menu", "true")])
+        .await
+        .assert_forbidden();
+
     let example = Example::find_or_fail(id).await?;
     assert_eq!(example.sort, 9);
     assert!(!example.is_active);
