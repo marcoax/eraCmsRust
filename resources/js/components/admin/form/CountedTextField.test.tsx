@@ -58,9 +58,11 @@ it.each([
     );
     const clear = container.querySelector<HTMLButtonElement>('button[aria-label="Clear"]')!;
     expect(clear.classList).toContain(buttonClass);
+    clear.getBoundingClientRect = () => new DOMRect(200, 100, 40, 30);
     flushSync(() => clear.focus());
     expect(document.querySelector<HTMLElement>('[role="tooltip"]')!.dataset.side).toBe('left');
     flushSync(() => clear.click());
+    expect(document.querySelector('[role="tooltip"]')).toBeNull();
     expect(values).toEqual([null]);
     expect(container.querySelector<HTMLInputElement | HTMLTextAreaElement>('.form-control')!.value).toBe('');
     root.unmount();

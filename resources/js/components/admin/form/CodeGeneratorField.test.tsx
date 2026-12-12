@@ -55,7 +55,11 @@ it('appends mixed-case codes to the current text and clears it without submittin
     const suffix = /^(?=.*[a-z])(?=.*[A-Z])[a-zA-Z]{10}$/;
     const random = vi.spyOn(Math, 'random').mockReturnValue(0);
     try {
+        generate.getBoundingClientRect = () => new DOMRect(200, 100, 40, 30);
+        flushSync(() => generate.focus());
+        expect(document.querySelector<HTMLElement>('[role="tooltip"]')!.dataset.side).toBe('left');
         flushSync(() => generate.click());
+        expect(document.querySelector('[role="tooltip"]')).toBeNull();
         expect(input.value).toMatch(suffix);
         random.mockReturnValue(0.99);
         const prefix = ' 42-è ';

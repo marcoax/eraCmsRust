@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { afterEach, expect, it } from 'vite-plus/test';
+import { afterEach, expect, it, vi } from 'vite-plus/test';
 import { useAdminTooltip, type TooltipSide } from './AdminTooltip';
 
 const LABEL = 'Clear';
@@ -18,12 +18,15 @@ function Trigger(props: { side?: TooltipSide }) {
 
 const container = document.body.appendChild(document.createElement('div'));
 const root = createRoot(container);
-afterEach(() => flushSync(() => root.render(null)));
+afterEach(() => {
+    flushSync(() => root.render(null));
+    vi.restoreAllMocks();
+});
 
-function focusTrigger(side?: TooltipSide) {
+function focusTrigger(side?: TooltipSide, rect = new DOMRect(100, 200, 40, 20)) {
     flushSync(() => root.render(<Trigger side={side} />));
     const button = container.querySelector('button')!;
-    button.getBoundingClientRect = () => new DOMRect(100, 200, 40, 20);
+    button.getBoundingClientRect = () => rect;
     flushSync(() => button.focus());
     return document.querySelector<HTMLElement>('[role="tooltip"]')!;
 }
@@ -44,4 +47,30 @@ it.each([
 
 it('opens at the bottom when no side is given', () => {
     expect(focusTrigger().dataset.side).toBe('bottom');
+});
+
+it.each([
+    ['left', 'right', 30, 200],
+    ['right', 'left', window.innerWidth - 70, 200],
+    ['top', 'bottom', 100, 15],
+    ['bottom', 'top', 100, window.innerHeight - 35],
+] as const)('flips from %s to %s when the body would be clipped', (side, opposite, x, y) => {
+    vi.spyOn(HTMLDivElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 90, 28));
+    const tooltip = focusTrigger(side, new DOMRect(x, y, 40, 20));
+    expect(tooltip.dataset.side).toBe(opposite);
+});
+
+it('shifts the body at a corner while keeping the arrow on the trigger', () => {
+    vi.spyOn(HTMLDivElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 90, 28));
+    const tooltip = focusTrigger('top', new DOMRect(0, 0, 40, 20));
+    expect(tooltip.dataset.side).toBe('bottom');
+    expect(tooltip.style.left).toBe('45px');
+    expect(tooltip.querySelector('span')!.style.left).toBe('20px');
+});
+
+it('uses a vertical side when neither horizontal side fits', () => {
+    vi.spyOn(HTMLDivElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 180, 28));
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(320);
+    const tooltip = focusTrigger('left', new DOMRect(140, 50, 40, 20));
+    expect(tooltip.dataset.side).toBe('bottom');
 });
