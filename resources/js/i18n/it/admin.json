@@ -112,6 +112,7 @@
         "noItemFound": "Nessun elemento trovato",
         "hasChildren": "«{{record}}» ha delle pagine figlie e non può essere eliminato.",
         "sortInvalid": "L'ordinamento deve essere un numero intero da 0 a 2.147.483.647.",
+        "valueRequired": "Il campo valore è richiesto.",
         "close": "Chiudi",
         "new": "Nuovo",
         "export": "Esporta",

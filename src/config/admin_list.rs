@@ -208,7 +208,7 @@ pub const DOMAINS: ListSection = ListSection {
         Column::new("domain", "column.domain", ColumnKind::Text).orderable(|direction| direction.of(Domain::domain)),
         Column::new("title", "column.title", ColumnKind::Text)
             .orderable(|direction| direction.of(DomainTranslation::title)),
-        Column::new("value", "column.value", ColumnKind::Text),
+        Column::new("value", "column.value", ColumnKind::Editable),
         Column::new("is_active", "column.isActive", ColumnKind::Boolean)
             .orderable(|direction| direction.of(Domain::is_active))
             .editable(),

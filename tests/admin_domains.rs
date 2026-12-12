@@ -1,12 +1,18 @@
 use app::models::{AdminUser, Domain};
 use laravel::model::create;
-use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
+use laravel::testing::{TestRequest, TestResponse};
 use serde_json::json;
 
 const LOGIN: &str = "/admin-era/login";
 const LIST: &str = "/admin-era/list/domains";
 const PASSWORD: &str = "Str0ng!Passw0rd";
+
+fn authenticated(request: TestRequest, login: &TestResponse) -> TestRequest {
+    request
+        .with_cookies_from(login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+}
 
 async fn logged_in_as(app: &Application, role: &'static str) -> laravel::Result<TestResponse> {
     create!(AdminUser::factory().role(role) {
@@ -65,6 +71,60 @@ async fn an_admin_does_not_find_domain_in_the_navigation(app: Application) -> la
         .satisfies("sections", |sections: Vec<serde_json::Value>| {
             sections.iter().all(|section| section["key"] != "domains")
         });
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn su_saves_value_sort_and_is_active_from_the_list(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+    let domain = create!(Domain::factory() { value: "old", sort: 1 }).await?;
+    let row = format!("{LIST}/{}", domain.id);
+
+    for field in [("value", "new"), ("sort", "7"), ("is_active", "true")] {
+        authenticated(app.patch(&row), &login)
+            .from(LIST)
+            .form([field])
+            .await
+            .assert_redirect_to(LIST);
+    }
+
+    let domain = Domain::find_or_fail(domain.id).await?;
+    assert_eq!(domain.value, "new");
+    assert_eq!(domain.sort, 7);
+    assert!(domain.is_active);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_empty_value_is_refused(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+    let domain = create!(Domain::factory() { value: "old" }).await?;
+
+    authenticated(app.patch(format!("{LIST}/{}", domain.id)), &login)
+        .from(LIST)
+        .form([("value", "")])
+        .await
+        .assert_invalid_messages(&[("value", "list.valueRequired")]);
+
+    assert_eq!(Domain::find_or_fail(domain.id).await?.value, "old");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_admin_cannot_save_from_the_domain_list(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "admin").await?;
+    let domain = create!(Domain::factory() { value: "old" }).await?;
+
+    authenticated(app.patch(format!("{LIST}/{}", domain.id)), &login)
+        .from(LIST)
+        .form([("value", "new")])
+        .await
+        .assert_forbidden();
+
+    assert_eq!(Domain::find_or_fail(domain.id).await?.value, "old");
 
     Ok(())
 }

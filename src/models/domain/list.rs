@@ -88,6 +88,7 @@ impl AdminList for Domain {
             ListChange::IsActive(is_active) => update!(self { is_active: is_active }).await?,
             ListChange::TopMenu(_) => laravel::abort!(403),
             ListChange::Sort(sort) => update!(self { sort: sort }).await?,
+            ListChange::Value(value) => update!(self { value: value }).await?,
         };
 
         Ok(())
