@@ -33,11 +33,13 @@
     },
     "section": {
         "articles": "Pages",
-        "examples": "Examples Model"
+        "examples": "Examples Model",
+        "domains": "Domains"
     },
     "group": {
         "cms": "Cms",
-        "example": "Examples"
+        "example": "Examples",
+        "admincms": "Administration"
     },
     "column": {
         "id": "ID",
@@ -55,7 +57,9 @@
         "image": "Image",
         "readonly": "Readonly",
         "custom": "Custom",
-        "color": "Color"
+        "color": "Color",
+        "domain": "Domain",
+        "value": "Value"
     },
     "placeholderContent": {
         "open": "Dummy item",

@@ -33,11 +33,13 @@
     },
     "section": {
         "articles": "Pagine",
-        "examples": "Esempi"
+        "examples": "Esempi",
+        "domains": "Domini"
     },
     "group": {
         "cms": "Cms",
-        "example": "Esempi"
+        "example": "Esempi",
+        "admincms": "Amministrazione"
     },
     "column": {
         "id": "ID",
@@ -55,7 +57,9 @@
         "image": "Immagine",
         "readonly": "Readonly",
         "custom": "Custom",
-        "color": "Colore"
+        "color": "Colore",
+        "domain": "Dominio",
+        "value": "Valore"
     },
     "placeholderContent": {
         "open": "Dummy item",

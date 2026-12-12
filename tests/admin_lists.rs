@@ -902,7 +902,7 @@ async fn admin_navigation_shares_ordered_sections_and_counts_only_on_the_dashboa
         .assert_inertia()
         .component("Admin/Dashboard")
         .equals("sectionCounts", json!({"articles": 3, "examples": 1}))
-        .has_count("sections", 2)
+        .has_count("sections", 3)
         .equals("sections.0", json!({
             "key": "articles", "title": "section.articles", "icon": "fas fa-newspaper", "group": "group.cms",
             "home": true, "topBar": true, "groupInSidebar": true,
@@ -912,6 +912,11 @@ async fn admin_navigation_shares_ordered_sections_and_counts_only_on_the_dashboa
             "key": "examples", "title": "section.examples", "icon": "fas fa-graduation-cap", "group": "group.example",
             "home": true, "topBar": true, "groupInSidebar": false,
             "listUrl": absolute("/admin-era/list/examples"), "createUrl": absolute("/admin-era/create/examples"),
+        }))
+        .equals("sections.2", json!({
+            "key": "domains", "title": "section.domains", "icon": "fas fa-folder", "group": "group.admincms",
+            "home": false, "topBar": true, "groupInSidebar": false,
+            "listUrl": absolute("/admin-era/list/domains"), "createUrl": null,
         }));
 
     app.get("/admin-era/list/articles")
@@ -919,7 +924,7 @@ async fn admin_navigation_shares_ordered_sections_and_counts_only_on_the_dashboa
         .await
         .assert_inertia()
         .component("Admin/List")
-        .has_count("sections", 2)
+        .has_count("sections", 3)
         .missing("sectionCounts");
 
     Ok(())

@@ -1,6 +1,7 @@
 use crate::config::website_locales::WebsiteLocales;
 use laravel::model::{BelongsTo, Faker, HasMany, HasOne, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
+mod list;
 
 #[model]
 pub struct Domain {

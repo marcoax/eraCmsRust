@@ -11,7 +11,7 @@ use crate::http::handlers::admin::{
 use crate::http::middleware::{
     SectionAccess, authenticate_admin, redirect_authenticated_admin, require_csrf_token, require_section_role,
 };
-use crate::models::{Article, Example};
+use crate::models::{Article, Domain, Example};
 
 pub(crate) fn routes(route: &mut Router, prefix: &Prefix) {
     route.prefix(&format!("/{prefix}")).group(|route| {
@@ -24,6 +24,15 @@ pub(crate) fn routes(route: &mut Router, prefix: &Prefix) {
             .middleware((authenticate_admin, Authenticate::via::<AdminSession>()))
             .group(|route| {
                 route.get("/", dashboard::show);
+                route
+                    .get("/list/domains", lists::index::<Domain>)
+                    .middleware(require_section_role(Domain::LIST, SectionAccess::List));
+                route
+                    .delete("/list/domains", list_selections::destroy::<Domain>)
+                    .middleware(require_section_role(Domain::LIST, SectionAccess::Delete));
+                route
+                    .patch("/list/domains/{domain}", list_changes::update::<Domain>)
+                    .middleware(require_section_role(Domain::LIST, SectionAccess::ListEdit));
 
                 route
                     .get("/list/examples", lists::index::<Example>)
