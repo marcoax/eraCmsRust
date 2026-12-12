@@ -7,8 +7,9 @@ import { DATE_PICKER, useDatePicker } from './useDatePicker';
 export default function DateRangeField(props: FieldProps) {
     const { t } = useTranslation('admin');
     const end = props.end!;
-    const start = useDatePicker(DATE_PICKER, text(props.value), (value) => props.onChange(value));
-    const finish = useDatePicker(DATE_PICKER, text(end.value), (value) => end.onChange(value));
+    const startDate = text(props.value);
+    const start = useDatePicker(DATE_PICKER, startDate, (value) => props.onChange(value));
+    const finish = useDatePicker(DATE_PICKER, text(end.value), (value) => end.onChange(value), startDate);
 
     return (
         <div className="grid grid-cols-12 gap-x-6 cssRow">

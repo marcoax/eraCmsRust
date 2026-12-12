@@ -20,7 +20,7 @@ export const TIME_PICKER: Options = { dateFormat: 'H:i', enableTime: true, noCal
  * picks and what is typed both reach `onChange` as text, and a `value` changed from outside is written back.
  */
 /** `options` should be one of the constants above, so that the picker is built once. */
-export function useDatePicker(options: Options, value: string, onChange: (value: string) => void) {
+export function useDatePicker(options: Options, value: string, onChange: (value: string) => void, minDate?: string) {
     const input = useRef<HTMLInputElement>(null);
     const picker = useRef<flatpickr.Instance | null>(null);
     const report = useRef(onChange);
@@ -48,6 +48,20 @@ export function useDatePicker(options: Options, value: string, onChange: (value:
         if (picker.current) picker.current.setDate(value, false);
         else element.value = value;
     }, [value]);
+
+    useEffect(() => {
+        const instance = picker.current;
+        if (!instance || minDate === undefined) return;
+
+        const previous = instance.input.value;
+        instance.set('minDate', /^\d{2}-\d{2}-\d{4}$/.test(minDate) ? minDate : undefined);
+        if (instance.mobileInput) {
+            const minimum = instance.config.minDate;
+            instance.mobileInput.min = minimum ? instance.formatDate(minimum, 'Y-m-d') : '';
+        }
+        // Flatpickr silently clears a selection that falls before the new minimum.
+        if (previous && !instance.input.value) report.current('');
+    }, [minDate]);
 
     return {
         ref: input,
