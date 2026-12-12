@@ -5,7 +5,9 @@ use laravel::prelude::*;
 use crate::admin_list::AdminList;
 use crate::config::admin_path::Prefix;
 use crate::http::guards::AdminSession;
-use crate::http::handlers::admin::{dashboard, list_changes, list_selections, lists, media, sections, sessions};
+use crate::http::handlers::admin::{
+    dashboard, list_changes, list_selections, list_suggestions, lists, media, sections, sessions,
+};
 use crate::http::middleware::{
     SectionAccess, authenticate_admin, redirect_authenticated_admin, require_csrf_token, require_section_role,
 };
@@ -25,6 +27,9 @@ pub(crate) fn routes(route: &mut Router, prefix: &Prefix) {
 
                 route
                     .get("/list/examples", lists::index::<Example>)
+                    .middleware(require_section_role(Example::LIST, SectionAccess::List));
+                route
+                    .get("/list/examples/suggest/{field}", list_suggestions::index::<Example>)
                     .middleware(require_section_role(Example::LIST, SectionAccess::List));
                 route
                     .get("/create/examples", sections::create::<Example>)

@@ -1,12 +1,13 @@
-use std::collections::{BTreeSet, HashMap};
+use std::collections::HashMap;
 
 use laravel::db::{self, Builder};
 use laravel::model::update;
+use laravel::time::civil::Date;
 use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::{Example, ExampleTranslation};
-use crate::admin_list::{self, AdminList, ListChange, ListSection, Thumbnails};
+use crate::admin_list::{self, AdminList, FilterOption, ListChange, ListSection, Suggestion, Thumbnails};
 use crate::config::admin_list::EXAMPLES;
 use crate::config::website_locales::WebsiteLocales;
 use crate::models::ArticleTranslation;
@@ -25,6 +26,13 @@ pub struct ExamplesPage {
 #[laravel::query]
 #[derive(Serialize)]
 pub struct ExampleFilters {
+    #[validate(min_value(1), max_value(9223372036854775807))]
+    article_id: Option<u64>,
+    #[validate(min_value(1), max_value(9223372036854775807))]
+    article_2_id: Option<u64>,
+    from_date: Option<Date>,
+    to_date: Option<Date>,
+    sort: Option<i32>,
     #[validate(max_length(255))]
     title: Option<String>,
     #[validate(max_length(255))]
@@ -51,8 +59,12 @@ impl AdminList for Example {
     }
 
     async fn list_page(examples: &[Example]) -> laravel::Result<ExamplesPage> {
+        let article_titles = article_titles().get::<(u64, String)>().await?.into_iter().collect();
         if examples.is_empty() {
-            return Ok(ExamplesPage::default());
+            return Ok(ExamplesPage {
+                article_titles,
+                ..Default::default()
+            });
         }
 
         let custom_titles = ExampleTranslation::query()
@@ -63,7 +75,7 @@ impl AdminList for Example {
 
         Ok(ExamplesPage {
             thumbnails: Thumbnails::of(examples.iter().map(|example| example.image_media_id)).await?,
-            article_titles: related_article_titles(examples).await?,
+            article_titles,
             custom_titles,
         })
     }
@@ -74,6 +86,11 @@ impl AdminList for Example {
 
     fn filter(query: Builder<Example>, key: &str, filters: &ExampleFilters) -> Builder<Example> {
         match key {
+            "article_id" => query.filter(filters.article_id.map(|id| Example::article_id.eq(id))),
+            "article_2_id" => query.filter(filters.article_2_id.map(|id| Example::article_2_id.eq(id))),
+            "from_date" => query.filter(filters.from_date.map(|date| Example::date.ge(date))),
+            "to_date" => query.filter(filters.to_date.map(|date| Example::date.le(date))),
+            "sort" => query.filter(filters.sort.map(|sort| Example::sort.eq(sort))),
             "title" => query.filter(
                 filters
                     .title
@@ -88,6 +105,51 @@ impl AdminList for Example {
             ),
             _ => query,
         }
+    }
+
+    async fn filter_options(
+        key: &str,
+        page: &ExamplesPage,
+        filters: &ExampleFilters,
+    ) -> laravel::Result<Vec<FilterOption>> {
+        let mut options = Vec::new();
+        match key {
+            "article_id" => {
+                options.extend(page.article_titles.iter().map(|(id, label)| FilterOption {
+                    value: id.to_string(),
+                    label: label.clone(),
+                }));
+                options.sort_by(|a, b| (&a.label, &a.value).cmp(&(&b.label, &b.value)));
+            }
+            "article_2_id" => {
+                if let Some(id) = filters.article_2_id
+                    && let Some(label) = page.article_titles.get(&id)
+                {
+                    options.push(FilterOption {
+                        value: id.to_string(),
+                        label: label.clone(),
+                    });
+                }
+            }
+            _ => {}
+        }
+        Ok(options)
+    }
+
+    async fn suggestions(key: &str, term: &str) -> laravel::Result<Vec<Suggestion>> {
+        if key != "article_2_id" {
+            return Ok(Vec::new());
+        }
+        Ok(article_titles()
+            .filter(ArticleTranslation::title.contains(term))
+            .order_by(ArticleTranslation::title)
+            .order_by(ArticleTranslation::article_id)
+            .limit(10)
+            .get::<(u64, String)>()
+            .await?
+            .into_iter()
+            .map(|(value, caption)| Suggestion { value, caption })
+            .collect())
     }
 
     fn cell(&self, key: &str, page: &ExamplesPage) -> laravel::Result<Value> {
@@ -122,23 +184,10 @@ impl AdminList for Example {
     }
 }
 
-async fn related_article_titles(examples: &[Example]) -> laravel::Result<HashMap<u64, String>> {
-    let ids: BTreeSet<u64> = examples
-        .iter()
-        .flat_map(|example| [example.article_id, example.article_2_id])
-        .flatten()
-        .collect();
-    if ids.is_empty() {
-        return Ok(HashMap::new());
-    }
-
+fn article_titles() -> Builder {
     let config = laravel::config();
     let primary = &config.section::<WebsiteLocales>().primary;
-    Ok(db::table("article_translations")
+    db::table("article_translations")
         .select((ArticleTranslation::article_id, ArticleTranslation::title))
-        .filter(ArticleTranslation::article_id.is_in(ids) & ArticleTranslation::locale.eq(primary))
-        .get::<(u64, String)>()
-        .await?
-        .into_iter()
-        .collect())
+        .filter(ArticleTranslation::locale.eq(primary))
 }

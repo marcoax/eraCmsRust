@@ -52,7 +52,12 @@ async fn the_pages_of_a_section_send_an_admin_user_without_its_role_back_to_the_
     let example = Example::factory().create().await?;
     let edit = format!("/admin-era/edit/examples/{}", example.id);
 
-    for page in ["/admin-era/list/examples", "/admin-era/create/examples", edit.as_str()] {
+    for page in [
+        "/admin-era/list/examples",
+        "/admin-era/list/examples/suggest/article_2_id?term=home",
+        "/admin-era/create/examples",
+        edit.as_str(),
+    ] {
         app.get(page)
             .with_cookies_from(&login)
             .await

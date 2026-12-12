@@ -57,6 +57,9 @@
         "color": "Color"
     },
     "list": {
+        "dateFrom": "from (dd-mm-yyyy)",
+        "dateTo": "to (dd-mm-yyyy)",
+        "suggestError": "Could not load suggestions.",
         "actions": "Actions",
         "delete": "Delete",
         "cancel": "Cancel",
