@@ -53,3 +53,18 @@ async fn an_admin_cannot_open_the_domain_list(app: Application) -> laravel::Resu
 
     Ok(())
 }
+
+#[laravel::test]
+async fn an_admin_does_not_find_domain_in_the_navigation(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "admin").await?;
+
+    app.get("/admin-era")
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .satisfies("sections", |sections: Vec<serde_json::Value>| {
+            sections.iter().all(|section| section["key"] != "domains")
+        });
+
+    Ok(())
+}

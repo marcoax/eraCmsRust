@@ -21,6 +21,7 @@ struct SectionNavigation {
     home: bool,
     top_bar: bool,
     group_in_sidebar: bool,
+    tool: Option<u32>,
     list_url: String,
     /// The dashboard card's "+": PHP's sidebar offers none.
     create_url: Option<String>,
@@ -37,6 +38,7 @@ impl SectionNavigation {
             home: menu.home,
             top_bar: menu.top_bar.show,
             group_in_sidebar: menu.top_bar.group,
+            tool: menu.tool,
             list_url: (menu.list_url)()?,
             create_url: menu
                 .form

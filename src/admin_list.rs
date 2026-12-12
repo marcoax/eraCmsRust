@@ -47,6 +47,8 @@ pub struct SectionMenu {
     pub group: &'static str,
     pub home: bool,
     pub top_bar: TopBar,
+    /// The section's place in the Tool Menu, as PHP `menu.tool.order`; `None` keeps it out.
+    pub tool: Option<u32>,
     pub list_url: fn() -> laravel::Result<String>,
     /// The section's form pages, `None` until the section has a form: its create and edit actions are then drawn
     /// disabled.
@@ -87,6 +89,7 @@ impl SectionMenu {
                 show: false,
                 group: false,
             },
+            tool: None,
             list_url: S::list_url,
             form: None,
             table: S::META.table,

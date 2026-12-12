@@ -200,10 +200,7 @@ pub const EXAMPLES: ListSection = ListSection {
 pub const DOMAINS: ListSection = ListSection {
     model: "Domain",
     menu: SectionMenu {
-        top_bar: TopBar {
-            show: true,
-            group: false,
-        },
+        tool: Some(3),
         ..SectionMenu::without_form::<Domain>("section.domains", "fas fa-folder", "group.admincms")
     },
     columns: &[
