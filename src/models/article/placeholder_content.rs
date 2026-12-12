@@ -11,6 +11,7 @@ use crate::config::placeholder_content::PlaceholderContent;
 const MARKER: &str = "Lorem ipsum";
 // Article title and subtitle both allow 255 characters.
 const SHORT_LIMIT: usize = 80;
+const SENTENCE_END: [char; 6] = [',', ';', ':', '.', '!', '?'];
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "lowercase")]
@@ -58,20 +59,26 @@ impl Pool {
         Err(InvalidInput::new().with("pool", "placeholderContent.noPool").into())
     }
 
+    /// As PHP: exactly the size's words, each paragraph cut where the words run out and closed by a full stop, in
+    /// the `<p>` blocks the rich text editor writes.
     fn long_text(&self, size: TextSize, offset: usize) -> String {
-        let words = self
-            .paragraphs
-            .iter()
-            .cycle()
-            .skip(offset % self.paragraphs.len())
-            .flat_map(|paragraph| paragraph.split_whitespace());
-        let text = MARKER
-            .split_whitespace()
-            .chain(words)
-            .take(size.words())
-            .collect::<Vec<_>>()
-            .join(" ");
-        format!("{}.", text.trim_end_matches([',', ';', ':', '.', '!', '?']))
+        let mut remaining = size.words();
+        let mut lead: Vec<&str> = MARKER.split_whitespace().collect();
+        let mut html = String::new();
+        for paragraph in self.paragraphs.iter().cycle().skip(offset % self.paragraphs.len()) {
+            if remaining == 0 {
+                break;
+            }
+            let words: Vec<&str> = std::mem::take(&mut lead)
+                .into_iter()
+                .chain(paragraph.split_whitespace())
+                .take(remaining)
+                .collect();
+            remaining -= words.len();
+            let text = words.join(" ");
+            html.push_str(&format!("<p>{}.</p>", escape_html(text.trim_end_matches(SENTENCE_END))));
+        }
+        html
     }
 
     async fn text(&self, locale: &str, size: TextSize) -> laravel::Result<ArticleTextInput> {
@@ -108,8 +115,27 @@ impl Pool {
 
 fn short_text(title: &str, suffix: &str) -> String {
     let text = format!("{MARKER} {}", title.trim());
-    let prefix: String = text.chars().take(SHORT_LIMIT - suffix.len()).collect();
-    format!("{}{suffix}", prefix.trim_end())
+    format!("{}{suffix}", fit(&text, SHORT_LIMIT - suffix.chars().count()))
+}
+
+/// As PHP `fit`: a text over `limit` characters is cut at its last whole word.
+fn fit(text: &str, limit: usize) -> &str {
+    let Some((end, _)) = text.char_indices().nth(limit) else {
+        return text;
+    };
+    let cut = match text.char_indices().nth(limit + 1) {
+        Some((after, _)) => &text[..after],
+        None => text,
+    };
+    let fitted = match cut.rfind(' ') {
+        Some(space) => &cut[..space],
+        None => &text[..end],
+    };
+    fitted.trim_end_matches([' ', ',', ';', ':', '.'])
+}
+
+fn escape_html(text: &str) -> String {
+    text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
 }
 
 impl Article {

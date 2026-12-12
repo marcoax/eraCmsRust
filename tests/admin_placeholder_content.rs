@@ -106,8 +106,20 @@ async fn each_request_saves_one_unpublished_article_in_both_languages(app: Appli
                 assert!(field.starts_with("Lorem ipsum ") && field.chars().count() <= 80);
             }
             for (field, count) in [(text.description.unwrap(), words), (text.r#abstract.unwrap(), 25)] {
-                assert!(field.starts_with("Lorem ipsum "));
-                assert_eq!(field.split_whitespace().count(), count);
+                let paragraphs: Vec<_> = field.strip_prefix("<p>").unwrap().split("</p><p>").collect();
+                assert!(paragraphs[0].starts_with("Lorem ipsum ") && field.ends_with(".</p>"));
+                assert!(
+                    paragraphs
+                        .iter()
+                        .all(|paragraph| paragraph.trim_end_matches("</p>").ends_with('.'))
+                );
+                assert_eq!(
+                    paragraphs
+                        .iter()
+                        .map(|paragraph| paragraph.split_whitespace().count())
+                        .sum::<usize>(),
+                    count
+                );
             }
             assert!(titles.insert((locale, text.title)));
             assert!(slugs.insert((locale, text.slug.unwrap())));
@@ -162,7 +174,7 @@ async fn missing_italian_pool_uses_fallback_and_slug_suffixes_are_local(app: App
             .get()
             .await?;
         assert_eq!(texts[0].slug.as_deref(), Some(slug));
-        assert_eq!(texts[1].title.chars().count(), 80);
+        assert!(texts[1].title.chars().count() <= 80 && texts[1].title.ends_with(" città"));
         assert_eq!(texts[2].title, "Lorem ipsum Harbour 2");
     }
     Ok(())
