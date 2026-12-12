@@ -5,5 +5,6 @@ mod database;
 pub mod filesystems;
 pub mod media;
 pub(crate) mod password_policy;
+pub(crate) mod placeholder_content;
 pub mod services;
 pub(crate) mod website_locales;

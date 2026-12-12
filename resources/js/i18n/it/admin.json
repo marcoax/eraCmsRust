@@ -57,6 +57,22 @@
         "custom": "Custom",
         "color": "Colore"
     },
+    "placeholderContent": {
+        "open": "Dummy item",
+        "title": "Genera dummy item",
+        "intro": "Gli elementi vengono salvati non pubblicati, compilati in ogni lingua.",
+        "quantity": "Elementi",
+        "size": "Lunghezza del testo",
+        "sizes": {
+            "small": "Breve",
+            "medium": "Media",
+            "large": "Lunga"
+        },
+        "generate": "Genera",
+        "progress": "Generati {{done}} di {{total}}",
+        "failed": "Impossibile generare l’elemento.",
+        "noPool": "Nessun testo segnaposto disponibile."
+    },
     "list": {
         "dateFrom": "Da (gg-mm-aaaa)",
         "dateTo": "A (gg-mm-aaaa)",

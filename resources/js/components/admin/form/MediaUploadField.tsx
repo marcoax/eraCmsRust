@@ -13,24 +13,18 @@ import { type ChangeEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { FilePond, registerPlugin } from 'react-filepond';
 import { useTranslation } from 'react-i18next';
 import AdminImagePreview from '../AdminImagePreview';
+import { xsrfToken } from '../xsrfToken';
 import type { FieldProps, StoredFile } from './types';
 
 registerPlugin(FilePondPluginFileValidateType, FilePondPluginImagePreview);
 
 const KILOBYTES_PER_MEGABYTE = 1024;
 const UPLOAD_FIELD = 'file';
-const XSRF_COOKIE = 'XSRF-TOKEN';
 const EXTENSION_SEPARATOR = ' · ';
 const LIST_SEPARATOR = ', ';
 
 function escapeHtml(text: string): string {
     return text.replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
-}
-
-/** The CSRF token the server leaves in its cookie, sent back in `X-XSRF-TOKEN` as the Inertia client does. */
-function xsrfToken(): string {
-    const cookie = document.cookie.split('; ').find((entry) => entry.startsWith(`${XSRF_COOKIE}=`));
-    return cookie ? decodeURIComponent(cookie.slice(XSRF_COOKIE.length + 1)) : '';
 }
 
 export default function MediaUploadField({ field, id, labelId, value, onChange, errorId, invalid }: FieldProps) {

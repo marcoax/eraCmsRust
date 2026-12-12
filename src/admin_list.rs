@@ -164,6 +164,7 @@ pub enum FilterKind {
 pub struct Actions {
     pub edit: bool,
     pub create: bool,
+    pub placeholder_content: ActionAvailability,
     pub delete: ActionAvailability,
     pub selectable: ActionAvailability,
     pub export: bool,
@@ -270,6 +271,16 @@ impl ListSection {
     /// As PHP `AdminEditRole`: saving and editing a record are also open to `su`.
     pub fn is_editable_by(&self, admin_user: &AdminUser) -> bool {
         admin_user.is_su() || self.is_open_to(admin_user)
+    }
+
+    pub(crate) fn can_generate_placeholder_content(&self, user: &AdminUser) -> bool {
+        laravel::config()
+            .section::<crate::config::placeholder_content::PlaceholderContent>()
+            .enabled
+            && self.actions.create
+            && self.is_open_to(user)
+            && self.is_editable_by(user)
+            && self.actions.placeholder_content.allows(user)
     }
 
     pub fn column(&self, key: &str) -> Option<&Column> {

@@ -1,5 +1,6 @@
 mod admin_user;
 mod article;
+pub(crate) use article::placeholder_content::TextSize;
 pub(crate) mod coordinates;
 pub(crate) mod date_fields;
 mod example;
