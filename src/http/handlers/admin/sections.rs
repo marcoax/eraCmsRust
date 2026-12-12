@@ -1,4 +1,4 @@
-//! The one Create and Edit flow of every Admin Section, as eraCms PHP `AdminPagesController`: the section supplies its
+//! The shared Create and Edit flow for sections with a form, as in eraCms PHP `AdminPagesController`. Each supplies its
 //! form declaration and its rules through `AdminForm`, this flow prepares the pages and handles the save.
 //!
 //! A page's own query string is the list's, carried along to come back to the same page, filters and order.

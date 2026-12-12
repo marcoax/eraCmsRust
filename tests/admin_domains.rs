@@ -78,7 +78,7 @@ async fn an_admin_does_not_find_domain_in_the_navigation(app: Application) -> la
 #[laravel::test]
 async fn su_saves_value_sort_and_is_active_from_the_list(app: Application) -> laravel::Result<()> {
     let login = logged_in_as(&app, "su").await?;
-    let domain = create!(Domain::factory() { value: "old", sort: 1 }).await?;
+    let domain = create!(Domain::factory() { value: "old", sort: 1, is_active: false }).await?;
     let row = format!("{LIST}/{}", domain.id);
 
     for field in [("value", "new"), ("sort", "7"), ("is_active", "true")] {
@@ -126,5 +126,58 @@ async fn an_admin_cannot_save_from_the_domain_list(app: Application) -> laravel:
 
     assert_eq!(Domain::find_or_fail(domain.id).await?.value, "old");
 
+    Ok(())
+}
+
+#[laravel::test]
+async fn guests_cannot_read_or_change_domains(app: Application) -> laravel::Result<()> {
+    let domain = Domain::factory().create().await?;
+    app.get(LIST).await.assert_redirect_to(LOGIN);
+    app.patch(format!("{LIST}/{}", domain.id))
+        .form([("value", "changed")])
+        .await
+        .assert_redirect_to(LOGIN);
+    app.delete(LIST)
+        .form([("ids[]", domain.id.to_string())])
+        .await
+        .assert_redirect_to(LOGIN);
+
+    assert_eq!(Domain::find_or_fail(domain.id).await?.value, domain.value);
+    Ok(())
+}
+
+#[laravel::test]
+async fn even_su_cannot_delete_domain_values(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+    let domain = Domain::factory().create().await?;
+
+    authenticated(app.delete(LIST), &login)
+        .form([("ids[]", domain.id.to_string())])
+        .await
+        .assert_forbidden();
+
+    Domain::find_or_fail(domain.id).await?;
+    Ok(())
+}
+
+#[laravel::test]
+async fn domain_edits_require_a_valid_csrf_token_even_on_same_origin(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+    let domain = Domain::factory().create().await?;
+
+    for token in [None, Some("forged")] {
+        let request = app
+            .patch(format!("{LIST}/{}", domain.id))
+            .with_cookies_from(&login)
+            .header("sec-fetch-site", "same-origin")
+            .form([("value", "changed")]);
+        let request = match token {
+            Some(token) => request.header("X-CSRF-TOKEN", token),
+            None => request,
+        };
+        request.await.assert_forbidden();
+    }
+
+    assert_eq!(Domain::find_or_fail(domain.id).await?.value, domain.value);
     Ok(())
 }
