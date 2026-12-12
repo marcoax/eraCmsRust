@@ -112,6 +112,7 @@ pub enum FieldKind {
     Input,
     Textarea,
     ClearableInput,
+    CodeGenerator,
     Colour,
     Link,
     Sort,

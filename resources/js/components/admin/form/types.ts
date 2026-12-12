@@ -61,6 +61,7 @@ export type FieldKind =
     | 'textarea'
     | 'input'
     | 'clearableInput'
+    | 'codeGenerator'
     | 'colour'
     | 'link'
     | 'sort'

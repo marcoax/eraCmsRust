@@ -132,6 +132,7 @@
         "itemCreated": "The item \"{{record}}\" has been created!"
     },
     "field": {
+        "code": "Code",
         "id": "ID",
         "parent": "Parent",
         "color": "Color",
@@ -195,6 +196,8 @@
         "noResults": "No results",
         "yes": "Yes",
         "no": "No",
+        "generate": "Generate",
+        "codeHelp": "you can use a prefix",
         "linkHelp": "Full Url, such as https://example.com",
         "locale": "Language",
         "unsavedChanges": "You have unsaved changes. Leave this page?",

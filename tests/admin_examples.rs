@@ -77,6 +77,7 @@ async fn the_example_form_saves_localized_text_and_an_optional_url(app: Applicat
     create
         .component("Admin/Edit")
         .equals("values.is_active", true)
+        .equals("values.code", Value::Null)
         .equals("values.link", Value::Null);
     let fields = create.prop("fields").and_then(Value::as_array).unwrap();
     let declaration: Vec<_> = fields
@@ -94,6 +95,7 @@ async fn the_example_form_saves_localized_text_and_an_optional_url(app: Applicat
             ("date_start", "dateRange"),
             ("time", "time"),
             ("slug", "clearableInput"),
+            ("code", "codeGenerator"),
             ("description", "textarea"),
             ("description_2", "richText"),
             ("image_media_id", "imageUpload"),
@@ -161,6 +163,7 @@ async fn the_example_form_saves_localized_text_and_an_optional_url(app: Applicat
         .assert_inertia()
         .equals("values.slug", "un-esempio")
         .equals("values.title", "Revised")
+        .equals("values.code", Value::Null)
         .equals("values.link", Value::Null);
     app.get("/en/un-esempio").await.assert_not_found();
     Ok(())
@@ -932,5 +935,45 @@ async fn partial_malformed_or_out_of_range_coordinates_are_refused_and_keep_the_
         .equals("values.title", "Existing")
         .equals("values.lat", "-12.3456789")
         .equals("values.lng", "0.0000000");
+    Ok(())
+}
+
+#[laravel::test]
+async fn example_codes_can_be_reused_edited_and_cleared(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let article = Article::factory().create().await?;
+    let values = |title: &str, code: &str| {
+        json!({
+            "title": title,
+            "article_2_id": article.id,
+            "is_active": true,
+            "code": code,
+        })
+    };
+    for title in ["First", "Second"] {
+        authenticated(app.post(CREATE), &login)
+            .json(values(title, "AbcDefGhij"))
+            .await
+            .assert_redirect();
+    }
+    assert_eq!(
+        Example::query().filter(Example::code.eq("AbcDefGhij")).count().await?,
+        2
+    );
+    let id = Example::query().order_by(Example::id.asc()).first_or_fail().await?.id;
+    authenticated(app.put(edit(id)), &login)
+        .json(values("First", "Manual 42-X"))
+        .await
+        .assert_redirect();
+    app.get(edit(id))
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("values.code", "Manual 42-X");
+    authenticated(app.put(edit(id)), &login)
+        .json(values("First", ""))
+        .await
+        .assert_redirect();
+    assert_eq!(Example::find_or_fail(id).await?.code, None);
     Ok(())
 }
