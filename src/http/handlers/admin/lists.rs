@@ -10,7 +10,7 @@ use laravel::prelude::*;
 use serde::Serialize;
 use serde_json::Value;
 
-use super::{list_changes, list_selections, sections};
+use super::{list_changes, list_selections, list_suggestions, sections};
 use crate::admin_list::{
     AdminList, Column, ColumnKind, Direction, FilterKind, FilterOption, ListSort, MobileRole, SearchField,
 };
@@ -48,6 +48,8 @@ struct SearchFieldProps {
     label: &'static str,
     value: Value,
     options: Vec<FilterOption>,
+    #[serde(rename = "suggestUrl", skip_serializing_if = "Option::is_none")]
+    suggest_url: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -167,7 +169,7 @@ pub async fn index<S: AdminList>(
         props! {
             section => props! { key => S::SECTION, label => format!("section.{}", S::SECTION) },
             columns => column_props(&columns, &sorts),
-            search => search_fields::<S>(&search, &filters).await?,
+            search => search_fields::<S>(&search, &filters, &page).await?,
             selectable => config.is_selectable_by(&admin_user),
             actions => page_actions::<S>()?,
             rows,
@@ -219,12 +221,23 @@ fn column_props(columns: &[&Column], sorts: &[ListSort]) -> Vec<ColumnProps> {
         .collect()
 }
 
-async fn search_fields<S: AdminList>(search: &[&SearchField], filters: &S::Filters) -> laravel::Result<Value> {
+async fn search_fields<S: AdminList>(
+    search: &[&SearchField],
+    filters: &S::Filters,
+    page: &S::Page,
+) -> laravel::Result<Value> {
     let values = serde_json::to_value(filters)?;
     let mut fields = Vec::new();
 
     for field in search {
+        let value = values.get(field.key).cloned().unwrap_or(Value::Null);
+        let mut suggest_url = None;
         let (kind, options) = match field.kind {
+            FilterKind::DateRange => ("date_range", Vec::new()),
+            FilterKind::Suggest => {
+                suggest_url = Some(route!(list_suggestions::index::<S>, field.key)?);
+                ("suggest", S::filter_options(field.key, page, filters).await?)
+            }
             FilterKind::Text => ("text", Vec::new()),
             FilterKind::Number => ("number", Vec::new()),
             FilterKind::Select(options) => (
@@ -237,13 +250,14 @@ async fn search_fields<S: AdminList>(search: &[&SearchField], filters: &S::Filte
                     })
                     .collect(),
             ),
-            FilterKind::Relation => ("relation", S::filter_options(field.key).await?),
+            FilterKind::Relation => ("relation", S::filter_options(field.key, page, filters).await?),
         };
         fields.push(SearchFieldProps {
             key: field.key,
             kind,
             label: field.label,
-            value: values.get(field.key).cloned().unwrap_or(Value::Null),
+            value,
+            suggest_url,
             options,
         });
     }

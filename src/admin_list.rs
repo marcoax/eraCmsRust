@@ -156,6 +156,8 @@ pub enum FilterKind {
     Select(&'static [(&'static str, &'static str)]),
     /// One of the records the section offers through `AdminList::filter_options`.
     Relation,
+    Suggest,
+    DateRange,
 }
 
 /// PHP `actions`. `export` (#54), `copy` (#60) and `view` are drawn as configured but stay disabled until they exist.
@@ -199,6 +201,12 @@ pub struct FilterOption {
     pub label: String,
 }
 
+#[derive(Serialize)]
+pub struct Suggestion {
+    pub value: u64,
+    pub caption: String,
+}
+
 /// A value the list saves on a row, from an editable column.
 pub enum ListChange {
     IsActive(bool),
@@ -229,8 +237,16 @@ pub trait AdminList: AdminSection {
     /// Narrows by the filter `key` of the configuration entry.
     fn filter(query: Builder<Self>, key: &str, filters: &Self::Filters) -> Builder<Self>;
 
-    /// The options of the relation filter `key`.
-    fn filter_options(_key: &str) -> impl Future<Output = laravel::Result<Vec<FilterOption>>> + Send {
+    /// The relation options or the selected suggestion of filter `key`.
+    fn filter_options(
+        _key: &str,
+        _page: &Self::Page,
+        _filters: &Self::Filters,
+    ) -> impl Future<Output = laravel::Result<Vec<FilterOption>>> + Send {
+        async { Ok(Vec::new()) }
+    }
+
+    fn suggestions(_key: &str, _term: &str) -> impl Future<Output = laravel::Result<Vec<Suggestion>>> + Send {
         async { Ok(Vec::new()) }
     }
 

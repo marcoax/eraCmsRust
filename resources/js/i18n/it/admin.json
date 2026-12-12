@@ -57,6 +57,9 @@
         "color": "Colore"
     },
     "list": {
+        "dateFrom": "Da (gg-mm-aaaa)",
+        "dateTo": "A (gg-mm-aaaa)",
+        "suggestError": "Impossibile caricare i suggerimenti.",
         "actions": "Azioni",
         "delete": "Elimina",
         "cancel": "Annulla",

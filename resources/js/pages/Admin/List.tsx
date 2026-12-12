@@ -15,6 +15,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { notifyAdmin, useAdminConfirm } from '../../components/admin/AdminNotifier';
 import { CELL_KINDS, cellText, type ColumnKind, type ListCell } from '../../components/admin/list/cells';
+import SearchableSelect from '../../components/admin/SearchableSelect';
 import AdminLayout from '../../layouts/AdminLayout';
 
 type Direction = 'asc' | 'desc';
@@ -35,7 +36,8 @@ type Column = {
 
 type SearchField = {
     key: string;
-    type: 'text' | 'number' | 'select' | 'relation';
+    type: 'text' | 'number' | 'select' | 'relation' | 'date_range' | 'suggest';
+    suggestUrl?: string;
     /** A Label key. */
     label: string;
     value: string | number | null;
@@ -146,7 +148,7 @@ export default function List({
     }
 
     function searchWithEnter(event: KeyboardEvent<HTMLFormElement>) {
-        if (event.key === 'Enter' && (event.target as HTMLElement).tagName === 'INPUT') {
+        if (!event.defaultPrevented && event.key === 'Enter' && (event.target as HTMLElement).tagName === 'INPUT') {
             event.preventDefault();
             event.currentTarget.requestSubmit();
         }
@@ -376,7 +378,10 @@ export default function List({
                                     </select>
                                 </div>
                                 {searchProps.fields.map((field) => (
-                                    <div key={field.key} className="col-span-12 min-w-0 sm:col-span-1">
+                                    <div
+                                        key={field.key}
+                                        className={`min-w-0 sm:col-span-1 ${field.type === 'date_range' ? 'col-span-6' : 'col-span-12'}`}
+                                    >
                                         <SearchInput field={field} label={label} />
                                     </div>
                                 ))}
@@ -750,9 +755,44 @@ function PageStep(props: {
     );
 }
 
+function SuggestFilter({ field, caption }: { field: SearchField; caption: string }) {
+    const initial = field.options[0];
+    const [selected, setSelected] = useState(
+        initial ? { value: Number(initial.value), label: initial.label } : undefined,
+    );
+    return (
+        <>
+            <input type="hidden" name={field.key} value={selected?.value ?? ''} />
+            <SearchableSelect
+                attributes={{ id: `search-${field.key}`, 'aria-label': caption }}
+                placeholder={caption}
+                suggestUrl={field.suggestUrl}
+                selected={selected}
+                onChange={(option) =>
+                    setSelected(option?.value == null ? undefined : { value: option.value, label: option.label })
+                }
+            />
+        </>
+    );
+}
+
 function SearchInput({ field, label }: { field: SearchField; label: (key: string) => string }) {
     const caption = label(field.label);
     const value = field.value === null ? '' : String(field.value);
+
+    if (field.type === 'suggest') return <SuggestFilter field={field} caption={caption} />;
+    if (field.type === 'date_range') {
+        return (
+            <input
+                name={field.key}
+                type="date"
+                defaultValue={value}
+                aria-label={caption}
+                title={caption}
+                className="form-control"
+            />
+        );
+    }
 
     if (field.type === 'select' || field.type === 'relation') {
         return (

@@ -73,7 +73,11 @@ impl AdminList for Article {
     }
 
     /// Only the Articles that have children can be chosen as the parent filter.
-    async fn filter_options(key: &str) -> laravel::Result<Vec<FilterOption>> {
+    async fn filter_options(
+        key: &str,
+        _page: &Thumbnails,
+        _filters: &ArticleFilters,
+    ) -> laravel::Result<Vec<FilterOption>> {
         if key != "parent_id" {
             return Ok(Vec::new());
         }

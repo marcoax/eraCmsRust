@@ -1,6 +1,7 @@
 pub mod dashboard;
 pub mod list_changes;
 pub mod list_selections;
+pub mod list_suggestions;
 pub mod lists;
 pub mod media;
 pub mod sections;

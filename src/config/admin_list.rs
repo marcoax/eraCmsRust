@@ -1,7 +1,5 @@
 //! The central list configuration of every Admin Section, ported from eraCms PHP `config/eraCms/admin/list.php`
 //! (`section.*`) and `config/eraCms/admin/option.php`. A new Admin Section adds an entry here, not a list page.
-//!
-//! Filters whose type is not ported yet are left out (#108).
 
 use crate::admin_list::{
     ActionAvailability, Actions, Column, ColumnKind, Direction, FilterKind, ListSection, MobileRole, SearchField,
@@ -139,6 +137,30 @@ pub const EXAMPLES: ListSection = ListSection {
     ],
     search: &[
         SearchField {
+            key: "article_id",
+            label: "column.article",
+            kind: FilterKind::Relation,
+            roles: &[],
+        },
+        SearchField {
+            key: "article_2_id",
+            label: "column.article2",
+            kind: FilterKind::Suggest,
+            roles: &["su", "admin"],
+        },
+        SearchField {
+            key: "from_date",
+            label: "list.dateFrom",
+            kind: FilterKind::DateRange,
+            roles: &[],
+        },
+        SearchField {
+            key: "to_date",
+            label: "list.dateTo",
+            kind: FilterKind::DateRange,
+            roles: &[],
+        },
+        SearchField {
             key: "title",
             label: "column.title",
             kind: FilterKind::Text,
@@ -148,6 +170,12 @@ pub const EXAMPLES: ListSection = ListSection {
             key: "slug",
             label: "column.slug",
             kind: FilterKind::Text,
+            roles: &[],
+        },
+        SearchField {
+            key: "sort",
+            label: "column.sort",
+            kind: FilterKind::Number,
             roles: &[],
         },
     ],

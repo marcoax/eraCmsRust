@@ -269,7 +269,18 @@ async fn the_examples_list_is_drawn_from_its_configuration_entry(app: Applicatio
             "updated_at",
         ]
     );
-    assert_eq!(keys(page.prop("search.fields").unwrap()), ["title", "slug"]);
+    assert_eq!(
+        keys(page.prop("search.fields").unwrap()),
+        [
+            "article_id",
+            "article_2_id",
+            "from_date",
+            "to_date",
+            "title",
+            "slug",
+            "sort"
+        ]
+    );
 
     Ok(())
 }
@@ -521,6 +532,144 @@ async fn the_examples_list_reads_by_title_then_sort_then_id_and_filters_by_title
 }
 
 #[laravel::test]
+async fn examples_filter_each_relation_exact_sort_and_inclusive_calendar_dates(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let list = Section::Examples.list();
+    let first = Section::Articles.create("First", 1).await?;
+    let second = Section::Articles.create("Second", 2).await?;
+    for (title, day, sort, article_id, article_2_id) in [
+        ("Alpha", "01-05-2026", 12, first, second),
+        ("Beta", "02-05-2026", 2, second, first),
+        ("Gamma", "03-05-2026", 20, first, second),
+    ] {
+        Example::save_form(
+            None,
+            ExampleInput {
+                title: title.into(),
+                date: Some(day.into()),
+                sort: Some(sort),
+                article_id: Some(article_id),
+                article_2_id: Some(article_2_id),
+                ..Default::default()
+            },
+        )
+        .await?;
+    }
+    for (query, expected) in [
+        (format!("article_id={first}"), vec!["Alpha", "Gamma"]),
+        (format!("article_2_id={first}"), vec!["Beta"]),
+        ("sort=2".into(), vec!["Beta"]),
+        ("from_date=2026-05-02".into(), vec!["Beta", "Gamma"]),
+        ("to_date=2026-05-02".into(), vec!["Alpha", "Beta"]),
+        ("from_date=2026-05-02&to_date=2026-05-02".into(), vec!["Beta"]),
+        (
+            "from_date=2026-02-30&to_date=2026-05-02&sort=x&article_id=bogus&article_3_id=1".into(),
+            vec!["Alpha", "Beta"],
+        ),
+    ] {
+        assert_eq!(
+            labels(&app, &login, &format!("{list}?{query}")).await,
+            expected,
+            "{query}"
+        );
+    }
+    let query = format!("?article_id={second}&article_2_id={first}&from_date=2026-05-02&sort=2");
+    let page = app
+        .get(format!("{list}{query}"))
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia();
+    let edit = format!(
+        "{}{query}",
+        page.prop("rows.0.actions.0.url").unwrap().as_str().unwrap()
+    );
+    authenticated(app.put(&edit), &login)
+        .from(&edit)
+        .form([
+            ("title", "Beta updated".into()),
+            ("is_active", "1".into()),
+            ("article_id", second.to_string()),
+            ("article_2_id", first.to_string()),
+            ("date", "02-05-2026".into()),
+            ("sort", "2".into()),
+        ])
+        .await
+        .assert_redirect_to(&edit);
+    let form = app.get(&edit).with_cookies_from(&login).await.assert_inertia();
+    let back = form.prop("listUrl").unwrap().as_str().unwrap();
+    assert_eq!(back, absolute(&format!("{list}{query}")));
+    app.get(back)
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("rows.0.label", "Beta updated")
+        .equals("search.activeCount", 4)
+        .equals(
+            "search.fields.1.options",
+            json!([{"value":first.to_string(),"label":"First"}]),
+        )
+        .equals("search.fields.2.value", "2026-05-02");
+    Ok(())
+}
+
+#[laravel::test]
+async fn example_suggestions_are_bounded_primary_titles_for_a_declared_admin_filter(
+    app: Application,
+) -> laravel::Result<()> {
+    let url = "/admin-era/list/examples/suggest/article_2_id";
+    app.get(format!("{url}?term=needle")).await.assert_redirect_to(LOGIN);
+    let login = logged_in(&app).await?;
+    let article = Article::compose(ArticleInput {
+        title: "A Needle".into(),
+        secondary: Some(ArticleTextInput {
+            title: Some("Ago".into()),
+            ..Default::default()
+        }),
+        ..Default::default()
+    })
+    .await?;
+    app.get(Section::Examples.list())
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals(
+            "search.fields.0.options",
+            json!([{"value": article.id.to_string(),"label":"A Needle"}]),
+        )
+        .equals("search.fields.1.suggestUrl", absolute(url));
+    for field in ["article_id", "unknown"] {
+        app.get(format!("/admin-era/list/examples/suggest/{field}?term=needle"))
+            .with_cookies_from(&login)
+            .await
+            .assert_not_found();
+    }
+    for term in ["Ago", ""] {
+        app.get(format!("{url}?term={term}"))
+            .with_cookies_from(&login)
+            .await
+            .assert_ok()
+            .assert_json_count(0);
+    }
+    for index in 0..11 {
+        Section::Articles.create(&format!("Match {index}"), index).await?;
+    }
+    app.get(format!("{url}?term=EED"))
+        .with_cookies_from(&login)
+        .await
+        .assert_ok()
+        .assert_json_count(1)
+        .assert_json(json!([{"value":article.id,"caption":"A Needle"}]));
+    app.get(format!("{url}?term=Match"))
+        .with_cookies_from(&login)
+        .await
+        .assert_ok()
+        .assert_json_count(10);
+    Ok(())
+}
+
+#[laravel::test]
 async fn an_undeclared_sort_or_filter_key_is_ignored_and_equal_values_keep_the_id_order(
     app: Application,
 ) -> laravel::Result<()> {
@@ -543,7 +692,7 @@ async fn an_undeclared_sort_or_filter_key_is_ignored_and_equal_values_keep_the_i
         ];
         match section {
             Section::Articles => queries.push("?order_by[]=color&order_type[]=desc"),
-            Section::Examples => queries.push("?sort=2&is_active=1"),
+            Section::Examples => queries.push("?article_3_id=2&is_active=0"),
         }
         for query in queries {
             let shown = labels(&app, &login, &format!("{list}{query}")).await;
