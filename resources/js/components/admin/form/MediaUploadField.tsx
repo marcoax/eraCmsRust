@@ -12,20 +12,15 @@ import FilePondPluginImagePreview from 'filepond-plugin-image-preview';
 import { type ChangeEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { FilePond, registerPlugin } from 'react-filepond';
 import { useTranslation } from 'react-i18next';
-import AdminImagePreview from '../AdminImagePreview';
 import { xsrfToken } from '../xsrfToken';
+import SavedFile, { dropzoneLabel } from './SavedFile';
 import type { FieldProps, StoredFile } from './types';
 
 registerPlugin(FilePondPluginFileValidateType, FilePondPluginImagePreview);
 
 const KILOBYTES_PER_MEGABYTE = 1024;
 const UPLOAD_FIELD = 'file';
-const EXTENSION_SEPARATOR = ' · ';
 const LIST_SEPARATOR = ', ';
-
-function escapeHtml(text: string): string {
-    return text.replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
-}
 
 export default function MediaUploadField({ field, id, labelId, value, onChange, errorId, invalid }: FieldProps) {
     const { t } = useTranslation('admin');
@@ -138,13 +133,7 @@ export default function MediaUploadField({ field, id, labelId, value, onChange, 
         if (!uploaded.current) onChange(null);
     }
 
-    const dropLabel = `<span class="media-dropzone-label">
-        <span class="media-dropzone-icon" aria-hidden="true"><i class="fa-solid fa-cloud-arrow-up"></i></span>
-        <span class="flex min-w-0 flex-col gap-0.5">
-            <span class="font-medium text-foreground">${escapeHtml(t('media.drop'))} <span class="filepond--label-action">${escapeHtml(t('media.browse'))}</span></span>
-            <span class="font-mono text-xs uppercase">${escapeHtml(extensions.join(EXTENSION_SEPARATOR))}</span>
-        </span>
-    </span>`;
+    const dropLabel = dropzoneLabel(t('media.drop'), t('media.browse'), extensions, 'fa-cloud-arrow-up');
 
     return (
         <div className={`media-field${invalid ? ' border-destructive' : ''}`}>
@@ -188,56 +177,7 @@ export default function MediaUploadField({ field, id, labelId, value, onChange, 
                     </p>
                 )}
             </div>
-            {stored && (
-                <div className="media-field-saved">
-                    {stored.thumbnail && stored.url ? (
-                        <AdminImagePreview
-                            src={stored.url}
-                            thumbnail={stored.thumbnail}
-                            title={stored.name}
-                            label={t('media.view')}
-                            closeLabel={t('media.close')}
-                        />
-                    ) : (
-                        <span
-                            className="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-primary"
-                            aria-hidden="true"
-                        >
-                            <i className="fa-solid fa-file-lines" />
-                        </span>
-                    )}
-                    <div className="min-w-0 flex-1 truncate font-medium">{stored.name}</div>
-                    <div className="media-actions">
-                        {stored.thumbnail && stored.url ? (
-                            <AdminImagePreview
-                                src={stored.url}
-                                title={stored.name}
-                                label={t('media.view')}
-                                closeLabel={t('media.close')}
-                            />
-                        ) : stored.url ? (
-                            <a
-                                href={stored.url}
-                                target="_blank"
-                                rel="noreferrer"
-                                aria-label={t('media.view')}
-                                title={t('media.view')}
-                            >
-                                <i className="fa-solid fa-eye" aria-hidden="true" />
-                            </a>
-                        ) : null}
-                        <button
-                            type="button"
-                            data-clear-file
-                            aria-label={t('media.delete')}
-                            title={t('media.delete')}
-                            onClick={remove}
-                        >
-                            <i className="fa-solid fa-trash" aria-hidden="true" />
-                        </button>
-                    </div>
-                </div>
-            )}
+            {stored && <SavedFile stored={stored} onDelete={remove} />}
         </div>
     );
 }

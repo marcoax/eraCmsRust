@@ -13,23 +13,38 @@ function generateCode() {
     return code;
 }
 
-export default function CodeGeneratorField(props: FieldProps) {
-    const { t } = useTranslation('admin');
-    const label = t('form.generate');
-    const { triggerProps, tooltip } = useAdminTooltip(label, { side: 'left' });
+/** Port of eraCmsPhp GeneratorInputComponent.vue: the input, the cogs button named `buttonLabel` and the clear button. */
+export function GeneratorField({
+    buttonLabel,
+    generate,
+    ...props
+}: FieldProps & { buttonLabel: string; generate: () => string }) {
+    const { triggerProps, tooltip } = useAdminTooltip(buttonLabel, { side: 'left' });
 
     return (
         <ClearableInputField {...props}>
             <button
                 type="button"
                 className="input-group-text"
-                aria-label={label}
+                aria-label={buttonLabel}
                 {...triggerProps}
-                onClick={() => props.onChange(text(props.value) + generateCode())}
+                onClick={() => props.onChange(generate())}
             >
                 <i className="fas fa-cogs" aria-hidden="true" />
             </button>
             {tooltip}
         </ClearableInputField>
+    );
+}
+
+export default function CodeGeneratorField(props: FieldProps) {
+    const { t } = useTranslation('admin');
+
+    return (
+        <GeneratorField
+            {...props}
+            buttonLabel={t('form.generate')}
+            generate={() => text(props.value) + generateCode()}
+        />
     );
 }

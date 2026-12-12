@@ -110,9 +110,13 @@ pub enum FormTab {
 pub enum FieldKind {
     ReadOnly,
     Input,
+    /// Text with a button that copies it to the clipboard, as eraCms PHP `copyable-input-component`.
+    CopyableInput,
     Textarea,
     ClearableInput,
     CodeGenerator,
+    /// A password the button draws, as eraCms PHP `PasswordGeneratorObjectObject`: never shown back once saved.
+    PasswordGenerator,
     Colour,
     Link,
     Sort,
@@ -169,7 +173,43 @@ pub enum FieldKind {
     /// One image, uploaded as a document is, with a preview in the dropzone and a phone camera button, as eraCms PHP
     /// `MediaUploadObject`.
     ImageUpload(MediaUpload),
+    /// One image cropped in the browser and sent with the save as a data URI under `cropped`, as eraCms PHP
+    /// `ImageCropperObject` with `DataCropper`; the field's key keeps the media id of the crop already stored, which
+    /// the new crop replaces.
+    ImageCrop(ImageCrop),
 }
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImageCrop {
+    /// The key the new crop is posted under.
+    pub cropped: &'static str,
+    /// What the dropzone lets through, by MIME type.
+    pub accept: &'static [&'static str],
+    pub extensions: &'static [&'static str],
+    pub cropper: Cropper,
+    /// The crop the record holds now.
+    pub stored: Option<StoredFile>,
+}
+
+/// The crop box and the image it gives, as eraCms PHP `DataCropper::clientConfig`.
+#[derive(Debug, Clone, Copy, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Cropper {
+    pub aspect_ratio: f32,
+    pub width: u32,
+    pub height: u32,
+    /// What fills the part of the box the image leaves empty.
+    pub fill_color: &'static str,
+}
+
+/// eraCms PHP `DataCropper`'s defaults: a white 400 px square.
+pub const SQUARE_CROPPER: Cropper = Cropper {
+    aspect_ratio: 1.0,
+    width: 400,
+    height: 400,
+    fill_color: "#ffffff",
+};
 
 /// What an upload field sends and to where, and the file its record holds.
 #[derive(Debug, Clone, Serialize)]
@@ -380,14 +420,7 @@ pub async fn media_upload(
     upload: UploadField,
     media_id: Option<u64>,
 ) -> laravel::Result<FieldKind> {
-    let stored = match media_id {
-        Some(id) => Media::find(id).await?,
-        None => None,
-    };
-    let stored = match stored {
-        Some(media) => Some(stored_file(&media).await?),
-        None => None,
-    };
+    let stored = stored(media_id).await?;
 
     let field = MediaUpload {
         upload_url: route!(media::store, section, key)?,
@@ -402,6 +435,31 @@ pub async fn media_upload(
         Some(_) => FieldKind::ImageUpload(field),
         None => FieldKind::DocumentUpload(field),
     })
+}
+
+/// The image crop field whose new crop is posted as `cropped`, its stored crop read from `media_id`.
+pub async fn image_crop(cropped: &'static str, cropper: Cropper, media_id: Option<u64>) -> laravel::Result<FieldKind> {
+    let stored = stored(media_id).await?;
+
+    Ok(FieldKind::ImageCrop(ImageCrop {
+        cropped,
+        accept: presets::IMAGES.accept,
+        extensions: presets::IMAGES.extensions,
+        cropper,
+        stored,
+    }))
+}
+
+async fn stored(media_id: Option<u64>) -> laravel::Result<Option<StoredFile>> {
+    let media = match media_id {
+        Some(id) => Media::find(id).await?,
+        None => None,
+    };
+
+    match media {
+        Some(media) => Ok(Some(stored_file(&media).await?)),
+        None => Ok(None),
+    }
 }
 
 async fn stored_file(media: &Media) -> laravel::Result<StoredFile> {

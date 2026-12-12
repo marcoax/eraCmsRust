@@ -90,20 +90,23 @@ async fn the_example_form_saves_localized_text_and_an_optional_url(app: Applicat
             ("article_id", "select"),
             ("article_2_id", "searchableSelect"),
             ("article_3_id", "parentTree"),
-            ("title", "input"),
+            ("title", "copyableInput"),
             ("date", "date"),
             ("date_start", "dateRange"),
             ("time", "time"),
             ("slug", "clearableInput"),
             ("code", "codeGenerator"),
+            ("password", "passwordGenerator"),
             ("description", "textarea"),
             ("description_2", "richText"),
             ("image_media_id", "imageUpload"),
+            ("image_crop_media_id", "imageCrop"),
             ("doc_media_id", "documentUpload"),
             ("link", "link"),
             ("color", "colour"),
             ("lat", "coordinates"),
             ("sort", "sort"),
+            ("file_name", "readOnly"),
             ("example_articles", "relationCheckboxes"),
             ("is_active", "checkbox"),
             ("seo_title", "countedText"),
@@ -975,5 +978,213 @@ async fn example_codes_can_be_reused_edited_and_cleared(app: Application) -> lar
         .await
         .assert_redirect();
     assert_eq!(Example::find_or_fail(id).await?.code, None);
+    Ok(())
+}
+
+/// A JPEG the size the cropper gives, as the browser posts it: a data URI carrying the chosen file's name.
+fn crop(name: &str, width: u32, height: u32) -> String {
+    use base64::Engine;
+    let mut bytes = Vec::new();
+    image::RgbImage::from_pixel(width, height, image::Rgb([200, 30, 30]))
+        .write_to(&mut std::io::Cursor::new(&mut bytes), image::ImageFormat::Jpeg)
+        .unwrap();
+    format!(
+        "data:image/jpeg;name={name};base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(bytes)
+    )
+}
+
+fn field<'a>(fields: &'a Value, key: &str) -> &'a Value {
+    fields
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|field| field["key"] == key)
+        .unwrap_or_else(|| panic!("the {key} field"))
+}
+
+#[laravel::test]
+async fn the_example_form_declares_the_copyable_title_password_crop_and_file_name(
+    app: Application,
+) -> laravel::Result<()> {
+    storage::fake("media")?;
+    let login = logged_in(&app).await?;
+    let article = Article::factory().create().await?;
+    let create = app.get(CREATE).with_cookies_from(&login).await.assert_inertia();
+    let fields = create.prop("fields").unwrap();
+    assert_eq!(
+        [
+            field(fields, "title"),
+            field(fields, "password"),
+            field(fields, "file_name")
+        ]
+        .map(|field| (field["kind"].clone(), field["label"].clone(), field["required"].clone())),
+        [
+            (json!("copyableInput"), json!("field.title"), json!(true)),
+            (json!("passwordGenerator"), json!("field.password"), json!(true)),
+            (json!("readOnly"), json!("field.fileName"), json!(false)),
+        ]
+    );
+    assert_eq!(field(fields, "title")["perLocale"], true);
+    let crop_field = field(fields, "image_crop_media_id");
+    assert_eq!(crop_field["kind"], "imageCrop");
+    assert_eq!(crop_field["label"], "field.imageCrop");
+    assert_eq!(crop_field["cropped"], "image_crop");
+    assert_eq!(
+        crop_field["cropper"],
+        json!({"aspectRatio": 1.0, "width": 400, "height": 400, "fillColor": "#ffffff"})
+    );
+    assert_eq!(
+        crop_field["accept"],
+        json!(["image/jpeg", "image/png", "image/gif", "image/webp"])
+    );
+    assert_eq!(crop_field["stored"], Value::Null);
+    create
+        .equals("values.image_crop_media_id", Value::Null)
+        .equals("values.image_crop", Value::Null)
+        .equals("values.password", Value::Null)
+        .equals("values.file_name", Value::Null);
+
+    authenticated(app.post(CREATE), &login)
+        .json(json!({
+            "title": "Cropped",
+            "article_2_id": article.id,
+            "is_active": true,
+            "password": "Xy7!abcdefghijk",
+            "file_name": "ignored.txt",
+            "image_crop": crop("ritratto.png", 400, 400),
+        }))
+        .await
+        .assert_redirect();
+    let example = Example::query().first_or_fail().await?;
+    let edit_page = app
+        .get(edit(example.id))
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia();
+    edit_page
+        .equals("values.image_crop_media_id", example.image_crop_media_id.unwrap())
+        .equals("values.image_crop", Value::Null)
+        .equals("values.password", Value::Null)
+        .equals("values.file_name", Value::Null);
+    let stored = &field(edit_page.prop("fields").unwrap(), "image_crop_media_id")["stored"];
+    assert_eq!(stored["name"], "ritratto.jpg");
+    assert!(
+        stored["thumbnail"]
+            .as_str()
+            .is_some_and(|url| url.contains("ritratto.jpg"))
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_example_saves_replaces_and_clears_its_cropped_image(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("media")?;
+    let login = logged_in(&app).await?;
+    let article = Article::factory().create().await?;
+    let values = |crop: Value, kept: Value| {
+        json!({
+            "title": "Cropped",
+            "article_2_id": article.id,
+            "is_active": true,
+            "image_crop": crop,
+            "image_crop_media_id": kept,
+        })
+    };
+    authenticated(app.post(CREATE), &login)
+        .json(values(json!(crop("first%20photo.png", 400, 400)), Value::Null))
+        .await
+        .assert_redirect();
+    let example = Example::query().first_or_fail().await?;
+    let first = Media::find_or_fail(example.image_crop_media_id.unwrap()).await?;
+    assert_eq!(
+        (
+            first.file_name.as_str(),
+            first.original_name.as_str(),
+            first.file_ext.as_str()
+        ),
+        ("images/examples/first-photo.jpg", "first photo.png", "jpg")
+    );
+    assert_eq!((first.width, first.height), (Some(400), Some(400)));
+    let saved = image::load_from_memory(&disk.get(&first.file_name).await?).unwrap();
+    assert_eq!((saved.width(), saved.height()), (400, 400));
+
+    authenticated(app.put(edit(example.id)), &login)
+        .json(values(Value::Null, json!(first.id)))
+        .await
+        .assert_redirect();
+    assert_eq!(
+        Example::find_or_fail(example.id).await?.image_crop_media_id,
+        Some(first.id)
+    );
+
+    authenticated(app.put(edit(example.id)), &login)
+        .json(values(json!(crop("second.png", 400, 400)), json!(first.id)))
+        .await
+        .assert_redirect();
+    let second = Example::find_or_fail(example.id).await?.image_crop_media_id.unwrap();
+    assert_ne!(second, first.id);
+    assert!(Media::find(first.id).await?.is_none());
+    disk.assert_missing(&first.file_name).await;
+
+    authenticated(app.put(edit(example.id)), &login)
+        .json(values(Value::Null, Value::Null))
+        .await
+        .assert_redirect();
+    assert_eq!(Example::find_or_fail(example.id).await?.image_crop_media_id, None);
+    assert!(Media::find(second).await?.is_none());
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_forged_crop_or_a_foreign_media_is_refused_and_keeps_the_stored_crop(
+    app: Application,
+) -> laravel::Result<()> {
+    storage::fake("media")?;
+    let login = logged_in(&app).await?;
+    let article = Article::factory().create().await?;
+    let values = |crop: Value, kept: Value| {
+        json!({
+            "title": "Cropped",
+            "article_2_id": article.id,
+            "is_active": true,
+            "image_crop": crop,
+            "image_crop_media_id": kept,
+        })
+    };
+    authenticated(app.post(CREATE), &login)
+        .json(values(json!(crop("kept.png", 400, 400)), Value::Null))
+        .await
+        .assert_redirect();
+    let example = Example::query().first_or_fail().await?;
+    let kept = example.image_crop_media_id.unwrap();
+    let other = upload(&app, &login, "other.png").await;
+    let media_count = Media::query().count().await?;
+
+    let not_an_image = crop("text.png", 4, 4).replace("data:image/jpeg", "data:text/plain");
+    let lying_type = crop("lie.png", 4, 4).replace("data:image/jpeg", "data:image/png");
+    for forged in [
+        json!("not a data uri"),
+        json!(not_an_image),
+        json!(lying_type),
+        json!(crop("huge.png", 3001, 10)),
+    ] {
+        authenticated(app.put(edit(example.id)), &login)
+            .json(values(forged, json!(kept)))
+            .await
+            .assert_invalid(&["image_crop"]);
+    }
+    authenticated(app.put(edit(example.id)), &login)
+        .json(values(Value::Null, json!(other)))
+        .await
+        .assert_invalid(&["image_crop_media_id"]);
+    authenticated(app.post(CREATE), &login)
+        .json(values(Value::Null, json!(kept)))
+        .await
+        .assert_invalid(&["image_crop_media_id"]);
+
+    assert_eq!(Example::find_or_fail(example.id).await?.image_crop_media_id, Some(kept));
+    assert_eq!(Example::query().count().await?, 1);
+    assert_eq!(Media::query().count().await?, media_count);
     Ok(())
 }

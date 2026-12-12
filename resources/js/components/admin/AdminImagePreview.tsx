@@ -2,7 +2,7 @@
 // previewed in a dialog without leaving the edit page, opened from its thumbnail or from the eye. The native <dialog>
 // keeps the focus inside, closes on Escape and gives the focus back; a click on its backdrop closes it too. It lives
 // in <body>, out of reach of the styles of the field that opens it.
-import { type MouseEvent, useEffect, useRef, useState } from 'react';
+import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 /** The thumbnail only decorates the button, which `label` names. */
@@ -15,9 +15,11 @@ type Props = {
     closeLabel: string;
     /** Shows this image as the trigger instead of the eye icon. */
     thumbnail?: string;
+    /** A trigger drawn as a button of a toolbar, its content in place of the eye icon. */
+    trigger?: { className: string; content: ReactNode };
 };
 
-export default function AdminImagePreview({ src, title, label, closeLabel, thumbnail }: Props) {
+export default function AdminImagePreview({ src, title, label, closeLabel, thumbnail, trigger }: Props) {
     const [open, setOpen] = useState(false);
 
     return (
@@ -25,11 +27,13 @@ export default function AdminImagePreview({ src, title, label, closeLabel, thumb
             <button
                 type="button"
                 aria-label={label}
-                title={label}
-                className={thumbnail ? 'shrink-0 cursor-zoom-in rounded-md' : undefined}
+                title={trigger ? undefined : label}
+                className={trigger?.className ?? (thumbnail ? 'shrink-0 cursor-zoom-in rounded-md' : undefined)}
                 onClick={() => setOpen(true)}
             >
-                {thumbnail ? (
+                {trigger ? (
+                    trigger.content
+                ) : thumbnail ? (
                     <img
                         src={thumbnail}
                         alt={DECORATIVE}

@@ -8,7 +8,7 @@ use crate::models::UploadField;
 use crate::models::coordinates::coordinate_text;
 use crate::models::date_fields::{date_text, time_text};
 
-const IMAGE_UPLOAD: UploadField = UploadField::image(Example::SECTION);
+pub(super) const IMAGE_UPLOAD: UploadField = UploadField::image(Example::SECTION);
 const DOC_UPLOAD: UploadField = UploadField::document(Example::SECTION);
 /// eraCms PHP `GeoMap` `cssClassElement`.
 const MAP_WIDTH: &str = "col-span-12 sm:col-span-10";
@@ -65,7 +65,7 @@ impl AdminSection for Example {
             )
             .required(),
             FormField::new("article_3_id", "field.articleRelationTree", tree),
-            FormField::new("title", "field.title", FieldKind::Input)
+            FormField::new("title", "field.title", FieldKind::CopyableInput)
                 .required()
                 .per_locale(),
             FormField::new("date", "field.datePicker", FieldKind::Date).tip("field.datePickerTip"),
@@ -80,6 +80,7 @@ impl AdminSection for Example {
             FormField::new("time", "field.timePicker", FieldKind::Time).tip("field.timePickerTip"),
             FormField::new("slug", "field.slug", FieldKind::ClearableInput).per_locale(),
             FormField::new("code", "field.code", FieldKind::CodeGenerator),
+            FormField::new("password", "field.password", FieldKind::PasswordGenerator).required(),
             FormField::new("description", "field.description", FieldKind::Textarea).per_locale(),
             FormField::new("description_2", "field.description2", FieldKind::RichText).per_locale(),
             FormField::new(
@@ -90,6 +91,16 @@ impl AdminSection for Example {
                     "image_media_id",
                     IMAGE_UPLOAD,
                     example.and_then(|example| example.image_media_id),
+                )
+                .await?,
+            ),
+            FormField::new(
+                "image_crop_media_id",
+                "field.imageCrop",
+                admin_form::image_crop(
+                    "image_crop",
+                    admin_form::SQUARE_CROPPER,
+                    example.and_then(|example| example.image_crop_media_id),
                 )
                 .await?,
             ),
@@ -108,6 +119,7 @@ impl AdminSection for Example {
             FormField::new("color", "field.color", FieldKind::Colour),
             FormField::new("lat", "field.position", admin_form::coordinates("lng")).width(MAP_WIDTH),
             FormField::new("sort", "field.sort", FieldKind::Sort),
+            FormField::new("file_name", "field.fileName", FieldKind::ReadOnly),
             FormField::new(
                 "example_articles",
                 "field.articleRelationCheckboxes",
@@ -177,6 +189,14 @@ impl AdminSection for Example {
                     json!(example.and_then(|example| example.image_media_id)),
                 ),
                 ("doc_media_id", json!(example.and_then(|example| example.doc_media_id))),
+                (
+                    "image_crop_media_id",
+                    json!(example.and_then(|example| example.image_crop_media_id)),
+                ),
+                ("image_crop", Value::Null),
+                // eraCms PHP keeps neither: the generated password is never saved, and an Example has no file name.
+                ("password", Value::Null),
+                ("file_name", Value::Null),
                 ("sort", json!(example.map(|example| example.sort))),
                 ("is_active", json!(example.is_none_or(|example| example.is_active))),
             ]
@@ -200,7 +220,10 @@ impl AdminSection for Example {
     }
 
     fn attached_media(&self) -> Vec<u64> {
-        [self.image_media_id, self.doc_media_id].into_iter().flatten().collect()
+        [self.image_media_id, self.doc_media_id, self.image_crop_media_id]
+            .into_iter()
+            .flatten()
+            .collect()
     }
 
     async fn delete_record(self) -> laravel::Result<()> {

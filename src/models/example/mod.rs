@@ -5,7 +5,7 @@ use super::{
     article::lock_article_writes,
     coordinates::{Latitude, Longitude, parse_coordinate},
     date_fields::{ClockTime, FormDate, OnOrAfterDate, parse_date, parse_time},
-    media::{attachment_rules, delete_unless_kept},
+    media::{CroppedImage, Media, ValidCrop, attachment_rules, delete_unless_kept},
     translated_text::{no_reserved_slug, translated_text},
 };
 use crate::config::website_locales::WebsiteLocales;
@@ -42,6 +42,7 @@ pub struct Example {
     pub link: Option<String>,
     pub image_media_id: Option<u64>,
     pub doc_media_id: Option<u64>,
+    pub image_crop_media_id: Option<u64>,
     #[default]
     pub sort: i32,
     #[default]
@@ -100,6 +101,11 @@ pub struct ExampleInput {
     pub link: Option<String>,
     pub image_media_id: Option<u64>,
     pub doc_media_id: Option<u64>,
+    /// The cropped image the Example keeps: only its own, or none.
+    pub image_crop_media_id: Option<u64>,
+    /// A new crop, as a data URI, which replaces the kept one.
+    #[validate(ValidCrop)]
+    pub image_crop: Option<String>,
     #[validate(min_value(0))]
     pub sort: Option<i32>,
     pub is_active: bool,
@@ -128,7 +134,12 @@ impl Example {
         let time = parse_time(input.time.as_deref())?;
         let lat = parse_coordinate(input.lat.as_deref())?;
         let lng = parse_coordinate(input.lng.as_deref())?;
-        db::transaction_with_attempts(3, async |_| {
+        let cropped = match input.image_crop.as_deref().and_then(CroppedImage::of_image) {
+            Some(image) => Some(Media::store_cropped(&image, form::IMAGE_UPLOAD).await?),
+            None => None,
+        };
+        let image_crop_media_id = cropped.as_ref().map(|media| media.id).or(input.image_crop_media_id);
+        let saved = db::transaction_with_attempts(3, async |_| {
             lock_article_writes().await?;
             input.validate_articles().await?;
             super::media::validate_attachment_owners(input.image_media_id, input.doc_media_id, None, id).await?;
@@ -136,6 +147,10 @@ impl Example {
                 let mut record = Example::find_or_fail(id).await?;
                 let old_image = record.image_media_id;
                 let old_doc = record.doc_media_id;
+                let old_crop = record.image_crop_media_id;
+                if cropped.is_none() && input.image_crop_media_id.is_some_and(|kept| Some(kept) != old_crop) {
+                    return Err(InvalidInput::new().with("image_crop_media_id", "media.taken").into());
+                }
                 let sort = input.sort.unwrap_or(record.sort);
                 update!(record {
                     article_id: input.article_id,
@@ -152,14 +167,19 @@ impl Example {
                     link: input.link.clone(),
                     image_media_id: input.image_media_id,
                     doc_media_id: input.doc_media_id,
+                    image_crop_media_id: image_crop_media_id,
                     sort: sort,
                     is_active: input.is_active
                 })
                 .await?;
                 delete_unless_kept(old_image, input.image_media_id).await?;
                 delete_unless_kept(old_doc, input.doc_media_id).await?;
+                delete_unless_kept(old_crop, image_crop_media_id).await?;
                 record
             } else {
+                if cropped.is_none() && input.image_crop_media_id.is_some() {
+                    return Err(InvalidInput::new().with("image_crop_media_id", "media.taken").into());
+                }
                 let sort = match input.sort {
                     Some(sort) => sort,
                     None => Example::query()
@@ -184,6 +204,7 @@ impl Example {
                     link: input.link.clone(),
                     image_media_id: input.image_media_id,
                     doc_media_id: input.doc_media_id,
+                    image_crop_media_id: image_crop_media_id,
                     sort: sort,
                     is_active: input.is_active
                 })
@@ -193,7 +214,16 @@ impl Example {
             example.articles().sync(&input.example_articles).await?;
             Ok(example)
         })
-        .await
+        .await;
+        let media_id = cropped.as_ref().map(|media| media.id);
+        // A crop stored for a save that failed belongs to nothing.
+        if saved.is_err()
+            && let Some(media) = cropped
+            && let Err(error) = media.delete().await
+        {
+            tracing::error!(media = media_id, %error, "Cannot delete the crop of a failed save");
+        }
+        saved
     }
 }
 

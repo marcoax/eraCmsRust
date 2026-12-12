@@ -1330,6 +1330,7 @@ name = "eraCmsRust"
 version = "0.1.0"
 dependencies = [
  "ammonia",
+ "base64",
  "fast_image_resize",
  "hex",
  "image",

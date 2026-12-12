@@ -10,7 +10,10 @@ use laravel::{db, storage, task};
 use crate::config::filesystems::MEDIA_DISK;
 use crate::config::media::{self as limits, UploadLimits};
 
+mod cropped_image;
 mod variant;
+
+pub use cropped_image::{CroppedImage, ValidCrop};
 
 pub use variant::render_variant;
 
@@ -73,14 +76,41 @@ impl UploadField {
 impl Media {
     /// Writes an upload already validated against the field's limits to the media disk and records it.
     pub async fn upload(file: &UploadedFile, field: UploadField) -> laravel::Result<Media> {
-        let extension = file.extension().unwrap_or_default().to_owned();
-        let directory = format!("{}/{}", field.collection, field.folder);
-        let stem = file_stem(&directory, file.client_name(), &extension);
-        let disk = storage::disk(MEDIA_DISK)?;
         let dimensions = match field.limits.max_dimension {
             Some(_) => image_dimensions(file).await?,
             None => None,
         };
+        let incoming = Incoming {
+            client_name: file.client_name(),
+            extension: file.extension().unwrap_or_default(),
+            size: file.size(),
+            mime_type: file.content_type(),
+            dimensions,
+            content: Content::Upload(file),
+        };
+
+        Self::store(incoming, field).await
+    }
+
+    /// Writes an image the Admin User cropped, already validated, to the media disk and records it.
+    pub async fn store_cropped(image: &CroppedImage, field: UploadField) -> laravel::Result<Media> {
+        let incoming = Incoming {
+            client_name: &image.name,
+            extension: image.extension,
+            size: image.bytes.len() as u64,
+            mime_type: Some(image.mime_type),
+            dimensions: Some((image.width, image.height)),
+            content: Content::Bytes(&image.bytes),
+        };
+
+        Self::store(incoming, field).await
+    }
+
+    async fn store(incoming: Incoming<'_>, field: UploadField) -> laravel::Result<Media> {
+        let extension = incoming.extension;
+        let directory = format!("{}/{}", field.collection, field.folder);
+        let stem = file_stem(&directory, incoming.client_name, extension);
+        let disk = storage::disk(MEDIA_DISK)?;
         let mut name = format!("{stem}.{extension}");
         loop {
             let path = format!("{directory}/{name}");
@@ -90,19 +120,24 @@ impl Media {
                         collection_name: field.collection,
                         disk: MEDIA_DISK,
                         file_name: path.as_str(),
-                        file_ext: extension.as_str(),
-                        size: file.size(),
-                        mime_type: file
-                            .content_type()
+                        file_ext: extension,
+                        size: incoming.size,
+                        mime_type: incoming
+                            .mime_type
                             .map(|mime_type| shortened(mime_type, COLUMN_LENGTH).to_owned()),
-                        original_name: shortened(file.client_name(), COLUMN_LENGTH),
-                        width: dimensions.map(|(width, _)| width),
-                        height: dimensions.map(|(_, height)| height),
+                        original_name: shortened(incoming.client_name, COLUMN_LENGTH),
+                        width: incoming.dimensions.map(|(width, _)| width),
+                        height: incoming.dimensions.map(|(_, height)| height),
                     })
                     .await?;
-                    file.store_as(directory.as_str(), name.as_str())
-                        .disk(MEDIA_DISK)
-                        .await?;
+                    match incoming.content {
+                        Content::Upload(file) => {
+                            file.store_as(directory.as_str(), name.as_str())
+                                .disk(MEDIA_DISK)
+                                .await?;
+                        }
+                        Content::Bytes(bytes) => disk.put(&path, bytes).await?,
+                    }
                     Ok(media)
                 })
                 .await;
@@ -130,6 +165,21 @@ impl Media {
         self.delete_variants().await?;
         storage::disk(&self.disk)?.delete(&self.file_name).await
     }
+}
+
+/// A file about to be stored, from an upload or a crop.
+struct Incoming<'a> {
+    client_name: &'a str,
+    extension: &'a str,
+    size: u64,
+    mime_type: Option<&'a str>,
+    dimensions: Option<(u32, u32)>,
+    content: Content<'a>,
+}
+
+enum Content<'a> {
+    Upload(&'a UploadedFile),
+    Bytes(&'a [u8]),
 }
 
 /// The width and height an image file declares, read from its header alone; `None` for a file that is no image.

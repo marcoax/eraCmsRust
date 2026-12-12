@@ -16,7 +16,7 @@ pub(crate) use article::is_reserved_slug;
 pub use article::{
     Article, ArticleFactory, ArticleHasChildren, ArticleInput, ArticleTextInput, ArticleTranslation, HOME_SLUG,
 };
-pub use media::{DOCS, IMAGES, Media, UploadField, image_dimensions, render_variant};
+pub use media::{CroppedImage, DOCS, IMAGES, Media, UploadField, ValidCrop, image_dimensions, render_variant};
 pub use role::Role;
 pub(crate) use translated_text::drop_blank;
 pub use user::{User, UserFactory};
