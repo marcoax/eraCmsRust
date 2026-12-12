@@ -8,7 +8,7 @@ use crate::models::UploadField;
 use crate::models::coordinates::coordinate_text;
 use crate::models::date_fields::{date_text, time_text};
 
-pub(super) const IMAGE_UPLOAD: UploadField = UploadField::image(Example::SECTION);
+const IMAGE_UPLOAD: UploadField = UploadField::image(Example::SECTION);
 const DOC_UPLOAD: UploadField = UploadField::document(Example::SECTION);
 /// eraCms PHP `GeoMap` `cssClassElement`.
 const MAP_WIDTH: &str = "col-span-12 sm:col-span-10";

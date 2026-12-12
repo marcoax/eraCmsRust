@@ -17,8 +17,6 @@ registerPlugin(FilePondPluginFileValidateType);
 
 const LIST_SEPARATOR = ', ';
 const ZOOM_STEP = 0.1;
-/** Zooming fires no `cropend`: the crop is read once the zoom settles. */
-const ZOOM_SETTLE_MS = 100;
 /** eraCms PHP `DataCropper` stores a JPEG. */
 const CROP_TYPE = 'image/jpeg';
 const BASE64_MARKER = ';base64,';
@@ -37,12 +35,12 @@ export default function ImageCropField({ field, id, labelId, value, onChange, er
     const settings = field.cropper!;
     const [stored, setStored] = useState<StoredFile | null>(value === null ? null : (field.stored ?? null));
     const [cropping, setCropping] = useState(false);
+    const [loadError, setLoadError] = useState(false);
     const pond = useRef<FilePond>(null);
     const image = useRef<HTMLImageElement>(null);
     const cropper = useRef<Cropper | null>(null);
     const objectUrl = useRef<string | null>(null);
-    const zoomTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-    const zoom = useRef<(amount: number) => void>(() => {});
+    const loading = useRef(false);
     const latest = useRef({ onCrop: paired?.onChange });
     useEffect(() => {
         latest.current = { onCrop: paired?.onChange };
@@ -53,10 +51,18 @@ export default function ImageCropField({ field, id, labelId, value, onChange, er
         cropper.current = null;
         if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
         objectUrl.current = null;
-        clearTimeout(zoomTimer.current);
     }
 
     useEffect(() => release, []);
+
+    useEffect(() => {
+        const form = image.current?.closest('form');
+        function guardSubmit(event: Event) {
+            if (loading.current) event.preventDefault();
+        }
+        form?.addEventListener('submit', guardSubmit, true);
+        return () => form?.removeEventListener('submit', guardSubmit, true);
+    }, []);
 
     // FilePond names its file input after the drop text: the field label names it instead, as AdminFileUpload.vue.
     useEffect(() => {
@@ -65,10 +71,15 @@ export default function ImageCropField({ field, id, labelId, value, onChange, er
 
     function select(file: File) {
         release();
+        loading.current = true;
+        setCropping(false);
+        setLoadError(false);
+        latest.current.onCrop?.(null);
         const img = image.current!;
         objectUrl.current = URL.createObjectURL(file);
         img.src = objectUrl.current;
         const crop = () => {
+            if (loading.current) return;
             const canvas = cropper.current?.getCroppedCanvas({
                 width: settings.width,
                 height: settings.height,
@@ -82,15 +93,21 @@ export default function ImageCropField({ field, id, labelId, value, onChange, er
             aspectRatio: settings.aspectRatio,
             viewMode: 0,
             dragMode: 'move',
-            ready: crop,
-            cropend: crop,
+            ready: () => {
+                loading.current = false;
+                crop();
+                setCropping(true);
+            },
+            crop,
         });
-        zoom.current = (amount) => {
-            cropper.current?.zoom(amount);
-            clearTimeout(zoomTimer.current);
-            zoomTimer.current = setTimeout(crop, ZOOM_SETTLE_MS);
-        };
-        setCropping(true);
+    }
+
+    function failToLoad() {
+        if (!loading.current) return;
+        release();
+        image.current?.removeAttribute('src');
+        loading.current = false;
+        setLoadError(true);
     }
 
     /** Delete only clears the value: the save deletes the file. A crop waiting to be saved still replaces it. */
@@ -121,11 +138,19 @@ export default function ImageCropField({ field, id, labelId, value, onChange, er
                 />
                 {cropping && (
                     <div className="my-[0.5em] flex flex-wrap gap-[5px] [&>button]:flex-1">
-                        <button type="button" className={TOOLBAR_BUTTON} onClick={() => zoom.current(ZOOM_STEP)}>
+                        <button
+                            type="button"
+                            className={TOOLBAR_BUTTON}
+                            onClick={() => cropper.current?.zoom(ZOOM_STEP)}
+                        >
                             <i className="fa-solid fa-plus" aria-hidden="true" />
                             {t('cropper.zoomIn')}
                         </button>
-                        <button type="button" className={TOOLBAR_BUTTON} onClick={() => zoom.current(-ZOOM_STEP)}>
+                        <button
+                            type="button"
+                            className={TOOLBAR_BUTTON}
+                            onClick={() => cropper.current?.zoom(-ZOOM_STEP)}
+                        >
                             <i className="fa-solid fa-minus" aria-hidden="true" />
                             {t('cropper.zoomOut')}
                         </button>
@@ -147,8 +172,19 @@ export default function ImageCropField({ field, id, labelId, value, onChange, er
                     </div>
                 )}
                 <div className="max-h-[60vh] [&:not(:has(img[src]))]:hidden">
-                    <img ref={image} id={`cropper-container-${field.key}`} className="w-full" alt={DECORATIVE} />
+                    <img
+                        ref={image}
+                        id={`cropper-container-${field.key}`}
+                        className="w-full"
+                        alt={DECORATIVE}
+                        onError={failToLoad}
+                    />
                 </div>
+                {loadError && (
+                    <p role="alert" className="text-destructive">
+                        {t('cropper.invalid')}
+                    </p>
+                )}
                 {paired?.error}
                 {error}
             </div>

@@ -16,7 +16,7 @@ use serde_json::Value;
 use crate::config::media as presets;
 use crate::config::services::GoogleMaps;
 use crate::http::handlers::admin::media;
-use crate::models::{IMAGES, Media, UploadField};
+use crate::models::{Media, UploadField};
 
 /// What an Admin Section supplies to the one Create and Edit flow of `handlers::admin::sections`, as an eraCms PHP model
 /// does to `AdminPagesController`: its form declaration and values, its typed input, and its own domain rules.
@@ -463,7 +463,7 @@ async fn stored(media_id: Option<u64>) -> laravel::Result<Option<StoredFile>> {
 }
 
 async fn stored_file(media: &Media) -> laravel::Result<StoredFile> {
-    let variants = if media.collection_name == IMAGES {
+    let variants = if media.is_image() {
         match media.variant_url(presets::ADMIN).await {
             Some(thumbnail) => media
                 .variant_url(presets::MEDIUM)
@@ -476,7 +476,7 @@ async fn stored_file(media: &Media) -> laravel::Result<StoredFile> {
     };
     let (thumbnail, url) = match variants {
         Some((thumbnail, preview)) => (Some(thumbnail), Some(preview)),
-        None if media.collection_name == IMAGES => (None, None),
+        None if media.is_image() => (None, None),
         None => (None, Some(media.url().await?)),
     };
 

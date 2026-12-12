@@ -108,6 +108,7 @@ function EditForm({
     const setSaving = useUnsavedChangesWarning(!sameValues(form.data, values), t('form.unsavedChanges'));
 
     function submit(event: FormEvent) {
+        if (event.defaultPrevented) return;
         event.preventDefault();
         form.submit(method, action, {
             preserveScroll: true,

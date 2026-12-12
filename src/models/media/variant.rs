@@ -9,7 +9,7 @@ use image::codecs::jpeg::JpegEncoder;
 use image::{DynamicImage, ExtendedColorType, ImageDecoder, ImageEncoder, ImageReader, RgbImage};
 use laravel::{storage, task};
 
-use super::{IMAGES, Media};
+use super::Media;
 use crate::config::media::{IMAGE_PRESETS, ImagePreset};
 
 const WHITE: u16 = 255;
@@ -37,7 +37,7 @@ impl Media {
         disk.url(&path).await
     }
 
-    /// `images/cache/<folder>/<name>-<id>-<preset>.jpg`: the name keeps its extension so that `foto.png` and `foto.jpg`
+    /// `<collection>/cache/<folder>/<name>-<id>-<preset>.jpg`: the name keeps its extension so that `foto.png` and `foto.jpg`
     /// never share a variant, and the id stops a later upload reusing the name from showing a leftover variant.
     pub fn variant_path(&self, preset: ImagePreset) -> String {
         let collection = &self.collection_name;
@@ -50,7 +50,7 @@ impl Media {
     }
 
     pub(super) async fn delete_variants(&self) -> laravel::Result<()> {
-        if self.collection_name != IMAGES {
+        if !self.is_image() {
             return Ok(());
         }
         let disk = storage::disk(&self.disk)?;

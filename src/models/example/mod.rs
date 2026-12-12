@@ -8,7 +8,7 @@ use super::{
     media::{CroppedImage, Media, ValidCrop, attachment_rules, delete_unless_kept},
     translated_text::{no_reserved_slug, translated_text},
 };
-use crate::config::website_locales::WebsiteLocales;
+use crate::{admin_form::AdminSection, config::website_locales::WebsiteLocales};
 use laravel::db;
 use laravel::http::Request;
 use laravel::model::{
@@ -135,7 +135,7 @@ impl Example {
         let lat = parse_coordinate(input.lat.as_deref())?;
         let lng = parse_coordinate(input.lng.as_deref())?;
         let cropped = match input.image_crop.as_deref().and_then(CroppedImage::of_image) {
-            Some(image) => Some(Media::store_cropped(&image, form::IMAGE_UPLOAD).await?),
+            Some(image) => Some(Media::store_cropped(&image, Self::SECTION).await?),
             None => None,
         };
         let image_crop_media_id = cropped.as_ref().map(|media| media.id).or(input.image_crop_media_id);
@@ -216,8 +216,10 @@ impl Example {
         })
         .await;
         let media_id = cropped.as_ref().map(|media| media.id);
-        // A crop stored for a save that failed belongs to nothing.
-        if saved.is_err()
+        // An after-commit failure leaves the new crop attached to the saved Example.
+        if saved
+            .as_ref()
+            .is_err_and(|error| error.downcast_ref::<db::AfterCommitError>().is_none())
             && let Some(media) = cropped
             && let Err(error) = media.delete().await
         {

@@ -1,6 +1,6 @@
 use app::models::{AdminUser, Article, ArticleInput, ArticleTextInput, Example, ExampleInput, ExampleTextInput, Media};
 use laravel::http::client::Attachment;
-use laravel::model::create;
+use laravel::model::{create, update};
 use laravel::storage;
 use laravel::testing::TestRequest;
 use laravel::testing::TestResponse;
@@ -1003,15 +1003,7 @@ fn field<'a>(fields: &'a Value, key: &str) -> &'a Value {
         .unwrap_or_else(|| panic!("the {key} field"))
 }
 
-#[laravel::test]
-async fn the_example_form_declares_the_copyable_title_password_crop_and_file_name(
-    app: Application,
-) -> laravel::Result<()> {
-    storage::fake("media")?;
-    let login = logged_in(&app).await?;
-    let article = Article::factory().create().await?;
-    let create = app.get(CREATE).with_cookies_from(&login).await.assert_inertia();
-    let fields = create.prop("fields").unwrap();
+fn assert_example_field_declarations(fields: &Value) {
     assert_eq!(
         [
             field(fields, "title"),
@@ -1038,7 +1030,20 @@ async fn the_example_form_declares_the_copyable_title_password_crop_and_file_nam
         crop_field["accept"],
         json!(["image/jpeg", "image/png", "image/gif", "image/webp"])
     );
-    assert_eq!(crop_field["stored"], Value::Null);
+    assert_eq!(crop_field["extensions"], json!(["jpeg", "jpg", "png", "gif", "webp"]));
+}
+
+#[laravel::test]
+async fn the_example_form_declares_the_copyable_title_password_crop_and_file_name(
+    app: Application,
+) -> laravel::Result<()> {
+    storage::fake("media")?;
+    let login = logged_in(&app).await?;
+    let article = Article::factory().create().await?;
+    let create = app.get(CREATE).with_cookies_from(&login).await.assert_inertia();
+    let fields = create.prop("fields").unwrap();
+    assert_example_field_declarations(fields);
+    assert_eq!(field(fields, "image_crop_media_id")["stored"], Value::Null);
     create
         .equals("values.image_crop_media_id", Value::Null)
         .equals("values.image_crop", Value::Null)
@@ -1067,7 +1072,9 @@ async fn the_example_form_declares_the_copyable_title_password_crop_and_file_nam
         .equals("values.image_crop", Value::Null)
         .equals("values.password", Value::Null)
         .equals("values.file_name", Value::Null);
-    let stored = &field(edit_page.prop("fields").unwrap(), "image_crop_media_id")["stored"];
+    let fields = edit_page.prop("fields").unwrap();
+    assert_example_field_declarations(fields);
+    let stored = &field(fields, "image_crop_media_id")["stored"];
     assert_eq!(stored["name"], "ritratto.jpg");
     assert!(
         stored["thumbnail"]
@@ -1103,7 +1110,7 @@ async fn an_example_saves_replaces_and_clears_its_cropped_image(app: Application
             first.original_name.as_str(),
             first.file_ext.as_str()
         ),
-        ("images/examples/first-photo.jpg", "first photo.png", "jpg")
+        ("cropped-images/examples/first-photo.jpg", "first photo.png", "jpg")
     );
     assert_eq!((first.width, first.height), (Some(400), Some(400)));
     let saved = image::load_from_memory(&disk.get(&first.file_name).await?).unwrap();
@@ -1186,5 +1193,83 @@ async fn a_forged_crop_or_a_foreign_media_is_refused_and_keeps_the_stored_crop(
     assert_eq!(Example::find_or_fail(example.id).await?.image_crop_media_id, Some(kept));
     assert_eq!(Example::query().count().await?, 1);
     assert_eq!(Media::query().count().await?, media_count);
+    Ok(())
+}
+
+#[laravel::test]
+async fn cropped_media_is_reserved_for_the_crop_field(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("media")?;
+    let login = logged_in(&app).await?;
+    let article = Article::factory().create().await?;
+    authenticated(app.post(CREATE), &login)
+        .json(json!({
+            "title": "Cropped",
+            "article_2_id": article.id,
+            "is_active": true,
+            "image_crop": crop("reserved.png", 400, 400),
+        }))
+        .await
+        .assert_redirect();
+    let example = Example::query().first_or_fail().await?;
+    let mut media = Media::find_or_fail(example.image_crop_media_id.unwrap()).await?;
+    for collection in ["cropped-images", "images"] {
+        update!(media {
+            collection_name: collection
+        })
+        .await?;
+        let values = json!({
+            "title": "Cropped",
+            "article_2_id": article.id,
+            "is_active": true,
+            "image_media_id": media.id,
+            "image_crop_media_id": media.id,
+        });
+        authenticated(app.put(edit(example.id)), &login)
+            .json(&values)
+            .await
+            .assert_invalid(&["image_media_id"]);
+        authenticated(app.post("/admin-era/create/articles"), &login)
+            .json(&values)
+            .await
+            .assert_invalid(&["image_media_id"]);
+    }
+    let saved = Example::find_or_fail(example.id).await?;
+    assert_eq!(saved.image_crop_media_id, Some(media.id));
+    assert_eq!(saved.image_media_id, None);
+    disk.assert_exists(&media.file_name).await;
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_new_crop_survives_a_cleanup_error_after_commit(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("media")?;
+    let login = logged_in(&app).await?;
+    let article = Article::factory().create().await?;
+    let values = |name| {
+        json!({
+            "title": "Cropped",
+            "article_2_id": article.id,
+            "is_active": true,
+            "image_crop": crop(name, 400, 400),
+        })
+    };
+    authenticated(app.post(CREATE), &login)
+        .json(values("old.png"))
+        .await
+        .assert_redirect();
+    let example = Example::query().first_or_fail().await?;
+    let mut old = Media::find_or_fail(example.image_crop_media_id.unwrap()).await?;
+    update!(old { disk: "unavailable" }).await?;
+
+    authenticated(app.put(edit(example.id)), &login)
+        .json(values("new.png"))
+        .await
+        .assert_status(500);
+
+    let saved = Example::find_or_fail(example.id).await?;
+    let new = Media::find_or_fail(saved.image_crop_media_id.unwrap()).await?;
+    assert_eq!(new.name(), "new.jpg");
+    assert!(Media::find(old.id).await?.is_none());
+    disk.assert_exists(&new.file_name).await;
     Ok(())
 }

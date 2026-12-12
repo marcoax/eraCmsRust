@@ -21,6 +21,7 @@ pub use variant::render_variant;
 pub const DOCS: &str = "docs";
 /// The collection of every uploaded image, as eraCms PHP `images`.
 pub const IMAGES: &str = "images";
+const CROPPED_IMAGES: &str = "cropped-images";
 
 /// The length of the media table's string columns.
 const COLUMN_LENGTH: usize = 255;
@@ -74,6 +75,10 @@ impl UploadField {
 }
 
 impl Media {
+    pub(crate) fn is_image(&self) -> bool {
+        matches!(self.collection_name.as_str(), IMAGES | CROPPED_IMAGES)
+    }
+
     /// Writes an upload already validated against the field's limits to the media disk and records it.
     pub async fn upload(file: &UploadedFile, field: UploadField) -> laravel::Result<Media> {
         let dimensions = match field.limits.max_dimension {
@@ -93,7 +98,7 @@ impl Media {
     }
 
     /// Writes an image the Admin User cropped, already validated, to the media disk and records it.
-    pub async fn store_cropped(image: &CroppedImage, field: UploadField) -> laravel::Result<Media> {
+    pub async fn store_cropped(image: &CroppedImage, folder: &'static str) -> laravel::Result<Media> {
         let incoming = Incoming {
             client_name: &image.name,
             extension: image.extension,
@@ -103,6 +108,11 @@ impl Media {
             content: Content::Bytes(&image.bytes),
         };
 
+        // A crop is reserved for its form even before the Example has been saved.
+        let field = UploadField {
+            collection: CROPPED_IMAGES,
+            ..UploadField::image(folder)
+        };
         Self::store(incoming, field).await
     }
 
@@ -238,6 +248,7 @@ pub(crate) fn attachment_rules(
                 Rule::unique(crate::models::Example::image_media_id)
                     .ignore(example)
                     .message("media.taken"),
+                Rule::unique(crate::models::Example::image_crop_media_id).message("media.taken"),
                 Rule::unique(Article::image_media_id)
                     .ignore(article)
                     .message("media.taken"),
@@ -278,6 +289,20 @@ pub(crate) async fn validate_attachment_owners(
     example: Option<u64>,
 ) -> laravel::Result<()> {
     use crate::models::{Article, Example};
+    if let Some(id) = image
+        && (Media::query()
+            .filter(Media::id.eq(id) & Media::collection_name.eq(CROPPED_IMAGES))
+            .exists()
+            .await?
+            || Example::query()
+                .filter(Example::image_crop_media_id.eq(id))
+                .exists()
+                .await?)
+    {
+        return Err(laravel::validation::InvalidInput::new()
+            .with("image_media_id", "media.taken")
+            .into());
+    }
     for (field, id, article_column, example_column) in [
         (
             "image_media_id",
