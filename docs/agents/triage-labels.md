@@ -10,6 +10,10 @@ The skills speak in terms of five canonical triage roles. This file maps those r
 | `ready-for-human`          | `ready-for-human`    | Requires human implementation            |
 | `wontfix`                  | `wontfix`            | Will not be actioned                     |
 
+## Teach mode
+
+`teach` marks an issue built together with the maintainer in teach mode (`/teach` from the `~/web/rust/rust-dojo` workspace, `tech/eracms/` section), HITL. An agent never picks up a `teach` issue on its own, whatever its other labels: it may only help inside the teach session.
+
 When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this table.
 
 Edit the "Label in our tracker" column to match whatever vocabulary you actually use.
