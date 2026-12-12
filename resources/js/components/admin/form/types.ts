@@ -27,6 +27,10 @@ export type FormField = {
     tip?: string;
     /** A `dateRange` field's key of its end date: the field's own key is its start. */
     end?: string;
+    /** A `coordinates` field's key of its longitude: the field's own key is its latitude. */
+    lng?: string;
+    /** The browser key that loads a `coordinates` field's map; `null` shows the map as unavailable. */
+    mapsKey?: string | null;
     /** A `dateRange` field's Label key of its end date. */
     endLabel?: string;
     /** A `countedText` field's Label key of the hint beside the counter. */
@@ -71,6 +75,7 @@ export type FieldKind =
     | 'date'
     | 'dateRange'
     | 'time'
+    | 'coordinates'
     | 'documentUpload'
     | 'imageUpload';
 
@@ -99,7 +104,7 @@ export type FieldProps = {
     tipId?: string;
     /** The field's error, drawn by a control that places it itself (`ownsError`). */
     error?: ReactNode;
-    /** The second control of a `dateRange` field, posted under the field's `end` key. */
+    /** The second control of a `dateRange` field, posted under its `end` key, or a `coordinates` field's longitude. */
     end?: PairedControl;
 };
 

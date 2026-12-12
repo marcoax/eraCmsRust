@@ -3,6 +3,7 @@ use std::collections::HashSet;
 use super::{
     Article,
     article::lock_article_writes,
+    coordinates::{Latitude, Longitude, parse_coordinate},
     date_fields::{ClockTime, FormDate, OnOrAfterDate, parse_date, parse_time},
     media::{attachment_rules, delete_unless_kept},
     translated_text::{no_reserved_slug, translated_text},
@@ -88,6 +89,10 @@ pub struct ExampleInput {
     pub date_end: Option<String>,
     #[validate(ClockTime)]
     pub time: Option<String>,
+    #[validate(required_with(lng).message("form.coordinatesIncomplete"), Latitude)]
+    pub lat: Option<String>,
+    #[validate(required_with(lat).message("form.coordinatesIncomplete"), Longitude)]
+    pub lng: Option<String>,
     #[validate(regex(r"\A#[0-9a-fA-F]{6}\z"))]
     pub color: Option<String>,
     #[validate(url, max_length(255))]
@@ -120,6 +125,8 @@ impl Example {
         let date_start = parse_date(input.date_start.as_deref())?;
         let date_end = parse_date(input.date_end.as_deref())?;
         let time = parse_time(input.time.as_deref())?;
+        let lat = parse_coordinate(input.lat.as_deref())?;
+        let lng = parse_coordinate(input.lng.as_deref())?;
         db::transaction_with_attempts(3, async |_| {
             lock_article_writes().await?;
             input.validate_articles().await?;
@@ -137,6 +144,8 @@ impl Example {
                     date_start: date_start,
                     date_end: date_end,
                     time: time,
+                    lat: lat.clone(),
+                    lng: lng.clone(),
                     color: input.color.clone(),
                     link: input.link.clone(),
                     image_media_id: input.image_media_id,
@@ -166,6 +175,8 @@ impl Example {
                     date_start: date_start,
                     date_end: date_end,
                     time: time,
+                    lat: lat.clone(),
+                    lng: lng.clone(),
                     color: input.color.clone(),
                     link: input.link.clone(),
                     image_media_id: input.image_media_id,

@@ -5,10 +5,13 @@ use super::{Article, Example, ExampleInput};
 use crate::admin_form::{self, AdminSection, FieldKind, FormField, RelationOption};
 use crate::http::handlers::admin::lists;
 use crate::models::UploadField;
+use crate::models::coordinates::coordinate_text;
 use crate::models::date_fields::{date_text, time_text};
 
 const IMAGE_UPLOAD: UploadField = UploadField::image(Example::SECTION);
 const DOC_UPLOAD: UploadField = UploadField::document(Example::SECTION);
+/// eraCms PHP `GeoMap` `cssClassElement`.
+const MAP_WIDTH: &str = "col-span-12 sm:col-span-10";
 
 impl AdminSection for Example {
     const SECTION: &'static str = "examples";
@@ -102,6 +105,7 @@ impl AdminSection for Example {
             ),
             FormField::new("link", "field.extUrl", FieldKind::Link),
             FormField::new("color", "field.color", FieldKind::Colour),
+            FormField::new("lat", "field.position", admin_form::coordinates("lng")).width(MAP_WIDTH),
             FormField::new("sort", "field.sort", FieldKind::Sort),
             FormField::new(
                 "example_articles",
@@ -156,6 +160,14 @@ impl AdminSection for Example {
                     json!(date_text(example.and_then(|example| example.date_end))),
                 ),
                 ("time", json!(time_text(example.and_then(|example| example.time)))),
+                (
+                    "lat",
+                    json!(coordinate_text(example.and_then(|example| example.lat.as_ref()))),
+                ),
+                (
+                    "lng",
+                    json!(coordinate_text(example.and_then(|example| example.lng.as_ref()))),
+                ),
                 ("color", json!(example.and_then(|example| example.color.as_ref()))),
                 ("link", json!(example.and_then(|example| example.link.as_ref()))),
                 (

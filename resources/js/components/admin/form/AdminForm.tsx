@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import CheckboxField from './CheckboxField';
 import ClearableInputField from './ClearableInputField';
 import ColourField from './ColourField';
+import CoordinatesField from './CoordinatesField';
 import CountedTextField from './CountedTextField';
 import DateField from './DateField';
 import DateRangeField from './DateRangeField';
@@ -59,7 +60,13 @@ const FIELD_KINDS: Record<FieldKind, KindDrawing> = {
     date: { component: DateField, labelFor: true },
     dateRange: { component: DateRangeField, labelFor: true, ownsErrors: true },
     time: { component: TimeField, labelFor: true },
+    coordinates: { component: CoordinatesField, labelFor: false, ownsErrors: true },
 };
+
+/** The key of the second control a field posts beside its own: a range's end date or a position's longitude. */
+function pairedKey(field: FormField): string | undefined {
+    return field.end ?? field.lng;
+}
 
 /** The tabs of the form page in their order, as edit-form.blade.php. */
 export const FORM_TABS: FormTab[] = ['content', 'seo'];
@@ -195,7 +202,11 @@ export function firstError(
     for (const tab of FORM_TABS) {
         const inTab = fields.filter((field) => field.tab === tab);
         for (const placed of placedIn(partsOf(inTab, locales))) {
-            const refused = [placed.name, placed.field.end].find((name) => name && errors[name]);
+            const { end, lng } = placed.field;
+            // A position has one control to focus, its address search, whichever coordinate is refused.
+            const refused =
+                [placed.name, end].find((name) => name && errors[name]) ??
+                (lng && errors[lng] ? placed.name : undefined);
             if (refused) return { tab, locale: placed.locale, id: `field-${refused}` };
         }
     }
@@ -354,16 +365,17 @@ function FieldRows({
                         </p>
                     );
                 const errorMessage = drawError(error, errorId);
-                const endError = field.end ? errors[field.end] : undefined;
-                const end = field.end
+                const paired = pairedKey(field);
+                const endError = paired ? errors[paired] : undefined;
+                const end = paired
                     ? {
-                          name: field.end,
-                          id: `field-${field.end}`,
-                          value: valueAt(values, field.end),
-                          onChange: (value: FieldValue) => onChange(field.end!, value),
+                          name: paired,
+                          id: `field-${paired}`,
+                          value: valueAt(values, paired),
+                          onChange: (value: FieldValue) => onChange(paired, value),
                           invalid: Boolean(endError),
-                          errorId: endError ? `${field.end}-error` : undefined,
-                          error: drawError(endError, endError ? `${field.end}-error` : undefined),
+                          errorId: endError ? `${paired}-error` : undefined,
+                          error: drawError(endError, endError ? `${paired}-error` : undefined),
                       }
                     : undefined;
                 const control = (

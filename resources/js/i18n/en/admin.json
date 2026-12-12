@@ -142,7 +142,8 @@
         "dateStart": "Date start",
         "dateEnd": "Date end",
         "timePicker": "Time picker",
-        "timePickerTip": "Time picker sample, HH:mm"
+        "timePickerTip": "Time picker sample, HH:mm",
+        "position": "Position"
     },
     "media": {
         "drop": "Drop files here or",
@@ -185,7 +186,10 @@
         "invalidDate": "Enter a real date as DD-MM-YYYY.",
         "invalidTime": "Enter a time as HH:mm, from 00:00 to 23:59.",
         "dateRangeIncomplete": "Enter both dates of the range, or neither.",
-        "dateRangeReversed": "The end date cannot be before the start date."
+        "dateRangeReversed": "The end date cannot be before the start date.",
+        "invalidLatitude": "Enter a latitude from -90 to 90, with at most 7 decimal places.",
+        "invalidLongitude": "Enter a longitude from -180 to 180, with at most 7 decimal places.",
+        "coordinatesIncomplete": "Enter both latitude and longitude, or neither."
     },
     "seo": {
         "title": "Seo Title",
@@ -196,5 +200,13 @@
         "descriptionHint": "Shown under the title in the search results.",
         "searchEngines": "Search engines",
         "searchEnginesHint": "Manage how each language appears in search results."
+    },
+    "map": {
+        "address": "Address",
+        "search": "Search",
+        "notFound": "The address could not be found.",
+        "searchFailed": "The address search failed. Please try again.",
+        "unavailable": "The map is unavailable: check the Google Maps key.",
+        "clear": "Clear position"
     }
 }

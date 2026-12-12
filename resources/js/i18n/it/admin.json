@@ -142,7 +142,8 @@
         "dateStart": "Data iniziale",
         "dateEnd": "Data finale",
         "timePicker": "Selettore ora",
-        "timePickerTip": "Esempio di selettore ora, HH:mm"
+        "timePickerTip": "Esempio di selettore ora, HH:mm",
+        "position": "Posizione"
     },
     "media": {
         "drop": "Trascina qui i file o",
@@ -185,7 +186,10 @@
         "invalidDate": "Inserisci una data valida come GG-MM-AAAA.",
         "invalidTime": "Inserisci un orario come HH:mm, da 00:00 a 23:59.",
         "dateRangeIncomplete": "Inserisci entrambe le date dell’intervallo, o nessuna.",
-        "dateRangeReversed": "La data finale non può precedere la data iniziale."
+        "dateRangeReversed": "La data finale non può precedere la data iniziale.",
+        "invalidLatitude": "Inserisci una latitudine da -90 a 90, con al massimo 7 decimali.",
+        "invalidLongitude": "Inserisci una longitudine da -180 a 180, con al massimo 7 decimali.",
+        "coordinatesIncomplete": "Inserisci sia la latitudine sia la longitudine, o nessuna delle due."
     },
     "seo": {
         "title": "Titolo Seo",
@@ -196,5 +200,13 @@
         "descriptionHint": "Compare sotto il titolo nei risultati di ricerca.",
         "searchEngines": "Motori di ricerca",
         "searchEnginesHint": "Gestisci come appare ogni lingua nei risultati di ricerca."
+    },
+    "map": {
+        "address": "Indirizzo",
+        "search": "Cerca",
+        "notFound": "Impossibile trovare la posizione specificata.",
+        "searchFailed": "La ricerca dell'indirizzo non è riuscita. Riprova.",
+        "unavailable": "La mappa non è disponibile: controlla la chiave Google Maps.",
+        "clear": "Azzera posizione"
     }
 }
