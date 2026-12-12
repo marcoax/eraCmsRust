@@ -1300,3 +1300,9 @@ async fn a_translation_created_outside_compose_is_cleaned(_app: Application) -> 
 
     Ok(())
 }
+
+#[laravel::test]
+async fn the_database_rejects_a_negative_article_sort(_app: Application) {
+    let error = create!(Article::factory() { sort: -1 }).await.unwrap_err();
+    assert!(error.to_string().contains("articles_sort_non_negative"), "{error}");
+}
