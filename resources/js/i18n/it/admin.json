@@ -8,7 +8,8 @@
         "toggleTheme": "Tema chiaro o scuro",
         "menu": "Menu",
         "collapseSidebar": "Riduci la barra laterale",
-        "expandSidebar": "Espandi la barra laterale"
+        "expandSidebar": "Espandi la barra laterale",
+        "tools": "Strumenti"
     },
     "login": {
         "signIn": "Accedi",

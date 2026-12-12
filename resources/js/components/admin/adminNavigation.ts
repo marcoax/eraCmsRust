@@ -7,6 +7,8 @@ export type AdminNavigationSection = {
     group: `group.${keyof typeof admin.group}`;
     home: boolean;
     topBar: boolean;
+    /** The section's place in the Tool Menu, as PHP `menu.tool.order`; `null` when it is not there. */
+    tool: number | null;
     groupInSidebar: boolean;
     listUrl: string;
     createUrl: string | null;
@@ -15,3 +17,10 @@ export type AdminNavigationSection = {
 export type AdminNavigationProps = {
     sections: AdminNavigationSection[];
 };
+
+/** The Tool Menu's sections in their order, as PHP `AdminToolComponent`. */
+export function toolSections(sections: AdminNavigationSection[]): AdminNavigationSection[] {
+    return sections
+        .filter((section) => section.tool !== null && section.tool !== undefined)
+        .toSorted((a, b) => (a.tool ?? 0) - (b.tool ?? 0));
+}

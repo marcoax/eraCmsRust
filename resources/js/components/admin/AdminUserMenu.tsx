@@ -1,65 +1,26 @@
 // Port of the Admin User menu in eraCmsPhp resources/views/admin/common/navbar.blade.php.
 // "Profilo" is left out until the profile modal is built.
 import { Form } from '@inertiajs/react';
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AdminUser } from '../../layouts/AdminLayout';
+import type { AdminNavigationSection } from './adminNavigation';
+import { MENU_ICON_CLASS, ToolMenuItems } from './AdminToolMenu';
 import { ThemeIcons, toggleTheme } from './theme';
 import { useAdminSidebar } from './useAdminSidebar';
+import { useDropdownMenu } from './useDropdownMenu';
 
-const MENU_ICON_CLASS = 'w-[16px] text-center text-muted-foreground';
-
-export default function AdminUserMenu({ adminUser, logoutUrl }: { adminUser: AdminUser; logoutUrl: string }) {
+export default function AdminUserMenu({
+    adminUser,
+    logoutUrl,
+    tools,
+}: {
+    adminUser: AdminUser;
+    logoutUrl: string;
+    tools: AdminNavigationSection[];
+}) {
     const { t } = useTranslation('admin');
     const { isDesktop } = useAdminSidebar();
-    const [open, setOpen] = useState(false);
-    const root = useRef<HTMLDivElement>(null);
-    const trigger = useRef<HTMLButtonElement>(null);
-    const content = useRef<HTMLDivElement>(null);
-
-    useEffect(() => {
-        if (!open) {
-            return;
-        }
-        content.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
-
-        function closeOutside(event: PointerEvent) {
-            if (!root.current?.contains(event.target as Node)) {
-                setOpen(false);
-            }
-        }
-        document.addEventListener('pointerdown', closeOutside);
-
-        return () => document.removeEventListener('pointerdown', closeOutside);
-    }, [open]);
-
-    function close() {
-        setOpen(false);
-        trigger.current?.focus();
-    }
-
-    function navigate(event: KeyboardEvent) {
-        if (event.key === 'Escape') {
-            close();
-            return;
-        }
-        if (event.key === 'Tab') {
-            setOpen(false);
-            return;
-        }
-        const items = [...(content.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
-        const current = items.indexOf(document.activeElement as HTMLElement);
-        const next = {
-            ArrowDown: (current + 1) % items.length,
-            ArrowUp: (current - 1 + items.length) % items.length,
-            Home: 0,
-            End: items.length - 1,
-        }[event.key];
-        if (open && next !== undefined) {
-            event.preventDefault();
-            items[next]?.focus();
-        }
-    }
+    const { open, setOpen, close, navigate, root, trigger, content } = useDropdownMenu();
 
     return (
         <div ref={root} className="relative" onKeyDown={navigate}>
@@ -82,9 +43,10 @@ export default function AdminUserMenu({ adminUser, logoutUrl }: { adminUser: Adm
             </button>
             {open && (
                 <div ref={content} role="menu" className="dropdown-menu absolute top-full right-0 mt-[4px]">
-                    {/* Below lg the topbar has no room for the theme toggle: it moves into this menu. */}
+                    {/* Below lg the topbar has no room for Tools and the theme toggle: they move into this menu. */}
                     {!isDesktop && (
                         <>
+                            <ToolMenuItems tools={tools} itemClass="min-h-[44px]" />
                             <button
                                 type="button"
                                 role="menuitem"
