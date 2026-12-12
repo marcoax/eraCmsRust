@@ -100,6 +100,7 @@ async fn the_example_form_saves_localized_text_and_an_optional_url(app: Applicat
             ("doc_media_id", "documentUpload"),
             ("link", "link"),
             ("color", "colour"),
+            ("lat", "coordinates"),
             ("sort", "sort"),
             ("example_articles", "relationCheckboxes"),
             ("is_active", "checkbox"),
@@ -793,5 +794,143 @@ async fn the_example_time_takes_only_hours_and_minutes_of_the_24_hour_clock(app:
             .assert_inertia()
             .equals("values.time", time);
     }
+    Ok(())
+}
+
+fn position(example: &Example) -> (Option<String>, Option<String>) {
+    (
+        example.lat.as_ref().map(ToString::to_string),
+        example.lng.as_ref().map(ToString::to_string),
+    )
+}
+
+fn with_maps_key() -> Application {
+    app::testing::configure()
+        .with_env("GOOGLE_MAPS_BROWSER_KEY", "test-browser-key")
+        .create()
+}
+
+#[laravel::test(app = with_maps_key)]
+async fn the_example_form_saves_shows_and_clears_its_coordinates(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let article = Article::factory().create().await?;
+    let create = app.get(CREATE).with_cookies_from(&login).await.assert_inertia();
+    create
+        .equals("values.lat", Value::Null)
+        .equals("values.lng", Value::Null);
+    let map = create
+        .prop("fields")
+        .and_then(Value::as_array)
+        .unwrap()
+        .iter()
+        .find(|field| field["key"] == "lat")
+        .unwrap()
+        .clone();
+    assert_eq!(map["kind"], "coordinates");
+    assert_eq!(map["lng"], "lng");
+    assert_eq!(map["mapsKey"], "test-browser-key");
+    assert_eq!(map["label"], "field.position");
+    assert_eq!(map["width"], "col-span-12 sm:col-span-10");
+
+    authenticated(app.post(CREATE), &login)
+        .json(json!({"title": "Placed", "article_2_id": article.id, "is_active": true,
+            "lat": "45.6951822", "lng": "9.6714131"}))
+        .await
+        .assert_redirect();
+    let example = Example::query().first_or_fail().await?;
+    let url = edit(example.id);
+    app.get(&url)
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("values.lat", "45.6951822")
+        .equals("values.lng", "9.6714131");
+
+    for (lat, lng, expected_lat, expected_lng) in [
+        ("0", "0", "0.0000000", "0.0000000"),
+        ("90", "180", "90.0000000", "180.0000000"),
+        ("-90", "-180", "-90.0000000", "-180.0000000"),
+        ("-0.0000001", "179.9999999", "-0.0000001", "179.9999999"),
+        ("12.5", "-7", "12.5000000", "-7.0000000"),
+    ] {
+        authenticated(app.put(&url), &login)
+            .json(json!({"title": "Placed", "article_2_id": article.id, "is_active": true, "lat": lat, "lng": lng}))
+            .await
+            .assert_redirect();
+        app.get(&url)
+            .with_cookies_from(&login)
+            .await
+            .assert_inertia()
+            .equals("values.lat", expected_lat)
+            .equals("values.lng", expected_lng);
+    }
+
+    for cleared in [json!(null), json!("")] {
+        authenticated(app.put(&url), &login)
+            .json(json!({"title": "Placed", "article_2_id": article.id, "is_active": true,
+                "lat": "1", "lng": "2"}))
+            .await
+            .assert_redirect();
+        authenticated(app.put(&url), &login)
+            .json(json!({"title": "Placed", "article_2_id": article.id, "is_active": true,
+                "lat": cleared, "lng": cleared}))
+            .await
+            .assert_redirect();
+        assert_eq!(position(&Example::find_or_fail(example.id).await?), (None, None));
+    }
+    Ok(())
+}
+
+#[laravel::test]
+async fn partial_malformed_or_out_of_range_coordinates_are_refused_and_keep_the_saved_position(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let article = Article::factory().create().await?;
+    let example = saved("Existing", &article).await?;
+    let url = edit(example.id);
+    authenticated(app.put(&url), &login)
+        .json(
+            json!({"title": "Existing", "article_2_id": article.id, "is_active": true,
+            "lat": "-12.3456789", "lng": "0"}),
+        )
+        .await
+        .assert_redirect();
+    let kept = position(&Example::find_or_fail(example.id).await?);
+    assert_eq!(kept, (Some("-12.3456789".into()), Some("0.0000000".into())));
+
+    for (lat, lng, errors) in [
+        (json!("45"), json!(null), ["lng"].as_slice()),
+        (json!(""), json!("9"), ["lat"].as_slice()),
+        (json!("90.0000001"), json!("0"), ["lat"].as_slice()),
+        (json!("-90.1"), json!("0"), ["lat"].as_slice()),
+        (json!("0"), json!("180.0000001"), ["lng"].as_slice()),
+        (json!("0"), json!("-181"), ["lng"].as_slice()),
+        (json!("1.12345678"), json!("2.123456789"), ["lat", "lng"].as_slice()),
+        (json!("1e1"), json!("+2"), ["lat", "lng"].as_slice()),
+        (json!("north"), json!("1."), ["lat", "lng"].as_slice()),
+        (json!(".5"), json!("1,5"), ["lat", "lng"].as_slice()),
+        (json!(45.5), json!(true), ["lat", "lng"].as_slice()),
+    ] {
+        let form = json!({"title": "Unsaved", "article_2_id": article.id, "is_active": true, "lat": lat, "lng": lng});
+        authenticated(app.post(CREATE), &login)
+            .json(&form)
+            .await
+            .assert_invalid(errors);
+        authenticated(app.put(&url), &login)
+            .json(&form)
+            .await
+            .assert_invalid(errors);
+    }
+    assert_eq!(Example::query().count().await?, 1);
+    let unchanged = Example::find_or_fail(example.id).await?;
+    assert_eq!(position(&unchanged), kept);
+    app.get(&url)
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("values.title", "Existing")
+        .equals("values.lat", "-12.3456789")
+        .equals("values.lng", "0.0000000");
     Ok(())
 }

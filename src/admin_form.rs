@@ -14,6 +14,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::config::media as presets;
+use crate::config::services::GoogleMaps;
 use crate::http::handlers::admin::media;
 use crate::models::{IMAGES, Media, UploadField};
 
@@ -142,6 +143,14 @@ pub enum FieldKind {
         end: &'static str,
         /// The Label key of the end date.
         end_label: &'static str,
+    },
+    /// A position picked on a Google map by address search or by dragging its marker, the field's key the latitude and
+    /// `lng` the longitude, cleared together, as eraCms PHP `GeoMap` with `AdminMapField.vue`.
+    #[serde(rename_all = "camelCase")]
+    Coordinates {
+        lng: &'static str,
+        /// The picker also tries to load the map without a browser key and warns the user.
+        maps_key: Option<String>,
     },
     /// Hours and minutes typed or picked as `HH:mm` on the 24-hour clock, as eraCms PHP `TimePickerObject`.
     Time,
@@ -352,6 +361,14 @@ pub fn parent_tree(mut nodes: Vec<TreeNode>, record: Option<u64>) -> FieldKind {
     }
 
     FieldKind::ParentTree { options }
+}
+
+/// The Coordinates field whose longitude is posted as `lng`, its map loaded with the configured browser key.
+pub fn coordinates(lng: &'static str) -> FieldKind {
+    FieldKind::Coordinates {
+        lng,
+        maps_key: laravel::config().section::<GoogleMaps>().browser_key.clone(),
+    }
 }
 
 /// The upload field `key` of `section`, its stored file read from `media_id`: an image field when its limits take

@@ -71,4 +71,13 @@ describe('firstError', () => {
             id: 'field-date_end',
         });
     });
+
+    it('focuses the address search of a position refused only on its longitude', () => {
+        const position: FormField = { ...field('lat', false), kind: 'coordinates', lng: 'lng' };
+        expect(firstError([...FIELDS, position], LOCALES, { lng: 'incomplete' })).toEqual({
+            tab: 'content',
+            locale: null,
+            id: 'field-lat',
+        });
+    });
 });
