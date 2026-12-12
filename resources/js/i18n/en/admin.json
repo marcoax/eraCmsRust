@@ -160,7 +160,10 @@
         "dateEnd": "Date end",
         "timePicker": "Time picker",
         "timePickerTip": "Time picker sample, HH:mm",
-        "position": "Position"
+        "position": "Position",
+        "password": "Password",
+        "imageCrop": "File upload with client-side crop",
+        "fileName": "File name"
     },
     "media": {
         "drop": "Drop files here or",
@@ -208,7 +211,8 @@
         "dateRangeReversed": "The end date cannot be before the start date.",
         "invalidLatitude": "Enter a latitude from -90 to 90, with at most 7 decimal places.",
         "invalidLongitude": "Enter a longitude from -180 to 180, with at most 7 decimal places.",
-        "coordinatesIncomplete": "Enter both latitude and longitude, or neither."
+        "coordinatesIncomplete": "Enter both latitude and longitude, or neither.",
+        "generatePassword": "Generate password"
     },
     "seo": {
         "title": "Seo Title",
@@ -228,5 +232,11 @@
         "unavailable": "The map could not be loaded.",
         "keyWarning": "Missing or invalid Google Maps key. The map and search may not work.",
         "clear": "Clear position"
+    },
+    "cropper": {
+        "zoomIn": "Zoom in",
+        "zoomOut": "Zoom out",
+        "preview": "Preview",
+        "invalid": "The cropped image cannot be saved: choose and crop it again."
     }
 }

@@ -8,16 +8,19 @@ import CheckboxField from './CheckboxField';
 import ClearableInputField from './ClearableInputField';
 import CodeGeneratorField from './CodeGeneratorField';
 import ColourField from './ColourField';
+import CopyableInputField from './CopyableInputField';
 import CoordinatesField from './CoordinatesField';
 import CountedTextField from './CountedTextField';
 import DateField from './DateField';
 import DateRangeField from './DateRangeField';
 import FieldTip from './FieldTip';
+import ImageCropField from './ImageCropField';
 import MediaUploadField from './MediaUploadField';
 import TextareaField from './TextareaField';
 import InputField from './InputField';
 import LinkField from './LinkField';
 import ParentTreeField from './ParentTreeField';
+import PasswordGeneratorField from './PasswordGeneratorField';
 import ReadOnlyField from './ReadOnlyField';
 import RelationCheckboxesField from './RelationCheckboxesField';
 import RichTextField from './RichTextField';
@@ -44,7 +47,9 @@ const FIELD_KINDS: Record<FieldKind, KindDrawing> = {
     readOnly: { component: ReadOnlyField, labelFor: true },
     textarea: { component: TextareaField, labelFor: true },
     input: { component: InputField, labelFor: true },
+    copyableInput: { component: CopyableInputField, labelFor: true },
     codeGenerator: { component: CodeGeneratorField, labelFor: true, hint: 'form.codeHelp' },
+    passwordGenerator: { component: PasswordGeneratorField, labelFor: true },
     clearableInput: { component: ClearableInputField, labelFor: true },
     colour: { component: ColourField, labelFor: true },
     link: { component: LinkField, labelFor: true, hint: 'form.linkHelp' },
@@ -59,15 +64,17 @@ const FIELD_KINDS: Record<FieldKind, KindDrawing> = {
     switch: { component: SwitchField, labelFor: true, fullRow: true },
     documentUpload: { component: MediaUploadField, labelFor: false },
     imageUpload: { component: MediaUploadField, labelFor: false },
+    imageCrop: { component: ImageCropField, labelFor: false, ownsErrors: true },
     date: { component: DateField, labelFor: true },
     dateRange: { component: DateRangeField, labelFor: true, ownsErrors: true },
     time: { component: TimeField, labelFor: true },
     coordinates: { component: CoordinatesField, labelFor: false, ownsErrors: true },
 };
 
-/** The key of the second control a field posts beside its own: a range's end date or a position's longitude. */
+/** The key of the second control a field posts beside its own: a range's end date, a position's longitude or a new
+ * crop. */
 function pairedKey(field: FormField): string | undefined {
-    return field.end ?? field.lng;
+    return field.end ?? field.lng ?? field.cropped;
 }
 
 /** The tabs of the form page in their order, as edit-form.blade.php. */
@@ -204,11 +211,11 @@ export function firstError(
     for (const tab of FORM_TABS) {
         const inTab = fields.filter((field) => field.tab === tab);
         for (const placed of placedIn(partsOf(inTab, locales))) {
-            const { end, lng } = placed.field;
-            // A position has one control to focus, its address search, whichever coordinate is refused.
+            const { end, lng, cropped } = placed.field;
+            // A position has one control to focus, its address search, whichever coordinate is refused; a crop, its dropzone.
             const refused =
                 [placed.name, end].find((name) => name && errors[name]) ??
-                (lng && errors[lng] ? placed.name : undefined);
+                ([lng, cropped].some((name) => name && errors[name]) ? placed.name : undefined);
             if (refused) return { tab, locale: placed.locale, id: `field-${refused}` };
         }
     }

@@ -10,7 +10,10 @@ use laravel::{db, storage, task};
 use crate::config::filesystems::MEDIA_DISK;
 use crate::config::media::{self as limits, UploadLimits};
 
+mod cropped_image;
 mod variant;
+
+pub use cropped_image::{CroppedImage, ValidCrop};
 
 pub use variant::render_variant;
 
@@ -18,6 +21,7 @@ pub use variant::render_variant;
 pub const DOCS: &str = "docs";
 /// The collection of every uploaded image, as eraCms PHP `images`.
 pub const IMAGES: &str = "images";
+const CROPPED_IMAGES: &str = "cropped-images";
 
 /// The length of the media table's string columns.
 const COLUMN_LENGTH: usize = 255;
@@ -71,16 +75,52 @@ impl UploadField {
 }
 
 impl Media {
+    pub(crate) fn is_image(&self) -> bool {
+        matches!(self.collection_name.as_str(), IMAGES | CROPPED_IMAGES)
+    }
+
     /// Writes an upload already validated against the field's limits to the media disk and records it.
     pub async fn upload(file: &UploadedFile, field: UploadField) -> laravel::Result<Media> {
-        let extension = file.extension().unwrap_or_default().to_owned();
-        let directory = format!("{}/{}", field.collection, field.folder);
-        let stem = file_stem(&directory, file.client_name(), &extension);
-        let disk = storage::disk(MEDIA_DISK)?;
         let dimensions = match field.limits.max_dimension {
             Some(_) => image_dimensions(file).await?,
             None => None,
         };
+        let incoming = Incoming {
+            client_name: file.client_name(),
+            extension: file.extension().unwrap_or_default(),
+            size: file.size(),
+            mime_type: file.content_type(),
+            dimensions,
+            content: Content::Upload(file),
+        };
+
+        Self::store(incoming, field).await
+    }
+
+    /// Writes an image the Admin User cropped, already validated, to the media disk and records it.
+    pub async fn store_cropped(image: &CroppedImage, folder: &'static str) -> laravel::Result<Media> {
+        let incoming = Incoming {
+            client_name: &image.name,
+            extension: image.extension,
+            size: image.bytes.len() as u64,
+            mime_type: Some(image.mime_type),
+            dimensions: Some((image.width, image.height)),
+            content: Content::Bytes(&image.bytes),
+        };
+
+        // A crop is reserved for its form even before the Example has been saved.
+        let field = UploadField {
+            collection: CROPPED_IMAGES,
+            ..UploadField::image(folder)
+        };
+        Self::store(incoming, field).await
+    }
+
+    async fn store(incoming: Incoming<'_>, field: UploadField) -> laravel::Result<Media> {
+        let extension = incoming.extension;
+        let directory = format!("{}/{}", field.collection, field.folder);
+        let stem = file_stem(&directory, incoming.client_name, extension);
+        let disk = storage::disk(MEDIA_DISK)?;
         let mut name = format!("{stem}.{extension}");
         loop {
             let path = format!("{directory}/{name}");
@@ -90,19 +130,24 @@ impl Media {
                         collection_name: field.collection,
                         disk: MEDIA_DISK,
                         file_name: path.as_str(),
-                        file_ext: extension.as_str(),
-                        size: file.size(),
-                        mime_type: file
-                            .content_type()
+                        file_ext: extension,
+                        size: incoming.size,
+                        mime_type: incoming
+                            .mime_type
                             .map(|mime_type| shortened(mime_type, COLUMN_LENGTH).to_owned()),
-                        original_name: shortened(file.client_name(), COLUMN_LENGTH),
-                        width: dimensions.map(|(width, _)| width),
-                        height: dimensions.map(|(_, height)| height),
+                        original_name: shortened(incoming.client_name, COLUMN_LENGTH),
+                        width: incoming.dimensions.map(|(width, _)| width),
+                        height: incoming.dimensions.map(|(_, height)| height),
                     })
                     .await?;
-                    file.store_as(directory.as_str(), name.as_str())
-                        .disk(MEDIA_DISK)
-                        .await?;
+                    match incoming.content {
+                        Content::Upload(file) => {
+                            file.store_as(directory.as_str(), name.as_str())
+                                .disk(MEDIA_DISK)
+                                .await?;
+                        }
+                        Content::Bytes(bytes) => disk.put(&path, bytes).await?,
+                    }
                     Ok(media)
                 })
                 .await;
@@ -130,6 +175,21 @@ impl Media {
         self.delete_variants().await?;
         storage::disk(&self.disk)?.delete(&self.file_name).await
     }
+}
+
+/// A file about to be stored, from an upload or a crop.
+struct Incoming<'a> {
+    client_name: &'a str,
+    extension: &'a str,
+    size: u64,
+    mime_type: Option<&'a str>,
+    dimensions: Option<(u32, u32)>,
+    content: Content<'a>,
+}
+
+enum Content<'a> {
+    Upload(&'a UploadedFile),
+    Bytes(&'a [u8]),
 }
 
 /// The width and height an image file declares, read from its header alone; `None` for a file that is no image.
@@ -188,6 +248,7 @@ pub(crate) fn attachment_rules(
                 Rule::unique(crate::models::Example::image_media_id)
                     .ignore(example)
                     .message("media.taken"),
+                Rule::unique(crate::models::Example::image_crop_media_id).message("media.taken"),
                 Rule::unique(Article::image_media_id)
                     .ignore(article)
                     .message("media.taken"),
@@ -228,6 +289,20 @@ pub(crate) async fn validate_attachment_owners(
     example: Option<u64>,
 ) -> laravel::Result<()> {
     use crate::models::{Article, Example};
+    if let Some(id) = image
+        && (Media::query()
+            .filter(Media::id.eq(id) & Media::collection_name.eq(CROPPED_IMAGES))
+            .exists()
+            .await?
+            || Example::query()
+                .filter(Example::image_crop_media_id.eq(id))
+                .exists()
+                .await?)
+    {
+        return Err(laravel::validation::InvalidInput::new()
+            .with("image_media_id", "media.taken")
+            .into());
+    }
     for (field, id, article_column, example_column) in [
         (
             "image_media_id",

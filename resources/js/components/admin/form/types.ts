@@ -46,6 +46,10 @@ export type FormField = {
     maxDimension?: number | null;
     /** The file an upload field's record holds now. */
     stored?: StoredFile | null;
+    /** An `imageCrop` field's key of the new crop it posts: the field's own key keeps the stored crop's media id. */
+    cropped?: string;
+    /** An `imageCrop` field's crop box and the image it gives. */
+    cropper?: { aspectRatio: number; width: number; height: number; fillColor: string };
 };
 
 /**
@@ -60,8 +64,10 @@ export type FieldKind =
     | 'readOnly'
     | 'textarea'
     | 'input'
+    | 'copyableInput'
     | 'clearableInput'
     | 'codeGenerator'
+    | 'passwordGenerator'
     | 'colour'
     | 'link'
     | 'sort'
@@ -78,7 +84,8 @@ export type FieldKind =
     | 'time'
     | 'coordinates'
     | 'documentUpload'
-    | 'imageUpload';
+    | 'imageUpload'
+    | 'imageCrop';
 
 export type RelationOption = {
     value: number | null;
@@ -105,7 +112,8 @@ export type FieldProps = {
     tipId?: string;
     /** The field's error, drawn by a control that places it itself (`ownsError`). */
     error?: ReactNode;
-    /** The second control of a `dateRange` field, posted under its `end` key, or a `coordinates` field's longitude. */
+    /** The second control of a `dateRange` field, posted under its `end` key, a `coordinates` field's longitude, or an
+     * `imageCrop` field's new crop. */
     paired?: PairedControl;
 };
 

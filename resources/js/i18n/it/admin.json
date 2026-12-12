@@ -160,7 +160,10 @@
         "dateEnd": "Data finale",
         "timePicker": "Selettore ora",
         "timePickerTip": "Esempio di selettore ora, HH:mm",
-        "position": "Posizione"
+        "position": "Posizione",
+        "password": "Password",
+        "imageCrop": "Caricamento file con ritaglio",
+        "fileName": "Nome file"
     },
     "media": {
         "drop": "Trascina qui i file o",
@@ -208,7 +211,8 @@
         "dateRangeReversed": "La data finale non può precedere la data iniziale.",
         "invalidLatitude": "Inserisci una latitudine da -90 a 90, con al massimo 7 decimali.",
         "invalidLongitude": "Inserisci una longitudine da -180 a 180, con al massimo 7 decimali.",
-        "coordinatesIncomplete": "Inserisci sia la latitudine sia la longitudine, o nessuna delle due."
+        "coordinatesIncomplete": "Inserisci sia la latitudine sia la longitudine, o nessuna delle due.",
+        "generatePassword": "Genera Password"
     },
     "seo": {
         "title": "Titolo Seo",
@@ -228,5 +232,11 @@
         "unavailable": "Impossibile caricare la mappa.",
         "keyWarning": "Chiave Google Maps mancante o non valida. La mappa e la ricerca potrebbero non funzionare.",
         "clear": "Azzera posizione"
+    },
+    "cropper": {
+        "zoomIn": "Ingrandisci",
+        "zoomOut": "Riduci",
+        "preview": "Preview",
+        "invalid": "L'immagine ritagliata non può essere salvata: sceglila e ritagliala di nuovo."
     }
 }
