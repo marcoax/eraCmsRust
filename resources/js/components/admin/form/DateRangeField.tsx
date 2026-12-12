@@ -6,7 +6,7 @@ import { DATE_PICKER, useDatePicker } from './useDatePicker';
 
 export default function DateRangeField(props: FieldProps) {
     const { t } = useTranslation('admin');
-    const end = props.end!;
+    const end = props.paired!;
     const startDate = text(props.value);
     const start = useDatePicker(DATE_PICKER, startDate, (value) => props.onChange(value));
     const finish = useDatePicker(DATE_PICKER, text(end.value), (value) => end.onChange(value), startDate);

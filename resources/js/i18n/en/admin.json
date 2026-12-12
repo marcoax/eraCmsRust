@@ -206,7 +206,8 @@
         "search": "Search",
         "notFound": "The address could not be found.",
         "searchFailed": "The address search failed. Please try again.",
-        "unavailable": "The map is unavailable: check the Google Maps key.",
+        "unavailable": "The map could not be loaded.",
+        "keyWarning": "Missing or invalid Google Maps key. The map and search may not work.",
         "clear": "Clear position"
     }
 }

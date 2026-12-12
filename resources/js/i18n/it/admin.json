@@ -206,7 +206,8 @@
         "search": "Cerca",
         "notFound": "Impossibile trovare la posizione specificata.",
         "searchFailed": "La ricerca dell'indirizzo non è riuscita. Riprova.",
-        "unavailable": "La mappa non è disponibile: controlla la chiave Google Maps.",
+        "unavailable": "Impossibile caricare la mappa.",
+        "keyWarning": "Chiave Google Maps mancante o non valida. La mappa e la ricerca potrebbero non funzionare.",
         "clear": "Azzera posizione"
     }
 }

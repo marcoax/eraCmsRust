@@ -366,16 +366,16 @@ function FieldRows({
                     );
                 const errorMessage = drawError(error, errorId);
                 const paired = pairedKey(field);
-                const endError = paired ? errors[paired] : undefined;
-                const end = paired
+                const pairedError = paired ? errors[paired] : undefined;
+                const pairedControl = paired
                     ? {
                           name: paired,
                           id: `field-${paired}`,
                           value: valueAt(values, paired),
                           onChange: (value: FieldValue) => onChange(paired, value),
-                          invalid: Boolean(endError),
-                          errorId: endError ? `${paired}-error` : undefined,
-                          error: drawError(endError, endError ? `${paired}-error` : undefined),
+                          invalid: Boolean(pairedError),
+                          errorId: pairedError ? `${paired}-error` : undefined,
+                          error: drawError(pairedError, pairedError ? `${paired}-error` : undefined),
                       }
                     : undefined;
                 const control = (
@@ -392,7 +392,7 @@ function FieldRows({
                         errorId={errorId}
                         tipId={tipId}
                         error={errorMessage}
-                        end={end}
+                        paired={pairedControl}
                     />
                 );
 

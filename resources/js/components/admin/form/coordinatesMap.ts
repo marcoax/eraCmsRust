@@ -27,7 +27,7 @@ export type GoogleMaps = {
 declare global {
     interface Window {
         google?: { maps?: GoogleMaps };
-        /** Called by Google when it rejects the API key, after the map has been drawn. */
+        /** Called by Google when it rejects the API key. */
         gm_authFailure?: () => void;
     }
 }
@@ -67,9 +67,11 @@ export function mountCoordinatesMap(
     const map = new maps.Map(canvas, { center, zoom: saved ? POSITION_ZOOM : DEFAULT_CENTER.zoom });
     const marker = new maps.Marker({ draggable: true });
     let disposed = false;
+    let searchId = 0;
     const dragListener = marker.addListener('dragend', () => {
         const position = marker.getPosition();
         if (!position) return;
+        searchId++;
         on.searchFailed(null);
         on.place(coordinatesOf(position));
     });
@@ -81,9 +83,10 @@ export function mountCoordinatesMap(
     return {
         search(address) {
             const query = address.trim();
-            if (query === '') return;
+            if (disposed || query === '') return;
+            const id = ++searchId;
             new maps.Geocoder().geocode({ address: query }, (results, status) => {
-                if (disposed) return;
+                if (disposed || id !== searchId) return;
                 if (status !== 'OK' || !results?.length) {
                     on.searchFailed(status === 'ZERO_RESULTS' ? 'notFound' : 'searchFailed');
                     return;
@@ -98,6 +101,7 @@ export function mountCoordinatesMap(
             });
         },
         clear() {
+            searchId++;
             marker.setMap(null);
         },
         dispose() {
@@ -110,7 +114,7 @@ export function mountCoordinatesMap(
 
 let loading: Promise<GoogleMaps> | null = null;
 
-/** Loads the Maps JavaScript API once for the page, as eraCms PHP admin/inputs/map.blade.php does with `GMAPS_KEY`. */
+/** Shares the pending Maps script request and allows a retry after a load failure. */
 export function loadGoogleMaps(key: string): Promise<GoogleMaps> {
     const loaded = window.google?.maps;
     if (loaded) return Promise.resolve(loaded);

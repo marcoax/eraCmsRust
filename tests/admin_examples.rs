@@ -804,7 +804,13 @@ fn position(example: &Example) -> (Option<String>, Option<String>) {
     )
 }
 
-#[laravel::test]
+fn with_maps_key() -> Application {
+    app::testing::configure()
+        .with_env("GOOGLE_MAPS_BROWSER_KEY", "test-browser-key")
+        .create()
+}
+
+#[laravel::test(app = with_maps_key)]
 async fn the_example_form_saves_shows_and_clears_its_coordinates(app: Application) -> laravel::Result<()> {
     let login = logged_in(&app).await?;
     let article = Article::factory().create().await?;
@@ -822,7 +828,7 @@ async fn the_example_form_saves_shows_and_clears_its_coordinates(app: Applicatio
         .clone();
     assert_eq!(map["kind"], "coordinates");
     assert_eq!(map["lng"], "lng");
-    assert_eq!(map["mapsKey"], Value::Null);
+    assert_eq!(map["mapsKey"], "test-browser-key");
     assert_eq!(map["label"], "field.position");
     assert_eq!(map["width"], "col-span-12 sm:col-span-10");
 
@@ -840,24 +846,23 @@ async fn the_example_form_saves_shows_and_clears_its_coordinates(app: Applicatio
         .equals("values.lat", "45.6951822")
         .equals("values.lng", "9.6714131");
 
-    for (lat, lng) in [
-        ("0", "0"),
-        ("90", "180"),
-        ("-90", "-180"),
-        ("-0.0000001", "179.9999999"),
-        ("12.5", "-7"),
+    for (lat, lng, expected_lat, expected_lng) in [
+        ("0", "0", "0.0000000", "0.0000000"),
+        ("90", "180", "90.0000000", "180.0000000"),
+        ("-90", "-180", "-90.0000000", "-180.0000000"),
+        ("-0.0000001", "179.9999999", "-0.0000001", "179.9999999"),
+        ("12.5", "-7", "12.5000000", "-7.0000000"),
     ] {
         authenticated(app.put(&url), &login)
             .json(json!({"title": "Placed", "article_2_id": article.id, "is_active": true, "lat": lat, "lng": lng}))
             .await
             .assert_redirect();
-        let shown = |text: &str| format!("{:.7}", text.parse::<f64>().unwrap());
         app.get(&url)
             .with_cookies_from(&login)
             .await
             .assert_inertia()
-            .equals("values.lat", shown(lat))
-            .equals("values.lng", shown(lng));
+            .equals("values.lat", expected_lat)
+            .equals("values.lng", expected_lng);
     }
 
     for cleared in [json!(null), json!("")] {

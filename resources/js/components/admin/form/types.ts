@@ -29,7 +29,7 @@ export type FormField = {
     end?: string;
     /** A `coordinates` field's key of its longitude: the field's own key is its latitude. */
     lng?: string;
-    /** The browser key that loads a `coordinates` field's map; `null` shows the map as unavailable. */
+    /** The browser key that loads a `coordinates` field's map. */
     mapsKey?: string | null;
     /** A `dateRange` field's Label key of its end date. */
     endLabel?: string;
@@ -105,7 +105,7 @@ export type FieldProps = {
     /** The field's error, drawn by a control that places it itself (`ownsError`). */
     error?: ReactNode;
     /** The second control of a `dateRange` field, posted under its `end` key, or a `coordinates` field's longitude. */
-    end?: PairedControl;
+    paired?: PairedControl;
 };
 
 /** A control drawn beside the field's own, with its own name, value and error. */

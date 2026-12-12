@@ -17,13 +17,14 @@ const PAIR_SEPARATOR = ', ';
 
 export default function CoordinatesField(props: FieldProps) {
     const { t } = useTranslation('admin');
-    const lngField = props.end!;
+    const lngField = props.paired!;
     const lat = text(props.value);
     const lng = text(lngField.value);
     const hasPosition = lat !== '' && lng !== '';
-    const mapsKey = props.field.mapsKey ?? null;
+    const mapsKey = props.field.mapsKey?.trim() ?? '';
     const [address, setAddress] = useState('');
-    const [unavailable, setUnavailable] = useState(mapsKey === null);
+    const [loadFailed, setLoadFailed] = useState(false);
+    const [keyRejected, setKeyRejected] = useState(false);
     const [failure, setFailure] = useState<SearchFailure | null>(null);
     const canvas = useRef<HTMLDivElement>(null);
     const map = useRef<CoordinatesMap | null>(null);
@@ -34,10 +35,10 @@ export default function CoordinatesField(props: FieldProps) {
     const saved = useRef<Coordinates | null>(hasPosition ? { lat, lng } : null);
 
     useEffect(() => {
-        if (mapsKey === null || !canvas.current) return;
+        if (!canvas.current) return;
         const element = canvas.current;
         let disposed = false;
-        const authFailure = () => setUnavailable(true);
+        const authFailure = () => setKeyRejected(true);
         window.gm_authFailure = authFailure;
         loadGoogleMaps(mapsKey).then(
             (maps) => {
@@ -48,7 +49,7 @@ export default function CoordinatesField(props: FieldProps) {
                 });
             },
             () => {
-                if (!disposed) setUnavailable(true);
+                if (!disposed) setLoadFailed(true);
             },
         );
         return () => {
@@ -60,13 +61,14 @@ export default function CoordinatesField(props: FieldProps) {
     }, [mapsKey]);
 
     function clear() {
+        saved.current = null;
         map.current?.clear();
         setFailure(null);
         props.onChange(null);
         lngField.onChange(null);
     }
 
-    const message = unavailable ? t('map.unavailable') : failure && t(`map.${failure}`);
+    const keyWarning = !mapsKey || keyRejected;
 
     return (
         <div
@@ -103,14 +105,19 @@ export default function CoordinatesField(props: FieldProps) {
                     <i className="fa fa-search" aria-hidden="true" /> {t('map.search')}
                 </button>
             </div>
-            {message && (
-                <p role="alert" className="mt-1 text-[13px] text-destructive">
-                    {message}
+            {(loadFailed || keyWarning) && (
+                <p role="alert" className="text-destructive">
+                    {t(loadFailed ? 'map.unavailable' : 'map.keyWarning')}
+                </p>
+            )}
+            {failure && (
+                <p role="alert" className="text-destructive">
+                    {t(`map.${failure}`)}
                 </p>
             )}
             <div
                 ref={canvas}
-                hidden={unavailable}
+                hidden={loadFailed}
                 className="w-full min-w-0 overflow-hidden rounded-lg border border-input bg-muted"
                 style={{ height: 300 }}
             />

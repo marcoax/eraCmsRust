@@ -27,6 +27,8 @@ function stubMaps(geocoded: Geocoded = { results: null, status: 'ZERO_RESULTS' }
         markerShown: false,
         drag: () => {},
         geocoded,
+        defer: false,
+        replies: [] as ((response: Geocoded) => void)[],
         queries: [] as string[],
     };
     const maps: GoogleMaps = {
@@ -65,7 +67,8 @@ function stubMaps(geocoded: Geocoded = { results: null, status: 'ZERO_RESULTS' }
         Geocoder: class {
             geocode(request: { address: string }, callback: (results: Geocoded['results'], status: string) => void) {
                 state.queries.push(request.address);
-                callback(state.geocoded.results, state.geocoded.status);
+                if (state.defer) state.replies.push(({ results, status }) => callback(results, status));
+                else callback(state.geocoded.results, state.geocoded.status);
             }
         },
     };
@@ -139,6 +142,38 @@ describe('the Coordinates map', () => {
         expect(failures).toEqual([null]);
     });
 
+    it('ignores a search result after clearing the saved position', () => {
+        const { map, state, placed, point } = mount({ lat: '1', lng: '2' });
+        state.defer = true;
+        map.search('Bergamo');
+        map.clear();
+        state.replies[0]({ results: [{ geometry: { location: point(3, 4) } }], status: 'OK' });
+        expect(state.markerShown).toBe(false);
+        expect(placed).toEqual([]);
+    });
+
+    it('keeps a drag made while a search was pending', () => {
+        const { map, state, placed, point } = mount({ lat: '1', lng: '2' });
+        state.defer = true;
+        map.search('Bergamo');
+        state.marker = point(5, 6);
+        state.drag();
+        state.replies[0]({ results: [{ geometry: { location: point(3, 4) } }], status: 'OK' });
+        expect(placed).toEqual([{ lat: '5.0000000', lng: '6.0000000' }]);
+        expect(state.marker?.lat()).toBe(5);
+    });
+
+    it('ignores a late failure from an older search', () => {
+        const { map, state, placed, failures, point } = mount(null);
+        state.defer = true;
+        map.search('Nowhere');
+        map.search('Bergamo');
+        state.replies[1]({ results: [{ geometry: { location: point(3, 4) } }], status: 'OK' });
+        state.replies[0]({ results: null, status: 'ZERO_RESULTS' });
+        expect(placed).toEqual([{ lat: '3.0000000', lng: '4.0000000' }]);
+        expect(failures).toEqual([null]);
+    });
+
     it('takes the marker off the map when the position is cleared, and stops after disposal', () => {
         const stub = stubMaps();
         stub.state.geocoded = { results: [{ geometry: { location: stub.point(3, 4) } }], status: 'OK' };
@@ -177,7 +212,7 @@ function render(field: FormField, lat: string | null, lng: string | null): strin
         onChange: () => {},
         required: false,
         invalid: false,
-        end: { name: 'lng', id: 'field-lng', value: lng, onChange: () => {}, invalid: false, error: null },
+        paired: { name: 'lng', id: 'field-lng', value: lng, onChange: () => {}, invalid: false, error: null },
     };
     return renderToStaticMarkup(
         createElement(I18nextProvider, { i18n: createAdminI18n() }, createElement(CoordinatesField, props)),
@@ -185,17 +220,18 @@ function render(field: FormField, lat: string | null, lng: string | null): strin
 }
 
 describe('the Coordinates field', () => {
-    it('without a maps key says the map is unavailable but keeps the saved position and its clear action', () => {
+    it('warns without a key and keeps the map, saved position and clear action visible', () => {
         const html = render(FIELD, '45.6951822', '-9.0000000');
-        expect(html).toContain('The map is unavailable: check the Google Maps key.');
+        expect(html).toContain('Missing or invalid Google Maps key.');
         expect(html).toContain('45.6951822, -9.0000000');
         expect(html).toContain('Clear position');
-        expect(html).toMatch(/<div hidden=""[^>]*style="height:300px"/);
+        expect(html).toContain('height:300px');
+        expect(html).not.toContain('hidden=""');
     });
 
     it('with a maps key shows no unavailable message before the map loads', () => {
         const html = render({ ...FIELD, mapsKey: 'browser-key' }, null, null);
-        expect(html).not.toContain('unavailable');
+        expect(html).not.toContain('role="alert"');
         expect(html).not.toContain('Clear position');
         expect(html).toContain('Address');
     });

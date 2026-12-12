@@ -149,7 +149,7 @@ pub enum FieldKind {
     #[serde(rename_all = "camelCase")]
     Coordinates {
         lng: &'static str,
-        /// The browser key that loads the map; without it the map shows as unavailable.
+        /// The picker also tries to load the map without a browser key and warns the user.
         maps_key: Option<String>,
     },
     /// Hours and minutes typed or picked as `HH:mm` on the 24-hour clock, as eraCms PHP `TimePickerObject`.
