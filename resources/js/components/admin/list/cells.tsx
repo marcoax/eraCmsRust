@@ -3,6 +3,7 @@
 // raw value, and one component per Column Kind draws it. A new Column Kind adds an entry to CELL_KINDS.
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useAdminTooltip } from '../AdminTooltip';
 import { notifyAdmin } from '../AdminNotifier';
 
 export type ColumnKind =
@@ -133,6 +134,9 @@ function ReadonlyCell({ rowId, cell }: CellProps) {
     const { t } = useTranslation('admin');
     const value = cellText(cell.value);
 
+    const label = t('list.copyToClipboard');
+    const { triggerProps, tooltip } = useAdminTooltip(label, { side: 'left' });
+
     async function copy() {
         try {
             await navigator.clipboard.writeText(value);
@@ -157,12 +161,13 @@ function ReadonlyCell({ rowId, cell }: CellProps) {
             <button
                 type="button"
                 className="btn-gray input-group-text"
-                aria-label={t('list.copyToClipboard')}
-                title={t('list.copyToClipboard')}
+                aria-label={label}
+                {...triggerProps}
                 onClick={copy}
             >
                 <i className="fas fa-clipboard" aria-hidden="true" />
             </button>
+            {tooltip}
         </div>
     );
 }

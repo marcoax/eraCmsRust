@@ -1,7 +1,7 @@
 // Port of eraCmsPhp resources/js/components/BaseComponent/SeoInputComponent.vue and SeoTextComponent.vue with
 // SeoCharsCounter.vue and composable/useCharsCounter.js: text counted against a recommended length, a warning only.
 import { useTranslation } from 'react-i18next';
-import { useAdminTooltip } from '../AdminTooltip';
+import ClearButton from './ClearButton';
 import { controlAttributes, text, type FieldProps } from './types';
 
 type Level = 'empty' | 'short' | 'ok' | 'over';
@@ -21,7 +21,6 @@ function levelOf(count: number, max: number): Level {
 
 export default function CountedTextField(props: FieldProps) {
     const { t } = useTranslation('admin');
-    const { triggerProps, tooltip } = useAdminTooltip(t('form.clear'), false);
     const { recommendedLength: max = 0, lines, hint } = props.field;
     const value = text(props.value);
     const count = value.length;
@@ -34,17 +33,7 @@ export default function CountedTextField(props: FieldProps) {
         'aria-describedby': [hintId, props.errorId].filter(Boolean).join(' '),
         value,
     };
-    const clear = (className: string) => (
-        <button
-            type="button"
-            className={className}
-            aria-label={t('form.clear')}
-            {...triggerProps}
-            onClick={() => props.onChange(null)}
-        >
-            <i className="fas fa-eraser" aria-hidden="true" />
-        </button>
-    );
+    const clear = (className: string) => <ClearButton className={className} onClear={() => props.onChange(null)} />;
 
     return (
         <div className="col-auto">
@@ -78,7 +67,6 @@ export default function CountedTextField(props: FieldProps) {
                     </div>
                 </div>
             </div>
-            {tooltip}
         </div>
     );
 }
