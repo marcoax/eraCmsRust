@@ -3,7 +3,13 @@ name: CI
 on:
     push:
         branches: [main, master, 0.x]
+        paths-ignore: &documentation
+            - '**/*.md'
+            - 'docs/**'
+            - '.agents/skills/**'
+            - '.claude/skills/**'
     pull_request:
+        paths-ignore: *documentation
 
 permissions:
     contents: read
