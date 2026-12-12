@@ -16,7 +16,7 @@ function generateCode() {
 export default function CodeGeneratorField(props: FieldProps) {
     const { t } = useTranslation('admin');
     const label = t('form.generate');
-    const { triggerProps, tooltip } = useAdminTooltip(label, false);
+    const { triggerProps, tooltip } = useAdminTooltip(label, { side: 'left' });
 
     return (
         <ClearableInputField {...props}>

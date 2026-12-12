@@ -182,7 +182,7 @@ function SidebarDrawer() {
 /** A group of sections behind a toggle, as a Dashboard Group in the PHP sidebar. */
 function SideBarGroup(props: { label: string; icon: string; startsOpen: boolean; children: ReactNode }) {
     const { isIconOnly } = useAdminSidebar();
-    const { triggerProps, tooltip } = useAdminTooltip(props.label, !isIconOnly);
+    const { triggerProps, tooltip } = useAdminTooltip(props.label, { side: 'right', disabled: !isIconOnly });
     const [isOpen, setOpen] = useState(props.startsOpen);
 
     return (
@@ -212,7 +212,7 @@ function SideBarGroup(props: { label: string; icon: string; startsOpen: boolean;
 /** One sidebar menu entry: icon plus label, the label becomes a tooltip when the desktop sidebar is collapsed. */
 function SideBarLink(props: { href: string; icon: string; label: string; active?: boolean; target?: string }) {
     const { isIconOnly } = useAdminSidebar();
-    const { triggerProps, tooltip } = useAdminTooltip(props.label, !isIconOnly);
+    const { triggerProps, tooltip } = useAdminTooltip(props.label, { side: 'right', disabled: !isIconOnly });
     const className = sidebarItemClass(!!props.active, isIconOnly);
     const content = (
         <>
