@@ -131,7 +131,13 @@
         "articleRelation": "Relation with another model",
         "searchableArticleRelation": "Relation with another model and selectize",
         "articleRelationTree": "Relation tree with another model",
-        "articleRelationCheckboxes": "CheckBoxes Multiple relation"
+        "articleRelationCheckboxes": "CheckBoxes Multiple relation",
+        "datePicker": "Date picker",
+        "datePickerTip": "Data Picker sample",
+        "dateStart": "Date start",
+        "dateEnd": "Date end",
+        "timePicker": "Time picker",
+        "timePickerTip": "Time picker sample, HH:mm"
     },
     "media": {
         "drop": "Drop files here or",
@@ -170,7 +176,11 @@
         "linkHelp": "Full Url, such as https://example.com",
         "locale": "Language",
         "unsavedChanges": "You have unsaved changes. Leave this page?",
-        "seo": "SEO"
+        "seo": "SEO",
+        "invalidDate": "Enter a real date as DD-MM-YYYY.",
+        "invalidTime": "Enter a time as HH:mm, from 00:00 to 23:59.",
+        "dateRangeIncomplete": "Enter both dates of the range, or neither.",
+        "dateRangeReversed": "The end date cannot be before the start date."
     },
     "seo": {
         "title": "Seo Title",

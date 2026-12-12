@@ -90,6 +90,9 @@ async fn the_example_form_saves_localized_text_and_an_optional_url(app: Applicat
             ("article_2_id", "searchableSelect"),
             ("article_3_id", "parentTree"),
             ("title", "input"),
+            ("date", "date"),
+            ("date_start", "dateRange"),
+            ("time", "time"),
             ("slug", "clearableInput"),
             ("description", "textarea"),
             ("description_2", "richText"),
@@ -630,6 +633,165 @@ async fn with_a_single_website_locale_the_example_form_has_no_secondary_locale_p
             .assert_inertia()
             .equals("locales", json!(["en"]))
             .missing("values.secondary");
+    }
+    Ok(())
+}
+
+async fn saved(title: &str, article: &Article) -> laravel::Result<Example> {
+    Example::save_form(
+        None,
+        ExampleInput {
+            title: title.into(),
+            article_2_id: Some(article.id),
+            date: Some("29-02-2028".into()),
+            date_start: Some("01-03-2028".into()),
+            date_end: Some("15-03-2028".into()),
+            time: Some("09:05".into()),
+            ..Default::default()
+        },
+    )
+    .await
+}
+
+#[laravel::test]
+async fn the_example_form_saves_shows_and_clears_its_dates_and_time(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let article = Article::factory().create().await?;
+    let create = app.get(CREATE).with_cookies_from(&login).await.assert_inertia();
+    create
+        .equals("values.date", Value::Null)
+        .equals("values.date_start", Value::Null)
+        .equals("values.date_end", Value::Null)
+        .equals("values.time", Value::Null);
+    let range = create
+        .prop("fields")
+        .and_then(Value::as_array)
+        .unwrap()
+        .iter()
+        .find(|field| field["key"] == "date_start")
+        .unwrap()
+        .clone();
+    assert_eq!(range["end"], "date_end");
+    assert_eq!(range["endLabel"], "field.dateEnd");
+    assert_eq!(range["required"], false);
+
+    authenticated(app.post(CREATE), &login)
+        .json(json!({"title": "Dated", "article_2_id": article.id, "is_active": true,
+            "date": "29-02-2028", "date_start": "10-01-2027", "date_end": "10-01-2027", "time": "00:00"}))
+        .await
+        .assert_redirect();
+    let example = Example::query().first_or_fail().await?;
+    assert_eq!(example.date.unwrap().to_string(), "2028-02-29");
+    assert_eq!(example.time.unwrap().to_string(), "00:00:00");
+    app.get(edit(example.id))
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("values.date", "29-02-2028")
+        .equals("values.date_start", "10-01-2027")
+        .equals("values.date_end", "10-01-2027")
+        .equals("values.time", "00:00");
+
+    authenticated(app.put(edit(example.id)), &login)
+        .json(json!({"title": "Dated", "article_2_id": article.id, "is_active": true,
+            "date": "31-12-2026", "date_start": "01-01-2027", "date_end": "31-01-2027", "time": "23:59"}))
+        .await
+        .assert_redirect();
+    app.get(edit(example.id))
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("values.date", "31-12-2026")
+        .equals("values.date_start", "01-01-2027")
+        .equals("values.date_end", "31-01-2027")
+        .equals("values.time", "23:59");
+
+    authenticated(app.put(edit(example.id)), &login)
+        .json(json!({"title": "Dated", "article_2_id": article.id, "is_active": true,
+            "date": "", "date_start": "", "date_end": "", "time": ""}))
+        .await
+        .assert_redirect();
+    let cleared = Example::find_or_fail(example.id).await?;
+    assert_eq!(
+        (cleared.date, cleared.date_start, cleared.date_end, cleared.time),
+        (None, None, None, None)
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_incomplete_reversed_or_impossible_date_range_is_refused_and_keeps_the_saved_dates(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let article = Article::factory().create().await?;
+    let example = saved("Existing", &article).await?;
+    let url = edit(example.id);
+    for (date, date_start, date_end, errors) in [
+        ("", "01-03-2028", "", ["date_end"].as_slice()),
+        ("", "", "15-03-2028", ["date_start"].as_slice()),
+        ("", "15-03-2028", "14-03-2028", ["date_end"].as_slice()),
+        ("31-02-2028", "", "", ["date"].as_slice()),
+        ("", "29-02-2027", "01-03-2027", ["date_start"].as_slice()),
+        ("", "01-03-2027", "32-03-2027", ["date_end"].as_slice()),
+        (
+            "2028-03-01",
+            "1-3-2028",
+            "15-13-2028",
+            ["date", "date_start", "date_end"].as_slice(),
+        ),
+    ] {
+        let form = json!({"title": "Unsaved", "article_2_id": article.id, "is_active": true,
+            "date": date, "date_start": date_start, "date_end": date_end});
+        authenticated(app.post(CREATE), &login)
+            .json(&form)
+            .await
+            .assert_invalid(errors);
+        authenticated(app.put(&url), &login)
+            .json(&form)
+            .await
+            .assert_invalid(errors);
+    }
+    assert_eq!(Example::query().count().await?, 1);
+    app.get(&url)
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("values.title", "Existing")
+        .equals("values.date", "29-02-2028")
+        .equals("values.date_start", "01-03-2028")
+        .equals("values.date_end", "15-03-2028")
+        .equals("values.time", "09:05");
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_example_time_takes_only_hours_and_minutes_of_the_24_hour_clock(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let article = Article::factory().create().await?;
+    let example = saved("Existing", &article).await?;
+    let url = edit(example.id);
+    for time in ["24:00", "23:60", "9:05", "12:30:00", "12:30Z", "12:30+01:00", "noon"] {
+        authenticated(app.put(&url), &login)
+            .json(json!({"title": "Existing", "article_2_id": article.id, "is_active": true, "time": time}))
+            .await
+            .assert_invalid(&["time"]);
+    }
+    app.get(&url)
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("values.time", "09:05");
+    for time in ["00:00", "23:59"] {
+        authenticated(app.put(&url), &login)
+            .json(json!({"title": "Existing", "article_2_id": article.id, "is_active": true, "time": time}))
+            .await
+            .assert_redirect();
+        app.get(&url)
+            .with_cookies_from(&login)
+            .await
+            .assert_inertia()
+            .equals("values.time", time);
     }
     Ok(())
 }

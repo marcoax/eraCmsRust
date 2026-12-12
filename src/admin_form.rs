@@ -88,6 +88,9 @@ pub struct FormField {
     pub row_item: Option<RowItem>,
     /// The tab of the form page holding the field, as `section` in the PHP field spec.
     pub tab: FormTab,
+    /// The Label key of the tip behind the info icon above the label, as `hint` in the PHP field spec.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tip: Option<&'static str>,
     /// Shown only for a record already saved, as `saved_record_only` in PHP.
     #[serde(skip)]
     pub saved_record_only: bool,
@@ -130,6 +133,18 @@ pub enum FieldKind {
         /// The Label key of the hint beside the counter.
         hint: &'static str,
     },
+    /// A date typed or picked as `DD-MM-YYYY`, as eraCms PHP `DatePickerObject`.
+    Date,
+    /// Two dates in one row, the field's key the start and `end` the end, each with its own label and error, as eraCms
+    /// PHP `DateRangeObject` with `admin/inputs/date_range.blade.php`.
+    #[serde(rename_all = "camelCase")]
+    DateRange {
+        end: &'static str,
+        /// The Label key of the end date.
+        end_label: &'static str,
+    },
+    /// Hours and minutes typed or picked as `HH:mm` on the 24-hour clock, as eraCms PHP `TimePickerObject`.
+    Time,
     /// A switch on a row of its own, its label beside it, as eraCms PHP `admin/inputs/switch.blade.php`.
     Switch,
     /// HTML written in a rich text editor with the toolbar of eraCms PHP; the model sanitizes what it saves.
@@ -219,6 +234,7 @@ impl FormField {
             modal_width: width,
             row_item: None,
             tab: FormTab::Content,
+            tip: None,
             saved_record_only: false,
         }
     }
@@ -246,6 +262,10 @@ impl FormField {
             saved_record_only: true,
             ..self
         }
+    }
+
+    pub fn tip(self, tip: &'static str) -> Self {
+        Self { tip: Some(tip), ..self }
     }
 
     pub fn width(self, width: &'static str) -> Self {

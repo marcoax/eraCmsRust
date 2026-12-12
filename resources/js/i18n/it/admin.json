@@ -131,7 +131,13 @@
         "articleRelation": "Relazione con un altro modello",
         "searchableArticleRelation": "Relazione con un altro modello e selectize",
         "articleRelationTree": "Relazione ad albero con un altro modello",
-        "articleRelationCheckboxes": "Relazione multipla con caselle di selezione"
+        "articleRelationCheckboxes": "Relazione multipla con caselle di selezione",
+        "datePicker": "Selettore data",
+        "datePickerTip": "Esempio di selettore data",
+        "dateStart": "Data iniziale",
+        "dateEnd": "Data finale",
+        "timePicker": "Selettore ora",
+        "timePickerTip": "Esempio di selettore ora, HH:mm"
     },
     "media": {
         "drop": "Trascina qui i file o",
@@ -170,7 +176,11 @@
         "linkHelp": "Url completo, come https://example.com",
         "locale": "Lingua",
         "unsavedChanges": "Ci sono modifiche non salvate. Uscire dalla pagina?",
-        "seo": "SEO"
+        "seo": "SEO",
+        "invalidDate": "Inserisci una data valida come GG-MM-AAAA.",
+        "invalidTime": "Inserisci un orario come HH:mm, da 00:00 a 23:59.",
+        "dateRangeIncomplete": "Inserisci entrambe le date dell’intervallo, o nessuna.",
+        "dateRangeReversed": "La data finale non può precedere la data iniziale."
     },
     "seo": {
         "title": "Titolo Seo",

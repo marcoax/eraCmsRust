@@ -1,5 +1,6 @@
 mod admin_user;
 mod article;
+pub(crate) mod date_fields;
 mod example;
 mod media;
 mod slug;

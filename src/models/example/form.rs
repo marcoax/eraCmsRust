@@ -5,6 +5,7 @@ use super::{Article, Example, ExampleInput};
 use crate::admin_form::{self, AdminSection, FieldKind, FormField, RelationOption};
 use crate::http::handlers::admin::lists;
 use crate::models::UploadField;
+use crate::models::date_fields::{date_text, time_text};
 
 const IMAGE_UPLOAD: UploadField = UploadField::image(Example::SECTION);
 const DOC_UPLOAD: UploadField = UploadField::document(Example::SECTION);
@@ -64,6 +65,16 @@ impl AdminSection for Example {
             FormField::new("title", "field.title", FieldKind::Input)
                 .required()
                 .per_locale(),
+            FormField::new("date", "field.datePicker", FieldKind::Date).tip("field.datePickerTip"),
+            FormField::new(
+                "date_start",
+                "field.dateStart",
+                FieldKind::DateRange {
+                    end: "date_end",
+                    end_label: "field.dateEnd",
+                },
+            ),
+            FormField::new("time", "field.timePicker", FieldKind::Time).tip("field.timePickerTip"),
             FormField::new("slug", "field.slug", FieldKind::ClearableInput).per_locale(),
             FormField::new("description", "field.description", FieldKind::Textarea).per_locale(),
             FormField::new("description_2", "field.description2", FieldKind::RichText).per_locale(),
@@ -135,6 +146,16 @@ impl AdminSection for Example {
                 ("article_2_id", json!(example.and_then(|example| example.article_2_id))),
                 ("article_3_id", json!(example.and_then(|example| example.article_3_id))),
                 ("example_articles", json!(example_articles)),
+                ("date", json!(date_text(example.and_then(|example| example.date)))),
+                (
+                    "date_start",
+                    json!(date_text(example.and_then(|example| example.date_start))),
+                ),
+                (
+                    "date_end",
+                    json!(date_text(example.and_then(|example| example.date_end))),
+                ),
+                ("time", json!(time_text(example.and_then(|example| example.time)))),
                 ("color", json!(example.and_then(|example| example.color.as_ref()))),
                 ("link", json!(example.and_then(|example| example.link.as_ref()))),
                 (

@@ -3,6 +3,7 @@ use std::collections::HashSet;
 use super::{
     Article,
     article::lock_article_writes,
+    date_fields::{ClockTime, FormDate, OnOrAfterDate, parse_date, parse_time},
     media::{attachment_rules, delete_unless_kept},
     translated_text::{no_reserved_slug, translated_text},
 };
@@ -75,6 +76,18 @@ pub struct ExampleInput {
     pub article_3_id: Option<u64>,
     #[serde(default)]
     pub example_articles: Vec<u64>,
+    #[validate(FormDate)]
+    pub date: Option<String>,
+    #[validate(required_with(date_end).message("form.dateRangeIncomplete"), FormDate)]
+    pub date_start: Option<String>,
+    #[validate(
+        required_with(date_start).message("form.dateRangeIncomplete"),
+        FormDate,
+        OnOrAfterDate("date_start")
+    )]
+    pub date_end: Option<String>,
+    #[validate(ClockTime)]
+    pub time: Option<String>,
     #[validate(regex(r"\A#[0-9a-fA-F]{6}\z"))]
     pub color: Option<String>,
     #[validate(url, max_length(255))]
@@ -103,6 +116,10 @@ impl Example {
     pub async fn save_form(id: Option<u64>, mut input: ExampleInput) -> laravel::Result<Example> {
         let config = laravel::config();
         let texts = input.take_validated_texts(config.section::<WebsiteLocales>()).await?;
+        let date = parse_date(input.date.as_deref())?;
+        let date_start = parse_date(input.date_start.as_deref())?;
+        let date_end = parse_date(input.date_end.as_deref())?;
+        let time = parse_time(input.time.as_deref())?;
         db::transaction_with_attempts(3, async |_| {
             lock_article_writes().await?;
             input.validate_articles().await?;
@@ -116,6 +133,10 @@ impl Example {
                     article_id: input.article_id,
                     article_2_id: input.article_2_id,
                     article_3_id: input.article_3_id,
+                    date: date,
+                    date_start: date_start,
+                    date_end: date_end,
+                    time: time,
                     color: input.color.clone(),
                     link: input.link.clone(),
                     image_media_id: input.image_media_id,
@@ -141,6 +162,10 @@ impl Example {
                     article_id: input.article_id,
                     article_2_id: input.article_2_id,
                     article_3_id: input.article_3_id,
+                    date: date,
+                    date_start: date_start,
+                    date_end: date_end,
+                    time: time,
                     color: input.color.clone(),
                     link: input.link.clone(),
                     image_media_id: input.image_media_id,
