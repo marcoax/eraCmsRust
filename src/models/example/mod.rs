@@ -89,6 +89,7 @@ pub struct ExampleInput {
     pub date_end: Option<String>,
     #[validate(ClockTime)]
     pub time: Option<String>,
+    pub code: Option<String>,
     #[validate(required_with(lng).message("form.coordinatesIncomplete"), Latitude)]
     pub lat: Option<String>,
     #[validate(required_with(lat).message("form.coordinatesIncomplete"), Longitude)]
@@ -146,6 +147,7 @@ impl Example {
                     time: time,
                     lat: lat.clone(),
                     lng: lng.clone(),
+                    code: input.code.clone(),
                     color: input.color.clone(),
                     link: input.link.clone(),
                     image_media_id: input.image_media_id,
@@ -177,6 +179,7 @@ impl Example {
                     time: time,
                     lat: lat.clone(),
                     lng: lng.clone(),
+                    code: input.code.clone(),
                     color: input.color.clone(),
                     link: input.link.clone(),
                     image_media_id: input.image_media_id,

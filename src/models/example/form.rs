@@ -79,6 +79,7 @@ impl AdminSection for Example {
             ),
             FormField::new("time", "field.timePicker", FieldKind::Time).tip("field.timePickerTip"),
             FormField::new("slug", "field.slug", FieldKind::ClearableInput).per_locale(),
+            FormField::new("code", "field.code", FieldKind::CodeGenerator),
             FormField::new("description", "field.description", FieldKind::Textarea).per_locale(),
             FormField::new("description_2", "field.description2", FieldKind::RichText).per_locale(),
             FormField::new(
@@ -168,6 +169,7 @@ impl AdminSection for Example {
                     "lng",
                     json!(coordinate_text(example.and_then(|example| example.lng.as_ref()))),
                 ),
+                ("code", json!(example.and_then(|example| example.code.as_ref()))),
                 ("color", json!(example.and_then(|example| example.color.as_ref()))),
                 ("link", json!(example.and_then(|example| example.link.as_ref()))),
                 (

@@ -6,6 +6,7 @@ import type { ComponentType, KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import CheckboxField from './CheckboxField';
 import ClearableInputField from './ClearableInputField';
+import CodeGeneratorField from './CodeGeneratorField';
 import ColourField from './ColourField';
 import CoordinatesField from './CoordinatesField';
 import CountedTextField from './CountedTextField';
@@ -31,7 +32,7 @@ type KindDrawing = {
     /** Whether the control carries the field id, so the label can point at it; the others are named by the label. */
     labelFor: boolean;
     /** The hint under the label (`extraMsg`). */
-    hint?: 'form.linkHelp';
+    hint?: 'form.linkHelp' | 'form.codeHelp';
     /** Draws its own label across the whole row (`is_full_component`). */
     fullRow?: boolean;
     /** Places its errors under its own controls. */
@@ -43,6 +44,7 @@ const FIELD_KINDS: Record<FieldKind, KindDrawing> = {
     readOnly: { component: ReadOnlyField, labelFor: true },
     textarea: { component: TextareaField, labelFor: true },
     input: { component: InputField, labelFor: true },
+    codeGenerator: { component: CodeGeneratorField, labelFor: true, hint: 'form.codeHelp' },
     clearableInput: { component: ClearableInputField, labelFor: true },
     colour: { component: ColourField, labelFor: true },
     link: { component: LinkField, labelFor: true, hint: 'form.linkHelp' },

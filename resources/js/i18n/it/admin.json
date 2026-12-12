@@ -132,6 +132,7 @@
         "itemCreated": "L'elemento \"{{record}}\" è stato creato!"
     },
     "field": {
+        "code": "Codice",
         "id": "ID",
         "parent": "Genitore",
         "color": "Colore",
@@ -195,6 +196,8 @@
         "noResults": "Nessun risultato",
         "yes": "Sì",
         "no": "No",
+        "generate": "Genera",
+        "codeHelp": "puoi usare un prefisso",
         "linkHelp": "Url completo, come https://example.com",
         "locale": "Lingua",
         "unsavedChanges": "Ci sono modifiche non salvate. Uscire dalla pagina?",
