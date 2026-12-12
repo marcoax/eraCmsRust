@@ -6,7 +6,7 @@ use laravel::prelude::route;
 use serde_json::{Value, json};
 
 use super::{Article, ArticleHasChildren, ArticleInput, ArticleTranslation};
-use crate::admin_form::{self, AdminSection, FieldKind, FormField, TreeNode};
+use crate::admin_form::{self, AdminForm, AdminSection, FieldKind, FormField, TreeNode};
 use crate::config::website_locales::WebsiteLocales;
 use crate::http::handlers::admin::lists;
 use crate::models::UploadField;
@@ -18,8 +18,6 @@ impl AdminSection for Article {
     const SECTION: &'static str = "articles";
     const PAGE_TITLE: &'static str = "Pages";
 
-    type Input = ArticleInput;
-
     fn id(&self) -> u64 {
         self.id
     }
@@ -28,13 +26,29 @@ impl AdminSection for Article {
         route!(lists::index::<Article>)
     }
 
-    async fn find_for_form(id: u64) -> laravel::Result<Self> {
+    async fn find_with_title(id: u64) -> laravel::Result<Self> {
         Article::with_translation().find_or_fail(id).await
     }
 
     fn title(&self) -> &str {
         &self.translation.title
     }
+
+    fn attached_media(&self) -> Vec<u64> {
+        [self.image_media_id, self.doc_media_id].into_iter().flatten().collect()
+    }
+
+    async fn delete_record(self) -> laravel::Result<()> {
+        self.delete().await
+    }
+
+    fn refused_deletion(error: &laravel::Error) -> Option<&'static str> {
+        error.is::<ArticleHasChildren>().then_some("list.hasChildren")
+    }
+}
+
+impl AdminForm for Article {
+    type Input = ArticleInput;
 
     /// The form of a new Article, or of the saved `article`.
     async fn form_fields(article: Option<&Article>) -> laravel::Result<Vec<FormField>> {
@@ -146,18 +160,6 @@ impl AdminSection for Article {
         let template_id = self.template_id;
 
         self.revise(ArticleInput { template_id, ..input }).await
-    }
-
-    fn attached_media(&self) -> Vec<u64> {
-        [self.image_media_id, self.doc_media_id].into_iter().flatten().collect()
-    }
-
-    async fn delete_record(self) -> laravel::Result<()> {
-        self.delete().await
-    }
-
-    fn refused_deletion(error: &laravel::Error) -> Option<&'static str> {
-        error.is::<ArticleHasChildren>().then_some("list.hasChildren")
     }
 }
 

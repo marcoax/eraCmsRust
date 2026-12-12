@@ -73,7 +73,7 @@ async fn the_pages_of_a_section_send_an_admin_user_without_its_role_back_to_the_
         .assert_redirect_to(DASHBOARD);
 
     assert_eq!(Example::query().count().await?, 1);
-    let unchanged = Example::find_for_form(example.id).await?;
+    let unchanged = Example::find_with_title(example.id).await?;
     assert_ne!(unchanged.title(), "Intruso");
 
     Ok(())

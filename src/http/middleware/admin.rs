@@ -38,7 +38,12 @@ impl SectionNavigation {
             top_bar: menu.top_bar.show,
             group_in_sidebar: menu.top_bar.group,
             list_url: (menu.list_url)()?,
-            create_url: section.actions.create.then(menu.create_url).transpose()?,
+            create_url: menu
+                .form
+                .as_ref()
+                .filter(|_| section.actions.create)
+                .map(|form| (form.create)())
+                .transpose()?,
         })
     }
 }
@@ -147,7 +152,7 @@ pub async fn require_csrf_token(mut request: Request, next: Next) -> laravel::Re
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::admin_list::{Actions, SectionMenu};
+    use crate::admin_list::{Actions, FormUrls, SectionMenu};
     use crate::config::admin_list::ARTICLES;
 
     #[test]
@@ -156,7 +161,10 @@ mod tests {
             let section = ListSection {
                 menu: SectionMenu {
                     list_url: || Ok("/list/articles".into()),
-                    create_url: || Ok("/create/articles".into()),
+                    form: Some(FormUrls {
+                        create: || Ok("/create/articles".into()),
+                        edit: |id| Ok(format!("/edit/articles/{id}")),
+                    }),
                     ..ARTICLES.menu
                 },
                 actions: Actions {
