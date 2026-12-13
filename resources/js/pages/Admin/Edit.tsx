@@ -12,7 +12,7 @@ import AdminLayout from '../../layouts/AdminLayout';
 
 type Props = {
     /** The Admin Section, whose Label is `section.<section>`. */
-    section: 'articles' | 'examples';
+    section: 'articles' | 'domains' | 'examples';
     /** The record's title; `null` while creating. */
     title: string | null;
     fields: FormField[];

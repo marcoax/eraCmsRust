@@ -27,6 +27,12 @@ pub(crate) fn routes(route: &mut Router, prefix: &Prefix) {
                 route
                     .get("/list/domains", lists::index::<Domain>)
                     .middleware(require_section_role(Domain::LIST, SectionAccess::List));
+                route
+                    .get("/create/domains", sections::create::<Domain>)
+                    .middleware(require_section_role(Domain::LIST, SectionAccess::Create));
+                route
+                    .get("/edit/domains/{domain}", sections::edit::<Domain>)
+                    .middleware(require_section_role(Domain::LIST, SectionAccess::Edit));
 
                 route
                     .get("/list/examples", lists::index::<Example>)
@@ -59,6 +65,12 @@ pub(crate) fn routes(route: &mut Router, prefix: &Prefix) {
                         route
                             .patch("/list/domains/{domain}", list_changes::update::<Domain>)
                             .middleware(require_section_role(Domain::LIST, SectionAccess::ListEdit));
+                        route
+                            .post("/create/domains", sections::store::<Domain>)
+                            .middleware(require_section_role(Domain::LIST, SectionAccess::Edit));
+                        route
+                            .put("/edit/domains/{domain}", sections::update::<Domain>)
+                            .middleware(require_section_role(Domain::LIST, SectionAccess::Edit));
                         route
                             .post("/create/examples", sections::store::<Example>)
                             .middleware(require_section_role(Example::LIST, SectionAccess::Edit));

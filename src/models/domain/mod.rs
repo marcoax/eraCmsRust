@@ -1,7 +1,9 @@
 use crate::config::website_locales::WebsiteLocales;
 use laravel::model::{BelongsTo, Faker, HasMany, HasOne, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
+mod form;
 mod list;
+use super::translated_text::{self, LocaleText, Texts, drop_blank};
 
 #[model]
 pub struct Domain {
@@ -45,5 +47,47 @@ impl DomainFactory {
                 title: fake.sentence(),
             },
         })
+    }
+}
+
+#[laravel::input]
+#[derive(Debug, Default, Clone)]
+#[validate(anyone)]
+pub struct DomainInput {
+    #[validate(required, max_length(100))]
+    pub domain: String,
+    #[validate(required, max_length(255))]
+    pub title: String,
+    #[validate(required)]
+    pub value: String,
+    #[validate(min_value(0))]
+    pub sort: Option<i32>,
+    pub is_active: bool,
+    pub secondary: Option<DomainTextInput>,
+}
+
+#[laravel::input]
+#[derive(Debug, Default, Clone)]
+pub struct DomainTextInput {
+    #[validate(max_length(255))]
+    pub title: Option<String>,
+}
+
+impl DomainInput {
+    fn take_texts<'a>(&mut self, locales: &'a WebsiteLocales) -> laravel::Result<Texts<'a, DomainTextInput>> {
+        let primary = DomainTextInput {
+            title: Some(std::mem::take(&mut self.title)),
+        };
+
+        translated_text::texts(primary, self.secondary.take(), locales)
+    }
+}
+
+impl LocaleText for DomainTextInput {
+    fn is_blank(&self) -> bool {
+        drop_blank(self.title.as_deref()).is_none()
+    }
+    fn excludes_from_search_engines(&self) -> bool {
+        false
     }
 }

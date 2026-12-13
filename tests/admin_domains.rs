@@ -1,4 +1,4 @@
-use app::models::{AdminUser, Domain};
+use app::models::{AdminUser, Domain, DomainTranslation};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
@@ -43,7 +43,10 @@ async fn su_sees_the_domain_values_ordered_by_domain(app: Application) -> larave
         .equals("rows.0.id", imagetype.id)
         .equals("rows.1.id", template.id)
         .equals("rows.1.cells.2.value", template.translation.title.clone())
-        .equals("rows.1.actions.0.url", json!(null));
+        .equals(
+            "rows.1.actions.0.url",
+            format!("{}/admin-era/edit/domains/{}", laravel::config().app.url, template.id),
+        );
 
     Ok(())
 }
@@ -179,5 +182,170 @@ async fn domain_edits_require_a_valid_csrf_token_even_on_same_origin(app: Applic
     }
 
     assert_eq!(Domain::find_or_fail(domain.id).await?.value, domain.value);
+    Ok(())
+}
+
+const CREATE: &str = "/admin-era/create/domains";
+
+fn edit(id: u64) -> String {
+    format!("/admin-era/edit/domains/{id}")
+}
+
+fn filled_in() -> Vec<(&'static str, &'static str)> {
+    vec![
+        ("domain", "template"),
+        ("title", "Page"),
+        ("value", "page"),
+        ("sort", "3"),
+        ("is_active", "1"),
+        ("secondary[title]", "Pagina"),
+    ]
+}
+
+async fn title_in(domain: &Domain, locale: &str) -> laravel::Result<Option<String>> {
+    Ok(domain
+        .translations()
+        .filter(DomainTranslation::locale.eq(locale))
+        .first()
+        .await?
+        .map(|text| text.title))
+}
+
+#[laravel::test]
+async fn su_creates_a_domain_value_in_both_locales(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+
+    app.get(CREATE)
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .component("Admin/Edit")
+        .equals("section", "domains")
+        .equals("listUrl", format!("{}{LIST}", laravel::config().app.url));
+
+    let response = authenticated(app.post(CREATE).from(CREATE), &login)
+        .form(filled_in())
+        .await;
+
+    let domain = Domain::query().first_or_fail().await?;
+    response.assert_redirect_to(edit(domain.id));
+    assert_eq!((domain.domain.as_str(), domain.value.as_str()), ("template", "page"));
+    assert_eq!((domain.sort, domain.is_active), (3, true));
+    assert_eq!(title_in(&domain, "en").await?.as_deref(), Some("Page"));
+    assert_eq!(title_in(&domain, "it").await?.as_deref(), Some("Pagina"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn su_edits_a_domain_value(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+    let domain = create!(Domain::factory() { domain: "template", sort: 5 }).await?;
+    create!(DomainTranslation {
+        domain_id: domain.id,
+        locale: "it",
+        title: "Pagina",
+    })
+    .await?;
+
+    app.get(edit(domain.id))
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .component("Admin/Edit")
+        .equals("values.domain", "template")
+        .equals("values.title", domain.translation.title.clone())
+        .equals("values.secondary.title", "Pagina");
+
+    authenticated(app.put(edit(domain.id)).from(&edit(domain.id)), &login)
+        .form([
+            ("domain", "imagetype"),
+            ("title", "Image"),
+            ("value", "image"),
+            ("is_active", "0"),
+            ("secondary[title]", ""),
+        ])
+        .await
+        .assert_redirect_to(edit(domain.id));
+
+    let domain = Domain::find_or_fail(domain.id).await?;
+    assert_eq!((domain.domain.as_str(), domain.value.as_str()), ("imagetype", "image"));
+    assert_eq!((domain.sort, domain.is_active), (5, false));
+    assert_eq!(title_in(&domain, "en").await?.as_deref(), Some("Image"));
+    assert_eq!(title_in(&domain, "it").await?, None);
+
+    app.get(LIST)
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("rows.0.id", domain.id)
+        .equals("rows.0.cells.2.value", "Image");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn domain_primary_title_and_value_are_required(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+
+    for missing in ["domain", "title", "value"] {
+        let form: Vec<_> = filled_in().into_iter().filter(|(key, _)| *key != missing).collect();
+        authenticated(app.post(CREATE).from(CREATE), &login)
+            .form(form)
+            .await
+            .assert_redirect_back_with_errors(&[missing]);
+    }
+
+    assert_eq!(Domain::query().count().await?, 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_secondary_title_is_optional(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+
+    authenticated(app.post(CREATE).from(CREATE), &login)
+        .form([
+            ("domain", "template"),
+            ("title", "Page"),
+            ("value", "page"),
+            ("is_active", "1"),
+            ("secondary[title]", ""),
+        ])
+        .await
+        .assert_redirect();
+
+    let domain = Domain::query().first_or_fail().await?;
+    assert_eq!(title_in(&domain, "it").await?, None);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_admin_cannot_open_or_submit_the_domain_form(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "admin").await?;
+    let domain = create!(Domain::factory() { value: "old" }).await?;
+
+    app.get(CREATE)
+        .with_cookies_from(&login)
+        .await
+        .assert_redirect_to("/admin-era");
+    app.get(edit(domain.id))
+        .with_cookies_from(&login)
+        .await
+        .assert_redirect_to("/admin-era");
+    authenticated(app.post(CREATE), &login)
+        .form(filled_in())
+        .await
+        .assert_redirect_to("/admin-era");
+    authenticated(app.put(edit(domain.id)), &login)
+        .form(filled_in())
+        .await
+        .assert_redirect_to("/admin-era");
+
+    assert_eq!(Domain::query().count().await?, 1);
+    assert_eq!(Domain::find_or_fail(domain.id).await?.value, "old");
+
     Ok(())
 }
