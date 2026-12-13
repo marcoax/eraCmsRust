@@ -5,13 +5,16 @@ import { expect, test, vi } from 'vite-plus/test';
 import { createAdminI18n } from '../../i18n/admin';
 import Dashboard from '../../pages/Admin/Dashboard';
 import AdminSidebar from './AdminSidebar';
-import type { AdminNavigationSection } from './adminNavigation';
+import AdminNavbar from './AdminNavbar';
+import { toolSections, type AdminNavigationSection } from './adminNavigation';
 import { AdminSidebarContext } from './useAdminSidebar';
 
 const page = {
     component: 'Admin/List',
     props: {
         adminDashboardUrl: '/admin-era',
+        adminLogoutUrl: '/admin-era/logout',
+        adminUser: { fullName: 'Ada Lovelace', initials: 'AL' },
         section: { key: 'articles' },
         sections: [] as AdminNavigationSection[],
         sectionCounts: { articles: 0 },
@@ -53,6 +56,7 @@ const section: AdminNavigationSection = {
     group: 'group.cms',
     groupInSidebar: true,
     topBar: true,
+    tool: null,
     home: true,
     listUrl: '/admin-era/list/articles',
     createUrl: '/admin-era/create/articles',
@@ -89,4 +93,31 @@ test('Dashboard offers the create link and AdminSidebar does not, as in PHP', ()
 
     page.props.sections = [{ ...section, createUrl: null }];
     expect(render(createElement(Dashboard))).not.toContain('/admin-era/create/');
+});
+
+const domains: AdminNavigationSection = {
+    ...section,
+    key: 'domains',
+    title: 'section.domains',
+    icon: 'fas fa-folder',
+    group: 'group.admincms',
+    topBar: false,
+    home: false,
+    tool: 3,
+    listUrl: '/admin-era/list/domains',
+    createUrl: null,
+};
+
+test('toolSections keeps the sections with a tool order, in that order', () => {
+    const first = { ...domains, key: 'first', tool: 1 };
+
+    expect(toolSections([section, domains, first]).map((tool) => tool.key)).toEqual(['first', 'domains']);
+});
+
+test('AdminNavbar shows the Tool Menu only when a section is in it', () => {
+    page.props.sections = [section, domains];
+    expect(render(createElement(AdminNavbar))).toContain('fa-screwdriver-wrench');
+
+    page.props.sections = [section];
+    expect(render(createElement(AdminNavbar))).not.toContain('fa-screwdriver-wrench');
 });

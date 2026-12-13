@@ -175,6 +175,7 @@ impl AdminList for Example {
             ListChange::IsActive(is_active) => update!(self { is_active: is_active }).await?,
             ListChange::TopMenu(_) => laravel::abort!(403),
             ListChange::Sort(sort) => update!(self { sort: sort }).await?,
+            ListChange::Value(_) => laravel::abort!(403),
         };
 
         Ok(())

@@ -2,7 +2,7 @@ use laravel::prelude::route;
 use serde_json::{Value, json};
 
 use super::{Article, Example, ExampleInput};
-use crate::admin_form::{self, AdminSection, FieldKind, FormField, RelationOption};
+use crate::admin_form::{self, AdminForm, AdminSection, FieldKind, FormField, RelationOption};
 use crate::http::handlers::admin::lists;
 use crate::models::UploadField;
 use crate::models::coordinates::coordinate_text;
@@ -17,8 +17,6 @@ impl AdminSection for Example {
     const SECTION: &'static str = "examples";
     const PAGE_TITLE: &'static str = "Examples";
 
-    type Input = ExampleInput;
-
     fn id(&self) -> u64 {
         self.id
     }
@@ -27,13 +25,28 @@ impl AdminSection for Example {
         route!(lists::index::<Example>)
     }
 
-    async fn find_for_form(id: u64) -> laravel::Result<Self> {
+    async fn find_with_title(id: u64) -> laravel::Result<Self> {
         Example::query().with(Example::translation).find_or_fail(id).await
     }
 
     fn title(&self) -> &str {
         &self.translation.title
     }
+
+    fn attached_media(&self) -> Vec<u64> {
+        [self.image_media_id, self.doc_media_id, self.image_crop_media_id]
+            .into_iter()
+            .flatten()
+            .collect()
+    }
+
+    async fn delete_record(self) -> laravel::Result<()> {
+        self.delete().await
+    }
+}
+
+impl AdminForm for Example {
+    type Input = ExampleInput;
 
     /// The form of a new Example, or of the saved `example`.
     async fn form_fields(example: Option<&Example>) -> laravel::Result<Vec<FormField>> {
@@ -217,17 +230,6 @@ impl AdminSection for Example {
 
     async fn update_from_form(self, input: ExampleInput) -> laravel::Result<()> {
         Example::save_form(Some(self.id), input).await.map(drop)
-    }
-
-    fn attached_media(&self) -> Vec<u64> {
-        [self.image_media_id, self.doc_media_id, self.image_crop_media_id]
-            .into_iter()
-            .flatten()
-            .collect()
-    }
-
-    async fn delete_record(self) -> laravel::Result<()> {
-        self.delete().await
     }
 }
 

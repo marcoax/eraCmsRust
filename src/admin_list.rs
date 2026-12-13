@@ -14,7 +14,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use crate::admin_form::AdminSection;
+use crate::admin_form::{AdminForm, AdminSection};
 use crate::config::media as presets;
 use crate::models::{AdminUser, IMAGES, Media};
 
@@ -47,9 +47,18 @@ pub struct SectionMenu {
     pub group: &'static str,
     pub home: bool,
     pub top_bar: TopBar,
+    /// The section's place in the Tool Menu, as PHP `menu.tool.order`; `None` keeps it out.
+    pub tool: Option<u32>,
     pub list_url: fn() -> laravel::Result<String>,
-    pub create_url: fn() -> laravel::Result<String>,
+    /// The section's form pages, `None` until the section has a form: its create and edit actions are then drawn
+    /// disabled.
+    pub form: Option<FormUrls>,
     pub table: &'static str,
+}
+
+pub struct FormUrls {
+    pub create: fn() -> laravel::Result<String>,
+    pub edit: fn(u64) -> laravel::Result<String>,
 }
 
 #[derive(Default)]
@@ -59,7 +68,17 @@ pub struct TopBar {
 }
 
 impl SectionMenu {
-    pub const fn new<S: AdminList>(title: &'static str, icon: &'static str, group: &'static str) -> Self {
+    pub const fn new<S: AdminList + AdminForm>(title: &'static str, icon: &'static str, group: &'static str) -> Self {
+        Self {
+            form: Some(FormUrls {
+                create: || laravel::prelude::route!(crate::http::handlers::admin::sections::create::<S>),
+                edit: |id| laravel::prelude::route!(crate::http::handlers::admin::sections::edit::<S>, id),
+            }),
+            ..Self::without_form::<S>(title, icon, group)
+        }
+    }
+
+    pub const fn without_form<S: AdminList>(title: &'static str, icon: &'static str, group: &'static str) -> Self {
         Self {
             key: S::SECTION,
             title,
@@ -70,8 +89,9 @@ impl SectionMenu {
                 show: false,
                 group: false,
             },
+            tool: None,
             list_url: S::list_url,
-            create_url: || laravel::prelude::route!(crate::http::handlers::admin::sections::create::<S>),
+            form: None,
             table: S::META.table,
         }
     }
@@ -213,6 +233,7 @@ pub enum ListChange {
     IsActive(bool),
     TopMenu(bool),
     Sort(i32),
+    Value(String),
 }
 
 /// What an Admin Section supplies to the one list of `handlers::admin::lists`: its configuration entry and the typed
@@ -433,6 +454,7 @@ impl ListChange {
             Self::IsActive(_) => "is_active",
             Self::TopMenu(_) => "top_menu",
             Self::Sort(_) => "sort",
+            Self::Value(_) => "value",
         }
     }
 }

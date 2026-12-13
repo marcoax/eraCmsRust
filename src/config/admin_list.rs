@@ -5,7 +5,7 @@ use crate::admin_list::{
     ActionAvailability, Actions, Column, ColumnKind, Direction, FilterKind, ListSection, SearchField, SectionMenu,
     TopBar,
 };
-use crate::models::{Article, ArticleTranslation, Example, ExampleTranslation};
+use crate::models::{Article, ArticleTranslation, Domain, DomainTranslation, Example, ExampleTranslation};
 
 /// PHP `item_per_pages`.
 const DEFAULT_PAGE_SIZE: u64 = 25;
@@ -16,7 +16,7 @@ const ACTIVE_OPTIONS: &[(&str, &str)] = &[("0", "list.no"), ("1", "list.yes")];
 
 const SORT: Column = Column::new("sort", "column.sort", ColumnKind::Editable).class(SORT_CLASS);
 
-pub const SECTIONS: &[&ListSection] = &[&ARTICLES, &EXAMPLES];
+pub const SECTIONS: &[&ListSection] = &[&ARTICLES, &EXAMPLES, &DOMAINS];
 
 pub const ARTICLES: ListSection = ListSection {
     model: "Article",
@@ -192,6 +192,44 @@ pub const EXAMPLES: ListSection = ListSection {
         view: true,
     },
     default_order: &[("title", Direction::Asc), ("sort", Direction::Asc)],
+    page_sizes: PAGE_SIZES,
+    default_page_size: DEFAULT_PAGE_SIZE,
+    roles: &["su"],
+};
+
+pub const DOMAINS: ListSection = ListSection {
+    model: "Domain",
+    menu: SectionMenu {
+        tool: Some(3),
+        ..SectionMenu::without_form::<Domain>("section.domains", "fas fa-folder", "group.admincms")
+    },
+    columns: &[
+        Column::new("id", "column.id", ColumnKind::Text).orderable(|direction| direction.of(Domain::id)),
+        Column::new("domain", "column.domain", ColumnKind::Text).orderable(|direction| direction.of(Domain::domain)),
+        Column::new("title", "column.title", ColumnKind::Text)
+            .orderable(|direction| direction.of(DomainTranslation::title)),
+        Column::new("value", "column.value", ColumnKind::Editable),
+        Column::new("is_active", "column.isActive", ColumnKind::Boolean)
+            .orderable(|direction| direction.of(Domain::is_active))
+            .editable(),
+        SORT.orderable(|direction| direction.of(Domain::sort)),
+        Column::new("created_at", "column.createdAt", ColumnKind::Date)
+            .orderable(|direction| direction.of(Domain::created_at)),
+        Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
+            .orderable(|direction| direction.of(Domain::updated_at)),
+    ],
+    search: &[],
+    actions: Actions {
+        edit: true,
+        create: true,
+        placeholder_content: ActionAvailability::Disabled,
+        delete: ActionAvailability::Disabled,
+        selectable: ActionAvailability::Enabled,
+        export: false,
+        copy: true,
+        view: false,
+    },
+    default_order: &[("domain", Direction::Asc)],
     page_sizes: PAGE_SIZES,
     default_page_size: DEFAULT_PAGE_SIZE,
     roles: &["su"],

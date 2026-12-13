@@ -35,6 +35,7 @@ Sort is hidden in mobile cards in both sections (#113). The Articles list uses a
 | Admin Path (`ERACMS_ADMIN_PATH`, `src/config/`) | `config/eraCms/admin/path.php`, `config/eraCms/admin/path_shared.php` |
 | Admin routes (`src/routes/admin.rs`) | `routes/admin/index.php` |
 | Articles (`src/models/article/`, `src/models/article/list.rs`) | `app/Models/Article.php`, `app/Models/ArticleTranslation.php`, `app/eraCms/Domain/Article/` |
+| Domain Values (`src/models/domain/`) | `app/Models/Domain.php`, `app/Models/DomainTranslation.php` |
 | Examples (`src/models/example/`, `src/models/example/list.rs`) | `app/Models/Example.php`, `app/Models/ExampleTranslation.php` |
 | Media and image variants (`src/models/media/`, `src/config/media.rs`, `src/http/handlers/admin/media.rs`) | `app/Models/Media.php`, `config/eraCms/media.php`, `config/eraCms/image.php`, `resources/js/admin/media-upload-field.ts` |
 | Translated Text and website locales (`src/models/translated_text/`, `src/config/website_locales.rs`) | `app/eraCms/Translatable/`, `config/translatable.php`, `config/laravellocalization.php` |

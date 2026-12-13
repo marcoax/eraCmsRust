@@ -1,7 +1,7 @@
 // Port of eraCmsPhp resources/views/admin/list.blade.php and components/admin/AdminList*.vue: one page draws the list of
 // every Admin Section from the props of AdminListData::toArray, built from the section's entry in the central list
 // configuration (src/config/admin_list.rs). The server filters, sorts and pages: the page only builds the addresses.
-// An action without a url (export, copy, view) is drawn as in the PHP list but stays disabled until it exists.
+// An action without a url (export, copy, view, and create and edit of a section without a form) is drawn as in the PHP list but stays disabled until it exists.
 // "Nuovo" and "Modifica" carry the list's query string, for the form's "Torna alla lista" to come back to it.
 import { Link, router, usePage } from '@inertiajs/react';
 import {
@@ -344,6 +344,17 @@ export default function List({
                                     <i className={`fa-solid ${createAction.icon}`} aria-hidden="true" />
                                     <span className="max-md:sr-only">{label(createAction.label)}</span>
                                 </Link>
+                            )}
+                            {createAction && !createAction.url && (
+                                <button
+                                    type="button"
+                                    className="btn btn-primary btn-new"
+                                    aria-label={label(createAction.label)}
+                                    disabled
+                                >
+                                    <i className={`fa-solid ${createAction.icon}`} aria-hidden="true" />
+                                    <span className="max-md:sr-only">{label(createAction.label)}</span>
+                                </button>
                             )}
                         </div>
                     </div>

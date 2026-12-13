@@ -284,13 +284,8 @@ fn page_actions<S: AdminList>(admin_user: &AdminUser) -> laravel::Result<Vec<Act
         page.push(Action::link("export", "list.export", "fa-file-excel", "GET", None));
     }
     if actions.create {
-        page.push(Action::link(
-            "create",
-            "list.new",
-            "fa-plus",
-            "GET",
-            Some(route!(sections::create::<S>)?),
-        ));
+        let url = S::LIST.menu.form.as_ref().map(|form| (form.create)()).transpose()?;
+        page.push(Action::link("create", "list.new", "fa-plus", "GET", url));
     }
 
     Ok(page)
@@ -321,13 +316,8 @@ fn row<S: AdminList>(record: &S, page: &S::Page, columns: &[&Column], admin_user
 
     let mut actions = Vec::new();
     if config.actions.edit {
-        actions.push(Action::link(
-            "edit",
-            "list.edit",
-            "fa-edit",
-            "GET",
-            Some(route!(sections::edit::<S>, id)?),
-        ));
+        let url = config.menu.form.as_ref().map(|form| (form.edit)(id)).transpose()?;
+        actions.push(Action::link("edit", "list.edit", "fa-edit", "GET", url));
     }
     if config.actions.view {
         actions.push(Action::link("view", "list.view", "fa-eye", "GET", None));

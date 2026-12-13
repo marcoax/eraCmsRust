@@ -50,6 +50,7 @@ pub struct Post {
 - Accept `&mut Transaction<'_>` by default so Laravel runs the migration inside a transaction. Accept `&Connection` only when a statement cannot run in a transaction (such as a concurrent PostgreSQL index build or a batched backfill).
 - On MySQL and MariaDB, DDL statements commit implicitly—keep each table change in its own migration file if targeting MySQL.
 - Use the built-in macros for framework-managed tables rather than hand-writing their schemas: `laravel::cache::tables!()`, `laravel::feature::table!()`, `laravel::queue::tables!()`, `laravel::session::table!()`, and `laravel::workflow::tables!()`.
+- Give every `sort` column `default(0)` and a `<table>_sort_non_negative` check, `table.check("domains_sort_non_negative", col("sort").ge(0))`, so the database holds the rule the admin input enforces (#138). `.unsigned()` does nothing on PostgreSQL.
 
 ```rust
 // database/migrations/2026_10_27_143000_create_posts_table.rs

@@ -1,16 +1,20 @@
 // Port of eraCmsPhp resources/views/admin/common/navbar.blade.php.
-// The "Strumenti" menu is left out: the PHP admin hides it with no entries, and none is built yet.
 import { Link, usePage } from '@inertiajs/react';
 import { useTranslation } from 'react-i18next';
 import type { AdminUser } from '../../layouts/AdminLayout';
+import { toolSections, type AdminNavigationProps } from './adminNavigation';
 import AdminLogo from './AdminLogo';
 import { SideBarToggle } from './AdminSidebar';
+import AdminToolMenu from './AdminToolMenu';
 import AdminUserMenu from './AdminUserMenu';
 import { ThemeIcons, toggleTheme } from './theme';
 
 export default function AdminNavbar() {
     const { t } = useTranslation('admin');
-    const { props } = usePage<{ adminUser: AdminUser; adminDashboardUrl: string; adminLogoutUrl: string }>();
+    const { props } = usePage<
+        AdminNavigationProps & { adminUser: AdminUser; adminDashboardUrl: string; adminLogoutUrl: string }
+    >();
+    const tools = toolSections(props.sections ?? []);
 
     return (
         <header className="sticky top-0 z-10 flex h-[56px] shrink-0 items-center gap-[10px] border-b bg-card px-[8px] lg:h-[64px] lg:pr-[28px] lg:pl-[16px]">
@@ -21,6 +25,8 @@ export default function AdminNavbar() {
             </Link>
 
             <div className="ml-auto flex items-center gap-[4px]">
+                {tools.length > 0 && <AdminToolMenu tools={tools} />}
+
                 <button
                     type="button"
                     className="hidden size-[38px] shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted lg:flex"
@@ -30,7 +36,7 @@ export default function AdminNavbar() {
                     <ThemeIcons />
                 </button>
 
-                <AdminUserMenu adminUser={props.adminUser} logoutUrl={props.adminLogoutUrl} />
+                <AdminUserMenu adminUser={props.adminUser} logoutUrl={props.adminLogoutUrl} tools={tools} />
             </div>
         </header>
     );

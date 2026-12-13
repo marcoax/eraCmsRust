@@ -18,26 +18,42 @@ use crate::config::services::GoogleMaps;
 use crate::http::handlers::admin::media;
 use crate::models::{Media, UploadField};
 
-/// What an Admin Section supplies to the one Create and Edit flow of `handlers::admin::sections`, as an eraCms PHP model
-/// does to `AdminPagesController`: its form declaration and values, its typed input, and its own domain rules.
+/// What every Admin Section supplies, with or without a form: its name, its list, the title of a record and how a
+/// record is deleted, with its own domain rules.
 pub trait AdminSection: Model + RouteModel {
     /// Names its upload routes and its media folder, and its Label `section.<SECTION>`.
     const SECTION: &'static str;
     /// The section's name in the page title.
     const PAGE_TITLE: &'static str;
 
-    type Input: ValidatesRequest + DeserializeOwned + Send;
-
     fn id(&self) -> u64;
 
     /// The section's list, which the form leads back to.
     fn list_url() -> laravel::Result<String>;
 
-    /// The record as its form shows it, its Primary Locale text loaded.
-    fn find_for_form(id: u64) -> impl Future<Output = laravel::Result<Self>> + Send;
+    /// The record with its Primary Locale text loaded.
+    fn find_with_title(id: u64) -> impl Future<Output = laravel::Result<Self>> + Send;
 
-    /// The title in the Primary Locale: `find_for_form` loads it.
+    /// The title in the Primary Locale: `find_with_title` loads it.
     fn title(&self) -> &str;
+
+    /// The Attached Media the record owns, deleted with it.
+    fn attached_media(&self) -> Vec<u64> {
+        Vec::new()
+    }
+
+    fn delete_record(self) -> impl Future<Output = laravel::Result<()>> + Send;
+
+    /// The Label of the notice for a deletion the section's rules refuse, given the refusal.
+    fn refused_deletion(_error: &laravel::Error) -> Option<&'static str> {
+        None
+    }
+}
+
+/// What an Admin Section with a form supplies to the one Create and Edit flow of `handlers::admin::sections`, as an
+/// eraCms PHP model does to `AdminPagesController`: its form declaration and values, and its typed input.
+pub trait AdminForm: AdminSection {
+    type Input: ValidatesRequest + DeserializeOwned + Send;
 
     fn form_fields(record: Option<&Self>) -> impl Future<Output = laravel::Result<Vec<FormField>>> + Send;
 
@@ -51,16 +67,6 @@ pub trait AdminSection: Model + RouteModel {
     fn create_from_form(input: Self::Input) -> impl Future<Output = laravel::Result<Self>> + Send;
 
     fn update_from_form(self, input: Self::Input) -> impl Future<Output = laravel::Result<()>> + Send;
-
-    /// The Attached Media the record owns, deleted with it.
-    fn attached_media(&self) -> Vec<u64>;
-
-    fn delete_record(self) -> impl Future<Output = laravel::Result<()>> + Send;
-
-    /// The Label of the notice for a deletion the section's rules refuse, given the refusal.
-    fn refused_deletion(_error: &laravel::Error) -> Option<&'static str> {
-        None
-    }
 }
 
 /// The width of a row item without its own, as `DataTypeFactory::addStartItem` gives it.

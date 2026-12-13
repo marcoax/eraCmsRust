@@ -8,7 +8,8 @@
         "toggleTheme": "Tema chiaro o scuro",
         "menu": "Menu",
         "collapseSidebar": "Riduci la barra laterale",
-        "expandSidebar": "Espandi la barra laterale"
+        "expandSidebar": "Espandi la barra laterale",
+        "tools": "Strumenti"
     },
     "login": {
         "signIn": "Accedi",
@@ -33,11 +34,13 @@
     },
     "section": {
         "articles": "Pagine",
-        "examples": "Esempi"
+        "examples": "Esempi",
+        "domains": "Domini"
     },
     "group": {
         "cms": "Cms",
-        "example": "Esempi"
+        "example": "Esempi",
+        "admincms": "Amministrazione"
     },
     "column": {
         "id": "ID",
@@ -55,7 +58,9 @@
         "image": "Immagine",
         "readonly": "Readonly",
         "custom": "Custom",
-        "color": "Colore"
+        "color": "Colore",
+        "domain": "Dominio",
+        "value": "Valore"
     },
     "placeholderContent": {
         "open": "Dummy item",
@@ -107,6 +112,7 @@
         "noItemFound": "Nessun elemento trovato",
         "hasChildren": "«{{record}}» ha delle pagine figlie e non può essere eliminato.",
         "sortInvalid": "L'ordinamento deve essere un numero intero da 0 a 2.147.483.647.",
+        "valueRequired": "Il campo valore è richiesto.",
         "close": "Chiudi",
         "new": "Nuovo",
         "export": "Esporta",
