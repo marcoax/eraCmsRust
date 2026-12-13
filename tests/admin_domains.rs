@@ -215,6 +215,14 @@ async fn title_in(domain: &Domain, locale: &str) -> laravel::Result<Option<Strin
 async fn su_creates_a_domain_value_in_both_locales(app: Application) -> laravel::Result<()> {
     let login = logged_in_as(&app, "su").await?;
 
+    app.get(CREATE)
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .component("Admin/Edit")
+        .equals("section", "domains")
+        .equals("listUrl", format!("{}{LIST}", laravel::config().app.url));
+
     let response = authenticated(app.post(CREATE).from(CREATE), &login)
         .form(filled_in())
         .await;
@@ -233,6 +241,12 @@ async fn su_creates_a_domain_value_in_both_locales(app: Application) -> laravel:
 async fn su_edits_a_domain_value(app: Application) -> laravel::Result<()> {
     let login = logged_in_as(&app, "su").await?;
     let domain = create!(Domain::factory() { domain: "template", sort: 5 }).await?;
+    create!(DomainTranslation {
+        domain_id: domain.id,
+        locale: "it",
+        title: "Pagina",
+    })
+    .await?;
 
     app.get(edit(domain.id))
         .with_cookies_from(&login)
@@ -240,7 +254,8 @@ async fn su_edits_a_domain_value(app: Application) -> laravel::Result<()> {
         .assert_inertia()
         .component("Admin/Edit")
         .equals("values.domain", "template")
-        .equals("values.title", domain.translation.title.clone());
+        .equals("values.title", domain.translation.title.clone())
+        .equals("values.secondary.title", "Pagina");
 
     authenticated(app.put(edit(domain.id)).from(&edit(domain.id)), &login)
         .form([
@@ -258,6 +273,13 @@ async fn su_edits_a_domain_value(app: Application) -> laravel::Result<()> {
     assert_eq!((domain.sort, domain.is_active), (5, false));
     assert_eq!(title_in(&domain, "en").await?.as_deref(), Some("Image"));
     assert_eq!(title_in(&domain, "it").await?, None);
+
+    app.get(LIST)
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("rows.0.id", domain.id)
+        .equals("rows.0.cells.2.value", "Image");
 
     Ok(())
 }
