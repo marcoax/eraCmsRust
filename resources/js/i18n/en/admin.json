@@ -169,7 +169,9 @@
         "position": "Position",
         "password": "Password",
         "imageCrop": "File upload with client-side crop",
-        "fileName": "File name"
+        "fileName": "File name",
+        "domain": "Domain",
+        "value": "Value"
     },
     "media": {
         "drop": "Drop files here or",

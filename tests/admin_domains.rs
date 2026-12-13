@@ -43,7 +43,10 @@ async fn su_sees_the_domain_values_ordered_by_domain(app: Application) -> larave
         .equals("rows.0.id", imagetype.id)
         .equals("rows.1.id", template.id)
         .equals("rows.1.cells.2.value", template.translation.title.clone())
-        .equals("rows.1.actions.0.url", json!(null));
+        .equals(
+            "rows.1.actions.0.url",
+            format!("{}/admin-era/edit/domains/{}", laravel::config().app.url, template.id),
+        );
 
     Ok(())
 }

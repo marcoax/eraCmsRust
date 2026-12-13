@@ -169,7 +169,9 @@
         "position": "Posizione",
         "password": "Password",
         "imageCrop": "Caricamento file con ritaglio",
-        "fileName": "Nome file"
+        "fileName": "Nome file",
+        "domain": "Dominio",
+        "value": "Valore"
     },
     "media": {
         "drop": "Trascina qui i file o",

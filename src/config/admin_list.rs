@@ -201,7 +201,7 @@ pub const DOMAINS: ListSection = ListSection {
     model: "Domain",
     menu: SectionMenu {
         tool: Some(3),
-        ..SectionMenu::without_form::<Domain>("section.domains", "fas fa-folder", "group.admincms")
+        ..SectionMenu::new::<Domain>("section.domains", "fas fa-folder", "group.admincms")
     },
     columns: &[
         Column::new("id", "column.id", ColumnKind::Text).orderable(|direction| direction.of(Domain::id)),
