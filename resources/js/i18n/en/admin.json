@@ -36,7 +36,8 @@
         "articles": "Pages",
         "examples": "Examples Model",
         "domains": "Domains",
-        "settings": "Settings"
+        "settings": "Settings",
+        "roles": "Roles"
     },
     "group": {
         "cms": "Cms",
@@ -63,7 +64,10 @@
         "domain": "Domain",
         "value": "Value",
         "key": "Key",
-        "description": "Description"
+        "description": "Description",
+        "name": "Name",
+        "displayName": "Display name",
+        "level": "Level"
     },
     "placeholderContent": {
         "open": "Dummy item",
@@ -117,6 +121,10 @@
         "sortInvalid": "The sort must be a whole number from 0 to 2,147,483,647.",
         "valueRequired": "The value field is required.",
         "domainRequired": "The domain field is required.",
+        "nameRequired": "The name field is required.",
+        "displayNameRequired": "The display name field is required.",
+        "levelInvalid": "The level must be a whole number.",
+        "nameTaken": "The name has already been taken.",
         "close": "Close",
         "new": "New",
         "export": "Export",
@@ -151,6 +159,9 @@
         "subtitle": "Subtitle",
         "slug": "Slug",
         "description": "Description",
+        "name": "Name",
+        "displayName": "Display name",
+        "level": "Level",
         "additional": "Additional text",
         "extUrl": "External url",
         "video": "Video ID Youtube",

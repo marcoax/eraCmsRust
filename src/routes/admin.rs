@@ -11,7 +11,7 @@ use crate::http::handlers::admin::{
 use crate::http::middleware::{
     SectionAccess, authenticate_admin, redirect_authenticated_admin, require_csrf_token, require_section_role,
 };
-use crate::models::{Article, Domain, Example, Setting};
+use crate::models::{Article, Domain, Example, Role, Setting};
 
 pub(crate) fn routes(route: &mut Router, prefix: &Prefix) {
     route.prefix(&format!("/{prefix}")).group(|route| {
@@ -24,6 +24,17 @@ pub(crate) fn routes(route: &mut Router, prefix: &Prefix) {
             .middleware((authenticate_admin, Authenticate::via::<AdminSession>()))
             .group(|route| {
                 route.get("/", dashboard::show);
+                route
+                    .get("/list/roles", lists::index::<Role>)
+                    .middleware(require_section_role(Role::LIST, SectionAccess::List));
+
+                route
+                    .get("/create/roles", sections::create::<Role>)
+                    .middleware(require_section_role(Role::LIST, SectionAccess::Create));
+                route
+                    .get("/edit/roles/{role}", sections::edit::<Role>)
+                    .middleware(require_section_role(Role::LIST, SectionAccess::Edit));
+
                 route
                     .get("/list/domains", lists::index::<Domain>)
                     .middleware(require_section_role(Domain::LIST, SectionAccess::List));
@@ -70,6 +81,16 @@ pub(crate) fn routes(route: &mut Router, prefix: &Prefix) {
                     .middleware(require_csrf_token)
                     .group(|route| {
                         route
+                            .delete("/list/roles", list_selections::destroy::<Role>)
+                            .middleware(require_section_role(Role::LIST, SectionAccess::Delete));
+                        route
+                            .delete("/list/roles/{role}", sections::destroy::<Role>)
+                            .middleware(require_section_role(Role::LIST, SectionAccess::Delete));
+                        route
+                            .patch("/list/roles/{role}", list_changes::update::<Role>)
+                            .middleware(require_section_role(Role::LIST, SectionAccess::ListEdit));
+
+                        route
                             .delete("/list/settings", list_selections::destroy::<Setting>)
                             .middleware(require_section_role(Setting::LIST, SectionAccess::Delete));
                         route
@@ -78,6 +99,12 @@ pub(crate) fn routes(route: &mut Router, prefix: &Prefix) {
                         route
                             .patch("/list/settings/{setting}", list_changes::update::<Setting>)
                             .middleware(require_section_role(Setting::LIST, SectionAccess::ListEdit));
+                        route
+                            .post("/create/roles", sections::store::<Role>)
+                            .middleware(require_section_role(Role::LIST, SectionAccess::Create));
+                        route
+                            .put("/edit/roles/{role}", sections::update::<Role>)
+                            .middleware(require_section_role(Role::LIST, SectionAccess::Edit));
                         route
                             .post("/create/settings", sections::store::<Setting>)
                             .middleware(require_section_role(Setting::LIST, SectionAccess::Edit));

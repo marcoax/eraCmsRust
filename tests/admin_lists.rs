@@ -902,7 +902,7 @@ async fn admin_navigation_shares_ordered_sections_and_counts_only_on_the_dashboa
         .assert_inertia()
         .component("Admin/Dashboard")
         .equals("sectionCounts", json!({"articles": 3, "examples": 1}))
-        .has_count("sections", 4)
+        .has_count("sections", 5)
         .equals("sections.0", json!({
             "key": "articles", "title": "section.articles", "icon": "fas fa-newspaper", "group": "group.cms",
             "home": true, "topBar": true, "groupInSidebar": true, "tool": null,
@@ -922,6 +922,11 @@ async fn admin_navigation_shares_ordered_sections_and_counts_only_on_the_dashboa
             "key": "settings", "title": "section.settings", "icon": "fas fa-wrench", "group": "group.admincms",
             "home": false, "topBar": false, "groupInSidebar": false, "tool": 2,
             "listUrl": absolute("/admin-era/list/settings"), "createUrl": absolute("/admin-era/create/settings"),
+        }))
+        .equals("sections.4", json!({
+            "key": "roles", "title": "section.roles", "icon": "fas fa-graduation-cap", "group": "group.admincms",
+            "home": false, "topBar": false, "groupInSidebar": false, "tool": 5,
+            "listUrl": absolute("/admin-era/list/roles"), "createUrl": absolute("/admin-era/create/roles"),
         }));
 
     app.get("/admin-era/list/articles")
@@ -929,7 +934,7 @@ async fn admin_navigation_shares_ordered_sections_and_counts_only_on_the_dashboa
         .await
         .assert_inertia()
         .component("Admin/List")
-        .has_count("sections", 4)
+        .has_count("sections", 5)
         .missing("sectionCounts");
 
     Ok(())

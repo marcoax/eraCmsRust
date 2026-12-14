@@ -1,0 +1,346 @@
+//! The Roles Admin Section (#144): `su` only, in the Tool Menu after Country, with its list, inline edits and form.
+
+use app::models::{AdminUser, Domain, Role};
+use laravel::model::create;
+use laravel::testing::prelude::*;
+use laravel::testing::{TestRequest, TestResponse};
+use serde_json::{Value, json};
+
+const LOGIN: &str = "/admin-era/login";
+const LIST: &str = "/admin-era/list/roles";
+const CREATE: &str = "/admin-era/create/roles";
+const PASSWORD: &str = "Str0ng!Passw0rd";
+
+fn edit(id: u64) -> String {
+    format!("/admin-era/edit/roles/{id}")
+}
+
+fn row(id: u64) -> String {
+    format!("{LIST}/{id}")
+}
+
+fn authenticated(request: TestRequest, login: &TestResponse) -> TestRequest {
+    request
+        .with_cookies_from(login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+}
+
+async fn logged_in_as(app: &Application, role: &'static str) -> laravel::Result<TestResponse> {
+    let user = create!(AdminUser::factory().role(role) { password: PASSWORD }).await?;
+
+    Ok(app
+        .post(LOGIN)
+        .from(LOGIN)
+        .form([("email", user.email.as_str()), ("password", PASSWORD)])
+        .await)
+}
+
+fn filled_in() -> Vec<(&'static str, &'static str)> {
+    vec![
+        ("name", "editor"),
+        ("display_name", "Editor"),
+        ("description", "Writes the pages"),
+        ("level", "5"),
+    ]
+}
+
+#[laravel::test]
+async fn su_finds_roles_in_the_tool_menu_after_country(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+
+    app.get("/admin-era")
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .satisfies("sections", |sections: Vec<Value>| {
+            sections
+                .iter()
+                .any(|section| section["key"] == "roles" && section["tool"] == 5 && section["home"] == false)
+        });
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn other_roles_neither_see_nor_open_roles(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "admin").await?;
+    let role = create!(Role::factory() { name: "editor" }).await?;
+
+    app.get("/admin-era")
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .satisfies("sections", |sections: Vec<Value>| {
+            sections.iter().all(|section| section["key"] != "roles")
+        });
+    for page in [LIST.to_owned(), CREATE.to_owned(), edit(role.id)] {
+        app.get(&page)
+            .with_cookies_from(&login)
+            .await
+            .assert_redirect_to("/admin-era");
+    }
+    authenticated(app.post(CREATE), &login)
+        .form(filled_in())
+        .await
+        .assert_redirect_to("/admin-era");
+    authenticated(app.put(edit(role.id)), &login)
+        .form(filled_in())
+        .await
+        .assert_redirect_to("/admin-era");
+    authenticated(app.patch(row(role.id)), &login)
+        .form([("level", "9")])
+        .await
+        .assert_forbidden();
+    authenticated(app.delete(row(role.id)), &login).await.assert_forbidden();
+    authenticated(app.delete(LIST), &login)
+        .form([("ids[]", role.id.to_string())])
+        .await
+        .assert_forbidden();
+
+    let role = Role::find_or_fail(role.id).await?;
+    assert_eq!(role.name, "editor");
+    assert_ne!(role.level, Some(9));
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_list_is_ordered_by_id_with_its_columns_and_actions(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+    let editor = create!(Role::factory() { name: "editor", level: 5 }).await?;
+    let su = Role::su().first_or_fail().await?;
+
+    app.get(LIST)
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .component("Admin/List")
+        .equals("section", json!({ "key": "roles", "label": "section.roles" }))
+        .satisfies("columns", |columns: Vec<Value>| {
+            let keys: Vec<_> = columns.iter().map(|column| column["key"].clone()).collect();
+            keys == [
+                "id",
+                "name",
+                "display_name",
+                "description",
+                "level",
+                "created_at",
+                "updated_at",
+            ]
+        })
+        .satisfies("columns", |columns: Vec<Value>| {
+            columns.iter().all(|column| column["orderable"] == true)
+        })
+        .satisfies("columns", |columns: Vec<Value>| {
+            let editable: Vec<_> = columns
+                .iter()
+                .filter(|column| column["type"] == "editable")
+                .map(|column| column["key"].clone())
+                .collect();
+            editable == ["name", "display_name", "level"]
+        })
+        .equals("rows.0.id", su.id)
+        .equals("rows.1.id", editor.id)
+        .equals("rows.1.cells.4.value", 5)
+        .equals("actions.0.key", "create")
+        .satisfies("rows.1.actions", |actions: Vec<Value>| {
+            let keys: Vec<_> = actions.iter().map(|action| action["key"].clone()).collect();
+            keys == ["edit", "delete"]
+        });
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn roles_are_deleted_one_at_a_time_and_in_bulk(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+    let [single, first, second, kept] = [
+        Role::factory().create().await?,
+        Role::factory().create().await?,
+        Role::factory().create().await?,
+        Role::factory().create().await?,
+    ];
+
+    authenticated(app.delete(row(single.id)), &login)
+        .from(LIST)
+        .await
+        .assert_redirect_to(LIST);
+    authenticated(app.delete(LIST), &login)
+        .from(LIST)
+        .form([("ids[]", first.id.to_string()), ("ids[]", second.id.to_string())])
+        .await
+        .assert_redirect_to(LIST);
+
+    for gone in [single.id, first.id, second.id] {
+        assert!(Role::find(gone).await?.is_none());
+    }
+    Role::find_or_fail(kept.id).await?;
+    Ok(())
+}
+
+#[laravel::test]
+async fn name_display_name_and_level_are_saved_from_the_list(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+    let role = create!(Role::factory() { name: "editor" }).await?;
+
+    for change in [("name", "writer"), ("display_name", "Writer"), ("level", "7")] {
+        authenticated(app.patch(row(role.id)), &login)
+            .from(LIST)
+            .form([change])
+            .await
+            .assert_redirect_to(LIST);
+    }
+
+    let role = Role::find_or_fail(role.id).await?;
+    assert_eq!(role.name, "writer");
+    assert_eq!(role.display_name.as_deref(), Some("Writer"));
+    assert_eq!(role.level, Some(7));
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_list_refuses_a_taken_name_an_empty_one_and_a_level_that_is_not_a_number(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+    let role = create!(Role::factory() { name: "editor", level: 3 }).await?;
+
+    authenticated(app.patch(row(role.id)), &login)
+        .from(LIST)
+        .form([("name", "su")])
+        .await
+        .assert_invalid_messages(&[("name", "list.nameTaken")]);
+    authenticated(app.patch(row(role.id)), &login)
+        .from(LIST)
+        .form([("name", "")])
+        .await
+        .assert_invalid_messages(&[("name", "list.nameRequired")]);
+    authenticated(app.patch(row(role.id)), &login)
+        .from(LIST)
+        .form([("level", "high")])
+        .await
+        .assert_invalid_messages(&[("level", "list.levelInvalid")]);
+    authenticated(app.patch(row(role.id)), &login)
+        .from(LIST)
+        .form([("name", "editor")])
+        .await
+        .assert_redirect_to(LIST);
+
+    let role = Role::find_or_fail(role.id).await?;
+    assert_eq!((role.name.as_str(), role.level), ("editor", Some(3)));
+    Ok(())
+}
+
+#[laravel::test]
+async fn other_sections_refuse_the_role_columns_from_their_list(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+    let domain = Domain::factory().create().await?;
+
+    authenticated(app.patch(format!("/admin-era/list/domains/{}", domain.id)), &login)
+        .from("/admin-era/list/domains")
+        .form([("level", "3")])
+        .await
+        .assert_forbidden();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn su_creates_a_role(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+
+    app.get(CREATE)
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .component("Admin/Edit")
+        .equals("section", "roles")
+        .satisfies("fields", |fields: Vec<Value>| {
+            let keys: Vec<_> = fields.iter().map(|field| field["key"].clone()).collect();
+            keys == ["name", "display_name", "description", "level"]
+        });
+
+    let response = authenticated(app.post(CREATE).from(CREATE), &login)
+        .form(filled_in())
+        .await;
+
+    let role = Role::query().filter(Role::name.eq("editor")).first_or_fail().await?;
+    response.assert_redirect_to(edit(role.id));
+    assert_eq!(role.display_name.as_deref(), Some("Editor"));
+    assert_eq!(role.description.as_deref(), Some("Writes the pages"));
+    assert_eq!(role.level, Some(5));
+    Ok(())
+}
+
+#[laravel::test]
+async fn su_edits_a_role_keeping_its_own_name(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+    let role = create!(Role::factory() { name: "editor", level: 5 }).await?;
+
+    app.get(edit(role.id))
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .component("Admin/Edit")
+        .equals("values.name", "editor")
+        .equals("values.level", 5);
+
+    authenticated(app.put(edit(role.id)).from(&edit(role.id)), &login)
+        .form([("name", "editor"), ("display_name", "Writer"), ("level", "6")])
+        .await
+        .assert_redirect_to(edit(role.id));
+
+    let role = Role::find_or_fail(role.id).await?;
+    assert_eq!(role.display_name.as_deref(), Some("Writer"));
+    assert_eq!(role.level, Some(6));
+    Ok(())
+}
+
+#[laravel::test]
+async fn name_display_name_and_level_are_required_and_level_is_a_number(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+
+    for missing in ["name", "display_name", "level"] {
+        let form: Vec<_> = filled_in().into_iter().filter(|(field, _)| *field != missing).collect();
+        authenticated(app.post(CREATE).from(CREATE), &login)
+            .form(form)
+            .await
+            .assert_redirect_back_with_errors(&[missing]);
+    }
+    let form: Vec<_> = filled_in()
+        .into_iter()
+        .map(|(field, value)| {
+            if field == "level" {
+                (field, "high")
+            } else {
+                (field, value)
+            }
+        })
+        .collect();
+    authenticated(app.post(CREATE).from(CREATE), &login)
+        .form(form)
+        .await
+        .assert_redirect_back_with_errors(&["level"]);
+
+    assert_eq!(Role::query().count().await?, 1);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_name_used_by_another_role_is_refused_on_create_and_edit(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+    create!(Role::factory() { name: "editor" }).await?;
+    let other = create!(Role::factory() { name: "writer" }).await?;
+
+    authenticated(app.post(CREATE).from(CREATE), &login)
+        .form(filled_in())
+        .await
+        .assert_redirect_back_with_errors(&["name"]);
+    authenticated(app.put(edit(other.id)).from(&edit(other.id)), &login)
+        .form(filled_in())
+        .await
+        .assert_redirect_back_with_errors(&["name"]);
+
+    assert_eq!(Role::query().count().await?, 3);
+    assert_eq!(Role::find_or_fail(other.id).await?.name, "writer");
+    Ok(())
+}

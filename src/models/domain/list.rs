@@ -93,6 +93,9 @@ impl AdminList for Domain {
             ListChange::Value(None) => invalid!(value => "list.valueRequired"),
             ListChange::Domain(_) => laravel::abort!(403),
             ListChange::Description(_) => laravel::abort!(403),
+            ListChange::Name(_) => laravel::abort!(403),
+            ListChange::DisplayName(_) => laravel::abort!(403),
+            ListChange::Level(_) => laravel::abort!(403),
         };
 
         Ok(())
