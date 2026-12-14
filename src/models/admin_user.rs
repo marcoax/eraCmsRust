@@ -141,6 +141,7 @@ impl AdminUserFactory {
                     name,
                     display_name: None,
                     description: None,
+                    level: None
                 }),
             )
             .await?;

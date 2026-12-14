@@ -1,5 +1,5 @@
 use laravel::db::Builder;
-use laravel::model::model;
+use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
 #[model]
@@ -8,6 +8,7 @@ pub struct Role {
     pub name: String,
     pub display_name: Option<String>,
     pub description: Option<String>,
+    pub level: Option<i32>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -22,5 +23,18 @@ impl Role {
 
     pub fn is_su(&self) -> bool {
         self.name == Role::SU
+    }
+}
+
+#[factory(Role)]
+pub struct RoleFactory;
+
+impl RoleFactory {
+    fn definition(fake: &mut Faker) -> impl IntoCreate<Role> {
+        create!(Role {
+            name: fake.unique().slug(),
+            display_name: fake.word(),
+            level: fake.number(1..=10),
+        })
     }
 }
