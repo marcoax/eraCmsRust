@@ -178,6 +178,7 @@ pub enum FilterKind {
     Relation,
     Suggest,
     DateRange,
+    Distinct,
 }
 
 /// PHP `actions`. `export` (#54), `copy` (#60) and `view` are drawn as configured but stay disabled until they exist.

@@ -1,6 +1,8 @@
 use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
+mod list;
+
 #[model]
 pub struct Setting {
     pub id: u64,
