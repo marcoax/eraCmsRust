@@ -35,7 +35,8 @@
     "section": {
         "articles": "Pages",
         "examples": "Examples Model",
-        "domains": "Domains"
+        "domains": "Domains",
+        "settings": "Settings"
     },
     "group": {
         "cms": "Cms",
@@ -60,7 +61,9 @@
         "custom": "Custom",
         "color": "Color",
         "domain": "Domain",
-        "value": "Value"
+        "value": "Value",
+        "key": "Key",
+        "description": "Description"
     },
     "placeholderContent": {
         "open": "Dummy item",
@@ -113,6 +116,7 @@
         "hasChildren": "«{{record}}» has child pages and cannot be deleted.",
         "sortInvalid": "The sort must be a whole number from 0 to 2,147,483,647.",
         "valueRequired": "The value field is required.",
+        "domainRequired": "The domain field is required.",
         "close": "Close",
         "new": "New",
         "export": "Export",
@@ -171,7 +175,8 @@
         "imageCrop": "File upload with client-side crop",
         "fileName": "File name",
         "domain": "Domain",
-        "value": "Value"
+        "value": "Value",
+        "key": "Key"
     },
     "media": {
         "drop": "Drop files here or",

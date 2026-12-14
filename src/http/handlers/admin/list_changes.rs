@@ -12,8 +12,10 @@ pub struct ListCellChange {
     top_menu: Option<bool>,
     #[validate(regex(r"\A[0-9]+\z").message("list.sortInvalid"))]
     sort: Option<String>,
-    #[validate(required.message("list.valueRequired"))]
-    value: Sometimes<String>,
+    value: Sometimes<Option<String>>,
+    #[validate(required.message("list.domainRequired"))]
+    domain: Sometimes<String>,
+    description: Sometimes<Option<String>>,
 }
 
 /// Saves a value of a column the section's configuration entry declares editable and the Admin User's roles show; any
@@ -23,17 +25,23 @@ pub async fn update<S: AdminList>(
     Bound(record): Bound<S>,
     Valid(change): Valid<ListCellChange>,
 ) -> laravel::Result<Redirect> {
-    let change = match (change.is_active, change.top_menu, change.sort, change.value) {
-        (Some(is_active), _, _, _) => ListChange::IsActive(is_active),
-        (None, Some(top_menu), _, _) => ListChange::TopMenu(top_menu),
-        (None, None, Some(sort), _) => {
-            let Ok(sort) = sort.parse::<i32>() else {
-                invalid!(sort => "list.sortInvalid");
-            };
-            ListChange::Sort(sort)
-        }
-        (None, None, None, Sometimes::Present(value)) => ListChange::Value(value),
-        (None, None, None, Sometimes::Missing) => invalid!(sort => "list.sortInvalid"),
+    let change = if let Some(is_active) = change.is_active {
+        ListChange::IsActive(is_active)
+    } else if let Some(top_menu) = change.top_menu {
+        ListChange::TopMenu(top_menu)
+    } else if let Some(sort) = change.sort {
+        let Ok(sort) = sort.parse::<i32>() else {
+            invalid!(sort => "list.sortInvalid");
+        };
+        ListChange::Sort(sort)
+    } else if let Sometimes::Present(value) = change.value {
+        ListChange::Value(value)
+    } else if let Sometimes::Present(domain) = change.domain {
+        ListChange::Domain(domain)
+    } else if let Sometimes::Present(description) = change.description {
+        ListChange::Description(description)
+    } else {
+        invalid!(sort => "list.sortInvalid")
     };
     if !S::LIST.is_editable(change.column(), &admin_user) {
         laravel::abort!(403);

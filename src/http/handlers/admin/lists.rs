@@ -250,7 +250,9 @@ async fn search_fields<S: AdminList>(
                     })
                     .collect(),
             ),
-            FilterKind::Relation => ("relation", S::filter_options(field.key, page, filters).await?),
+            FilterKind::Relation | FilterKind::Distinct => {
+                ("relation", S::filter_options(field.key, page, filters).await?)
+            }
         };
         fields.push(SearchFieldProps {
             key: field.key,

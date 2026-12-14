@@ -176,6 +176,8 @@ impl AdminList for Example {
             ListChange::TopMenu(_) => laravel::abort!(403),
             ListChange::Sort(sort) => update!(self { sort: sort }).await?,
             ListChange::Value(_) => laravel::abort!(403),
+            ListChange::Domain(_) => laravel::abort!(403),
+            ListChange::Description(_) => laravel::abort!(403),
         };
 
         Ok(())

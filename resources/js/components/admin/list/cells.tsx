@@ -87,12 +87,12 @@ function BooleanCell({ cell, label, busy, onSave }: CellProps) {
 }
 
 function EditableCell({ rowId, cell, label, busy, revision, onSave }: CellProps) {
-    const saved = cellText(cell.value);
+    const saved = cellText(cell.value).replace(/\r\n?/g, '\n');
     if (!cell.edit) return saved;
+    const Field = cell.edit.field === 'description' || saved.includes('\n') ? 'textarea' : 'input';
     return (
-        <input
+        <Field
             key={`${rowId}-${saved}-${revision}`}
-            type="text"
             className="form-control"
             autoComplete="off"
             aria-label={label}
@@ -103,7 +103,7 @@ function EditableCell({ rowId, cell, label, busy, revision, onSave }: CellProps)
                     onSave(cell, event.target.value.trim());
                 }
             }}
-            onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
+            onKeyDown={(event) => Field === 'input' && event.key === 'Enter' && event.currentTarget.blur()}
         />
     );
 }

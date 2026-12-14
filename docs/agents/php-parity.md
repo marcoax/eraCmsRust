@@ -13,6 +13,7 @@ The running PHP app, for side-by-side comparison, is described in the `running-t
 1. **The admin UI copies PHP eraCms.** Layout, CSS classes, element order, labels and icons of the admin come from the PHP source: read the Blade, Vue and CSS, and the code that assembles them, before writing admin UI. Do not redesign or fill an unknown detail by guesswork. Where Rust cannot match (a field the model lacks, a Vue-only library), say so in the handoff instead of improvising.
 2. **PHP is the tiebreaker for behaviour.** When a behaviour is in doubt, look up what PHP does and make that the default. A deliberate departure from PHP is allowed only when the issue or the maintainer states it. Port behaviour, not code: never translate the PHP implementation line by line.
 3. **Admin lists come from one central configuration**, as PHP's `config/eraCms/admin/list.php` drives its generic list. A new Admin Section adds a configuration entry, not a bespoke list page.
+4. **An admin form ports the model's PHP field spec.** Before writing or changing a `src/models/*/form.rs`, open the model's `getFieldSpec()` in `app/Models/` and compare it field by field: order, the `*Object` type behind each field (`app/eraCms/Tools/ValueObject/Form/`), `required`, `hidden`/`display`, and the rules in `addValidation()`. Where the spec says nothing, the defaults are in `app/eraCms/Admin/Decorators/DataTypeFactory.php` (for example `addId()` gives a hidden `IdObject`). Build the Rust form the way `src/models/example/form.rs` does, the reference for every Field Kind and the `Example::getFieldSpec()` port.
 
 ## Articles list
 
@@ -36,6 +37,7 @@ Sort is hidden in mobile cards in both sections (#113). The Articles list uses a
 | Admin routes (`src/routes/admin.rs`) | `routes/admin/index.php` |
 | Articles (`src/models/article/`, `src/models/article/list.rs`) | `app/Models/Article.php`, `app/Models/ArticleTranslation.php`, `app/eraCms/Domain/Article/` |
 | Domain Values (`src/models/domain/`) | `app/Models/Domain.php`, `app/Models/DomainTranslation.php` |
+| Settings (`src/models/setting/`) | `app/Models/Setting.php` |
 | Examples (`src/models/example/`, `src/models/example/list.rs`) | `app/Models/Example.php`, `app/Models/ExampleTranslation.php` |
 | Media and image variants (`src/models/media/`, `src/config/media.rs`, `src/http/handlers/admin/media.rs`) | `app/Models/Media.php`, `config/eraCms/media.php`, `config/eraCms/image.php`, `resources/js/admin/media-upload-field.ts` |
 | Translated Text and website locales (`src/models/translated_text/`, `src/config/website_locales.rs`) | `app/eraCms/Translatable/`, `config/translatable.php`, `config/laravellocalization.php` |

@@ -6,10 +6,12 @@ pub(crate) mod date_fields;
 mod domain;
 mod example;
 mod media;
+mod setting;
 mod slug;
 mod translated_text;
 pub use domain::{Domain, DomainFactory, DomainTranslation};
 pub use example::{Example, ExampleFactory, ExampleInput, ExampleTextInput, ExampleTranslation};
+pub use setting::{Setting, SettingFactory};
 mod role;
 mod user;
 

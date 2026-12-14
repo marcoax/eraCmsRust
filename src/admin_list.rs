@@ -178,6 +178,7 @@ pub enum FilterKind {
     Relation,
     Suggest,
     DateRange,
+    Distinct,
 }
 
 /// PHP `actions`. `export` (#54), `copy` (#60) and `view` are drawn as configured but stay disabled until they exist.
@@ -233,7 +234,9 @@ pub enum ListChange {
     IsActive(bool),
     TopMenu(bool),
     Sort(i32),
-    Value(String),
+    Value(Option<String>),
+    Domain(String),
+    Description(Option<String>),
 }
 
 /// What an Admin Section supplies to the one list of `handlers::admin::lists`: its configuration entry and the typed
@@ -413,6 +416,10 @@ impl Column {
         }
     }
 
+    pub const fn mobile(self, mobile: MobileRole) -> Self {
+        Self { mobile, ..self }
+    }
+
     pub const fn class(self, class: &'static str) -> Self {
         Self {
             class: Some(class),
@@ -455,6 +462,8 @@ impl ListChange {
             Self::TopMenu(_) => "top_menu",
             Self::Sort(_) => "sort",
             Self::Value(_) => "value",
+            Self::Domain(_) => "domain",
+            Self::Description(_) => "description",
         }
     }
 }

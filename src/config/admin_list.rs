@@ -2,10 +2,10 @@
 //! (`section.*`) and `config/eraCms/admin/option.php`. A new Admin Section adds an entry here, not a list page.
 
 use crate::admin_list::{
-    ActionAvailability, Actions, Column, ColumnKind, Direction, FilterKind, ListSection, SearchField, SectionMenu,
-    TopBar,
+    ActionAvailability, Actions, Column, ColumnKind, Direction, FilterKind, ListSection, MobileRole, SearchField,
+    SectionMenu, TopBar,
 };
-use crate::models::{Article, ArticleTranslation, Domain, DomainTranslation, Example, ExampleTranslation};
+use crate::models::{Article, ArticleTranslation, Domain, DomainTranslation, Example, ExampleTranslation, Setting};
 
 /// PHP `item_per_pages`.
 const DEFAULT_PAGE_SIZE: u64 = 25;
@@ -16,7 +16,7 @@ const ACTIVE_OPTIONS: &[(&str, &str)] = &[("0", "list.no"), ("1", "list.yes")];
 
 const SORT: Column = Column::new("sort", "column.sort", ColumnKind::Editable).class(SORT_CLASS);
 
-pub const SECTIONS: &[&ListSection] = &[&ARTICLES, &EXAMPLES, &DOMAINS];
+pub const SECTIONS: &[&ListSection] = &[&ARTICLES, &EXAMPLES, &DOMAINS, &SETTINGS];
 
 pub const ARTICLES: ListSection = ListSection {
     model: "Article",
@@ -233,4 +233,49 @@ pub const DOMAINS: ListSection = ListSection {
     page_sizes: PAGE_SIZES,
     default_page_size: DEFAULT_PAGE_SIZE,
     roles: &["su"],
+};
+
+pub const SETTINGS: ListSection = ListSection {
+    model: "Setting",
+    menu: SectionMenu {
+        tool: Some(2),
+        ..SectionMenu::new::<Setting>("section.settings", "fas fa-wrench", "group.admincms")
+    },
+    columns: &[
+        Column::new("id", "column.id", ColumnKind::Text).orderable(|direction| direction.of(Setting::id)),
+        Column::new("domain", "column.domain", ColumnKind::Editable)
+            .orderable(|direction| direction.of(Setting::domain)),
+        Column::new("key", "column.key", ColumnKind::Text)
+            .mobile(MobileRole::Title)
+            .orderable(|direction| direction.of(Setting::key)),
+        Column::new("value", "column.value", ColumnKind::Editable)
+            .mobile(MobileRole::Control)
+            .orderable(|direction| direction.of(Setting::value)),
+        Column::new("description", "column.description", ColumnKind::Editable)
+            .orderable(|direction| direction.of(Setting::description)),
+        Column::new("created_at", "column.createdAt", ColumnKind::Date)
+            .orderable(|direction| direction.of(Setting::created_at)),
+        Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
+            .orderable(|direction| direction.of(Setting::updated_at)),
+    ],
+    search: &[SearchField {
+        key: "domain",
+        label: "column.domain",
+        kind: FilterKind::Distinct,
+        roles: &[],
+    }],
+    actions: Actions {
+        edit: true,
+        create: true,
+        placeholder_content: ActionAvailability::Disabled,
+        delete: ActionAvailability::Enabled,
+        selectable: ActionAvailability::Enabled,
+        export: false,
+        copy: true,
+        view: false,
+    },
+    default_order: &[("key", Direction::Asc)],
+    page_sizes: PAGE_SIZES,
+    default_page_size: DEFAULT_PAGE_SIZE,
+    roles: &["su", "admin"],
 };
