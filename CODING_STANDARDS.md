@@ -2,6 +2,10 @@
 
 Judgement rules a reviewer checks on every change. Mechanical rules (formatting, lint) belong to `cargo fmt`, `cargo clippy` and `vp check`, not here. `AGENTS.md` holds the project conventions.
 
+## Standard Admin Section behaviour stays reusable
+
+Ask what a second section using the same capability would change, and check it against [The second use stays local](docs/agents/admin-sections.md#the-second-use-stays-local). Each exception to the common save flow needs an observable domain reason.
+
 ## A comment states only what the code guarantees
 
 A doc comment or comment may claim a guarantee (an order, a uniqueness, an invariant, a security property) only when the code or a test enforces it; otherwise rewrite it as an intention or drop it.

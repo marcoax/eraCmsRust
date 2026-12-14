@@ -2,35 +2,16 @@
 
 This is a full-stack Laravel for Rust application with an Inertia + React + TypeScript + Tailwind frontend.
 
-## Project Layout
-
-- `src/app.rs` — Application configuration (`Application::configure()`), migrations, auth, routing, and middleware.
-- `src/routes/` — Route definitions (`web.rs`, `api.rs`, `channels.rs`).
-- `src/http/handlers/` — Request handlers organized by resource.
-- `src/http/middleware/` — Application middleware (including `HandleInertiaRequests`).
-- `src/models/` — Database models and factories.
-- `src/config/` — Application configuration structs.
-- `src/console/` — Console commands.
-- `src/events/` & `src/listeners/` — Application events and listeners.
-- `database/migrations/` — SQL migrations.
-- `resources/js/pages/` — Inertia React page components.
-- `tests/` — Feature and direct component tests (`#[laravel::test]`).
-
 ## Commands
 
-- Run tests: `cargo test` (filter by name, e.g. `cargo test posts`)
 - Run app commands: `laravel <command>` (e.g. `laravel route:list`, `laravel list`, `laravel migrate`), or `cargo run -- <command>` if the `laravel` CLI is not installed
-- Lint Rust: `cargo clippy --all-targets`
-- Format Rust: `cargo fmt`
-- Typecheck frontend: `npm run types:check`
 - Test frontend: `npm test` (Vitest via `vp test`, files `resources/js/**/*.test.ts`)
-- Lint/format frontend: `npm run check` / `npm run check:fix`
-- Build frontend assets: `npm run build` (or `npm run build:ssr` for SSR)
 - Install the pre-commit hook once per clone: `npx vp hooks enable` (runs `.vite-hooks/pre-commit`: Rust format and clippy, `vp check`, and the lockfile check `scripts/check-lockfile-bundles.mjs`)
 - Run the app and log in to the admin: see the `running-the-app` skill
 
 ## Conventions
 
+- Before any work on an Admin Section, admin route, form, list, field or save operation, read [Extending Admin Sections](docs/agents/admin-sections.md): the second use of a capability must stay local.
 - This is a port of eraCms PHP: `docs/agents/php-parity.md` gives the PHP checkout, the parity rules, and where each area lives there.
 - `CODING_STANDARDS.md` holds the judgement rules reviews check.
 - Check the installed framework docs first. Never guess Laravel for Rust APIs from Laravel PHP or other Rust frameworks—use the `writing-laravel-rust-apps` skill to locate and read the exact Markdown docs for the installed `laravel-rust` version.

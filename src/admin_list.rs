@@ -406,8 +406,13 @@ impl Column {
         }
     }
 
-    /// PHP `editable` on a boolean: a switch saving from the list.
+    /// PHP `editable` on a boolean: a switch saving from the list. A text cell saving from the list is
+    /// `ColumnKind::Editable`.
     pub const fn editable(self) -> Self {
+        assert!(
+            matches!(self.kind, ColumnKind::Boolean),
+            "Column::editable() draws a switch: use ColumnKind::Editable for a text input"
+        );
         Self { editable: true, ..self }
     }
 
