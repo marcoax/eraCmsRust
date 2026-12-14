@@ -35,7 +35,8 @@
     "section": {
         "articles": "Pagine",
         "examples": "Esempi",
-        "domains": "Domini"
+        "domains": "Domini",
+        "settings": "Impostazioni"
     },
     "group": {
         "cms": "Cms",
@@ -60,7 +61,9 @@
         "custom": "Custom",
         "color": "Colore",
         "domain": "Dominio",
-        "value": "Valore"
+        "value": "Valore",
+        "key": "Chiave",
+        "description": "Descrizione"
     },
     "placeholderContent": {
         "open": "Dummy item",

@@ -11,7 +11,7 @@ use crate::http::handlers::admin::{
 use crate::http::middleware::{
     SectionAccess, authenticate_admin, redirect_authenticated_admin, require_csrf_token, require_section_role,
 };
-use crate::models::{Article, Domain, Example};
+use crate::models::{Article, Domain, Example, Setting};
 
 pub(crate) fn routes(route: &mut Router, prefix: &Prefix) {
     route.prefix(&format!("/{prefix}")).group(|route| {
@@ -33,7 +33,9 @@ pub(crate) fn routes(route: &mut Router, prefix: &Prefix) {
                 route
                     .get("/edit/domains/{domain}", sections::edit::<Domain>)
                     .middleware(require_section_role(Domain::LIST, SectionAccess::Edit));
-
+                route
+                    .get("/list/settings", lists::index::<Setting>)
+                    .middleware(require_section_role(Setting::LIST, SectionAccess::List));
                 route
                     .get("/list/examples", lists::index::<Example>)
                     .middleware(require_section_role(Example::LIST, SectionAccess::List));
@@ -59,6 +61,13 @@ pub(crate) fn routes(route: &mut Router, prefix: &Prefix) {
                     .without_middleware::<PreventRequestForgery>()
                     .middleware(require_csrf_token)
                     .group(|route| {
+                        route
+                            .delete("/list/settings", list_selections::destroy::<Setting>)
+                            .middleware(require_section_role(Setting::LIST, SectionAccess::Delete));
+                        route
+                            .delete("/list/settings/{setting}", sections::destroy::<Setting>)
+                            .middleware(require_section_role(Setting::LIST, SectionAccess::Delete));
+
                         route
                             .delete("/list/domains", list_selections::destroy::<Domain>)
                             .middleware(require_section_role(Domain::LIST, SectionAccess::Delete));

@@ -35,7 +35,8 @@
     "section": {
         "articles": "Pages",
         "examples": "Examples Model",
-        "domains": "Domains"
+        "domains": "Domains",
+        "settings": "Settings"
     },
     "group": {
         "cms": "Cms",
@@ -60,7 +61,9 @@
         "custom": "Custom",
         "color": "Color",
         "domain": "Domain",
-        "value": "Value"
+        "value": "Value",
+        "key": "Key",
+        "description": "Description"
     },
     "placeholderContent": {
         "open": "Dummy item",
