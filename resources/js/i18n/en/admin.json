@@ -174,7 +174,8 @@
         "imageCrop": "File upload with client-side crop",
         "fileName": "File name",
         "domain": "Domain",
-        "value": "Value"
+        "value": "Value",
+        "key": "Key"
     },
     "media": {
         "drop": "Drop files here or",

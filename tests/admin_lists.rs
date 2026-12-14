@@ -921,7 +921,7 @@ async fn admin_navigation_shares_ordered_sections_and_counts_only_on_the_dashboa
         .equals("sections.3", json!({
             "key": "settings", "title": "section.settings", "icon": "fas fa-wrench", "group": "group.admincms",
             "home": false, "topBar": false, "groupInSidebar": false, "tool": 2,
-            "listUrl": absolute("/admin-era/list/settings"), "createUrl": null,
+            "listUrl": absolute("/admin-era/list/settings"), "createUrl": absolute("/admin-era/create/settings"),
         }));
 
     app.get("/admin-era/list/articles")

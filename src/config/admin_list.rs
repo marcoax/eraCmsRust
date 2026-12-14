@@ -239,7 +239,7 @@ pub const SETTINGS: ListSection = ListSection {
     model: "Setting",
     menu: SectionMenu {
         tool: Some(2),
-        ..SectionMenu::without_form::<Setting>("section.settings", "fas fa-wrench", "group.admincms")
+        ..SectionMenu::new::<Setting>("section.settings", "fas fa-wrench", "group.admincms")
     },
     columns: &[
         Column::new("id", "column.id", ColumnKind::Text).orderable(|direction| direction.of(Setting::id)),

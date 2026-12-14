@@ -174,7 +174,8 @@
         "imageCrop": "Caricamento file con ritaglio",
         "fileName": "Nome file",
         "domain": "Dominio",
-        "value": "Valore"
+        "value": "Valore",
+        "key": "Chiave"
     },
     "media": {
         "drop": "Trascina qui i file o",
