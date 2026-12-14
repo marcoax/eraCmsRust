@@ -27,6 +27,14 @@ pub(crate) fn routes(route: &mut Router, prefix: &Prefix) {
                 route
                     .get("/list/roles", lists::index::<Role>)
                     .middleware(require_section_role(Role::LIST, SectionAccess::List));
+
+                route
+                    .get("/create/roles", sections::create::<Role>)
+                    .middleware(require_section_role(Role::LIST, SectionAccess::Create));
+                route
+                    .get("/edit/roles/{role}", sections::edit::<Role>)
+                    .middleware(require_section_role(Role::LIST, SectionAccess::Edit));
+
                 route
                     .get("/list/domains", lists::index::<Domain>)
                     .middleware(require_section_role(Domain::LIST, SectionAccess::List));
@@ -91,6 +99,12 @@ pub(crate) fn routes(route: &mut Router, prefix: &Prefix) {
                         route
                             .patch("/list/settings/{setting}", list_changes::update::<Setting>)
                             .middleware(require_section_role(Setting::LIST, SectionAccess::ListEdit));
+                        route
+                            .post("/create/roles", sections::store::<Role>)
+                            .middleware(require_section_role(Role::LIST, SectionAccess::Create));
+                        route
+                            .put("/edit/roles/{role}", sections::update::<Role>)
+                            .middleware(require_section_role(Role::LIST, SectionAccess::Edit));
                         route
                             .post("/create/settings", sections::store::<Setting>)
                             .middleware(require_section_role(Setting::LIST, SectionAccess::Edit));

@@ -926,7 +926,7 @@ async fn admin_navigation_shares_ordered_sections_and_counts_only_on_the_dashboa
         .equals("sections.4", json!({
             "key": "roles", "title": "section.roles", "icon": "fas fa-graduation-cap", "group": "group.admincms",
             "home": false, "topBar": false, "groupInSidebar": false, "tool": 5,
-            "listUrl": absolute("/admin-era/list/roles"), "createUrl": null,
+            "listUrl": absolute("/admin-era/list/roles"), "createUrl": absolute("/admin-era/create/roles"),
         }));
 
     app.get("/admin-era/list/articles")

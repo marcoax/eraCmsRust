@@ -2,6 +2,10 @@ use laravel::db::Builder;
 use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
+use laravel::prelude::*;
+use laravel::validation::{Rule, Rules, ValidatesRequest};
+
+mod form;
 mod list;
 
 #[model]
@@ -38,5 +42,34 @@ impl RoleFactory {
             display_name: fake.word(),
             level: fake.number(1..=10),
         })
+    }
+}
+
+#[laravel::input(fills = Role)]
+#[derive(Debug, Default, Clone)]
+pub struct RoleInput {
+    #[validate(required, max_length(255))]
+    pub name: String,
+    #[validate(required, max_length(255))]
+    pub display_name: String,
+    #[validate(max_length(255))]
+    pub description: Option<String>,
+    #[validate(required)]
+    pub level: Option<i32>,
+}
+
+impl ValidatesRequest for RoleInput {
+    async fn authorize(_request: &Request) -> laravel::Result<bool> {
+        Ok(true)
+    }
+
+    async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
+        let unique = Rule::unique(Role::name);
+        let unique = match request.route("role").and_then(|id| id.parse::<u64>().ok()) {
+            Some(id) => unique.ignore(id),
+            None => unique,
+        };
+
+        Ok(rules.field("name", [unique]))
     }
 }

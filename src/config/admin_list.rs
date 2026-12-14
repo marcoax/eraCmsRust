@@ -286,7 +286,7 @@ pub const ROLES: ListSection = ListSection {
     model: "Role",
     menu: SectionMenu {
         tool: Some(5),
-        ..SectionMenu::without_form::<Role>("section.roles", "fas fa-graduation-cap", "group.admincms")
+        ..SectionMenu::new::<Role>("section.roles", "fas fa-graduation-cap", "group.admincms")
     },
     columns: &[
         Column::new("id", "column.id", ColumnKind::Text).orderable(|direction| direction.of(Role::id)),
