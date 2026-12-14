@@ -243,10 +243,11 @@ pub const SETTINGS: ListSection = ListSection {
     },
     columns: &[
         Column::new("id", "column.id", ColumnKind::Text).orderable(|direction| direction.of(Setting::id)),
-        Column::new("domain", "column.domain", ColumnKind::Text).orderable(|direction| direction.of(Setting::domain)),
+        Column::new("domain", "column.domain", ColumnKind::Editable)
+            .orderable(|direction| direction.of(Setting::domain)),
         Column::new("key", "column.key", ColumnKind::Text).orderable(|direction| direction.of(Setting::key)),
-        Column::new("value", "column.value", ColumnKind::Text).orderable(|direction| direction.of(Setting::value)),
-        Column::new("description", "column.description", ColumnKind::Text)
+        Column::new("value", "column.value", ColumnKind::Editable).orderable(|direction| direction.of(Setting::value)),
+        Column::new("description", "column.description", ColumnKind::Editable)
             .orderable(|direction| direction.of(Setting::description)),
         Column::new("created_at", "column.createdAt", ColumnKind::Date)
             .orderable(|direction| direction.of(Setting::created_at)),

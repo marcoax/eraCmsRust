@@ -8,6 +8,7 @@ use crate::admin_list::{self, AdminList, FilterOption, ListChange, ListSection};
 
 use crate::config::admin_list::SETTINGS;
 use crate::http::handlers::admin::lists;
+use laravel::model::update;
 use serde_json::{Value, json};
 
 impl AdminSection for Setting {
@@ -95,8 +96,20 @@ impl AdminList for Setting {
         })
     }
 
-    async fn change(self, _change: ListChange) -> laravel::Result<()> {
-        laravel::abort!(403)
+    async fn change(mut self, change: ListChange) -> laravel::Result<()> {
+        match change {
+            ListChange::Domain(domain) => update!(self { domain: domain }).await?,
+            ListChange::Value(value) => update!(self { value: value }).await?,
+            ListChange::Description(description) => {
+                update!(self {
+                    description: description
+                })
+                .await?
+            }
+            _ => laravel::abort!(403),
+        };
+
+        Ok(())
     }
 
     async fn selected(ids: &[u64]) -> laravel::Result<Vec<Setting>> {

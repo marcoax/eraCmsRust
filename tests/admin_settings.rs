@@ -84,7 +84,7 @@ async fn other_roles_neither_see_nor_open_settings(app: Application) -> laravel:
     authenticated(app.delete(LIST), &login)
         .form([("ids[]", setting.id.to_string())])
         .await
-        .assert_redirect_to("/admin-era");
+        .assert_forbidden();
 
     Setting::find_or_fail(setting.id).await?;
     Ok(())
@@ -126,8 +126,17 @@ async fn the_list_is_ordered_by_key_with_its_columns_and_actions(app: Applicatio
                 "updated_at",
             ]
         })
+        .satisfies("columns", |columns: Vec<Value>| {
+            let editable: Vec<_> = columns
+                .iter()
+                .filter(|column| column["type"] == "editable")
+                .map(|column| column["key"].clone())
+                .collect();
+            editable == ["domain", "value", "description"]
+        })
         .equals("rows.0.id", alpha.id)
         .equals("rows.0.cells.2.value", "alpha")
+        .equals("rows.0.cells.1.edit.field", "domain")
         .equals("rows.1.id", zeta.id)
         .equals(
             "rows.1.actions.0.url",
@@ -273,5 +282,79 @@ async fn a_key_used_by_another_setting_is_refused_on_create_and_edit(app: Applic
 
     assert_eq!(Setting::query().count().await?, 2);
     assert_eq!(Setting::find_or_fail(other.id).await?.key, "mail_to");
+    Ok(())
+}
+
+#[laravel::test]
+async fn domain_value_and_description_are_saved_from_the_list(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "admin").await?;
+    let setting = create!(Setting::factory() { domain: "mail", value: "old", description: "Old" }).await?;
+    let row = format!("{LIST}/{}", setting.id);
+
+    for field in [("domain", "site"), ("value", "new"), ("description", "New")] {
+        authenticated(app.patch(&row), &login)
+            .from(LIST)
+            .form([field])
+            .await
+            .assert_redirect_to(LIST);
+    }
+
+    let setting = Setting::find_or_fail(setting.id).await?;
+    assert_eq!(setting.domain, "site");
+    assert_eq!(setting.value.as_deref(), Some("new"));
+    assert_eq!(setting.description.as_deref(), Some("New"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn value_and_description_may_be_emptied_from_the_list(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+    let setting = create!(Setting::factory() { value: "old", description: "Old" }).await?;
+    let row = format!("{LIST}/{}", setting.id);
+
+    for field in [("value", ""), ("description", "")] {
+        authenticated(app.patch(&row), &login)
+            .from(LIST)
+            .form([field])
+            .await
+            .assert_redirect_to(LIST);
+    }
+
+    let setting = Setting::find_or_fail(setting.id).await?;
+    assert_eq!((setting.value, setting.description), (None, None));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_empty_domain_is_refused_from_the_list(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+    let setting = create!(Setting::factory() { domain: "mail" }).await?;
+
+    authenticated(app.patch(format!("{LIST}/{}", setting.id)), &login)
+        .from(LIST)
+        .form([("domain", "")])
+        .await
+        .assert_invalid_messages(&[("domain", "list.domainRequired")]);
+
+    assert_eq!(Setting::find_or_fail(setting.id).await?.domain, "mail");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_column_that_is_not_editable_is_refused_from_the_list(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+    let setting = create!(Setting::factory() { key: "mail_from" }).await?;
+
+    authenticated(app.patch(format!("{LIST}/{}", setting.id)), &login)
+        .from(LIST)
+        .form([("sort", "3")])
+        .await
+        .assert_forbidden();
+
+    assert_eq!(Setting::find_or_fail(setting.id).await?.key, "mail_from");
+
     Ok(())
 }

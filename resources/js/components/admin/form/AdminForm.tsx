@@ -278,7 +278,7 @@ export default function AdminForm({
         ),
     );
 
-    if (locales.length < 2) return drawn;
+    if (!parts.some((part) => part.kind === 'panels')) return drawn;
 
     function onSelectorKey(event: KeyboardEvent<HTMLDivElement>) {
         const index = locales.indexOf(active);

@@ -234,7 +234,9 @@ pub enum ListChange {
     IsActive(bool),
     TopMenu(bool),
     Sort(i32),
-    Value(String),
+    Value(Option<String>),
+    Domain(String),
+    Description(Option<String>),
 }
 
 /// What an Admin Section supplies to the one list of `handlers::admin::lists`: its configuration entry and the typed
@@ -456,6 +458,8 @@ impl ListChange {
             Self::TopMenu(_) => "top_menu",
             Self::Sort(_) => "sort",
             Self::Value(_) => "value",
+            Self::Domain(_) => "domain",
+            Self::Description(_) => "description",
         }
     }
 }
