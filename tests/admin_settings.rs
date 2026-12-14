@@ -237,6 +237,8 @@ async fn admin_creates_a_setting(app: Application) -> laravel::Result<()> {
         .assert_inertia()
         .component("Admin/Edit")
         .equals("section", "settings")
+        .equals("values.value", "")
+        .equals("values.description", "")
         .satisfies("fields", |fields: Vec<Value>| {
             fields
                 .iter()
@@ -284,6 +286,42 @@ async fn admin_edits_a_setting_keeping_its_own_key(app: Application) -> laravel:
     assert_eq!((setting.domain.as_str(), setting.key.as_str()), ("site", "mail_from"));
     assert_eq!(setting.value.as_deref(), Some("new@example.com"));
 
+    Ok(())
+}
+
+#[laravel::test]
+async fn clearing_both_optional_fields_in_the_form_survives_reopening(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "admin").await?;
+    let setting =
+        create!(Setting::factory() { domain: "mail", key: "mail_from", value: "old", description: "Sender" }).await?;
+    let url = edit(setting.id);
+
+    app.get(&url)
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("values.value", "old")
+        .equals("values.description", "Sender");
+
+    authenticated(app.put(&url).from(&url), &login)
+        .form([
+            ("domain", "mail"),
+            ("key", "mail_from"),
+            ("value", ""),
+            ("description", ""),
+        ])
+        .await
+        .assert_redirect_to(&url);
+
+    let saved = Setting::find_or_fail(setting.id).await?;
+    assert_eq!((saved.value, saved.description), (None, None));
+    app.get(&url)
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("values.key", "mail_from")
+        .equals("values.value", Value::Null)
+        .equals("values.description", Value::Null);
     Ok(())
 }
 
@@ -343,18 +381,22 @@ async fn domain_value_and_description_are_saved_from_the_list(app: Application) 
     let setting = create!(Setting::factory() { domain: "mail", value: "old", description: "Old" }).await?;
     let row = format!("{LIST}/{}", setting.id);
 
-    for field in [("domain", "site"), ("value", "new"), ("description", "New")] {
+    for (field, domain, value, description) in [
+        (("domain", "site"), "site", "old", "Old"),
+        (("value", "new"), "site", "new", "Old"),
+        (("description", "New"), "site", "new", "New"),
+    ] {
         authenticated(app.patch(&row), &login)
             .from(LIST)
             .form([field])
             .await
             .assert_redirect_to(LIST);
+        let saved = Setting::find_or_fail(setting.id).await?;
+        assert_eq!(saved.key, setting.key);
+        assert_eq!(saved.domain, domain);
+        assert_eq!(saved.value.as_deref(), Some(value));
+        assert_eq!(saved.description.as_deref(), Some(description));
     }
-
-    let setting = Setting::find_or_fail(setting.id).await?;
-    assert_eq!(setting.domain, "site");
-    assert_eq!(setting.value.as_deref(), Some("new"));
-    assert_eq!(setting.description.as_deref(), Some("New"));
 
     Ok(())
 }

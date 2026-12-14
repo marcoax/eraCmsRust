@@ -63,12 +63,14 @@ async fn the_pages_of_a_section_send_an_admin_user_without_its_role_back_to_the_
             .await
             .assert_redirect_to(DASHBOARD);
     }
+    let article = Article::factory().create().await?;
+    let fields = json!({"title":"Intruso", "article_2_id":article.id, "is_active":true});
     authenticated(app.post("/admin-era/create/examples"), &login)
-        .form([("title", "Intruso")])
+        .json(&fields)
         .await
         .assert_redirect_to(DASHBOARD);
     authenticated(app.put(&edit), &login)
-        .form([("title", "Intruso")])
+        .json(&fields)
         .await
         .assert_redirect_to(DASHBOARD);
 
@@ -148,6 +150,31 @@ async fn the_admin_and_user_roles_open_the_articles_section(app: Application) ->
 
     assert!(Article::find(article.id).await?.is_none());
 
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_admin_user_without_roles_cannot_create_update_or_reorder_articles(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app, None).await?;
+    let article = create!(Article::factory() { sort: 3 }).await?;
+    for request in [
+        app.post("/admin-era/create/articles"),
+        app.put(format!("/admin-era/edit/articles/{}", article.id)),
+    ] {
+        authenticated(request, &login)
+            .form([("title", "Changed"), ("is_active", "1")])
+            .await
+            .assert_redirect_to(DASHBOARD);
+    }
+    authenticated(app.patch(format!("/admin-era/list/articles/{}", article.id)), &login)
+        .form([("sort", "9")])
+        .await
+        .assert_forbidden();
+
+    assert_eq!(Article::query().count().await?, 1);
+    let saved = Article::with_translation().find_or_fail(article.id).await?;
+    assert_eq!(saved.translation.title, article.translation.title);
+    assert_eq!(saved.sort, 3);
     Ok(())
 }
 

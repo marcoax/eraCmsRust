@@ -129,11 +129,9 @@ async fn the_example_form_saves_localized_text_and_an_optional_url(app: Applicat
         "link": "https://example.com",
         "secondary": {"title": "Secondary title", "seo_title": "Secondary SEO"}
     });
-    authenticated(app.post(CREATE), &login)
-        .json(&values)
-        .await
-        .assert_redirect();
+    let created = authenticated(app.post(CREATE), &login).json(&values).await;
     let example = Example::query().first_or_fail().await?;
+    created.assert_redirect_to(edit(example.id));
     let response = app
         .get(edit(example.id))
         .with_cookies_from(&login)
@@ -159,7 +157,7 @@ async fn the_example_form_saves_localized_text_and_an_optional_url(app: Applicat
     authenticated(app.put(edit(example.id)), &login)
         .json(json!({"title":"Revised","slug":"un-esempio","is_active":false,"article_2_id":article.id}))
         .await
-        .assert_redirect();
+        .assert_redirect_to(edit(example.id));
     app.get(edit(example.id))
         .with_cookies_from(&login)
         .await
@@ -204,7 +202,20 @@ async fn an_example_exclusively_owns_and_removes_its_attachments(app: Applicatio
         .await
         .assert_redirect();
     let record = Example::query().first_or_fail().await?;
-    app.get(edit(record.id)).with_cookies_from(&login).await.assert_ok();
+    authenticated(app.patch(format!("{LIST}/{}", record.id)), &login)
+        .from(LIST)
+        .form([("sort", "12")])
+        .await
+        .assert_redirect_to(LIST);
+    app.get(edit(record.id))
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("values.sort", 12)
+        .equals("values.title", "Sample")
+        .equals("values.article_2_id", article.id)
+        .equals("values.image_media_id", image)
+        .equals("values.doc_media_id", doc);
     let thumb = format!("images/cache/examples/first.png-{image}-admin.jpg");
     disk.assert_exists(&thumb).await;
     authenticated(app.post("/admin-era/create/articles"), &login)
