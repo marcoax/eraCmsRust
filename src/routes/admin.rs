@@ -77,10 +77,10 @@ pub(crate) fn routes(route: &mut Router, prefix: &Prefix) {
                             .middleware(require_section_role(Setting::LIST, SectionAccess::Delete));
                         route
                             .patch("/list/settings/{setting}", list_changes::update::<Setting>)
-                            .middleware(require_section_role(Setting::LIST, SectionAccess::Edit));
+                            .middleware(require_section_role(Setting::LIST, SectionAccess::ListEdit));
                         route
                             .post("/create/settings", sections::store::<Setting>)
-                            .middleware(require_section_role(Setting::LIST, SectionAccess::Create));
+                            .middleware(require_section_role(Setting::LIST, SectionAccess::Edit));
                         route
                             .put("/edit/settings/{setting}", sections::update::<Setting>)
                             .middleware(require_section_role(Setting::LIST, SectionAccess::Edit));

@@ -20,16 +20,12 @@ fn authenticated(request: TestRequest, login: &TestResponse) -> TestRequest {
 }
 
 async fn logged_in_as(app: &Application, role: &'static str) -> laravel::Result<TestResponse> {
-    create!(AdminUser::factory().role(role) {
-        email: "ada@example.com",
-        password: PASSWORD,
-    })
-    .await?;
+    let user = create!(AdminUser::factory().role(role) { password: PASSWORD }).await?;
 
     Ok(app
         .post(LOGIN)
         .from(LOGIN)
-        .form([("email", "ada@example.com"), ("password", PASSWORD)])
+        .form([("email", user.email.as_str()), ("password", PASSWORD)])
         .await)
 }
 
@@ -56,8 +52,6 @@ async fn su_and_admin_find_setting_in_the_tool_menu_before_domain(app: Applicati
                     .iter()
                     .any(|section| section["key"] == "settings" && section["tool"] == 2 && section["home"] == false)
             });
-
-        AdminUser::query().delete().await?;
     }
 
     Ok(())
@@ -81,12 +75,27 @@ async fn other_roles_neither_see_nor_open_settings(app: Application) -> laravel:
             .await
             .assert_redirect_to("/admin-era");
     }
+    let row = format!("{LIST}/{}", setting.id);
+    authenticated(app.post(CREATE), &login)
+        .form(filled_in())
+        .await
+        .assert_redirect_to("/admin-era");
+    authenticated(app.put(edit(setting.id)), &login)
+        .form(filled_in())
+        .await
+        .assert_redirect_to("/admin-era");
+    authenticated(app.patch(&row), &login)
+        .form([("value", "changed")])
+        .await
+        .assert_forbidden();
+    authenticated(app.delete(&row), &login).await.assert_forbidden();
     authenticated(app.delete(LIST), &login)
         .form([("ids[]", setting.id.to_string())])
         .await
         .assert_forbidden();
 
-    Setting::find_or_fail(setting.id).await?;
+    assert_eq!(Setting::query().count().await?, 1);
+    assert_eq!(Setting::find_or_fail(setting.id).await?.value, setting.value);
     Ok(())
 }
 
@@ -94,11 +103,27 @@ async fn other_roles_neither_see_nor_open_settings(app: Application) -> laravel:
 async fn guests_are_sent_to_the_login(app: Application) -> laravel::Result<()> {
     let setting = Setting::factory().create().await?;
 
+    let row = format!("{LIST}/{}", setting.id);
     app.get(LIST).await.assert_redirect_to(LOGIN);
+    app.get(CREATE).await.assert_redirect_to(LOGIN);
     app.get(edit(setting.id)).await.assert_redirect_to(LOGIN);
     app.post(CREATE).form(filled_in()).await.assert_redirect_to(LOGIN);
+    app.put(edit(setting.id))
+        .form(filled_in())
+        .await
+        .assert_redirect_to(LOGIN);
+    app.patch(&row)
+        .form([("value", "changed")])
+        .await
+        .assert_redirect_to(LOGIN);
+    app.delete(&row).await.assert_redirect_to(LOGIN);
+    app.delete(LIST)
+        .form([("ids[]", setting.id.to_string())])
+        .await
+        .assert_redirect_to(LOGIN);
 
     assert_eq!(Setting::query().count().await?, 1);
+    assert_eq!(Setting::find_or_fail(setting.id).await?.value, setting.value);
     Ok(())
 }
 
@@ -114,6 +139,8 @@ async fn the_list_is_ordered_by_key_with_its_columns_and_actions(app: Applicatio
         .assert_inertia()
         .component("Admin/List")
         .equals("section", json!({ "key": "settings", "label": "section.settings" }))
+        .equals("columns.2.mobile", "title")
+        .equals("columns.3.mobile", "control")
         .satisfies("columns", |columns: Vec<Value>| {
             let keys: Vec<_> = columns.iter().map(|column| column["key"].clone()).collect();
             keys == [
@@ -152,15 +179,21 @@ async fn the_domain_filter_offers_the_distinct_domains_and_matches_strictly(app:
     let mail = create!(Setting::factory() { domain: "mail" }).await?;
     create!(Setting::factory() { domain: "mail" }).await?;
     create!(Setting::factory() { domain: "mailer" }).await?;
+    create!(Setting::factory() { domain: "title" }).await?;
 
     app.get(format!("{LIST}?domain=mail"))
         .with_cookies_from(&login)
         .await
         .assert_inertia()
-        .satisfies("search.fields.0.options", |options: Vec<Value>| {
-            let values: Vec<_> = options.iter().map(|option| option["value"].clone()).collect();
-            values == ["mail", "mailer"]
-        })
+        .equals("search.fields.0.type", "relation")
+        .equals(
+            "search.fields.0.options",
+            json!([
+                { "value": "mail", "label": "mail" },
+                { "value": "mailer", "label": "mailer" },
+                { "value": "title", "label": "title" }
+            ]),
+        )
         .has_count("rows", 2)
         .satisfies("rows", |rows: Vec<Value>| rows.iter().any(|row| row["id"] == mail.id));
 
@@ -204,6 +237,11 @@ async fn admin_creates_a_setting(app: Application) -> laravel::Result<()> {
         .assert_inertia()
         .component("Admin/Edit")
         .equals("section", "settings")
+        .satisfies("fields", |fields: Vec<Value>| {
+            fields
+                .iter()
+                .any(|field| field["key"] == "value" && field["required"] == false)
+        })
         .equals("listUrl", format!("{}{LIST}", laravel::config().app.url));
 
     let response = authenticated(app.post(CREATE).from(CREATE), &login)
@@ -262,6 +300,20 @@ async fn domain_and_key_are_required(app: Application) -> laravel::Result<()> {
     }
 
     assert_eq!(Setting::query().count().await?, 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_setting_can_be_saved_without_a_value(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "admin").await?;
+    let response = authenticated(app.post(CREATE).from(CREATE), &login)
+        .form([("domain", "captcha"), ("key", "site_key"), ("value", "")])
+        .await;
+
+    let setting = Setting::query().first_or_fail().await?;
+    response.assert_redirect_to(edit(setting.id));
+    assert!(setting.value.is_none());
     Ok(())
 }
 

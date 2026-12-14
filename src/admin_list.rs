@@ -416,6 +416,10 @@ impl Column {
         }
     }
 
+    pub const fn mobile(self, mobile: MobileRole) -> Self {
+        Self { mobile, ..self }
+    }
+
     pub const fn class(self, class: &'static str) -> Self {
         Self {
             class: Some(class),

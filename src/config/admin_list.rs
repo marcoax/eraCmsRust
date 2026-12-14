@@ -2,8 +2,8 @@
 //! (`section.*`) and `config/eraCms/admin/option.php`. A new Admin Section adds an entry here, not a list page.
 
 use crate::admin_list::{
-    ActionAvailability, Actions, Column, ColumnKind, Direction, FilterKind, ListSection, SearchField, SectionMenu,
-    TopBar,
+    ActionAvailability, Actions, Column, ColumnKind, Direction, FilterKind, ListSection, MobileRole, SearchField,
+    SectionMenu, TopBar,
 };
 use crate::models::{Article, ArticleTranslation, Domain, DomainTranslation, Example, ExampleTranslation, Setting};
 
@@ -245,8 +245,12 @@ pub const SETTINGS: ListSection = ListSection {
         Column::new("id", "column.id", ColumnKind::Text).orderable(|direction| direction.of(Setting::id)),
         Column::new("domain", "column.domain", ColumnKind::Editable)
             .orderable(|direction| direction.of(Setting::domain)),
-        Column::new("key", "column.key", ColumnKind::Text).orderable(|direction| direction.of(Setting::key)),
-        Column::new("value", "column.value", ColumnKind::Editable).orderable(|direction| direction.of(Setting::value)),
+        Column::new("key", "column.key", ColumnKind::Text)
+            .mobile(MobileRole::Title)
+            .orderable(|direction| direction.of(Setting::key)),
+        Column::new("value", "column.value", ColumnKind::Editable)
+            .mobile(MobileRole::Control)
+            .orderable(|direction| direction.of(Setting::value)),
         Column::new("description", "column.description", ColumnKind::Editable)
             .orderable(|direction| direction.of(Setting::description)),
         Column::new("created_at", "column.createdAt", ColumnKind::Date)
