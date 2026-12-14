@@ -2,6 +2,8 @@ use laravel::db::Builder;
 use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
+mod list;
+
 #[model]
 pub struct Role {
     pub id: u64,

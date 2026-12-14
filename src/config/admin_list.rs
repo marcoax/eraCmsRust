@@ -5,7 +5,9 @@ use crate::admin_list::{
     ActionAvailability, Actions, Column, ColumnKind, Direction, FilterKind, ListSection, MobileRole, SearchField,
     SectionMenu, TopBar,
 };
-use crate::models::{Article, ArticleTranslation, Domain, DomainTranslation, Example, ExampleTranslation, Setting};
+use crate::models::{
+    Article, ArticleTranslation, Domain, DomainTranslation, Example, ExampleTranslation, Role, Setting,
+};
 
 /// PHP `item_per_pages`.
 const DEFAULT_PAGE_SIZE: u64 = 25;
@@ -16,7 +18,7 @@ const ACTIVE_OPTIONS: &[(&str, &str)] = &[("0", "list.no"), ("1", "list.yes")];
 
 const SORT: Column = Column::new("sort", "column.sort", ColumnKind::Editable).class(SORT_CLASS);
 
-pub const SECTIONS: &[&ListSection] = &[&ARTICLES, &EXAMPLES, &DOMAINS, &SETTINGS];
+pub const SECTIONS: &[&ListSection] = &[&ARTICLES, &EXAMPLES, &DOMAINS, &SETTINGS, &ROLES];
 
 pub const ARTICLES: ListSection = ListSection {
     model: "Article",
@@ -257,6 +259,47 @@ pub const SETTINGS: ListSection = ListSection {
             .orderable(|direction| direction.of(Setting::created_at)),
         Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
             .orderable(|direction| direction.of(Setting::updated_at)),
+    ],
+    search: &[SearchField {
+        key: "domain",
+        label: "column.domain",
+        kind: FilterKind::Distinct,
+        roles: &[],
+    }],
+    actions: Actions {
+        edit: true,
+        create: true,
+        placeholder_content: ActionAvailability::Disabled,
+        delete: ActionAvailability::Enabled,
+        selectable: ActionAvailability::Enabled,
+        export: false,
+        copy: true,
+        view: false,
+    },
+    default_order: &[("key", Direction::Asc)],
+    page_sizes: PAGE_SIZES,
+    default_page_size: DEFAULT_PAGE_SIZE,
+    roles: &["su", "admin"],
+};
+
+pub const ROLES: ListSection = ListSection {
+    model: "role",
+    menu: SectionMenu {
+        tool: Some(4),
+        ..SectionMenu::without_form::<Role>("section.roles", "fas fa-graduation-cap", "group.admincms")
+    },
+    columns: &[
+        Column::new("id", "column.id", ColumnKind::Text).orderable(|direction| direction.of(Role::id)),
+        Column::new("name", "column.name", ColumnKind::Text).orderable(|direction| direction.of(Role::name)),
+        Column::new("display_name", "column.displayName", ColumnKind::Text)
+            .orderable(|direction| direction.of(Role::display_name)),
+        Column::new("description", "column.description", ColumnKind::Text)
+            .orderable(|direction| direction.of(Role::description)),
+        Column::new("level", "column.level", ColumnKind::Text).orderable(|direction| direction.of(Role::level)),
+        Column::new("created_at", "column.createdAt", ColumnKind::Date)
+            .orderable(|direction| direction.of(Role::created_at)),
+        Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
+            .orderable(|direction| direction.of(Role::updated_at)),
     ],
     search: &[SearchField {
         key: "domain",
