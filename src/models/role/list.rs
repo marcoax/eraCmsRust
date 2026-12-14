@@ -10,6 +10,9 @@ use crate::config::admin_list::ROLES;
 use crate::http::handlers::admin::lists;
 use serde_json::{Value, json};
 
+use laravel::model::update;
+use laravel::validation::invalid;
+
 impl AdminSection for Role {
     const SECTION: &'static str = "roles";
     const PAGE_TITLE: &'static str = "Role";
@@ -71,8 +74,29 @@ impl AdminList for Role {
         })
     }
 
-    async fn change(self, _change: ListChange) -> laravel::Result<()> {
-        laravel::abort!(403)
+    async fn change(mut self, change: ListChange) -> laravel::Result<()> {
+        match change {
+            ListChange::Name(name) => {
+                let taken = Role::query()
+                    .filter(Role::name.eq(&name) & Role::id.ne(self.id))
+                    .exists()
+                    .await?;
+                if taken {
+                    invalid!(name => "list.nameTaken");
+                }
+                update!(self { name: name }).await?
+            }
+            ListChange::DisplayName(display_name) => {
+                update!(self {
+                    display_name: display_name
+                })
+                .await?
+            }
+            ListChange::Level(level) => update!(self { level: level }).await?,
+            _ => laravel::abort!(403),
+        };
+
+        Ok(())
     }
 
     async fn selected(ids: &[u64]) -> laravel::Result<Vec<Role>> {

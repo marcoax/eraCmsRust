@@ -118,6 +118,9 @@ impl AdminList for Article {
             ListChange::Value(_) => laravel::abort!(403),
             ListChange::Domain(_) => laravel::abort!(403),
             ListChange::Description(_) => laravel::abort!(403),
+            ListChange::Name(_) => laravel::abort!(403),
+            ListChange::DisplayName(_) => laravel::abort!(403),
+            ListChange::Level(_) => laravel::abort!(403),
         };
 
         Ok(())

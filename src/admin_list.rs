@@ -237,6 +237,9 @@ pub enum ListChange {
     Value(Option<String>),
     Domain(String),
     Description(Option<String>),
+    Name(String),
+    DisplayName(String),
+    Level(i32),
 }
 
 /// What an Admin Section supplies to the one list of `handlers::admin::lists`: its configuration entry and the typed
@@ -464,6 +467,9 @@ impl ListChange {
             Self::Value(_) => "value",
             Self::Domain(_) => "domain",
             Self::Description(_) => "description",
+            Self::Name(_) => "name",
+            Self::DisplayName(_) => "display_name",
+            Self::Level(_) => "level",
         }
     }
 }

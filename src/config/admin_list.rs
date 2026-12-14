@@ -290,12 +290,12 @@ pub const ROLES: ListSection = ListSection {
     },
     columns: &[
         Column::new("id", "column.id", ColumnKind::Text).orderable(|direction| direction.of(Role::id)),
-        Column::new("name", "column.name", ColumnKind::Text).orderable(|direction| direction.of(Role::name)),
-        Column::new("display_name", "column.displayName", ColumnKind::Text)
+        Column::new("name", "column.name", ColumnKind::Editable).orderable(|direction| direction.of(Role::name)),
+        Column::new("display_name", "column.displayName", ColumnKind::Editable)
             .orderable(|direction| direction.of(Role::display_name)),
         Column::new("description", "column.description", ColumnKind::Text)
             .orderable(|direction| direction.of(Role::description)),
-        Column::new("level", "column.level", ColumnKind::Text).orderable(|direction| direction.of(Role::level)),
+        Column::new("level", "column.level", ColumnKind::Editable).orderable(|direction| direction.of(Role::level)),
         Column::new("created_at", "column.createdAt", ColumnKind::Date)
             .orderable(|direction| direction.of(Role::created_at)),
         Column::new("updated_at", "column.updatedAt", ColumnKind::Date)

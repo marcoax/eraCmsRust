@@ -78,6 +78,9 @@ pub(crate) fn routes(route: &mut Router, prefix: &Prefix) {
                         route
                             .delete("/list/roles/{role}", sections::destroy::<Role>)
                             .middleware(require_section_role(Role::LIST, SectionAccess::Delete));
+                        route
+                            .patch("/list/roles/{role}", list_changes::update::<Role>)
+                            .middleware(require_section_role(Role::LIST, SectionAccess::ListEdit));
 
                         route
                             .delete("/list/settings", list_selections::destroy::<Setting>)
