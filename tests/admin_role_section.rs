@@ -64,8 +64,9 @@ async fn su_finds_roles_in_the_tool_menu_after_country(app: Application) -> lara
 #[laravel::test]
 async fn other_roles_neither_see_nor_open_roles(app: Application) -> laravel::Result<()> {
     let login = logged_in_as(&app, "admin").await?;
-    let role = create!(Role::factory() { name: "editor" }).await?;
+    let role = create!(Role::factory() { name: "writer", level: 2 }).await?;
 
+    let before = Role::query().count().await?;
     app.get("/admin-era")
         .with_cookies_from(&login)
         .await
@@ -98,8 +99,8 @@ async fn other_roles_neither_see_nor_open_roles(app: Application) -> laravel::Re
         .assert_forbidden();
 
     let role = Role::find_or_fail(role.id).await?;
-    assert_eq!(role.name, "editor");
-    assert_ne!(role.level, Some(9));
+    assert_eq!(Role::query().count().await?, before);
+    assert_eq!((role.name.as_str(), role.level), ("writer", Some(2)));
     Ok(())
 }
 
@@ -180,20 +181,25 @@ async fn roles_are_deleted_one_at_a_time_and_in_bulk(app: Application) -> larave
 #[laravel::test]
 async fn name_display_name_and_level_are_saved_from_the_list(app: Application) -> laravel::Result<()> {
     let login = logged_in_as(&app, "su").await?;
-    let role = create!(Role::factory() { name: "editor" }).await?;
+    let role =
+        create!(Role::factory() { name: "editor", display_name: "Editor", level: 2, description: "Pages" }).await?;
 
-    for change in [("name", "writer"), ("display_name", "Writer"), ("level", "7")] {
+    for (change, name, display_name, level) in [
+        (("name", "writer"), "writer", "Editor", 2),
+        (("display_name", "Writer"), "writer", "Writer", 2),
+        (("level", "7"), "writer", "Writer", 7),
+    ] {
         authenticated(app.patch(row(role.id)), &login)
             .from(LIST)
             .form([change])
             .await
             .assert_redirect_to(LIST);
+        let saved = Role::find_or_fail(role.id).await?;
+        assert_eq!(saved.name, name);
+        assert_eq!(saved.display_name.as_deref(), Some(display_name));
+        assert_eq!(saved.level, Some(level));
+        assert_eq!(saved.description.as_deref(), Some("Pages"));
     }
-
-    let role = Role::find_or_fail(role.id).await?;
-    assert_eq!(role.name, "writer");
-    assert_eq!(role.display_name.as_deref(), Some("Writer"));
-    assert_eq!(role.level, Some(7));
     Ok(())
 }
 
@@ -231,6 +237,19 @@ async fn the_list_refuses_a_taken_name_an_empty_one_and_a_level_that_is_not_a_nu
 }
 
 #[laravel::test]
+async fn a_role_description_is_writable_only_on_the_form(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+    let role = create!(Role::factory() { description: "Pages" }).await?;
+    authenticated(app.patch(row(role.id)), &login)
+        .from(LIST)
+        .form([("description", "Changed")])
+        .await
+        .assert_forbidden();
+    assert_eq!(Role::find_or_fail(role.id).await?.description.as_deref(), Some("Pages"));
+    Ok(())
+}
+
+#[laravel::test]
 async fn other_sections_refuse_the_role_columns_from_their_list(app: Application) -> laravel::Result<()> {
     let login = logged_in_as(&app, "su").await?;
     let domain = Domain::factory().create().await?;
@@ -254,6 +273,7 @@ async fn su_creates_a_role(app: Application) -> laravel::Result<()> {
         .assert_inertia()
         .component("Admin/Edit")
         .equals("section", "roles")
+        .equals("values.level", Value::Null)
         .satisfies("fields", |fields: Vec<Value>| {
             let keys: Vec<_> = fields.iter().map(|field| field["key"].clone()).collect();
             keys == ["name", "display_name", "description", "level"]
@@ -268,6 +288,13 @@ async fn su_creates_a_role(app: Application) -> laravel::Result<()> {
     assert_eq!(role.display_name.as_deref(), Some("Editor"));
     assert_eq!(role.description.as_deref(), Some("Writes the pages"));
     assert_eq!(role.level, Some(5));
+    app.get(edit(role.id))
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("values.display_name", "Editor")
+        .equals("values.description", "Writes the pages")
+        .equals("values.level", 5);
     Ok(())
 }
 

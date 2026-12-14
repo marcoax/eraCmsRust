@@ -84,18 +84,22 @@ async fn su_saves_value_sort_and_is_active_from_the_list(app: Application) -> la
     let domain = create!(Domain::factory() { value: "old", sort: 1, is_active: false }).await?;
     let row = format!("{LIST}/{}", domain.id);
 
-    for field in [("value", "new"), ("sort", "7"), ("is_active", "true")] {
+    for (field, sort, active) in [
+        (("value", "new"), 1, false),
+        (("sort", "7"), 7, false),
+        (("is_active", "true"), 7, true),
+    ] {
         authenticated(app.patch(&row), &login)
             .from(LIST)
             .form([field])
             .await
             .assert_redirect_to(LIST);
+        let saved = Domain::find_or_fail(domain.id).await?;
+        assert_eq!(saved.value, "new");
+        assert_eq!((saved.sort, saved.is_active), (sort, active));
+        assert_eq!(saved.domain, domain.domain);
+        assert_eq!(title_in(&saved, "en").await?.as_ref(), Some(&domain.translation.title));
     }
-
-    let domain = Domain::find_or_fail(domain.id).await?;
-    assert_eq!(domain.value, "new");
-    assert_eq!(domain.sort, 7);
-    assert!(domain.is_active);
 
     Ok(())
 }
@@ -221,6 +225,8 @@ async fn su_creates_a_domain_value_in_both_locales(app: Application) -> laravel:
         .assert_inertia()
         .component("Admin/Edit")
         .equals("section", "domains")
+        .equals("values.sort", serde_json::Value::Null)
+        .equals("values.is_active", false)
         .equals("listUrl", format!("{}{LIST}", laravel::config().app.url));
 
     let response = authenticated(app.post(CREATE).from(CREATE), &login)
@@ -281,6 +287,45 @@ async fn su_edits_a_domain_value(app: Application) -> laravel::Result<()> {
         .equals("rows.0.id", domain.id)
         .equals("rows.0.cells.2.value", "Image");
 
+    Ok(())
+}
+
+#[laravel::test]
+async fn omitting_the_secondary_title_preserves_it_across_form_and_inline_edits(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+    let response = authenticated(app.post(CREATE).from(CREATE), &login)
+        .form(filled_in())
+        .await;
+    let domain = Domain::query().first_or_fail().await?;
+    let url = edit(domain.id);
+    response.assert_redirect_to(&url);
+
+    authenticated(app.put(&url).from(&url), &login)
+        .form([
+            ("domain", "template"),
+            ("title", "New page"),
+            ("value", "page"),
+            ("is_active", "1"),
+        ])
+        .await
+        .assert_redirect_to(&url);
+    assert_eq!(title_in(&domain, "it").await?.as_deref(), Some("Pagina"));
+
+    authenticated(app.patch(format!("{LIST}/{}", domain.id)), &login)
+        .from(LIST)
+        .form([("value", "updated")])
+        .await
+        .assert_redirect_to(LIST);
+    app.get(&url)
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("values.value", "updated")
+        .equals("values.sort", 3)
+        .equals("values.title", "New page")
+        .equals("values.secondary.title", "Pagina");
     Ok(())
 }
 

@@ -320,6 +320,44 @@ async fn a_missing_document_or_already_used_image_is_refused(app: Application) -
 }
 
 #[laravel::test]
+async fn changing_the_article_title_then_sort_keeps_both_media_references(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("media")?;
+    let login = logged_in(&app).await?;
+    let image = upload(&app, &login, "foto.png").await;
+    let doc = upload_doc(&app, &login).await;
+    let article = article_with(Some(image), Some(doc)).await?;
+    let url = edit(article.id);
+    let list = "/admin-era/list/articles";
+    let token = login.cookie("XSRF-TOKEN").unwrap();
+
+    app.put(&url)
+        .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", token.clone())
+        .json(json!({"title":"About us", "is_active":false, "image_media_id":image, "doc_media_id":doc}))
+        .await
+        .assert_redirect_to(&url);
+    let saved = Article::find_or_fail(article.id).await?;
+    assert_eq!((saved.image_media_id, saved.doc_media_id), (Some(image), Some(doc)));
+
+    app.patch(format!("{list}/{}", article.id))
+        .from(list)
+        .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", token)
+        .form([("sort", "17")])
+        .await
+        .assert_redirect_to(list);
+    app.get(&url)
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("values.sort", 17)
+        .equals("values.title", "About us")
+        .equals("values.image_media_id", image)
+        .equals("values.doc_media_id", doc);
+    Ok(())
+}
+
+#[laravel::test]
 async fn deleting_the_article_deletes_its_image_and_document(app: Application) -> laravel::Result<()> {
     let disk = storage::fake("media")?;
     let login = logged_in(&app).await?;
