@@ -36,7 +36,8 @@
         "articles": "Pagine",
         "examples": "Esempi",
         "domains": "Domini",
-        "settings": "Impostazioni"
+        "settings": "Impostazioni",
+        "roles": "Ruoli"
     },
     "group": {
         "cms": "Cms",
@@ -63,7 +64,10 @@
         "domain": "Dominio",
         "value": "Valore",
         "key": "Chiave",
-        "description": "Descrizione"
+        "description": "Descrizione",
+        "name": "Nome",
+        "displayName": "Etichetta",
+        "level": "Livello"
     },
     "placeholderContent": {
         "open": "Dummy item",

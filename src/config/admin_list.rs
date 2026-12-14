@@ -283,9 +283,9 @@ pub const SETTINGS: ListSection = ListSection {
 };
 
 pub const ROLES: ListSection = ListSection {
-    model: "role",
+    model: "Role",
     menu: SectionMenu {
-        tool: Some(4),
+        tool: Some(5),
         ..SectionMenu::without_form::<Role>("section.roles", "fas fa-graduation-cap", "group.admincms")
     },
     columns: &[
@@ -301,12 +301,7 @@ pub const ROLES: ListSection = ListSection {
         Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
             .orderable(|direction| direction.of(Role::updated_at)),
     ],
-    search: &[SearchField {
-        key: "domain",
-        label: "column.domain",
-        kind: FilterKind::Distinct,
-        roles: &[],
-    }],
+    search: &[],
     actions: Actions {
         edit: true,
         create: true,
@@ -314,11 +309,11 @@ pub const ROLES: ListSection = ListSection {
         delete: ActionAvailability::Enabled,
         selectable: ActionAvailability::Enabled,
         export: false,
-        copy: true,
+        copy: false,
         view: false,
     },
-    default_order: &[("key", Direction::Asc)],
+    default_order: &[("id", Direction::Asc)],
     page_sizes: PAGE_SIZES,
     default_page_size: DEFAULT_PAGE_SIZE,
-    roles: &["su", "admin"],
+    roles: &["su"],
 };

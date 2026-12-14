@@ -36,7 +36,8 @@
         "articles": "Pages",
         "examples": "Examples Model",
         "domains": "Domains",
-        "settings": "Settings"
+        "settings": "Settings",
+        "roles": "Roles"
     },
     "group": {
         "cms": "Cms",
@@ -63,7 +64,10 @@
         "domain": "Domain",
         "value": "Value",
         "key": "Key",
-        "description": "Description"
+        "description": "Description",
+        "name": "Name",
+        "displayName": "Display name",
+        "level": "Level"
     },
     "placeholderContent": {
         "open": "Dummy item",
