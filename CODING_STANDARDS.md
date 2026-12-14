@@ -4,7 +4,7 @@ Judgement rules a reviewer checks on every change. Mechanical rules (formatting,
 
 ## Standard Admin Section behaviour stays reusable
 
-Follow [Extending Admin Sections](docs/agents/admin-sections.md). Ask what a second section using the same capability would change. Flag resource-specific branches in shared handlers, standard routes repeated per model, edits to unrelated sections and competing definitions of a field rule. Check that the common save flow handles ordinary cases and that each exception has an observable domain reason.
+Ask what a second section using the same capability would change, and check it against [The second use stays local](docs/agents/admin-sections.md#the-second-use-stays-local). Each exception to the common save flow needs an observable domain reason.
 
 ## A comment states only what the code guarantees
 

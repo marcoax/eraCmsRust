@@ -1,6 +1,7 @@
 ---
 name: eracms-rust-implement-spec
 description: Implement an eraCmsRust ticket or supplied spec, with evidence for each acceptance criterion. Use when asked to implement a ticket or spec in this repo.
+model: sonnet
 ---
 
 # Implement an eraCmsRust ticket
