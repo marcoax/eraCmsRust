@@ -1,41 +1,27 @@
-use serde_json::{Value, json};
-
 use laravel::model::{create, update};
 
 use super::{DISPLAY_NAME, LEVEL, Role, RoleInput};
-use crate::admin_form::{AdminForm, FieldKind, FormField};
+use crate::admin_form::{FieldKind, FormField, SimpleForm};
 
-impl AdminForm for Role {
+impl SimpleForm for Role {
     type Input = RoleInput;
 
-    async fn form_fields(_role: Option<&Role>) -> laravel::Result<Vec<FormField>> {
-        Ok(vec![
+    fn fields() -> Vec<FormField> {
+        vec![
             FormField::new("name", "field.name", FieldKind::Input)
                 .required()
                 .start_row(),
             FormField::text("display_name", "field.displayName", FieldKind::Input, &DISPLAY_NAME).stop_row(),
             FormField::new("description", "field.description", FieldKind::Textarea),
             FormField::integer("level", "field.level", &LEVEL),
-        ])
+        ]
     }
 
-    async fn form_values(role: Option<&Role>) -> laravel::Result<Value> {
-        Ok(match role {
-            Some(role) => json!({
-                "name": role.name,
-                "display_name": role.display_name,
-                "description": role.description,
-                "level": role.level,
-            }),
-            None => json!({ "name": "", "display_name": "", "description": "", "level": null }),
-        })
-    }
-
-    async fn create_from_form(input: RoleInput) -> laravel::Result<Self> {
+    async fn create_record(input: RoleInput) -> laravel::Result<Self> {
         create!(Role { ..input }).await
     }
 
-    async fn update_from_form(mut self, input: RoleInput) -> laravel::Result<()> {
+    async fn update_record(mut self, input: RoleInput) -> laravel::Result<()> {
         update!(self { ..input }).await?;
         Ok(())
     }

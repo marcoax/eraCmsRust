@@ -70,6 +70,41 @@ pub trait AdminForm: AdminSection {
     fn update_from_form(self, input: Self::Input) -> impl Future<Output = laravel::Result<()>> + Send;
 }
 
+/// A form whose input fills the columns of its model one to one, with no translations, media or relations.
+///
+/// Implementing it gives the section its `AdminForm`: the same input shows a new record (`Default`) and a saved one
+/// (`From<&Self>`), as eraCms PHP prepares the form from an empty model or a loaded one.
+pub trait SimpleForm: AdminSection {
+    type Input: ValidatesRequest + DeserializeOwned + Send + Serialize + Default + for<'a> From<&'a Self>;
+
+    fn fields() -> Vec<FormField>;
+
+    fn create_record(input: Self::Input) -> impl Future<Output = laravel::Result<Self>> + Send;
+
+    fn update_record(self, input: Self::Input) -> impl Future<Output = laravel::Result<()>> + Send;
+}
+
+impl<S: SimpleForm> AdminForm for S {
+    type Input = <S as SimpleForm>::Input;
+
+    async fn form_fields(_record: Option<&Self>) -> laravel::Result<Vec<FormField>> {
+        Ok(S::fields())
+    }
+
+    async fn form_values(record: Option<&Self>) -> laravel::Result<Value> {
+        let input = record.map(<S as SimpleForm>::Input::from).unwrap_or_default();
+        Ok(serde_json::to_value(input)?)
+    }
+
+    async fn create_from_form(input: <S as SimpleForm>::Input) -> laravel::Result<Self> {
+        S::create_record(input).await
+    }
+
+    async fn update_from_form(self, input: <S as SimpleForm>::Input) -> laravel::Result<()> {
+        self.update_record(input).await
+    }
+}
+
 /// The width of a row item without its own, as `DataTypeFactory::addStartItem` gives it.
 const ROW_ITEM_WIDTH: &str = "col-span-12 md:col-span-4";
 const ROW_ITEM_MODAL_WIDTH: &str = "col-span-12 md:col-span-6";

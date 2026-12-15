@@ -1,8 +1,9 @@
-use crate::admin_fields::TextField;
+use crate::admin_fields::{TextField, serialize_optional};
 use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
-use laravel::validation::{Rule, Rules, ValidatesRequest};
+use laravel::validation::{Rule, Rules, Sometimes, ValidatesRequest};
+use serde::Serialize;
 
 mod form;
 mod list;
@@ -48,13 +49,15 @@ impl SettingFactory {
 }
 
 #[laravel::input(fills = Setting)]
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Default, Clone, Serialize)]
 pub struct SettingInput {
     pub domain: String,
     #[validate(required, max_length(255))]
     pub key: String,
-    pub value: Option<String>,
-    pub description: Option<String>,
+    #[serde(serialize_with = "serialize_optional")]
+    pub value: Sometimes<Option<String>>,
+    #[serde(serialize_with = "serialize_optional")]
+    pub description: Sometimes<Option<String>>,
 }
 
 /// Any Admin User may submit it: the admin routes taking it already require the admin login. The key must be unique
@@ -72,5 +75,16 @@ impl ValidatesRequest for SettingInput {
             .field("value", VALUE.rules())
             .field("description", DESCRIPTION.rules())
             .field("domain", DOMAIN.rules()))
+    }
+}
+
+impl From<&Setting> for SettingInput {
+    fn from(setting: &Setting) -> Self {
+        Self {
+            domain: setting.domain.clone(),
+            key: setting.key.clone(),
+            value: Sometimes::Present(setting.value.clone()),
+            description: Sometimes::Present(setting.description.clone()),
+        }
     }
 }

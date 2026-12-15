@@ -515,3 +515,32 @@ async fn a_name_used_by_another_role_is_refused_on_create_and_edit(app: Applicat
     assert_eq!(Role::find_or_fail(other.id).await?.name, "writer");
     Ok(())
 }
+
+#[laravel::test]
+async fn a_description_omitted_from_the_form_keeps_its_value_and_an_empty_one_clears_it(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+    let role = create!(Role::factory() { name: "editor", description: "Writes the pages", level: 5 }).await?;
+    let url = edit(role.id);
+
+    authenticated(app.put(&url).from(&url), &login)
+        .form([("name", "editor"), ("display_name", "Writer"), ("level", "6")])
+        .await
+        .assert_redirect_to(&url);
+    let role = Role::find_or_fail(role.id).await?;
+    assert_eq!(role.level, Some(6));
+    assert_eq!(role.description.as_deref(), Some("Writes the pages"));
+
+    authenticated(app.put(&url).from(&url), &login)
+        .form([
+            ("name", "editor"),
+            ("display_name", "Writer"),
+            ("level", "6"),
+            ("description", ""),
+        ])
+        .await
+        .assert_redirect_to(&url);
+    assert_eq!(Role::find_or_fail(role.id).await?.description, None);
+    Ok(())
+}

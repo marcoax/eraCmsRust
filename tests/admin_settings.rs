@@ -237,8 +237,9 @@ async fn admin_creates_a_setting(app: Application) -> laravel::Result<()> {
         .assert_inertia()
         .component("Admin/Edit")
         .equals("section", "settings")
-        .equals("values.value", "")
-        .equals("values.description", "")
+        .equals("values.domain", "")
+        .equals("values.value", Value::Null)
+        .equals("values.description", Value::Null)
         .satisfies("fields", |fields: Vec<Value>| {
             fields
                 .iter()
@@ -574,5 +575,23 @@ async fn a_description_longer_than_255_characters_is_refused_from_the_form(app: 
     assert_eq!(saved.description.as_deref(), Some("Sender"));
     assert_eq!(saved.value.as_deref(), Some("old"));
 
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_field_omitted_from_the_form_keeps_its_value(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "admin").await?;
+    let setting =
+        create!(Setting::factory() { domain: "mail", key: "mail_from", value: "old", description: "Sender" }).await?;
+    let url = edit(setting.id);
+
+    authenticated(app.put(&url).from(&url), &login)
+        .form([("domain", "mail"), ("key", "mail_from"), ("value", "new")])
+        .await
+        .assert_redirect_to(url);
+
+    let setting = Setting::find_or_fail(setting.id).await?;
+    assert_eq!(setting.value.as_deref(), Some("new"));
+    assert_eq!(setting.description.as_deref(), Some("Sender"));
     Ok(())
 }

@@ -2,9 +2,10 @@ use laravel::db::Builder;
 use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
-use crate::admin_fields::{IntegerField, TextField};
+use crate::admin_fields::{IntegerField, TextField, serialize_optional};
 use laravel::prelude::*;
-use laravel::validation::{Rule, Rules, ValidatesRequest};
+use laravel::validation::{Rule, Rules, Sometimes, ValidatesRequest};
+use serde::Serialize;
 
 mod form;
 mod list;
@@ -58,12 +59,13 @@ impl RoleFactory {
 }
 
 #[laravel::input(fills = Role)]
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Default, Clone, Serialize)]
 pub struct RoleInput {
     pub name: String,
     pub display_name: String,
     #[validate(max_length(255))]
-    pub description: Option<String>,
+    #[serde(serialize_with = "serialize_optional")]
+    pub description: Sometimes<Option<String>>,
     pub level: Option<i32>,
 }
 
@@ -89,5 +91,16 @@ impl ValidatesRequest for RoleInput {
             .field("name", name_rules(current_id))
             .field("display_name", DISPLAY_NAME.rules())
             .field("level", LEVEL.rules()))
+    }
+}
+
+impl From<&Role> for RoleInput {
+    fn from(role: &Role) -> Self {
+        Self {
+            name: role.name.clone(),
+            display_name: role.display_name.clone().unwrap_or_default(),
+            level: role.level,
+            description: Sometimes::Present(role.description.clone()),
+        }
     }
 }
