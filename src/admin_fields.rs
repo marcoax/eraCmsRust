@@ -1,4 +1,5 @@
-use laravel::validation::{InvalidInput, Rule, Rules};
+use laravel::validation::{InvalidInput, Rule, Rules, Sometimes};
+use serde::{Serialize, Serializer};
 use serde_json::{Map, Value};
 
 async fn validate_field(field: &str, value: Value, required: bool, rules: Vec<Rule>) -> laravel::Result<()> {
@@ -85,4 +86,12 @@ impl IntegerField {
 
         rules
     }
+}
+
+/// Shows an optional form field: one the input leaves out is empty, as `null`.
+pub fn serialize_optional<T: Serialize, S: Serializer>(
+    field: &Sometimes<Option<T>>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    field.present().serialize(serializer)
 }
