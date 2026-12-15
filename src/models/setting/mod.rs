@@ -65,14 +65,10 @@ impl ValidatesRequest for SettingInput {
     }
 
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
-        let unique = Rule::unique(Setting::key);
-        let unique = match request.route("setting").and_then(|id| id.parse::<u64>().ok()) {
-            Some(id) => unique.ignore(id),
-            None => unique,
-        };
+        let current_id = request.route("setting").and_then(|id| id.parse::<u64>().ok());
 
         Ok(rules
-            .field("key", [unique])
+            .field("key", [Rule::unique(Setting::key).ignore(current_id)])
             .field("value", VALUE.rules())
             .field("description", DESCRIPTION.rules())
             .field("domain", DOMAIN.rules()))
