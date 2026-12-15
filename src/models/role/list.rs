@@ -2,16 +2,16 @@ use laravel::db::Builder;
 use laravel::prelude::*;
 use serde::Serialize;
 
-use super::Role;
+use super::{Role, name_rules};
 use crate::admin_form::AdminSection;
 use crate::admin_list::{self, AdminList, ListChange, ListSection};
 
 use crate::config::admin_list::ROLES;
 use crate::http::handlers::admin::lists;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use laravel::model::update;
-use laravel::validation::invalid;
+use laravel::validation::Rules;
 
 impl AdminSection for Role {
     const SECTION: &'static str = "roles";
@@ -77,13 +77,12 @@ impl AdminList for Role {
     async fn change(mut self, change: ListChange) -> laravel::Result<()> {
         match change {
             ListChange::Name(name) => {
-                let taken = Role::query()
-                    .filter(Role::name.eq(&name) & Role::id.ne(self.id))
-                    .exists()
+                let name = name.unwrap_or_default();
+                let input = Map::from_iter([("name".to_owned(), json!(name))]);
+                Rules::new()
+                    .field("name", name_rules(Some(self.id)))
+                    .validate(&input)
                     .await?;
-                if taken {
-                    invalid!(name => "list.nameTaken");
-                }
                 update!(self { name: name }).await?
             }
             ListChange::DisplayName(display_name) => {

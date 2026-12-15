@@ -48,7 +48,6 @@ impl RoleFactory {
 #[laravel::input(fills = Role)]
 #[derive(Debug, Default, Clone)]
 pub struct RoleInput {
-    #[validate(required, max_length(255))]
     pub name: String,
     #[validate(required, max_length(255))]
     pub display_name: String,
@@ -58,18 +57,24 @@ pub struct RoleInput {
     pub level: Option<i32>,
 }
 
+fn name_rules(current_id: Option<u64>) -> [Rule; 3] {
+    [
+        Rule::required().message("list.nameRequired"),
+        Rule::max_length(255),
+        Rule::unique(Role::name)
+            .ignore(current_id)
+            .message("list.nameTaken")
+            .into(),
+    ]
+}
+
 impl ValidatesRequest for RoleInput {
     async fn authorize(_request: &Request) -> laravel::Result<bool> {
         Ok(true)
     }
 
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
-        let unique = Rule::unique(Role::name);
-        let unique = match request.route("role").and_then(|id| id.parse::<u64>().ok()) {
-            Some(id) => unique.ignore(id),
-            None => unique,
-        };
-
-        Ok(rules.field("name", [unique]))
+        let current_id = request.route("role").and_then(|id| id.parse().ok());
+        Ok(rules.field("name", name_rules(current_id)))
     }
 }

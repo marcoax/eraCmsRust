@@ -237,7 +237,7 @@ pub enum ListChange {
     Value(Option<String>),
     Domain(Option<String>),
     Description(Option<String>),
-    Name(String),
+    Name(Option<String>),
     DisplayName(String),
     Level(i32),
 }

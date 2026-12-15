@@ -204,6 +204,47 @@ async fn name_display_name_and_level_are_saved_from_the_list(app: Application) -
 }
 
 #[laravel::test]
+async fn role_names_are_limited_to_255_characters_in_the_form_and_list(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+    let role = create!(Role::factory() { name: "editor", display_name: "Editor", level: 3 }).await?;
+    let too_long = "è".repeat(256);
+
+    authenticated(app.patch(row(role.id)).from(LIST), &login)
+        .form([("name", too_long.as_str())])
+        .await
+        .assert_invalid(&["name"]);
+    assert_eq!(Role::find_or_fail(role.id).await?.name, "editor");
+
+    authenticated(app.put(edit(role.id)).from(&edit(role.id)), &login)
+        .form([("name", too_long.as_str()), ("display_name", "Writer"), ("level", "6")])
+        .await
+        .assert_invalid(&["name"]);
+    let saved = Role::find_or_fail(role.id).await?;
+    assert_eq!(saved.name, "editor");
+    assert_eq!(saved.display_name.as_deref(), Some("Editor"));
+    assert_eq!(saved.level, Some(3));
+
+    let form_limit = "à".repeat(255);
+    authenticated(app.put(edit(role.id)).from(&edit(role.id)), &login)
+        .form([
+            ("name", form_limit.as_str()),
+            ("display_name", "Editor"),
+            ("level", "3"),
+        ])
+        .await
+        .assert_redirect_to(edit(role.id));
+    assert_eq!(Role::find_or_fail(role.id).await?.name, form_limit);
+
+    let limit = "è".repeat(255);
+    authenticated(app.patch(row(role.id)).from(LIST), &login)
+        .form([("name", limit.as_str())])
+        .await
+        .assert_redirect_to(LIST);
+    assert_eq!(Role::find_or_fail(role.id).await?.name, limit);
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_list_refuses_a_taken_name_an_empty_one_and_a_level_that_is_not_a_number(
     app: Application,
 ) -> laravel::Result<()> {
@@ -215,6 +256,7 @@ async fn the_list_refuses_a_taken_name_an_empty_one_and_a_level_that_is_not_a_nu
         .form([("name", "su")])
         .await
         .assert_invalid_messages(&[("name", "list.nameTaken")]);
+    assert_eq!(Role::find_or_fail(role.id).await?.name, "editor");
     authenticated(app.patch(row(role.id)), &login)
         .from(LIST)
         .form([("name", "")])
