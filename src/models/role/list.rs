@@ -2,7 +2,7 @@ use laravel::db::Builder;
 use laravel::prelude::*;
 use serde::Serialize;
 
-use super::{Role, name_rules};
+use super::{LEVEL, Role, name_rules};
 use crate::admin_form::AdminSection;
 use crate::admin_list::{self, AdminList, ListChange, ListSection};
 
@@ -91,7 +91,10 @@ impl AdminList for Role {
                 })
                 .await?
             }
-            ListChange::Level(level) => update!(self { level: level }).await?,
+            ListChange::Level(level) => {
+                LEVEL.validate("level", level).await?;
+                update!(self { level: level }).await?
+            }
             _ => laravel::abort!(403),
         };
 

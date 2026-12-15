@@ -18,8 +18,8 @@ pub struct ListCellChange {
     name: Sometimes<Option<String>>,
     #[validate(required.message("list.displayNameRequired"))]
     display_name: Sometimes<String>,
-    #[validate(regex(r"\A[0-9]+\z").message("list.levelInvalid"))]
-    level: Option<String>,
+    #[validate(invalid = "list.levelInvalid")]
+    level: Sometimes<Option<i32>>,
 }
 
 /// Saves a value of a column the section's configuration entry declares editable and the Admin User's roles show; any
@@ -48,10 +48,7 @@ pub async fn update<S: AdminList>(
         ListChange::Name(name)
     } else if let Sometimes::Present(display_name) = change.display_name {
         ListChange::DisplayName(display_name)
-    } else if let Some(level) = change.level {
-        let Ok(level) = level.parse::<i32>() else {
-            invalid!(level => "list.levelInvalid");
-        };
+    } else if let Sometimes::Present(level) = change.level {
         ListChange::Level(level)
     } else {
         invalid!(sort => "list.sortInvalid")

@@ -245,6 +245,57 @@ async fn role_names_are_limited_to_255_characters_in_the_form_and_list(app: Appl
 }
 
 #[laravel::test]
+async fn level_must_be_at_least_one_in_the_form_and_list(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+    let role = create!(Role::factory() { name: "editor", display_name: "Editor", level: 3 }).await?;
+    let url = edit(role.id);
+
+    for level in ["-5", "0", "1.5", "abc", "", "2147483648"] {
+        authenticated(app.post(CREATE).from(CREATE), &login)
+            .form([("name", "writer"), ("display_name", "Writer"), ("level", level)])
+            .await
+            .assert_invalid(&["level"]);
+        assert!(!Role::query().filter(Role::name.eq("writer")).exists().await?);
+
+        authenticated(app.patch(row(role.id)).from(LIST), &login)
+            .form([("level", level)])
+            .await
+            .assert_invalid(&["level"]);
+        assert_eq!(Role::find_or_fail(role.id).await?.level, Some(3));
+
+        authenticated(app.put(&url).from(&url), &login)
+            .form([("name", "editor"), ("display_name", "Writer"), ("level", level)])
+            .await
+            .assert_invalid(&["level"]);
+        let saved = Role::find_or_fail(role.id).await?;
+        assert_eq!(saved.level, Some(3));
+        assert_eq!(saved.display_name.as_deref(), Some("Editor"));
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_form_and_list_accept_level_one(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+    let editor = create!(Role::factory() { name: "editor", level: 3 }).await?;
+    let writer = create!(Role::factory() { name: "writer", level: 4 }).await?;
+
+    authenticated(app.put(edit(editor.id)).from(&edit(editor.id)), &login)
+        .form([("name", "editor"), ("display_name", "Editor"), ("level", "1")])
+        .await
+        .assert_redirect_to(edit(editor.id));
+    assert_eq!(Role::find_or_fail(editor.id).await?.level, Some(1));
+
+    authenticated(app.patch(row(writer.id)).from(LIST), &login)
+        .form([("level", "1")])
+        .await
+        .assert_redirect_to(LIST);
+    assert_eq!(Role::find_or_fail(writer.id).await?.level, Some(1));
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_list_refuses_a_taken_name_an_empty_one_and_a_level_that_is_not_a_number(
     app: Application,
 ) -> laravel::Result<()> {
@@ -316,6 +367,9 @@ async fn su_creates_a_role(app: Application) -> laravel::Result<()> {
         .component("Admin/Edit")
         .equals("section", "roles")
         .equals("values.level", Value::Null)
+        .equals("fields.3.kind", "integer")
+        .equals("fields.3.min", 1)
+        .equals("fields.3.required", true)
         .satisfies("fields", |fields: Vec<Value>| {
             let keys: Vec<_> = fields.iter().map(|field| field["key"].clone()).collect();
             keys == ["name", "display_name", "description", "level"]

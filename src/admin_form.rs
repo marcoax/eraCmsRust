@@ -13,6 +13,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
+use crate::admin_fields::IntegerField;
 use crate::config::media as presets;
 use crate::config::services::GoogleMaps;
 use crate::http::handlers::admin::media;
@@ -126,6 +127,10 @@ pub enum FieldKind {
     Colour,
     Link,
     Sort,
+    Integer {
+        min: Option<i32>,
+        max: Option<i32>,
+    },
     Checkbox,
     Select {
         options: Vec<RelationOption>,
@@ -276,7 +281,7 @@ pub enum RowItem {
 impl FormField {
     pub fn new(key: &'static str, label: &'static str, kind: FieldKind) -> Self {
         let width = match kind {
-            FieldKind::Sort => Some(SORT_WIDTH),
+            FieldKind::Sort | FieldKind::Integer { .. } => Some(SORT_WIDTH),
             _ => None,
         };
 
@@ -292,6 +297,17 @@ impl FormField {
             tab: FormTab::Content,
             tip: None,
             saved_record_only: false,
+        }
+    }
+
+    pub fn integer(key: &'static str, label: &'static str, field: &IntegerField) -> Self {
+        let kind = FieldKind::Integer {
+            min: field.min,
+            max: field.max,
+        };
+        Self {
+            required: field.required,
+            ..Self::new(key, label, kind)
         }
     }
 

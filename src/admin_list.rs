@@ -239,7 +239,7 @@ pub enum ListChange {
     Description(Option<String>),
     Name(Option<String>),
     DisplayName(String),
-    Level(i32),
+    Level(Option<i32>),
 }
 
 /// What an Admin Section supplies to the one list of `handlers::admin::lists`: its configuration entry and the typed

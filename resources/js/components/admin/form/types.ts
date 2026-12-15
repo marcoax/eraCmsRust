@@ -19,6 +19,8 @@ export type FormField = {
     tab: FormTab;
     /** Choices for a relation control. */
     options?: RelationOption[];
+    min?: number | null;
+    max?: number | null;
     /** A `countedText` field's length past which the counter warns. */
     recommendedLength?: number;
     /** A `countedText` field's rows: `null` is a one-line input. */
@@ -71,6 +73,7 @@ export type FieldKind =
     | 'colour'
     | 'link'
     | 'sort'
+    | 'integer'
     | 'checkbox'
     | 'select'
     | 'searchableSelect'

@@ -2,11 +2,18 @@ use laravel::db::Builder;
 use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
+use crate::admin_fields::IntegerField;
 use laravel::prelude::*;
 use laravel::validation::{Rule, Rules, ValidatesRequest};
 
 mod form;
 mod list;
+
+const LEVEL: IntegerField = IntegerField {
+    max: None,
+    min: Some(1),
+    required: true,
+};
 
 #[model]
 pub struct Role {
@@ -53,7 +60,6 @@ pub struct RoleInput {
     pub display_name: String,
     #[validate(max_length(255))]
     pub description: Option<String>,
-    #[validate(required)]
     pub level: Option<i32>,
 }
 
@@ -75,6 +81,8 @@ impl ValidatesRequest for RoleInput {
 
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
         let current_id = request.route("role").and_then(|id| id.parse().ok());
-        Ok(rules.field("name", name_rules(current_id)))
+        Ok(rules
+            .field("name", name_rules(current_id))
+            .field("level", LEVEL.rules()))
     }
 }
