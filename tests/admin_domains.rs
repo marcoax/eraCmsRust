@@ -1,4 +1,5 @@
 use app::models::{AdminUser, Domain, DomainTranslation};
+use laravel::db;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
@@ -447,5 +448,60 @@ async fn domain_sort_accepts_zero_but_not_negative_values_in_the_form_and_list(
             .assert_redirect_to(LIST);
         assert_eq!(Domain::find_or_fail(domain.id).await?.sort, sort);
     }
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_omitted_sort_is_zero_on_creation_and_kept_on_update(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+    let form = [
+        ("domain", "template"),
+        ("title", "Page"),
+        ("value", "page"),
+        ("is_active", "1"),
+    ];
+
+    let response = authenticated(app.post(CREATE).from(CREATE), &login).form(form).await;
+    let domain = Domain::query().first_or_fail().await?;
+    response.assert_redirect_to(edit(domain.id));
+    assert_eq!(domain.sort, 0);
+
+    let domain = create!(Domain::factory() { sort: 7 }).await?;
+    authenticated(app.put(edit(domain.id)).from(&edit(domain.id)), &login)
+        .form(form)
+        .await
+        .assert_redirect_to(edit(domain.id));
+    assert_eq!(Domain::find_or_fail(domain.id).await?.sort, 7);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_failed_title_write_saves_nothing_of_the_domain_value(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+    let stored = create!(Domain::factory() { domain: "stored", value: "old", sort: 5 }).await?;
+    db::query!("ALTER TABLE domain_translations ADD CONSTRAINT no_italian_title CHECK (locale <> 'it')")
+        .statement()
+        .await?;
+
+    authenticated(app.post(CREATE).from(CREATE), &login)
+        .form(filled_in())
+        .await
+        .assert_status(500);
+    app.assert_database_count("domains", 1).await;
+    app.assert_database_count("domain_translations", 1).await;
+
+    authenticated(app.put(edit(stored.id)).from(&edit(stored.id)), &login)
+        .form(filled_in())
+        .await
+        .assert_status(500);
+    let kept = Domain::find_or_fail(stored.id).await?;
+    assert_eq!(
+        (kept.domain.as_str(), kept.value.as_str(), kept.sort),
+        ("stored", "old", 5)
+    );
+    assert_eq!(title_in(&kept, "en").await?, Some(stored.translation.title.clone()));
+    assert_eq!(title_in(&kept, "it").await?, None);
+
     Ok(())
 }

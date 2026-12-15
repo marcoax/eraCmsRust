@@ -2,6 +2,7 @@ use std::io::Cursor;
 
 use app::models::{AdminUser, Article, ArticleInput, Media};
 use image::{ImageFormat, RgbImage};
+use laravel::db;
 use laravel::http::client::Attachment;
 use laravel::model::create;
 use laravel::storage;
@@ -477,6 +478,43 @@ async fn a_new_upload_with_a_deleted_image_name_never_shows_its_leftover_variant
         absolute(&format!("/media/{}", variant("foto", new, "admin")))
     );
     assert_ne!(disk.get(&variant("foto", new, "admin")).await?, leftover.to_vec());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_failed_text_write_saves_nothing_of_the_article_and_keeps_its_media(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("media")?;
+    let login = logged_in(&app).await?;
+    let old = upload(&app, &login, "vecchia.png").await;
+    let new = upload(&app, &login, "nuova.png").await;
+    let article = article_with(Some(old), None).await?;
+    db::query!("ALTER TABLE article_translations ADD CONSTRAINT no_italian_text CHECK (locale <> 'it')")
+        .statement()
+        .await?;
+
+    for request in [app.post(CREATE), app.put(edit(article.id))] {
+        request
+            .with_cookies_from(&login)
+            .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+            .json(json!({
+                "title": "Changed",
+                "is_active": true,
+                "image_media_id": new,
+                "secondary": { "title": "Cambiato" },
+            }))
+            .await
+            .assert_status(500);
+    }
+
+    app.assert_database_count("articles", 1).await;
+    app.assert_database_count("article_translations", 1).await;
+    let kept = Article::with_translation().find_or_fail(article.id).await?;
+    assert_eq!(
+        (kept.translation.title.as_str(), kept.is_active, kept.image_media_id),
+        ("Chi siamo", false, Some(old))
+    );
+    disk.assert_exists(&Media::find_or_fail(old).await?.file_name).await;
 
     Ok(())
 }

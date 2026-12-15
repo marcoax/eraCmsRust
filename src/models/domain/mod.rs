@@ -7,6 +7,7 @@ mod list;
 use super::translated_text::{self, LocaleText, Texts, drop_blank};
 use laravel::prelude::*;
 use laravel::validation::{Rules, ValidatesRequest};
+use serde::Serialize;
 
 const VALUE: TextField = TextField {
     max_length: None,
@@ -59,7 +60,7 @@ impl DomainFactory {
 }
 
 #[laravel::input]
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Default, Clone, Serialize)]
 pub struct DomainInput {
     #[validate(required, max_length(100))]
     pub domain: String,
@@ -68,7 +69,23 @@ pub struct DomainInput {
     pub value: String,
     pub sort: Option<i32>,
     pub is_active: bool,
+    /// Shown by the form through `extra_values`, never from the record alone.
+    #[serde(skip_serializing)]
     pub secondary: Option<DomainTextInput>,
+}
+
+impl From<&Domain> for DomainInput {
+    /// The Primary Locale title is read from `translation`, which `find_with_title` loads.
+    fn from(domain: &Domain) -> Self {
+        Self {
+            domain: domain.domain.clone(),
+            title: domain.translation.title.clone(),
+            value: domain.value.clone(),
+            sort: Some(domain.sort),
+            is_active: domain.is_active,
+            secondary: None,
+        }
+    }
 }
 
 #[laravel::input]

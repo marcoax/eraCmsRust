@@ -1,4 +1,5 @@
 use app::models::{AdminUser, Article, ArticleInput, ArticleTextInput, Example, ExampleInput, ExampleTextInput, Media};
+use laravel::db;
 use laravel::http::client::Attachment;
 use laravel::model::{create, update};
 use laravel::storage;
@@ -1319,5 +1320,62 @@ async fn the_new_crop_survives_a_cleanup_error_after_commit(app: Application) ->
     assert_eq!(new.name(), "new.jpg");
     assert!(Media::find(old.id).await?.is_none());
     disk.assert_exists(&new.file_name).await;
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_failed_relation_write_saves_nothing_of_the_example_and_keeps_its_media(
+    app: Application,
+) -> laravel::Result<()> {
+    let disk = storage::fake("media")?;
+    let login = logged_in(&app).await?;
+    let article = Article::factory().create().await?;
+    let values = |title: &str, image: u64, crop_name: &str, related: &[u64]| {
+        json!({
+            "title": title,
+            "article_2_id": article.id,
+            "is_active": true,
+            "image_media_id": image,
+            "image_crop": crop(crop_name, 400, 400),
+            "example_articles": related,
+            "secondary": { "title": format!("{title} it") },
+        })
+    };
+    let old = upload(&app, &login, "old.png").await;
+    let new = upload(&app, &login, "new.png").await;
+    authenticated(app.post(CREATE), &login)
+        .json(values("Stored", old, "stored.png", &[]))
+        .await
+        .assert_redirect();
+    let stored = Example::query().first_or_fail().await?;
+    let media_count = Media::query().count().await?;
+    db::query!("ALTER TABLE example_article ADD CONSTRAINT no_relation CHECK (article_id < 0)")
+        .statement()
+        .await?;
+
+    for request in [app.post(CREATE), app.put(edit(stored.id))] {
+        authenticated(request, &login)
+            .json(values("Changed", new, "changed.png", &[article.id]))
+            .await
+            .assert_status(500);
+    }
+
+    app.assert_database_count("examples", 1).await;
+    app.assert_database_count("example_translations", 2).await;
+    assert_eq!(Media::query().count().await?, media_count);
+    let kept = Example::query()
+        .with(Example::translation)
+        .find_or_fail(stored.id)
+        .await?;
+    assert_eq!(kept.translation.title, "Stored");
+    assert_eq!(kept.translation_in("it").await?.unwrap().title, "Stored it");
+    assert_eq!(
+        (kept.image_media_id, kept.image_crop_media_id),
+        (Some(old), stored.image_crop_media_id)
+    );
+    for id in [old, stored.image_crop_media_id.unwrap()] {
+        disk.assert_exists(&Media::find_or_fail(id).await?.file_name).await;
+    }
+
     Ok(())
 }

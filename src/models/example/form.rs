@@ -1,12 +1,10 @@
 use laravel::prelude::route;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use super::{Article, Example, ExampleInput};
 use crate::admin_form::{self, AdminForm, AdminSection, FieldKind, FormField, RelationOption};
 use crate::http::handlers::admin::lists;
 use crate::models::UploadField;
-use crate::models::coordinates::coordinate_text;
-use crate::models::date_fields::{date_text, time_text};
 
 const IMAGE_UPLOAD: UploadField = UploadField::image(Example::SECTION);
 const DOC_UPLOAD: UploadField = UploadField::document(Example::SECTION);
@@ -48,8 +46,7 @@ impl AdminSection for Example {
 impl AdminForm for Example {
     type Input = ExampleInput;
 
-    /// The form of a new Example, or of the saved `example`.
-    async fn form_fields(example: Option<&Example>) -> laravel::Result<Vec<FormField>> {
+    async fn fields(example: Option<&Example>) -> laravel::Result<Vec<FormField>> {
         let mut nodes = Article::tree_nodes().await?;
         nodes.sort_by(|a, b| a.title.cmp(&b.title).then(a.id.cmp(&b.id)));
         let options: Vec<_> = nodes
@@ -156,7 +153,10 @@ impl AdminForm for Example {
         Ok(fields)
     }
 
-    async fn form_values(example: Option<&Example>) -> laravel::Result<Value> {
+    /// The per-locale fields come from the translated text block, and the checked Articles from their relation. A new
+    /// Example starts active. eraCms PHP keeps neither the password nor a file name: the generated password is never
+    /// saved, and an Example has no file name.
+    async fn extra_values(example: Option<&Example>) -> laravel::Result<Map<String, Value>> {
         let mut values = Example::text_form_values(example).await?;
         let example_articles = match example {
             Some(example) => {
@@ -169,64 +169,27 @@ impl AdminForm for Example {
             }
             None => Vec::new(),
         };
-        values.extend(
-            [
-                ("article_id", json!(example.and_then(|example| example.article_id))),
-                ("article_2_id", json!(example.and_then(|example| example.article_2_id))),
-                ("article_3_id", json!(example.and_then(|example| example.article_3_id))),
-                ("example_articles", json!(example_articles)),
-                ("date", json!(date_text(example.and_then(|example| example.date)))),
-                (
-                    "date_start",
-                    json!(date_text(example.and_then(|example| example.date_start))),
-                ),
-                (
-                    "date_end",
-                    json!(date_text(example.and_then(|example| example.date_end))),
-                ),
-                ("time", json!(time_text(example.and_then(|example| example.time)))),
-                (
-                    "lat",
-                    json!(coordinate_text(example.and_then(|example| example.lat.as_ref()))),
-                ),
-                (
-                    "lng",
-                    json!(coordinate_text(example.and_then(|example| example.lng.as_ref()))),
-                ),
-                ("code", json!(example.and_then(|example| example.code.as_ref()))),
-                ("color", json!(example.and_then(|example| example.color.as_ref()))),
-                ("link", json!(example.and_then(|example| example.link.as_ref()))),
-                (
-                    "image_media_id",
-                    json!(example.and_then(|example| example.image_media_id)),
-                ),
-                ("doc_media_id", json!(example.and_then(|example| example.doc_media_id))),
-                (
-                    "image_crop_media_id",
-                    json!(example.and_then(|example| example.image_crop_media_id)),
-                ),
-                ("image_crop", Value::Null),
-                // eraCms PHP keeps neither: the generated password is never saved, and an Example has no file name.
-                ("password", Value::Null),
-                ("file_name", Value::Null),
-                ("sort", json!(example.map(|example| example.sort))),
-                ("is_active", json!(example.is_none_or(|example| example.is_active))),
-            ]
-            .map(|(name, value)| (name.to_owned(), value)),
-        );
-        if let Some(example) = example {
-            values.insert("created_at".into(), json!(example.created_at.to_string()));
-            values.insert("updated_at".into(), json!(example.updated_at.to_string()));
+        values.insert("example_articles".into(), json!(example_articles));
+        values.insert("password".into(), Value::Null);
+        values.insert("file_name".into(), Value::Null);
+        match example {
+            Some(example) => {
+                values.insert("created_at".into(), json!(example.created_at.to_string()));
+                values.insert("updated_at".into(), json!(example.updated_at.to_string()));
+            }
+            None => {
+                values.insert("is_active".into(), json!(true));
+            }
         }
 
-        Ok(Value::Object(values))
+        Ok(values)
     }
 
-    async fn create_from_form(input: ExampleInput) -> laravel::Result<Self> {
+    async fn create_record(input: ExampleInput) -> laravel::Result<Self> {
         Example::save_form(None, input).await
     }
 
-    async fn update_from_form(self, input: ExampleInput) -> laravel::Result<()> {
+    async fn update_record(self, input: ExampleInput) -> laravel::Result<()> {
         Example::save_form(Some(self.id), input).await.map(drop)
     }
 }

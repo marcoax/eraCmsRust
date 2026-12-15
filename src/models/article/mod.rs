@@ -7,6 +7,7 @@ use laravel::model::{
 };
 use laravel::time::Timestamp;
 use laravel::validation::{InvalidInput, Rule, Rules, Validate, ValidatesRequest};
+use serde::Serialize;
 use serde_json::{Map, Value, json};
 
 use super::media::delete_unless_kept;
@@ -76,9 +77,11 @@ translated_text! {
 /// `image_media_id: None` and `doc_media_id: None` remove the Article's image and document; replacing or removing
 /// one deletes it on save.
 #[laravel::input]
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Default, Clone, Serialize)]
 pub struct ArticleInput {
     pub parent_id: Option<u64>,
+    /// The form never writes or shows it.
+    #[serde(skip_serializing)]
     pub template_id: Option<u64>,
     #[validate(regex(r"\A#[0-9a-fA-F]{6}\z"))]
     pub color: Option<String>,
@@ -107,7 +110,27 @@ pub struct ArticleInput {
     pub seo_description: Option<String>,
     #[serde(default)]
     pub seo_no_index: bool,
+    /// Shown by the form through `extra_values`.
+    #[serde(skip_serializing)]
     pub secondary: Option<ArticleTextInput>,
+}
+
+impl From<&Article> for ArticleInput {
+    /// The Article's own fields: its text comes from the translated text block.
+    fn from(article: &Article) -> Self {
+        Self {
+            parent_id: article.parent_id,
+            color: article.color.clone(),
+            link: article.link.clone(),
+            video: article.video.clone(),
+            image_media_id: article.image_media_id,
+            doc_media_id: article.doc_media_id,
+            sort: Some(article.sort),
+            top_menu: Some(article.top_menu),
+            is_active: article.is_active,
+            ..Self::default()
+        }
+    }
 }
 
 impl Article {

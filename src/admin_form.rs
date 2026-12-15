@@ -11,7 +11,7 @@ use laravel::routing::RouteModel;
 use laravel::validation::ValidatesRequest;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::admin_fields::{IntegerField, TextField};
 use crate::config::media as presets;
@@ -52,57 +52,43 @@ pub trait AdminSection: Model + RouteModel {
 }
 
 /// What an Admin Section with a form supplies to the one Create and Edit flow of `handlers::admin::sections`, as an
-/// eraCms PHP model does to `AdminPagesController`: its form declaration and values, and its typed input.
+/// eraCms PHP model does to `AdminPagesController`: its form declaration, its typed input and how it saves one.
+///
+/// The same input shows a new record (`Default`) and a saved one (`From<&Self>`), as eraCms PHP prepares the form from
+/// an empty model or a loaded one.
 pub trait AdminForm: AdminSection {
-    type Input: ValidatesRequest + DeserializeOwned + Send;
+    type Input: ValidatesRequest + DeserializeOwned + Send + Serialize + Default + for<'a> From<&'a Self>;
 
-    fn form_fields(record: Option<&Self>) -> impl Future<Output = laravel::Result<Vec<FormField>>> + Send;
+    /// The fields of a new record, or of the saved `record`.
+    fn fields(record: Option<&Self>) -> impl Future<Output = laravel::Result<Vec<FormField>>> + Send;
 
-    fn form_values(record: Option<&Self>) -> impl Future<Output = laravel::Result<Value>> + Send;
+    /// The values the input alone does not give, such as translated text, relations and what a new record starts from
+    /// when it is not the input's `Default`. They win over the input's.
+    fn extra_values(_record: Option<&Self>) -> impl Future<Output = laravel::Result<Map<String, Value>>> + Send {
+        async { Ok(Map::new()) }
+    }
 
     /// The record's page on the website, for the form's preview.
     fn page_url(&self) -> Option<String> {
         None
     }
 
-    fn create_from_form(input: Self::Input) -> impl Future<Output = laravel::Result<Self>> + Send;
-
-    fn update_from_form(self, input: Self::Input) -> impl Future<Output = laravel::Result<()>> + Send;
-}
-
-/// A form whose input fills the columns of its model one to one, with no translations, media or relations.
-///
-/// Implementing it gives the section its `AdminForm`: the same input shows a new record (`Default`) and a saved one
-/// (`From<&Self>`), as eraCms PHP prepares the form from an empty model or a loaded one.
-pub trait SimpleForm: AdminSection {
-    type Input: ValidatesRequest + DeserializeOwned + Send + Serialize + Default + for<'a> From<&'a Self>;
-
-    fn fields() -> Vec<FormField>;
-
+    /// Saves a new record, its dependent writes in the same transaction.
     fn create_record(input: Self::Input) -> impl Future<Output = laravel::Result<Self>> + Send;
 
+    /// Saves the record, its dependent writes in the same transaction.
     fn update_record(self, input: Self::Input) -> impl Future<Output = laravel::Result<()>> + Send;
 }
 
-impl<S: SimpleForm> AdminForm for S {
-    type Input = <S as SimpleForm>::Input;
-
-    async fn form_fields(_record: Option<&Self>) -> laravel::Result<Vec<FormField>> {
-        Ok(S::fields())
+/// The values the form of a new record, or of the saved `record`, starts from.
+pub async fn form_values<S: AdminForm>(record: Option<&S>) -> laravel::Result<Value> {
+    let input = record.map(S::Input::from).unwrap_or_default();
+    let mut values = serde_json::to_value(input)?;
+    for (key, value) in S::extra_values(record).await? {
+        values[key] = value;
     }
 
-    async fn form_values(record: Option<&Self>) -> laravel::Result<Value> {
-        let input = record.map(<S as SimpleForm>::Input::from).unwrap_or_default();
-        Ok(serde_json::to_value(input)?)
-    }
-
-    async fn create_from_form(input: <S as SimpleForm>::Input) -> laravel::Result<Self> {
-        S::create_record(input).await
-    }
-
-    async fn update_from_form(self, input: <S as SimpleForm>::Input) -> laravel::Result<()> {
-        self.update_record(input).await
-    }
+    Ok(values)
 }
 
 /// The width of a row item without its own, as `DataTypeFactory::addStartItem` gives it.
