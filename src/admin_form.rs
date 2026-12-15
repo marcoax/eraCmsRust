@@ -70,6 +70,10 @@ pub trait AdminForm: AdminSection {
     fn update_from_form(self, input: Self::Input) -> impl Future<Output = laravel::Result<()>> + Send;
 }
 
+/// A form whose input fills the columns of its model one to one, with no translations, media or relations.
+///
+/// Implementing it gives the section its `AdminForm`: the same input shows a new record (`Default`) and a saved one
+/// (`From<&Self>`), as eraCms PHP prepares the form from an empty model or a loaded one.
 pub trait SimpleForm: AdminSection {
     type Input: ValidatesRequest + DeserializeOwned + Send + Serialize + Default + for<'a> From<&'a Self>;
 
