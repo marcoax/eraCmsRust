@@ -13,7 +13,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use crate::admin_fields::IntegerField;
+use crate::admin_fields::{IntegerField, TextField};
 use crate::config::media as presets;
 use crate::config::services::GoogleMaps;
 use crate::http::handlers::admin::media;
@@ -296,6 +296,13 @@ impl FormField {
             tab: FormTab::Content,
             tip: None,
             saved_record_only: false,
+        }
+    }
+
+    pub fn text(key: &'static str, label: &'static str, kind: FieldKind, field: &TextField) -> Self {
+        Self {
+            required: field.required,
+            ..Self::new(key, label, kind)
         }
     }
 

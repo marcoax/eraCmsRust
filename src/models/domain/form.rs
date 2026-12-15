@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 use laravel::db;
 use laravel::model::{create, update};
 
-use super::{Domain, DomainInput, DomainTextInput, DomainTranslation};
+use super::{Domain, DomainInput, DomainTextInput, DomainTranslation, VALUE};
 use crate::admin_form::{AdminForm, FieldKind, FormField};
 use crate::config::website_locales::WebsiteLocales;
 use crate::models::translated_text::Texts;
@@ -17,7 +17,7 @@ impl AdminForm for Domain {
             FormField::new("title", "field.title", FieldKind::Input)
                 .required()
                 .per_locale(),
-            FormField::new("value", "field.value", FieldKind::Input).required(),
+            FormField::text("value", "field.value", FieldKind::Input, &VALUE),
             FormField::integer("sort", "field.sort", &super::SORT).start_row(),
             FormField::new("is_active", "field.isActive", FieldKind::Checkbox)
                 .width("col-span-12 md:col-span-2 justify-end")

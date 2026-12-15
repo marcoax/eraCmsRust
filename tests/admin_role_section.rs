@@ -308,7 +308,7 @@ async fn level_must_be_at_least_one_in_the_form_and_list(app: Application) -> la
         authenticated(app.patch(row(role.id)).from(LIST), &login)
             .form([("level", level)])
             .await
-            .assert_invalid(&["level"]);
+            .assert_invalid_messages(&[("level", "list.levelInvalid")]);
         assert_eq!(Role::find_or_fail(role.id).await?.level, Some(3));
 
         authenticated(app.put(&url).from(&url), &login)

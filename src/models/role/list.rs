@@ -95,7 +95,9 @@ impl AdminList for Role {
                 .await?
             }
             ListChange::Level(level) => {
-                LEVEL.validate("level", level).await?;
+                let rules = LEVEL.rules().into_iter().map(|rule| rule.message("list.levelInvalid"));
+                let input = Map::from_iter([("level".to_owned(), json!(level))]);
+                Rules::new().field("level", rules).validate(&input).await?;
                 update!(self { level: level }).await?
             }
             _ => laravel::abort!(403),

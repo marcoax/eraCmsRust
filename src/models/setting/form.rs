@@ -2,7 +2,7 @@ use serde_json::{Value, json};
 
 use laravel::model::{create, update};
 
-use super::{Setting, SettingInput};
+use super::{DESCRIPTION, DOMAIN, Setting, SettingInput, VALUE};
 use crate::admin_form::{AdminForm, FieldKind, FormField};
 
 impl AdminForm for Setting {
@@ -10,10 +10,10 @@ impl AdminForm for Setting {
     async fn form_fields(_setting: Option<&Setting>) -> laravel::Result<Vec<FormField>> {
         Ok(vec![
             FormField::new("id", "field.id", FieldKind::ReadOnly).saved_record_only(),
-            FormField::new("domain", "field.domain", FieldKind::Input).required(),
+            FormField::text("domain", "field.domain", FieldKind::Input, &DOMAIN),
             FormField::new("key", "field.key", FieldKind::Input).required(),
-            FormField::new("value", "field.value", FieldKind::Input),
-            FormField::new("description", "field.description", FieldKind::Textarea),
+            FormField::text("value", "field.value", FieldKind::Input, &VALUE),
+            FormField::text("description", "field.description", FieldKind::Textarea, &DESCRIPTION),
         ])
     }
 

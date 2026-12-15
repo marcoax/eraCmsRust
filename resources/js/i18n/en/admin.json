@@ -123,7 +123,7 @@
         "domainRequired": "The domain field is required.",
         "nameRequired": "The name field is required.",
         "displayNameRequired": "The display name field is required.",
-        "levelInvalid": "The level must be a whole number.",
+        "levelInvalid": "The level must be a whole number from 1 to 2,147,483,647.",
         "nameTaken": "The name has already been taken.",
         "close": "Close",
         "new": "New",
