@@ -72,7 +72,6 @@ export type FieldKind =
     | 'passwordGenerator'
     | 'colour'
     | 'link'
-    | 'sort'
     | 'integer'
     | 'checkbox'
     | 'select'

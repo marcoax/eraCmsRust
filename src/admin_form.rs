@@ -126,7 +126,6 @@ pub enum FieldKind {
     PasswordGenerator,
     Colour,
     Link,
-    Sort,
     Integer {
         min: Option<i32>,
         max: Option<i32>,
@@ -281,7 +280,7 @@ pub enum RowItem {
 impl FormField {
     pub fn new(key: &'static str, label: &'static str, kind: FieldKind) -> Self {
         let width = match kind {
-            FieldKind::Sort | FieldKind::Integer { .. } => Some(SORT_WIDTH),
+            FieldKind::Integer { .. } => Some(SORT_WIDTH),
             _ => None,
         };
 

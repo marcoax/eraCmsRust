@@ -1,4 +1,4 @@
-use crate::admin_fields::TextField;
+use crate::admin_fields::{SORT, TextField};
 use crate::config::website_locales::WebsiteLocales;
 use laravel::model::{BelongsTo, Faker, HasMany, HasOne, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
@@ -66,7 +66,6 @@ pub struct DomainInput {
     #[validate(required, max_length(255))]
     pub title: String,
     pub value: String,
-    #[validate(min_value(0))]
     pub sort: Option<i32>,
     pub is_active: bool,
     pub secondary: Option<DomainTextInput>,
@@ -104,6 +103,6 @@ impl ValidatesRequest for DomainInput {
     }
 
     async fn rules(&self, _request: &Request, rules: Rules) -> laravel::Result<Rules> {
-        Ok(rules.field("value", VALUE.rules()))
+        Ok(rules.field("value", VALUE.rules()).field("sort", SORT.rules()))
     }
 }

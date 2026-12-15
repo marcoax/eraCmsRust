@@ -1,4 +1,4 @@
-// PHP SortObject starts at zero. Other integer fields supply their own bounds.
+// A whole number input with the bounds its field declares, as PHP SortObject and NumberObject draw it.
 import { controlAttributes, text, type FieldProps, type FieldValue } from './types';
 
 export default function SortField(props: FieldProps) {
@@ -7,7 +7,7 @@ export default function SortField(props: FieldProps) {
             type="number"
             className="form-control"
             autoComplete="off"
-            min={props.field.kind === 'sort' ? 0 : (props.field.min ?? undefined)}
+            min={props.field.min ?? undefined}
             max={props.field.max ?? undefined}
             step={1}
             {...controlAttributes(props)}

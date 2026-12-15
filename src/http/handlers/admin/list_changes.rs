@@ -17,8 +17,7 @@ pub struct ListCellChange {
     domain: Sometimes<Option<String>>,
     description: Sometimes<Option<String>>,
     name: Sometimes<Option<String>>,
-    #[validate(required.message("list.displayNameRequired"))]
-    display_name: Sometimes<String>,
+    display_name: Sometimes<Option<String>>,
     #[validate(invalid = "list.levelInvalid")]
     level: Sometimes<Option<i32>>,
 }

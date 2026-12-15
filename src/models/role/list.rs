@@ -2,7 +2,7 @@ use laravel::db::Builder;
 use laravel::prelude::*;
 use serde::Serialize;
 
-use super::{LEVEL, Role, name_rules};
+use super::{DISPLAY_NAME, LEVEL, Role, name_rules};
 use crate::admin_form::AdminSection;
 use crate::admin_list::{self, AdminList, ListChange, ListSection};
 
@@ -86,6 +86,9 @@ impl AdminList for Role {
                 update!(self { name: name }).await?
             }
             ListChange::DisplayName(display_name) => {
+                let display_name = DISPLAY_NAME
+                    .validate_required("display_name", display_name, "list.displayNameRequired")
+                    .await?;
                 update!(self {
                     display_name: display_name
                 })

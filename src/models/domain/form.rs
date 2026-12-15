@@ -18,7 +18,7 @@ impl AdminForm for Domain {
                 .required()
                 .per_locale(),
             FormField::new("value", "field.value", FieldKind::Input).required(),
-            FormField::new("sort", "field.sort", FieldKind::Sort).start_row(),
+            FormField::integer("sort", "field.sort", &super::SORT).start_row(),
             FormField::new("is_active", "field.isActive", FieldKind::Checkbox)
                 .width("col-span-12 md:col-span-2 justify-end")
                 .stop_row(),
