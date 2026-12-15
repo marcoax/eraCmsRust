@@ -1,6 +1,6 @@
 //! The one Create and Edit flow every Admin Section goes through, exercised for each of them.
 
-use app::models::{AdminUser, Article, Example};
+use app::models::{AdminUser, Article, Domain, Example, Role, Setting};
 use laravel::model::create;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -127,6 +127,34 @@ async fn the_create_page_carries_the_list_query_in_its_action_and_links(app: App
 }
 
 #[laravel::test]
+async fn no_form_declares_or_sends_the_primary_key(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+
+    for (section, id) in [
+        ("articles", Article::factory().create().await?.id),
+        ("examples", Example::factory().create().await?.id),
+        ("domains", Domain::factory().create().await?.id),
+        ("settings", Setting::factory().create().await?.id),
+        ("roles", Role::factory().create().await?.id),
+    ] {
+        for path in [
+            format!("/admin-era/create/{section}"),
+            format!("/admin-era/edit/{section}/{id}"),
+        ] {
+            let page = app.get(&path).with_cookies_from(&login).await.assert_inertia();
+            let fields = page.prop("fields").and_then(Value::as_array).expect("the fields");
+            let values = page.prop("values").and_then(Value::as_object).expect("the values");
+
+            assert!(!fields.is_empty(), "{path}");
+            assert!(fields.iter().all(|field| field["key"] != "id"), "{path}");
+            assert!(!values.contains_key("id"), "{path}");
+        }
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn store_leads_to_the_edit_page_keeping_the_list_query(app: Application) -> laravel::Result<()> {
     let login = logged_in(&app).await?;
 
@@ -157,7 +185,6 @@ async fn store_leads_to_the_edit_page_keeping_the_list_query(app: Application) -
             .equals("action", absolute(&edit))
             .equals("listUrl", absolute(&format!("{}{LIST_QUERY}", section.list())))
             .equals("createUrl", absolute(&format!("{}{LIST_QUERY}", section.create())))
-            .equals("values.id", id)
             .equals("values.secondary.title", "Who we are");
     }
 

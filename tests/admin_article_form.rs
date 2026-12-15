@@ -116,7 +116,7 @@ async fn form_writes_without_a_valid_csrf_token_are_refused(app: Application) ->
 }
 
 #[laravel::test]
-async fn the_create_page_draws_the_declared_fields_without_the_id(app: Application) -> laravel::Result<()> {
+async fn the_create_page_draws_the_declared_fields(app: Application) -> laravel::Result<()> {
     let login = logged_in(&app).await?;
 
     app.get(format!("{CREATE}?title=chi&page=2"))
@@ -302,7 +302,7 @@ async fn the_create_page_draws_the_declared_fields_without_the_id(app: Applicati
 }
 
 #[laravel::test]
-async fn the_edit_page_shows_the_read_only_id_and_the_saved_values(app: Application) -> laravel::Result<()> {
+async fn the_edit_page_shows_the_saved_values(app: Application) -> laravel::Result<()> {
     let login = logged_in(&app).await?;
     let company = Article::compose(article("Azienda", 0)).await?;
     let history = Article::compose(ArticleInput {
@@ -331,21 +331,9 @@ async fn the_edit_page_shows_the_read_only_id_and_the_saved_values(app: Applicat
         .equals("listUrl", absolute(&format!("{LIST}?page=3")))
         .equals("createUrl", absolute(&format!("{CREATE}?page=3")))
         .equals("pageUrl", absolute("/en/storia"))
-        .satisfies("fields", |fields: Vec<Value>| {
-            fields[0]["key"] == "id" && fields[1]["key"] == "parent_id"
-        })
-        .first("fields", |field| {
-            field
-                .equals("key", "id")
-                .equals("kind", "readOnly")
-                .equals("label", "field.id")
-                .equals("required", false)
-                .equals("perLocale", false)
-                .etc()
-        })
+        .equals("fields.0.key", "parent_id")
         .scope("values", |values| {
             values
-                .equals("id", history.id)
                 .equals("parent_id", company.id)
                 .equals("color", "#00ff00")
                 .equals("menu_title", "Storia breve")

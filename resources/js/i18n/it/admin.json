@@ -151,7 +151,6 @@
     },
     "field": {
         "code": "Codice",
-        "id": "ID",
         "parent": "Genitore",
         "color": "Colore",
         "menuTitle": "Titolo menu",

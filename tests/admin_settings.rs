@@ -269,7 +269,6 @@ async fn admin_edits_a_setting_keeping_its_own_key(app: Application) -> laravel:
         .await
         .assert_inertia()
         .component("Admin/Edit")
-        .equals("values.id", setting.id)
         .equals("values.key", "mail_from");
 
     authenticated(app.put(edit(setting.id)).from(&edit(setting.id)), &login)
