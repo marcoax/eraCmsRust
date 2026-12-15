@@ -1,18 +1,18 @@
 use laravel::model::{create, update};
 
 use super::{DESCRIPTION, DOMAIN, Setting, SettingInput, VALUE};
-use crate::admin_form::{FieldKind, FormField, SimpleForm};
+use crate::admin_form::{AdminForm, FieldKind, FormField};
 
-impl SimpleForm for Setting {
+impl AdminForm for Setting {
     type Input = SettingInput;
 
-    fn fields() -> Vec<FormField> {
-        vec![
+    async fn fields(_record: Option<&Self>) -> laravel::Result<Vec<FormField>> {
+        Ok(vec![
             FormField::text("domain", "field.domain", FieldKind::Input, &DOMAIN),
             FormField::new("key", "field.key", FieldKind::Input).required(),
             FormField::text("value", "field.value", FieldKind::Input, &VALUE),
             FormField::text("description", "field.description", FieldKind::Textarea, &DESCRIPTION),
-        ]
+        ])
     }
 
     async fn create_record(input: SettingInput) -> laravel::Result<Self> {

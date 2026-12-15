@@ -1,4 +1,4 @@
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use laravel::db;
 use laravel::model::{create, update};
@@ -10,7 +10,8 @@ use crate::models::translated_text::Texts;
 
 impl AdminForm for Domain {
     type Input = DomainInput;
-    async fn form_fields(_domain: Option<&Domain>) -> laravel::Result<Vec<FormField>> {
+
+    async fn fields(_record: Option<&Self>) -> laravel::Result<Vec<FormField>> {
         Ok(vec![
             FormField::new("domain", "field.domain", FieldKind::Input).required(),
             FormField::new("title", "field.title", FieldKind::Input)
@@ -24,30 +25,20 @@ impl AdminForm for Domain {
         ])
     }
 
-    async fn form_values(domain: Option<&Domain>) -> laravel::Result<Value> {
-        let mut values = match domain {
-            Some(domain) => json!({
-                "domain": domain.domain,
-                "title": domain.translation.title,
-                "value": domain.value,
-                "sort": domain.sort,
-                "is_active": domain.is_active,
-            }),
-            None => json!({ "domain": "", "title": "", "value": "", "sort": null, "is_active": false }),
-        };
-
+    async fn extra_values(domain: Option<&Domain>) -> laravel::Result<Map<String, Value>> {
+        let mut values = Map::new();
         if let Some(locale) = laravel::config().section::<WebsiteLocales>().secondary() {
             let title = match domain {
                 Some(domain) => domain.translation_in(locale).await?.map(|text| text.title),
                 None => None,
             };
-            values["secondary"] = json!({ "title": title.unwrap_or_default() });
+            values.insert("secondary".into(), json!({ "title": title.unwrap_or_default() }));
         }
 
         Ok(values)
     }
 
-    async fn create_from_form(mut input: DomainInput) -> laravel::Result<Self> {
+    async fn create_record(mut input: DomainInput) -> laravel::Result<Self> {
         let config = laravel::config();
         let texts = input.take_texts(config.section::<WebsiteLocales>())?;
 
@@ -66,7 +57,7 @@ impl AdminForm for Domain {
         .await
     }
 
-    async fn update_from_form(mut self, mut input: DomainInput) -> laravel::Result<()> {
+    async fn update_record(mut self, mut input: DomainInput) -> laravel::Result<()> {
         let config = laravel::config();
         let texts = input.take_texts(config.section::<WebsiteLocales>())?;
         let sort = input.sort.unwrap_or(self.sort);

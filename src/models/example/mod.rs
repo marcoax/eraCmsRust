@@ -8,6 +8,8 @@ use super::{
     media::{CroppedImage, Media, ValidCrop, attachment_rules, delete_unless_kept},
     translated_text::{no_reserved_slug, translated_text},
 };
+use crate::models::coordinates::coordinate_text;
+use crate::models::date_fields::{date_text, time_text};
 use crate::{admin_fields::SORT, admin_form::AdminSection, config::website_locales::WebsiteLocales};
 use laravel::db;
 use laravel::http::Request;
@@ -20,6 +22,7 @@ use laravel::time::{
     civil::{Date, Time},
 };
 use laravel::validation::{InvalidInput, Rule, Rules, Validate, ValidatesRequest};
+use serde::Serialize;
 use serde_json::{Map, Value, json};
 
 mod form;
@@ -70,7 +73,7 @@ translated_text! {
 }
 
 #[laravel::input]
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Default, Clone, Serialize)]
 pub struct ExampleInput {
     pub article_id: Option<u64>,
     #[validate(required.message("Choose an Article."))]
@@ -120,7 +123,35 @@ pub struct ExampleInput {
     pub seo_description: Option<String>,
     #[serde(default)]
     pub seo_no_index: bool,
+    /// Shown by the form through `extra_values`.
+    #[serde(skip_serializing)]
     pub secondary: Option<ExampleTextInput>,
+}
+
+impl From<&Example> for ExampleInput {
+    /// The Example's own fields as the form shows them: its text and its Articles come from `extra_values`.
+    fn from(example: &Example) -> Self {
+        Self {
+            article_id: example.article_id,
+            article_2_id: example.article_2_id,
+            article_3_id: example.article_3_id,
+            date: date_text(example.date),
+            date_start: date_text(example.date_start),
+            date_end: date_text(example.date_end),
+            time: time_text(example.time),
+            code: example.code.clone(),
+            lat: coordinate_text(example.lat.as_ref()),
+            lng: coordinate_text(example.lng.as_ref()),
+            color: example.color.clone(),
+            link: example.link.clone(),
+            image_media_id: example.image_media_id,
+            doc_media_id: example.doc_media_id,
+            image_crop_media_id: example.image_crop_media_id,
+            sort: Some(example.sort),
+            is_active: example.is_active,
+            ..Self::default()
+        }
+    }
 }
 
 impl Example {

@@ -23,7 +23,7 @@ pub async fn create<S: AdminForm>(request: Request) -> laravel::Result<Response>
 pub async fn store<S: AdminForm>(input: ValidRequest<S::Input>) -> laravel::Result<Redirect> {
     let (input, request) = input.into_parts();
 
-    let record = S::create_from_form(input).await?;
+    let record = S::create_record(input).await?;
 
     let record = S::find_with_title(record.id()).await?;
     Notice::success("message.itemCreated")
@@ -44,7 +44,7 @@ pub async fn edit<S: AdminForm>(record: Bound<S>, request: Request) -> laravel::
 pub async fn update<S: AdminForm>(Bound(record): Bound<S>, input: ValidRequest<S::Input>) -> laravel::Result<Redirect> {
     let (input, request) = input.into_parts();
 
-    record.update_from_form(input).await?;
+    record.update_record(input).await?;
 
     Notice::success("message.dataUpdated").flash()?;
     Ok(Redirect::to(request.full_url()))
@@ -75,8 +75,8 @@ async fn form_page<S: AdminForm>(record: Option<&S>, request: &Request) -> larav
         props! {
             section => S::SECTION,
             title => record.map(|record| record.title().to_owned()),
-            fields => admin_form::shown(S::form_fields(record).await?, record.is_some()),
-            values => S::form_values(record).await?,
+            fields => admin_form::shown(S::fields(record).await?, record.is_some()),
+            values => admin_form::form_values(record).await?,
             locales => website_locales(),
             method => if record.is_some() { "put" } else { "post" },
             action => request.full_url(),

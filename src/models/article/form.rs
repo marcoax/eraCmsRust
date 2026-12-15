@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use laravel::prelude::route;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use super::{Article, ArticleHasChildren, ArticleInput, ArticleTranslation};
 use crate::admin_form::{self, AdminForm, AdminSection, FieldKind, FormField, TreeNode};
@@ -50,8 +50,7 @@ impl AdminSection for Article {
 impl AdminForm for Article {
     type Input = ArticleInput;
 
-    /// The form of a new Article, or of the saved `article`.
-    async fn form_fields(article: Option<&Article>) -> laravel::Result<Vec<FormField>> {
+    async fn fields(article: Option<&Article>) -> laravel::Result<Vec<FormField>> {
         let mut fields = vec![
             FormField::new(
                 "parent_id",
@@ -107,30 +106,15 @@ impl AdminForm for Article {
         Ok(fields)
     }
 
-    /// What the form starts from: every field of `ArticleInput` but `template_id`, which the form never writes.
-    ///
-    /// Per-locale fields come from the translated text block: `translation` must be loaded.
-    async fn form_values(article: Option<&Article>) -> laravel::Result<Value> {
+    /// The per-locale fields come from the translated text block: `translation` must be loaded. A new Article starts
+    /// in the top menu.
+    async fn extra_values(article: Option<&Article>) -> laravel::Result<Map<String, Value>> {
         let mut values = Article::text_form_values(article).await?;
-        values.extend(
-            [
-                ("parent_id", json!(article.and_then(|article| article.parent_id))),
-                ("color", json!(article.and_then(|article| article.color.as_ref()))),
-                ("link", json!(article.and_then(|article| article.link.as_ref()))),
-                ("video", json!(article.and_then(|article| article.video.as_ref()))),
-                (
-                    "image_media_id",
-                    json!(article.and_then(|article| article.image_media_id)),
-                ),
-                ("doc_media_id", json!(article.and_then(|article| article.doc_media_id))),
-                ("sort", json!(article.map(|article| article.sort))),
-                ("top_menu", json!(article.is_none_or(|article| article.top_menu))),
-                ("is_active", json!(article.is_some_and(|article| article.is_active))),
-            ]
-            .map(|(name, value)| (name.to_owned(), value)),
-        );
+        if article.is_none() {
+            values.insert("top_menu".into(), json!(true));
+        }
 
-        Ok(Value::Object(values))
+        Ok(values)
     }
 
     /// The Article's page on the website in the Primary Locale, as eraCms PHP `ma_get_admin_preview_url` but at the
@@ -143,7 +127,7 @@ impl AdminForm for Article {
     }
 
     /// The template is not part of the form yet: whatever template id is posted is ignored.
-    async fn create_from_form(input: ArticleInput) -> laravel::Result<Self> {
+    async fn create_record(input: ArticleInput) -> laravel::Result<Self> {
         Article::compose(ArticleInput {
             template_id: None,
             ..input
@@ -152,7 +136,7 @@ impl AdminForm for Article {
     }
 
     /// The template is not part of the form yet: the Article keeps its own whatever is posted.
-    async fn update_from_form(mut self, input: ArticleInput) -> laravel::Result<()> {
+    async fn update_record(mut self, input: ArticleInput) -> laravel::Result<()> {
         let template_id = self.template_id;
 
         self.revise(ArticleInput { template_id, ..input }).await
