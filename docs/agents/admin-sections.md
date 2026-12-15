@@ -25,6 +25,53 @@ Keep compiler-checked model access. Never turn a client-supplied key into unrest
 
 A new Field Kind or Column Kind extends shared infrastructure once. Its second use touches only local declarations, typed bindings where necessary, translations and tests. A second use that needs an edit to another section, a named branch in a shared handler or a second definition of a field rule is the signal of a missing shared capability.
 
+## Registration and access
+
+**Target for [#140](https://github.com/marcoax/eraCmsRust/issues/140).** [ADR 0002](../adr/0002-admin-section-routing.md) records the decision. Until the migration lands, `src/routes/admin.rs` still registers each model separately and `SectionMenu` still carries links. The following steps describe the intended workflow.
+
+### Add a list, then enable its form
+
+1. Implement `AdminSection` and `AdminList` for the model. Choose one unique, explicit `SECTION` key. For example, Article uses `articles` even though its page title is Pages. Keep this key stable across model renames.
+2. In `src/config/admin_list.rs`, declare the model type once on `ListSection`. Derive the key, model metadata, typed handlers and links from it. Supply the columns, filters, section roles and only the action overrides needed. Keep menu labels, placement and visibility in `SectionMenu`.
+3. Add the declaration once to `SECTIONS`. Check the generated list links and direct requests, including when the menu entry is hidden. No per-model registration belongs in `src/routes/admin.rs`.
+4. To add the form later, follow [the form steps](#opting-a-section-into-the-form-flow) and opt in on the same typed declaration. Require `AdminForm` at compile time. Keep list-only sections usable without that trait.
+
+Paths below are relative to the configured Admin Path. Substitute the section key and retain each existing model binding parameter, for example `/list/settings/{setting}`.
+
+| Method and path | Registered for | Additional authorization |
+| --- | --- | --- |
+| GET `/list/{section}` | Every list | Section list access |
+| PATCH `/list/{section}/{record}` | Every list | `edit` and an editable column visible to the Admin User |
+| DELETE `/list/{section}/{record}` | Every list | `delete` |
+| DELETE `/list/{section}` | Every list | Both `delete` and `selectable` |
+| GET and POST `/create/{section}` | Enabled form | `create` for opening and storing |
+| GET and PUT `/edit/{section}/{record}` | Enabled form | `edit` for opening and updating |
+
+### Apply shared defaults
+
+Use `ActionAvailability` consistently. `Enabled` still requires the applicable section access. `WithRoles` adds a role check with the existing `su` allowance. `Disabled` is final, even for `su`. Preserve existing section overrides when replacing repeated declarations with defaults.
+
+| Action | Default | Effective rule |
+| --- | --- | --- |
+| `create` | Enabled | Opening and submitting a new record require an enabled form. |
+| `edit` | Enabled | Covers both form edits and inline writes. Inline does not need a form. |
+| `delete` | Enabled | Required for single and bulk deletion. |
+| `selectable` | Enabled | Can only restrict bulk deletion further. |
+| `copy` | Disabled | Also requires `create`. No copy endpoint in #140. |
+| `view` | Disabled | Keep unavailable in all sections pending separate work. |
+| `export` | Disabled | No export endpoint in #140. |
+| `placeholder_content` | Disabled when absent | Requires explicit configuration, the global feature switch, creation permission and the configured roles. |
+
+For Domain Value, disabling `delete` also removes selection. For Example, restrict `delete` to the current roles once and let `selectable` inherit that restriction. To allow only single deletion, disable `selectable` alone. An existing disabled placeholder for an unimplemented action must never acquire a working URL through a default.
+
+### Verify the behaviour
+
+- Exercise generated URLs and direct HTTP requests. Check the Admin Path, login redirects, section-role denials, typed binding, validation, CSRF and persisted state. With valid authentication, section access and CSRF where required, expect 404 for absent form routes and 403 for disabled actions. Existing role-based page redirects remain distinct.
+- Check the POST create paths carefully. Role currently uses `SectionAccess::Create` while the other four use `SectionAccess::Edit`. Those checks differ for `su` outside the section roles. Characterize both before sharing registration. Test the `create` action independently of `edit`.
+- Register GET `/list/{section}/suggest/{field}` once. A visible `FilterKind::Suggest` enables lookup without another flag. Test two sections with the same filter key and different results. Reject unknown sections and unknown, hidden or incompatible filters. Preserve section authorization before lookup.
+- Exercise Article placeholder generation with and without configuration and permission. Keep the existing shared upload route and explicit Article operation. Preserve `section.key` for [React templates #163](https://github.com/marcoax/eraCmsRust/issues/163).
+- Prove locality with a list-only fixture, then enable its form. Show the files changed for this second use. Compare against the [HTTP baseline](admin-http-baseline.md) and include both DELETE paths for Domain Value with unchanged records.
+
 ## Opting a section into the form flow
 
 Every section with a form implements `AdminForm` (`src/admin_form.rs`). Setting and Role fill their own columns only: start from them. Domain adds translated titles; Article and Example add the shared translated text, media and relations.
