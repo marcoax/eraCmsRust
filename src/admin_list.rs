@@ -235,7 +235,7 @@ pub enum ListChange {
     TopMenu(bool),
     Sort(i32),
     Value(Option<String>),
-    Domain(String),
+    Domain(Option<String>),
     Description(Option<String>),
     Name(String),
     DisplayName(String),

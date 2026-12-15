@@ -13,8 +13,7 @@ pub struct ListCellChange {
     #[validate(regex(r"\A[0-9]+\z").message("list.sortInvalid"))]
     sort: Option<String>,
     value: Sometimes<Option<String>>,
-    #[validate(required.message("list.domainRequired"))]
-    domain: Sometimes<String>,
+    domain: Sometimes<Option<String>>,
     description: Sometimes<Option<String>>,
     #[validate(required.message("list.nameRequired"))]
     name: Sometimes<String>,

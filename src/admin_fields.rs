@@ -1,4 +1,4 @@
-use laravel::validation::{Rule, Rules};
+use laravel::validation::{InvalidInput, Rule, Rules};
 use serde_json::Map;
 
 pub struct TextField {
@@ -30,5 +30,19 @@ impl TextField {
         let input = Map::from_iter([(field.to_owned(), value.into())]);
         rules.validate(&input).await?;
         Ok(())
+    }
+
+    pub async fn validate_required(
+        &self,
+        field: &str,
+        value: Option<String>,
+        required_message: &str,
+    ) -> laravel::Result<String> {
+        let Some(value) = value else {
+            return Err(InvalidInput::new().with(field, required_message).into());
+        };
+
+        self.validate(field, Some(value.as_str())).await?;
+        Ok(value)
     }
 }

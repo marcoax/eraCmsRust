@@ -12,6 +12,16 @@ const VALUE: TextField = TextField {
     required: false,
 };
 
+const DESCRIPTION: TextField = TextField {
+    max_length: Some(255),
+    required: false,
+};
+
+const DOMAIN: TextField = TextField {
+    max_length: Some(255),
+    required: true,
+};
+
 #[model]
 pub struct Setting {
     pub id: u64,
@@ -40,12 +50,10 @@ impl SettingFactory {
 #[laravel::input(fills = Setting)]
 #[derive(Debug, Default, Clone)]
 pub struct SettingInput {
-    #[validate(required, max_length(255))]
     pub domain: String,
     #[validate(required, max_length(255))]
     pub key: String,
     pub value: Option<String>,
-    #[validate(max_length(255))]
     pub description: Option<String>,
 }
 
@@ -63,6 +71,10 @@ impl ValidatesRequest for SettingInput {
             None => unique,
         };
 
-        Ok(rules.field("key", [unique]).field("value", VALUE.rules()))
+        Ok(rules
+            .field("key", [unique])
+            .field("value", VALUE.rules())
+            .field("description", DESCRIPTION.rules())
+            .field("domain", DOMAIN.rules()))
     }
 }
