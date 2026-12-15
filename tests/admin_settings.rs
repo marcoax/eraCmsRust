@@ -290,6 +290,31 @@ async fn admin_edits_a_setting_keeping_its_own_key(app: Application) -> laravel:
 }
 
 #[laravel::test]
+async fn a_value_longer_than_255_characters_is_refused_from_the_form(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "admin").await?;
+    let setting =
+        create!(Setting::factory() { domain: "mail", key: "mail_from", value: "old", description: "Sender" }).await?;
+    let url = edit(setting.id);
+    let long_value = "a".repeat(256);
+
+    authenticated(app.put(&url).from(&url), &login)
+        .form([
+            ("domain", "mail"),
+            ("key", "mail_from"),
+            ("value", long_value.as_str()),
+            ("description", "Changed"),
+        ])
+        .await
+        .assert_invalid(&["value"]);
+
+    let saved = Setting::find_or_fail(setting.id).await?;
+    assert_eq!(saved.value.as_deref(), Some("old"));
+    assert_eq!(saved.description.as_deref(), Some("Sender"));
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn clearing_both_optional_fields_in_the_form_survives_reopening(app: Application) -> laravel::Result<()> {
     let login = logged_in_as(&app, "admin").await?;
     let setting =
@@ -449,6 +474,25 @@ async fn a_column_that_is_not_editable_is_refused_from_the_list(app: Application
         .assert_forbidden();
 
     assert_eq!(Setting::find_or_fail(setting.id).await?.key, "mail_from");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_value_longer_than_255_characters_is_refused_from_the_list(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+    let setting = create!(Setting::factory() { value: "old" }).await?;
+    let long_value = "a".repeat(256);
+
+    authenticated(app.patch(format!("{LIST}/{}", setting.id)), &login)
+        .from(LIST)
+        .form([("value", long_value)])
+        .await
+        .assert_invalid(&["value"]);
+
+    let saved = Setting::find_or_fail(setting.id).await?;
+
+    assert_eq!(saved.value.as_deref(), Some("old"));
 
     Ok(())
 }

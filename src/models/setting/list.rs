@@ -2,7 +2,7 @@ use laravel::db::Builder;
 use laravel::prelude::*;
 use serde::Serialize;
 
-use super::Setting;
+use super::{Setting, VALUE};
 use crate::admin_form::AdminSection;
 use crate::admin_list::{self, AdminList, FilterOption, ListChange, ListSection};
 
@@ -99,7 +99,10 @@ impl AdminList for Setting {
     async fn change(mut self, change: ListChange) -> laravel::Result<()> {
         match change {
             ListChange::Domain(domain) => update!(self { domain: domain }).await?,
-            ListChange::Value(value) => update!(self { value: value }).await?,
+            ListChange::Value(value) => {
+                VALUE.validate("value", value.as_deref()).await?;
+                update!(self { value: value }).await?
+            }
             ListChange::Description(description) => {
                 update!(self {
                     description: description

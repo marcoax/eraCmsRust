@@ -1,3 +1,4 @@
+use crate::admin_fields::TextField;
 use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
@@ -5,6 +6,11 @@ use laravel::validation::{Rule, Rules, ValidatesRequest};
 
 mod form;
 mod list;
+
+const VALUE: TextField = TextField {
+    max_length: Some(255),
+    required: false,
+};
 
 #[model]
 pub struct Setting {
@@ -38,7 +44,6 @@ pub struct SettingInput {
     pub domain: String,
     #[validate(required, max_length(255))]
     pub key: String,
-    #[validate(max_length(255))]
     pub value: Option<String>,
     #[validate(max_length(255))]
     pub description: Option<String>,
@@ -58,6 +63,6 @@ impl ValidatesRequest for SettingInput {
             None => unique,
         };
 
-        Ok(rules.field("key", [unique]))
+        Ok(rules.field("key", [unique]).field("value", VALUE.rules()))
     }
 }
