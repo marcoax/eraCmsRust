@@ -131,7 +131,7 @@ impl AdminForm for Example {
             FormField::new("link", "field.extUrl", FieldKind::Link),
             FormField::new("color", "field.color", FieldKind::Colour),
             FormField::new("lat", "field.position", admin_form::coordinates("lng")).width(MAP_WIDTH),
-            FormField::new("sort", "field.sort", FieldKind::Sort),
+            FormField::integer("sort", "field.sort", &super::SORT),
             FormField::new("file_name", "field.fileName", FieldKind::ReadOnly),
             FormField::new(
                 "example_articles",

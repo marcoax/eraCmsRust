@@ -1,3 +1,4 @@
+pub mod admin_fields;
 pub mod admin_form;
 pub mod admin_list;
 mod app;

@@ -2,11 +2,23 @@ use laravel::db::Builder;
 use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
+use crate::admin_fields::{IntegerField, TextField};
 use laravel::prelude::*;
 use laravel::validation::{Rule, Rules, ValidatesRequest};
 
 mod form;
 mod list;
+
+const DISPLAY_NAME: TextField = TextField {
+    max_length: Some(255),
+    required: true,
+};
+
+const LEVEL: IntegerField = IntegerField {
+    max: None,
+    min: Some(1),
+    required: true,
+};
 
 #[model]
 pub struct Role {
@@ -48,14 +60,22 @@ impl RoleFactory {
 #[laravel::input(fills = Role)]
 #[derive(Debug, Default, Clone)]
 pub struct RoleInput {
-    #[validate(required, max_length(255))]
     pub name: String,
-    #[validate(required, max_length(255))]
     pub display_name: String,
     #[validate(max_length(255))]
     pub description: Option<String>,
-    #[validate(required)]
     pub level: Option<i32>,
+}
+
+fn name_rules(current_id: Option<u64>) -> [Rule; 3] {
+    [
+        Rule::required().message("list.nameRequired"),
+        Rule::max_length(255),
+        Rule::unique(Role::name)
+            .ignore(current_id)
+            .message("list.nameTaken")
+            .into(),
+    ]
 }
 
 impl ValidatesRequest for RoleInput {
@@ -64,12 +84,10 @@ impl ValidatesRequest for RoleInput {
     }
 
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
-        let unique = Rule::unique(Role::name);
-        let unique = match request.route("role").and_then(|id| id.parse::<u64>().ok()) {
-            Some(id) => unique.ignore(id),
-            None => unique,
-        };
-
-        Ok(rules.field("name", [unique]))
+        let current_id = request.route("role").and_then(|id| id.parse().ok());
+        Ok(rules
+            .field("name", name_rules(current_id))
+            .field("display_name", DISPLAY_NAME.rules())
+            .field("level", LEVEL.rules()))
     }
 }

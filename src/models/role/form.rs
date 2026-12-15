@@ -2,7 +2,7 @@ use serde_json::{Value, json};
 
 use laravel::model::{create, update};
 
-use super::{Role, RoleInput};
+use super::{DISPLAY_NAME, LEVEL, Role, RoleInput};
 use crate::admin_form::{AdminForm, FieldKind, FormField};
 
 impl AdminForm for Role {
@@ -13,11 +13,9 @@ impl AdminForm for Role {
             FormField::new("name", "field.name", FieldKind::Input)
                 .required()
                 .start_row(),
-            FormField::new("display_name", "field.displayName", FieldKind::Input)
-                .required()
-                .stop_row(),
+            FormField::text("display_name", "field.displayName", FieldKind::Input, &DISPLAY_NAME).stop_row(),
             FormField::new("description", "field.description", FieldKind::Textarea),
-            FormField::new("level", "field.level", FieldKind::Sort).required(),
+            FormField::integer("level", "field.level", &LEVEL),
         ])
     }
 

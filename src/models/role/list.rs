@@ -2,16 +2,16 @@ use laravel::db::Builder;
 use laravel::prelude::*;
 use serde::Serialize;
 
-use super::Role;
+use super::{DISPLAY_NAME, LEVEL, Role, name_rules};
 use crate::admin_form::AdminSection;
 use crate::admin_list::{self, AdminList, ListChange, ListSection};
 
 use crate::config::admin_list::ROLES;
 use crate::http::handlers::admin::lists;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use laravel::model::update;
-use laravel::validation::invalid;
+use laravel::validation::Rules;
 
 impl AdminSection for Role {
     const SECTION: &'static str = "roles";
@@ -77,22 +77,29 @@ impl AdminList for Role {
     async fn change(mut self, change: ListChange) -> laravel::Result<()> {
         match change {
             ListChange::Name(name) => {
-                let taken = Role::query()
-                    .filter(Role::name.eq(&name) & Role::id.ne(self.id))
-                    .exists()
+                let name = name.unwrap_or_default();
+                let input = Map::from_iter([("name".to_owned(), json!(name))]);
+                Rules::new()
+                    .field("name", name_rules(Some(self.id)))
+                    .validate(&input)
                     .await?;
-                if taken {
-                    invalid!(name => "list.nameTaken");
-                }
                 update!(self { name: name }).await?
             }
             ListChange::DisplayName(display_name) => {
+                let display_name = DISPLAY_NAME
+                    .validate_required("display_name", display_name, "list.displayNameRequired")
+                    .await?;
                 update!(self {
                     display_name: display_name
                 })
                 .await?
             }
-            ListChange::Level(level) => update!(self { level: level }).await?,
+            ListChange::Level(level) => {
+                let rules = LEVEL.rules().into_iter().map(|rule| rule.message("list.levelInvalid"));
+                let input = Map::from_iter([("level".to_owned(), json!(level))]);
+                Rules::new().field("level", rules).validate(&input).await?;
+                update!(self { level: level }).await?
+            }
             _ => laravel::abort!(403),
         };
 

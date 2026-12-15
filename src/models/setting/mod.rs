@@ -1,3 +1,4 @@
+use crate::admin_fields::TextField;
 use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
@@ -5,6 +6,21 @@ use laravel::validation::{Rule, Rules, ValidatesRequest};
 
 mod form;
 mod list;
+
+const VALUE: TextField = TextField {
+    max_length: Some(255),
+    required: false,
+};
+
+const DESCRIPTION: TextField = TextField {
+    max_length: Some(255),
+    required: false,
+};
+
+const DOMAIN: TextField = TextField {
+    max_length: Some(255),
+    required: true,
+};
 
 #[model]
 pub struct Setting {
@@ -34,13 +50,10 @@ impl SettingFactory {
 #[laravel::input(fills = Setting)]
 #[derive(Debug, Default, Clone)]
 pub struct SettingInput {
-    #[validate(required, max_length(255))]
     pub domain: String,
     #[validate(required, max_length(255))]
     pub key: String,
-    #[validate(max_length(255))]
     pub value: Option<String>,
-    #[validate(max_length(255))]
     pub description: Option<String>,
 }
 
@@ -52,12 +65,12 @@ impl ValidatesRequest for SettingInput {
     }
 
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
-        let unique = Rule::unique(Setting::key);
-        let unique = match request.route("setting").and_then(|id| id.parse::<u64>().ok()) {
-            Some(id) => unique.ignore(id),
-            None => unique,
-        };
+        let current_id = request.route("setting").and_then(|id| id.parse::<u64>().ok());
 
-        Ok(rules.field("key", [unique]))
+        Ok(rules
+            .field("key", [Rule::unique(Setting::key).ignore(current_id)])
+            .field("value", VALUE.rules())
+            .field("description", DESCRIPTION.rules())
+            .field("domain", DOMAIN.rules()))
     }
 }

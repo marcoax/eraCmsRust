@@ -1,27 +1,36 @@
+use crate::admin_fields::SORT;
 use crate::admin_list::{AdminList, ListChange};
 use crate::http::handlers::admin::Notice;
 use crate::models::AdminUser;
 use laravel::auth::Authenticated;
 use laravel::prelude::*;
 use laravel::routing::Bound;
-use laravel::validation::{Sometimes, invalid};
+use laravel::validation::{Rules, Sometimes, ValidatesRequest, invalid};
+
 #[laravel::input]
-#[validate(anyone)]
 pub struct ListCellChange {
     is_active: Option<bool>,
     top_menu: Option<bool>,
-    #[validate(regex(r"\A[0-9]+\z").message("list.sortInvalid"))]
-    sort: Option<String>,
+    #[validate(invalid = "list.sortInvalid")]
+    sort: Option<i32>,
     value: Sometimes<Option<String>>,
-    #[validate(required.message("list.domainRequired"))]
-    domain: Sometimes<String>,
+    domain: Sometimes<Option<String>>,
     description: Sometimes<Option<String>>,
-    #[validate(required.message("list.nameRequired"))]
-    name: Sometimes<String>,
-    #[validate(required.message("list.displayNameRequired"))]
-    display_name: Sometimes<String>,
-    #[validate(regex(r"\A[0-9]+\z").message("list.levelInvalid"))]
-    level: Option<String>,
+    name: Sometimes<Option<String>>,
+    display_name: Sometimes<Option<String>>,
+    #[validate(invalid = "list.levelInvalid")]
+    level: Sometimes<Option<i32>>,
+}
+
+impl ValidatesRequest for ListCellChange {
+    async fn authorize(_request: &Request) -> laravel::Result<bool> {
+        Ok(true)
+    }
+
+    async fn rules(&self, _request: &Request, rules: Rules) -> laravel::Result<Rules> {
+        let sort = SORT.rules().into_iter().map(|rule| rule.message("list.sortInvalid"));
+        Ok(rules.field("sort", sort))
+    }
 }
 
 /// Saves a value of a column the section's configuration entry declares editable and the Admin User's roles show; any
@@ -36,9 +45,6 @@ pub async fn update<S: AdminList>(
     } else if let Some(top_menu) = change.top_menu {
         ListChange::TopMenu(top_menu)
     } else if let Some(sort) = change.sort {
-        let Ok(sort) = sort.parse::<i32>() else {
-            invalid!(sort => "list.sortInvalid");
-        };
         ListChange::Sort(sort)
     } else if let Sometimes::Present(value) = change.value {
         ListChange::Value(value)
@@ -50,10 +56,7 @@ pub async fn update<S: AdminList>(
         ListChange::Name(name)
     } else if let Sometimes::Present(display_name) = change.display_name {
         ListChange::DisplayName(display_name)
-    } else if let Some(level) = change.level {
-        let Ok(level) = level.parse::<i32>() else {
-            invalid!(level => "list.levelInvalid");
-        };
+    } else if let Sometimes::Present(level) = change.level {
         ListChange::Level(level)
     } else {
         invalid!(sort => "list.sortInvalid")

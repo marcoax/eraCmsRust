@@ -235,11 +235,11 @@ pub enum ListChange {
     TopMenu(bool),
     Sort(i32),
     Value(Option<String>),
-    Domain(String),
+    Domain(Option<String>),
     Description(Option<String>),
-    Name(String),
-    DisplayName(String),
-    Level(i32),
+    Name(Option<String>),
+    DisplayName(Option<String>),
+    Level(Option<i32>),
 }
 
 /// What an Admin Section supplies to the one list of `handlers::admin::lists`: its configuration entry and the typed

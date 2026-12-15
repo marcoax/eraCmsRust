@@ -394,3 +394,58 @@ async fn an_admin_cannot_open_or_submit_the_domain_form(app: Application) -> lar
 
     Ok(())
 }
+
+#[laravel::test]
+async fn domain_sort_accepts_zero_but_not_negative_values_in_the_form_and_list(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+    let domain = create!(Domain::factory() { domain: "template", value: "old", sort: 7 }).await?;
+    let form_url = format!("/admin-era/edit/domains/{}", domain.id);
+    let row_url = format!("{LIST}/{}", domain.id);
+
+    app.get(&form_url)
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .satisfies("fields", |fields: Vec<serde_json::Value>| {
+            fields.iter().any(|field| {
+                field["key"] == "sort" && field["kind"] == "integer" && field["min"] == 0 && field["required"] == false
+            })
+        });
+
+    let form = |sort| {
+        [
+            ("domain", "template"),
+            ("title", "Template"),
+            ("value", "new"),
+            ("sort", sort),
+            ("is_active", "1"),
+        ]
+    };
+    authenticated(app.put(&form_url).from(&form_url), &login)
+        .form(form("-1"))
+        .await
+        .assert_invalid(&["sort"]);
+    authenticated(app.patch(&row_url).from(LIST), &login)
+        .form([("sort", "-1")])
+        .await
+        .assert_invalid_messages(&[("sort", "list.sortInvalid")]);
+    let saved = Domain::find_or_fail(domain.id).await?;
+    assert_eq!((saved.sort, saved.value.as_str()), (7, "old"));
+
+    authenticated(app.put(&form_url).from(&form_url), &login)
+        .form(form("0"))
+        .await
+        .assert_redirect_to(&form_url);
+    assert_eq!(Domain::find_or_fail(domain.id).await?.sort, 0);
+
+    for sort in [4, 0] {
+        authenticated(app.patch(&row_url).from(LIST), &login)
+            .form([("sort", sort.to_string())])
+            .await
+            .assert_redirect_to(LIST);
+        assert_eq!(Domain::find_or_fail(domain.id).await?.sort, sort);
+    }
+    Ok(())
+}

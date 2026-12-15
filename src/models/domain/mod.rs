@@ -1,9 +1,17 @@
+use crate::admin_fields::{SORT, TextField};
 use crate::config::website_locales::WebsiteLocales;
 use laravel::model::{BelongsTo, Faker, HasMany, HasOne, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 mod form;
 mod list;
 use super::translated_text::{self, LocaleText, Texts, drop_blank};
+use laravel::prelude::*;
+use laravel::validation::{Rules, ValidatesRequest};
+
+const VALUE: TextField = TextField {
+    max_length: None,
+    required: true,
+};
 
 #[model]
 pub struct Domain {
@@ -52,15 +60,12 @@ impl DomainFactory {
 
 #[laravel::input]
 #[derive(Debug, Default, Clone)]
-#[validate(anyone)]
 pub struct DomainInput {
     #[validate(required, max_length(100))]
     pub domain: String,
     #[validate(required, max_length(255))]
     pub title: String,
-    #[validate(required)]
     pub value: String,
-    #[validate(min_value(0))]
     pub sort: Option<i32>,
     pub is_active: bool,
     pub secondary: Option<DomainTextInput>,
@@ -89,5 +94,15 @@ impl LocaleText for DomainTextInput {
     }
     fn excludes_from_search_engines(&self) -> bool {
         false
+    }
+}
+
+impl ValidatesRequest for DomainInput {
+    async fn authorize(_request: &Request) -> laravel::Result<bool> {
+        Ok(true)
+    }
+
+    async fn rules(&self, _request: &Request, rules: Rules) -> laravel::Result<Rules> {
+        Ok(rules.field("value", VALUE.rules()).field("sort", SORT.rules()))
     }
 }
