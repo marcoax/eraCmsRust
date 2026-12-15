@@ -165,6 +165,12 @@ async fn even_su_cannot_delete_domain_values(app: Application) -> laravel::Resul
         .assert_forbidden();
 
     Domain::find_or_fail(domain.id).await?;
+
+    authenticated(app.delete(format!("{LIST}/{}", domain.id)), &login)
+        .await
+        .assert_forbidden();
+
+    Domain::find_or_fail(domain.id).await?;
     Ok(())
 }
 

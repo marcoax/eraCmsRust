@@ -7,8 +7,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::{Example, ExampleTranslation};
-use crate::admin_list::{self, AdminList, FilterOption, ListChange, ListSection, Suggestion, Thumbnails};
-use crate::config::admin_list::EXAMPLES;
+use crate::admin_list::{self, AdminList, FilterOption, ListChange, Suggestion, Thumbnails};
 use crate::config::website_locales::WebsiteLocales;
 use crate::models::ArticleTranslation;
 
@@ -40,13 +39,12 @@ pub struct ExampleFilters {
 }
 
 impl AdminList for Example {
-    const LIST: &'static ListSection = &EXAMPLES;
-
+    type CellInput = crate::http::handlers::admin::list_changes::ListCellChange;
     type Filters = ExampleFilters;
 
     type Page = ExamplesPage;
 
-    fn list_query() -> Builder<Example> {
+    fn list_query(_user: &crate::models::AdminUser) -> Builder<Example> {
         let config = laravel::config();
         let primary = config.section::<WebsiteLocales>().primary.clone();
 
@@ -136,22 +134,6 @@ impl AdminList for Example {
         Ok(options)
     }
 
-    async fn suggestions(key: &str, term: &str) -> laravel::Result<Vec<Suggestion>> {
-        if key != "article_2_id" {
-            return Ok(Vec::new());
-        }
-        Ok(article_titles()
-            .filter(ArticleTranslation::title.contains(term))
-            .order_by(ArticleTranslation::title)
-            .order_by(ArticleTranslation::article_id)
-            .limit(10)
-            .get::<(u64, String)>()
-            .await?
-            .into_iter()
-            .map(|(value, caption)| Suggestion { value, caption })
-            .collect())
-    }
-
     fn cell(&self, key: &str, page: &ExamplesPage) -> laravel::Result<Value> {
         Ok(match key {
             "id" => json!(self.id),
@@ -197,4 +179,19 @@ fn article_titles() -> Builder {
     db::table("article_translations")
         .select((ArticleTranslation::article_id, ArticleTranslation::title))
         .filter(ArticleTranslation::locale.eq(primary))
+}
+
+impl Example {
+    pub(crate) async fn article_suggestions(term: String) -> laravel::Result<Vec<Suggestion>> {
+        Ok(article_titles()
+            .filter(ArticleTranslation::title.contains(&term))
+            .order_by(ArticleTranslation::title)
+            .order_by(ArticleTranslation::article_id)
+            .limit(10)
+            .get::<(u64, String)>()
+            .await?
+            .into_iter()
+            .map(|(value, caption)| Suggestion { value, caption })
+            .collect())
+    }
 }

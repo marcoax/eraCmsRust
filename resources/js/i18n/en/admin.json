@@ -33,6 +33,7 @@
         "footer": "eraCms · Rust"
     },
     "section": {
+        "adminusers": "Admins",
         "articles": "Pages",
         "examples": "Examples Model",
         "domains": "Domains",
@@ -45,6 +46,10 @@
         "admincms": "Administration"
     },
     "column": {
+        "roles": "Roles",
+        "firstName": "Name",
+        "lastName": "Surname",
+        "email": "Email",
         "id": "ID",
         "parent": "Parent",
         "title": "Title",
@@ -86,6 +91,10 @@
         "noPool": "No placeholder text is available."
     },
     "list": {
+        "firstNameRequired": "First name is required.",
+        "lastNameRequired": "Last name is required.",
+        "emailInvalid": "Enter a valid email address.",
+        "emailTaken": "This email address is already in use.",
         "dateFrom": "from (dd-mm-yyyy)",
         "dateTo": "to (dd-mm-yyyy)",
         "suggestError": "Could not load suggestions.",

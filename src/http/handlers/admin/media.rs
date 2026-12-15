@@ -4,7 +4,7 @@ use laravel::validation::{Field, Rule, RuleError, Rules, ValidRequest, Validates
 use serde::Serialize;
 
 use crate::admin_form::AdminSection;
-use crate::config::admin_list::SECTIONS;
+use crate::admin_list::Sections;
 use crate::models::{AdminUser, Article, Example, Media, UploadField, image_dimensions};
 
 /// A file the upload field of an admin form sends as soon as it is chosen, before the form is saved.
@@ -44,9 +44,10 @@ impl ValidatesRequest for MediaUpload {
         let Some(admin_user) = request.user::<AdminUser>().await? else {
             return Ok(false);
         };
+        let registry = laravel::resolve::<Sections>().await?;
         let section = request
             .route("section")
-            .and_then(|key| SECTIONS.iter().find(|section| section.menu.key == key))
+            .and_then(|key| registry.find(key))
             .or_abort(404)?;
 
         Ok(section.is_editable_by(&admin_user))

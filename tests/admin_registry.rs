@@ -1,0 +1,403 @@
+use app::admin_list::{ActionAvailability, Actions, FilterKind, ListSection, SearchField, SectionMenu, SectionRoutes};
+use app::config::admin_list::{EXAMPLES, ROLES, SETTINGS};
+use app::models::{AdminUser, Role, Setting};
+use laravel::model::create;
+use laravel::testing::{TestRequest, TestResponse, prelude::*};
+use serde_json::{Value, json};
+
+async fn login(app: &Application, role: &'static str) -> laravel::Result<TestResponse> {
+    let actor = create!(AdminUser::factory().role(role) { password: "Str0ng!Passw0rd" }).await?;
+    Ok(app
+        .post("/admin-era/login")
+        .form([("email", actor.email.as_str()), ("password", "Str0ng!Passw0rd")])
+        .await)
+}
+
+fn authenticated(request: TestRequest, session: &TestResponse) -> TestRequest {
+    request
+        .with_cookies_from(session)
+        .header("X-CSRF-TOKEN", session.cookie("XSRF-TOKEN").unwrap())
+}
+
+fn excludes_su() -> Application {
+    const RESTRICTED: &[&ListSection] = &[
+        &ListSection {
+            roles: &["admin"],
+            ..ROLES
+        },
+        &ListSection {
+            roles: &["admin"],
+            ..SETTINGS
+        },
+    ];
+    app::testing::with_sections(RESTRICTED).create()
+}
+
+#[laravel::test(app = excludes_su)]
+async fn store_respects_section_access(app: Application) -> laravel::Result<()> {
+    let session = login(&app, "su").await?;
+    authenticated(app.post("/admin-era/create/roles"), &session)
+        .form([("name", "writer"), ("display_name", "Writer"), ("level", "1")])
+        .await
+        .assert_redirect_to("/admin-era");
+    assert!(!Role::query().filter(Role::name.eq("writer")).exists().await?);
+    authenticated(app.post("/admin-era/create/settings"), &session)
+        .form([("key", "testkey"), ("value", "example"), ("domain", "main")])
+        .await
+        .assert_redirect();
+    assert!(Setting::query().filter(Setting::key.eq("testkey")).exists().await?);
+    Ok(())
+}
+
+const LIST: &str = "/admin-era/list/roles";
+const CREATE: &str = "/admin-era/create/roles";
+
+fn list_only() -> Application {
+    const SECTIONS: &[&ListSection] = &[&ListSection {
+        routes: SectionRoutes::list::<Role>(),
+        menu: SectionMenu {
+            visible: false,
+            ..ROLES.menu
+        },
+        ..ROLES
+    }];
+    app::testing::with_sections(SECTIONS).create()
+}
+
+#[laravel::test(app = list_only)]
+async fn hidden_list_stays_reachable_and_omitted_sections_lose_their_routes(app: Application) -> laravel::Result<()> {
+    let session = login(&app, "su").await?;
+    let role = Role::factory().create().await?;
+    let path = format!("{LIST}/{}", role.id);
+    app.get(LIST)
+        .with_cookies_from(&session)
+        .await
+        .assert_inertia()
+        .has_count("sections", 0)
+        .has_count("actions", 0)
+        .equals("rows.0.actions.0.key", "delete");
+    let edit = format!("/admin-era/edit/roles/{}", role.id);
+    for req in [
+        app.get(CREATE),
+        app.post(CREATE),
+        app.get(&edit),
+        app.put(&edit),
+        app.get("/admin-era/list/settings"),
+        app.patch("/admin-era/list/settings/1"),
+        app.delete("/admin-era/list/settings"),
+        app.delete("/admin-era/list/settings/1"),
+        app.get("/admin-era/create/settings"),
+        app.post("/admin-era/create/settings"),
+        app.get("/admin-era/edit/settings/1"),
+        app.put("/admin-era/edit/settings/1"),
+    ] {
+        authenticated(req, &session).await.assert_not_found();
+    }
+    authenticated(app.patch(&path).from(LIST), &session)
+        .form([("name", "author")])
+        .await
+        .assert_redirect_to(LIST);
+    assert_eq!(Role::find_or_fail(role.id).await?.name, "author");
+    authenticated(app.delete(&path).from(LIST), &session)
+        .await
+        .assert_redirect_to(LIST);
+    let another = Role::factory().create().await?;
+    authenticated(app.delete(LIST).from(LIST), &session)
+        .form([("ids[]", another.id)])
+        .await
+        .assert_redirect_to(LIST);
+    assert!(
+        !Role::query()
+            .filter(Role::id.is_in([role.id, another.id]))
+            .exists()
+            .await?
+    );
+    Ok(())
+}
+
+fn limited() -> Application {
+    use ActionAvailability::{Disabled, WithRoles};
+    const SECTIONS: &[&ListSection] = &[
+        &ListSection {
+            actions: Actions {
+                edit: Disabled,
+                selectable: Disabled,
+                ..ROLES.actions
+            },
+            ..ROLES
+        },
+        &ListSection {
+            actions: Actions {
+                create: Disabled,
+                ..SETTINGS.actions
+            },
+            ..SETTINGS
+        },
+        &ListSection {
+            roles: &["su", "user"],
+            actions: Actions {
+                create: WithRoles(&["admin"]),
+                edit: WithRoles(&["admin"]),
+                ..EXAMPLES.actions
+            },
+            ..EXAMPLES
+        },
+    ];
+    app::testing::with_sections(SECTIONS).create()
+}
+
+#[laravel::test(app = limited)]
+async fn disabled_edit_and_selection_allow_creation_and_single_deletion_even_for_su(
+    app: Application,
+) -> laravel::Result<()> {
+    let session = login(&app, "su").await?;
+    let role = create!(Role::factory() { name: "author" }).await?;
+    let edit = format!("/admin-era/edit/roles/{}", role.id);
+    let path = format!("{LIST}/{}", role.id);
+    app.get(LIST)
+        .with_cookies_from(&session)
+        .await
+        .assert_inertia()
+        .equals("selectable", false)
+        .equals("actions.0.key", "create")
+        .equals("rows.0.cells.1.edit", Value::Null)
+        .has_count("rows.0.actions", 1)
+        .equals("rows.0.actions.0.key", "delete");
+    authenticated(app.post(CREATE), &session)
+        .form([("name", "writer"), ("display_name", "Writer"), ("level", "1")])
+        .await
+        .assert_redirect_to(LIST);
+    assert!(Role::query().filter(Role::name.eq("writer")).exists().await?);
+    authenticated(app.get(&edit), &session).await.assert_forbidden();
+    authenticated(app.put(&edit), &session)
+        .form([("name", "changed"), ("display_name", "Changed")])
+        .await
+        .assert_forbidden();
+    authenticated(app.patch(&path), &session)
+        .form([("name", "changed")])
+        .await
+        .assert_forbidden();
+    authenticated(app.delete(LIST), &session)
+        .form([("ids[]", role.id)])
+        .await
+        .assert_forbidden();
+    assert_eq!(Role::find_or_fail(role.id).await?.name, "author");
+    authenticated(app.delete(&path).from(LIST), &session)
+        .await
+        .assert_redirect_to(LIST);
+    assert!(!Role::query().filter(Role::id.eq(role.id)).exists().await?);
+    Ok(())
+}
+
+#[laravel::test(app = limited)]
+async fn disabled_create_blocks_both_requests_and_dependent_copy_but_allows_edit(
+    app: Application,
+) -> laravel::Result<()> {
+    let session = login(&app, "su").await?;
+    let setting = Setting::factory().create().await?;
+    let create = "/admin-era/create/settings";
+    app.get("/admin-era/list/settings")
+        .with_cookies_from(&session)
+        .await
+        .assert_inertia()
+        .has_count("actions", 0)
+        .equals("rows.0.actions.0.key", "edit")
+        .satisfies("rows.0.actions", |a: Vec<Value>| a.iter().all(|v| v["key"] != "copy"))
+        .satisfies("sections", |s: Vec<Value>| {
+            s.iter().any(|v| v["key"] == "settings" && v["createUrl"].is_null())
+        });
+    authenticated(app.get(create), &session).await.assert_forbidden();
+    authenticated(app.post(create), &session)
+        .form([("domain", "main"), ("key", "refused")])
+        .await
+        .assert_forbidden();
+    assert!(!Setting::query().filter(Setting::key.eq("refused")).exists().await?);
+    app.get(format!("/admin-era/edit/settings/{}", setting.id))
+        .with_cookies_from(&session)
+        .await
+        .assert_inertia()
+        .equals("createUrl", Value::Null);
+    Ok(())
+}
+
+#[laravel::test(app = limited)]
+async fn restricted_actions_match_direct_requests_for_a_section_member(app: Application) -> laravel::Result<()> {
+    let session = login(&app, "user").await?;
+    let example = app::models::Example::factory().create().await?;
+    let path = format!("/admin-era/list/examples/{}", example.id);
+    let edit = format!("/admin-era/edit/examples/{}", example.id);
+    let create = "/admin-era/create/examples";
+    app.get("/admin-era/list/examples")
+        .with_cookies_from(&session)
+        .await
+        .assert_inertia()
+        .equals("selectable", false)
+        .has_count("actions", 1)
+        .equals("actions.0.key", "export")
+        .has_count("rows.0.actions", 1)
+        .equals("rows.0.actions.0.key", "view");
+    for req in [
+        app.get(create),
+        app.post(create),
+        app.get(&edit),
+        app.put(&edit),
+        app.patch(&path),
+        app.delete(&path),
+        app.delete("/admin-era/list/examples"),
+    ] {
+        authenticated(req, &session).await.assert_forbidden();
+    }
+    app::models::Example::find_or_fail(example.id).await?;
+    Ok(())
+}
+
+fn suggestions() -> Application {
+    use app::admin_list::Suggestion;
+    const SECTIONS: &[&ListSection] = &[
+        &ListSection {
+            search: &[SearchField {
+                key: "name",
+                label: "column.name",
+                roles: &[],
+                kind: FilterKind::Suggest(|term| {
+                    Box::pin(async move {
+                        Ok(vec![Suggestion {
+                            value: 1,
+                            caption: format!("Role {term}"),
+                        }])
+                    })
+                }),
+            }],
+            ..ROLES
+        },
+        &ListSection {
+            search: &[
+                SearchField {
+                    key: "name",
+                    label: "column.name",
+                    roles: &[],
+                    kind: FilterKind::Suggest(|term| {
+                        Box::pin(async move {
+                            Ok(vec![Suggestion {
+                                value: 2,
+                                caption: format!("Setting {term}"),
+                            }])
+                        })
+                    }),
+                },
+                SearchField {
+                    key: "hidden",
+                    label: "column.name",
+                    roles: &["su"],
+                    kind: FilterKind::Suggest(|_| Box::pin(async { Ok(vec![]) })),
+                },
+                SearchField {
+                    key: "domain",
+                    label: "column.domain",
+                    roles: &[],
+                    kind: FilterKind::Text,
+                },
+            ],
+            ..SETTINGS
+        },
+    ];
+    app::testing::with_sections(SECTIONS).create()
+}
+
+#[laravel::test(app = suggestions)]
+async fn suggestion_links_resolve_the_same_field_against_the_requested_section(
+    app: Application,
+) -> laravel::Result<()> {
+    let session = login(&app, "su").await?;
+    for (key, id, caption) in [("roles", 1, "Role abc"), ("settings", 2, "Setting abc")] {
+        let path = format!("/admin-era/list/{key}");
+        let url = format!("{path}/suggest/name");
+        app.get(&path)
+            .with_cookies_from(&session)
+            .await
+            .assert_inertia()
+            .satisfies("search.fields.0.suggestUrl", |s: String| s.ends_with(&url));
+        app.get(format!("{url}?term=abc"))
+            .with_cookies_from(&session)
+            .await
+            .assert_ok()
+            .assert_json(json!([{"value":id,"caption":caption}]));
+    }
+    Ok(())
+}
+
+#[laravel::test(app = suggestions)]
+async fn suggestions_check_section_and_visible_filter_kind(app: Application) -> laravel::Result<()> {
+    let session = login(&app, "admin").await?;
+    app.get("/admin-era/list/roles/suggest/name?term=q")
+        .with_cookies_from(&session)
+        .await
+        .assert_redirect_to("/admin-era");
+    for path in [
+        "unknown/suggest/name",
+        "settings/suggest/hidden",
+        "settings/suggest/nope",
+        "settings/suggest/domain",
+    ] {
+        app.get(format!("/admin-era/list/{path}?term=q"))
+            .with_cookies_from(&session)
+            .await
+            .assert_not_found();
+    }
+    Ok(())
+}
+
+fn with_form() -> Application {
+    const SECTIONS: &[&ListSection] = &[&ListSection {
+        routes: SectionRoutes::with_form::<Role>(),
+        menu: SectionMenu {
+            visible: false,
+            ..ROLES.menu
+        },
+        ..ROLES
+    }];
+    app::testing::with_sections(SECTIONS)
+        .with_env("ERACMS_ADMIN_PATH", "panel-test")
+        .create()
+}
+
+#[laravel::test(app = with_form)]
+async fn enabling_a_form_preserves_the_list_and_uses_the_configured_admin_path(
+    app: Application,
+) -> laravel::Result<()> {
+    let actor = create!(AdminUser::factory().su() { password: "Str0ng!Passw0rd" }).await?;
+    let session = app
+        .post("/panel-test/login")
+        .form([("email", actor.email.as_str()), ("password", "Str0ng!Passw0rd")])
+        .await;
+    let list = "/panel-test/list/roles";
+    let create = "/panel-test/create/roles";
+    app.get(list)
+        .with_cookies_from(&session)
+        .await
+        .assert_inertia()
+        .has_count("sections", 0)
+        .satisfies("actions.0.url", |url: String| url.ends_with(create));
+    app.get(create)
+        .with_cookies_from(&session)
+        .await
+        .assert_inertia()
+        .satisfies("listUrl", |url: String| url.ends_with(list));
+    authenticated(app.post(create), &session)
+        .form([("name", "author"), ("display_name", "Author"), ("level", "1")])
+        .await
+        .assert_redirect();
+    let role = Role::query().filter(Role::name.eq("author")).first_or_fail().await?;
+    let edit = format!("/panel-test/edit/roles/{}", role.id);
+    app.get(&edit)
+        .with_cookies_from(&session)
+        .await
+        .assert_inertia()
+        .equals("values.name", "author");
+    authenticated(app.put(&edit), &session)
+        .form([("name", "writer"), ("display_name", "Writer"), ("level", "2")])
+        .await
+        .assert_redirect_to(&edit);
+    assert_eq!(Role::find_or_fail(role.id).await?.name, "writer");
+    Ok(())
+}

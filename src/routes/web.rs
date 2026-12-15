@@ -5,8 +5,13 @@ use crate::config::website_locales::WebsiteLocales;
 use crate::http::handlers::{articles, home};
 use crate::routes::admin;
 
-pub(crate) fn routes(route: &mut Router, locales: &WebsiteLocales, admin_path: &AdminPath) {
-    admin::routes(route, &admin_path.prefix);
+pub(crate) fn routes(
+    route: &mut Router,
+    locales: &WebsiteLocales,
+    admin_path: &AdminPath,
+    sections: crate::admin_list::Sections,
+) {
+    admin::routes(route, &admin_path.prefix, sections);
 
     if locales.is_multilingual() {
         route.redirect("/", &format!("/{}/", locales.primary));

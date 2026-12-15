@@ -27,7 +27,7 @@ A new Field Kind or Column Kind extends shared infrastructure once. Its second u
 
 ## Registration and access
 
-**Target for [#140](https://github.com/marcoax/eraCmsRust/issues/140).** [ADR 0002](../adr/0002-admin-section-routing.md) records the decision. Until the migration lands, `src/routes/admin.rs` still registers each model separately and `SectionMenu` still carries links. The following steps describe the intended workflow.
+[ADR 0002](../adr/0002-admin-section-routing.md) records the decision for [#140](https://github.com/marcoax/eraCmsRust/issues/140). The router registers every entry of `SECTIONS` at startup. The same registry supplies navigation, list actions and shared filter lookups.
 
 ### Add a list, then enable its form
 
@@ -35,6 +35,17 @@ A new Field Kind or Column Kind extends shared infrastructure once. Its second u
 2. In `src/config/admin_list.rs`, declare the model type once on `ListSection`. Derive the key, model metadata, typed handlers and links from it. Supply the columns, filters, section roles and only the action overrides needed. Keep menu labels, placement and visibility in `SectionMenu`.
 3. Add the declaration once to `SECTIONS`. Check the generated list links and direct requests, including when the menu entry is hidden. No per-model registration belongs in `src/routes/admin.rs`.
 4. To add the form later, follow [the form steps](#opting-a-section-into-the-form-flow) and opt in on the same typed declaration. Require `AdminForm` at compile time. Keep list-only sections usable without that trait.
+
+For a list-only example see `ADMIN_USERS`, `src/models/admin_user/list.rs`, the two admin translation files and `tests/admin_user_section.rs`. Its first position in Tools is visible to `su` and `admin`. The latter cannot see or change superusers. Inline changes use the same request keys as the other lists. A local `CellInput` resolves typed changes without adding cases to other models. A missing form leaves inline editing available where authorized.
+
+For a model that implements both traits, the entire routing change to enable its form is one line, as exercised with Role in `tests/admin_registry.rs` and `tests/admin_role_section.rs`.
+
+```diff
+-    routes: SectionRoutes::list::<Role>(),
++    routes: SectionRoutes::with_form::<Role>(),
+```
+
+Set `menu.visible` to false to hide the navigation entry while keeping direct access. Use `Actions::DEFAULT` for standard access and override only local exceptions. A suggestion filter carries its lookup function in `FilterKind::Suggest`. The same field key may have a different lookup in another section.
 
 Paths below are relative to the configured Admin Path. Substitute the section key and retain each existing model binding parameter, for example `/list/settings/{setting}`.
 
@@ -67,7 +78,7 @@ For Domain Value, disabling `delete` also removes selection. For Example, restri
 ### Verify the behaviour
 
 - Exercise generated URLs and direct HTTP requests. Check the Admin Path, login redirects, section-role denials, typed binding, validation, CSRF and persisted state. With valid authentication, section access and CSRF where required, expect 404 for absent form routes and 403 for disabled actions. Existing role-based page redirects remain distinct.
-- Check the POST create paths carefully. Role currently uses `SectionAccess::Create` while the other four use `SectionAccess::Edit`. Those checks differ for `su` outside the section roles. Characterize both before sharing registration. Test the `create` action independently of `edit`.
+- Check the POST create paths carefully. Role sets `store_requires_section_role`. The other four form sections retain the PHP store allowance for `su` outside the section roles. Both policies require the create action. Test the `create` action independently of `edit`.
 - Register GET `/list/{section}/suggest/{field}` once. A visible `FilterKind::Suggest` enables lookup without another flag. Test two sections with the same filter key and different results. Reject unknown sections and unknown, hidden or incompatible filters. Preserve section authorization before lookup.
 - Exercise Article placeholder generation with and without configuration and permission. Keep the existing shared upload route and explicit Article operation. Preserve `section.key` for [React templates #163](https://github.com/marcoax/eraCmsRust/issues/163).
 - Prove locality with a list-only fixture, then enable its form. Show the files changed for this second use. Compare against the [HTTP baseline](admin-http-baseline.md) and include both DELETE paths for Domain Value with unchanged records.

@@ -1,7 +1,8 @@
 use laravel::prelude::*;
 use laravel::validation::ValidatesRequest;
 
-use crate::admin_list::AdminList;
+use crate::admin_form::AdminSection;
+use crate::admin_list::Sections;
 use crate::models::{AdminUser, Article, TextSize};
 
 #[laravel::input]
@@ -14,7 +15,10 @@ impl ValidatesRequest for PlaceholderItem {
         let Some(user) = request.user::<AdminUser>().await? else {
             return Ok(false);
         };
-        Ok(Article::LIST.can_generate_placeholder_content(&user))
+        Ok(laravel::resolve::<Sections>()
+            .await?
+            .find(Article::SECTION)
+            .is_some_and(|s| s.can_generate_placeholder_content(&user)))
     }
 }
 

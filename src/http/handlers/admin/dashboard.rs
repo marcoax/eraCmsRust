@@ -4,19 +4,24 @@ use laravel::auth::Authenticated;
 use laravel::db;
 use laravel::head::{self, Head};
 use laravel::inertia::{self, Page, props};
+use laravel::prelude::Inject;
 
-use crate::config::admin_list::SECTIONS;
+use crate::admin_list::Sections;
 use crate::models::AdminUser;
 
-pub async fn show(Authenticated(admin_user): Authenticated<AdminUser>) -> laravel::Result<Page> {
+pub async fn show(
+    registry: Inject<Sections>,
+    Authenticated(admin_user): Authenticated<AdminUser>,
+) -> laravel::Result<Page> {
     head::merge(Head::new().exact_title("Dashboard · eraCms"));
 
     let mut section_counts = BTreeMap::new();
-    let shown = SECTIONS
+    let shown = registry
+        .0
         .iter()
-        .filter(|section| section.menu.home && section.is_open_to(&admin_user));
-    for menu in shown.map(|section| &section.menu) {
-        section_counts.insert(menu.key, db::table(menu.table).count().await?);
+        .filter(|section| section.menu.visible && section.menu.home && section.is_open_to(&admin_user));
+    for routes in shown.map(|section| &section.routes) {
+        section_counts.insert(routes.key, db::table(routes.table).count().await?);
     }
 
     Ok(inertia::render(

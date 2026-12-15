@@ -1,14 +1,11 @@
 use laravel::db::Builder;
-use laravel::prelude::*;
 use serde::Serialize;
 
 use super::{Domain, DomainTranslation, VALUE};
 use crate::admin_form::AdminSection;
-use crate::admin_list::{self, AdminList, ListChange, ListSection};
+use crate::admin_list::{self, AdminList, ListChange};
 
-use crate::config::admin_list::DOMAINS;
 use crate::config::website_locales::WebsiteLocales;
-use crate::http::handlers::admin::lists;
 use laravel::model::update;
 use serde_json::{Value, json};
 
@@ -18,10 +15,6 @@ impl AdminSection for Domain {
 
     fn id(&self) -> u64 {
         self.id
-    }
-
-    fn list_url() -> laravel::Result<String> {
-        route!(lists::index::<Domain>)
     }
 
     async fn find_with_title(id: u64) -> laravel::Result<Self> {
@@ -43,13 +36,12 @@ impl AdminSection for Domain {
 pub struct DomainFilters {}
 
 impl AdminList for Domain {
-    const LIST: &'static ListSection = &DOMAINS;
-
+    type CellInput = crate::http::handlers::admin::list_changes::ListCellChange;
     type Filters = DomainFilters;
 
     type Page = ();
 
-    fn list_query() -> Builder<Domain> {
+    fn list_query(_user: &crate::models::AdminUser) -> Builder<Domain> {
         let config = laravel::config();
         let primary = config.section::<WebsiteLocales>().primary.clone();
 

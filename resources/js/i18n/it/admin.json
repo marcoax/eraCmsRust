@@ -33,6 +33,7 @@
         "footer": "eraCms · Rust"
     },
     "section": {
+        "adminusers": "Admin",
         "articles": "Pagine",
         "examples": "Esempi",
         "domains": "Domini",
@@ -45,6 +46,10 @@
         "admincms": "Amministrazione"
     },
     "column": {
+        "roles": "Ruoli",
+        "firstName": "Nome",
+        "lastName": "Cognome",
+        "email": "Email",
         "id": "ID",
         "parent": "Genitore",
         "title": "Titolo",
@@ -86,6 +91,10 @@
         "noPool": "Nessun testo segnaposto disponibile."
     },
     "list": {
+        "firstNameRequired": "Il nome è obbligatorio.",
+        "lastNameRequired": "Il cognome è obbligatorio.",
+        "emailInvalid": "Inserisci un indirizzo email valido.",
+        "emailTaken": "Questo indirizzo email è già in uso.",
         "dateFrom": "Da (gg-mm-aaaa)",
         "dateTo": "A (gg-mm-aaaa)",
         "suggestError": "Impossibile caricare i suggerimenti.",

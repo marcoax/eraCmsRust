@@ -1,5 +1,5 @@
 use crate::admin_fields::SORT;
-use crate::admin_list::{AdminList, ListChange};
+use crate::admin_list::{AdminList, CellInput, ListChange, Sections};
 use crate::http::handlers::admin::Notice;
 use crate::models::AdminUser;
 use laravel::auth::Authenticated;
@@ -36,38 +36,52 @@ impl ValidatesRequest for ListCellChange {
 /// Saves a value of a column the section's configuration entry declares editable and the Admin User's roles show; any
 /// other column is refused.
 pub async fn update<S: AdminList>(
+    registry: Inject<Sections>,
     Authenticated(admin_user): Authenticated<AdminUser>,
     Bound(record): Bound<S>,
-    Valid(change): Valid<ListCellChange>,
+    Valid(change): Valid<S::CellInput>,
 ) -> laravel::Result<Redirect> {
-    let change = if let Some(is_active) = change.is_active {
-        ListChange::IsActive(is_active)
-    } else if let Some(top_menu) = change.top_menu {
-        ListChange::TopMenu(top_menu)
-    } else if let Some(sort) = change.sort {
-        ListChange::Sort(sort)
-    } else if let Sometimes::Present(value) = change.value {
-        ListChange::Value(value)
-    } else if let Sometimes::Present(domain) = change.domain {
-        ListChange::Domain(domain)
-    } else if let Sometimes::Present(description) = change.description {
-        ListChange::Description(description)
-    } else if let Sometimes::Present(name) = change.name {
-        ListChange::Name(name)
-    } else if let Sometimes::Present(display_name) = change.display_name {
-        ListChange::DisplayName(display_name)
-    } else if let Sometimes::Present(level) = change.level {
-        ListChange::Level(level)
-    } else {
-        invalid!(sort => "list.sortInvalid")
-    };
-    if !S::LIST.is_editable(change.column(), &admin_user) {
+    let (column, change) = change.resolve()?;
+    if !registry
+        .find(S::SECTION)
+        .or_abort(404)?
+        .is_editable(column, &admin_user)
+    {
         laravel::abort!(403);
     }
 
+    S::authorize_targets(&admin_user, &[record.id()]).await?;
     record.change(change).await?;
 
     Notice::success("message.dataUpdated").flash()?;
 
     Ok(Redirect::back())
+}
+
+impl CellInput for ListCellChange {
+    type Change = ListChange;
+    fn resolve(self) -> laravel::Result<(&'static str, ListChange)> {
+        let change = if let Some(is_active) = self.is_active {
+            ListChange::IsActive(is_active)
+        } else if let Some(top_menu) = self.top_menu {
+            ListChange::TopMenu(top_menu)
+        } else if let Some(sort) = self.sort {
+            ListChange::Sort(sort)
+        } else if let Sometimes::Present(value) = self.value {
+            ListChange::Value(value)
+        } else if let Sometimes::Present(domain) = self.domain {
+            ListChange::Domain(domain)
+        } else if let Sometimes::Present(description) = self.description {
+            ListChange::Description(description)
+        } else if let Sometimes::Present(name) = self.name {
+            ListChange::Name(name)
+        } else if let Sometimes::Present(display_name) = self.display_name {
+            ListChange::DisplayName(display_name)
+        } else if let Sometimes::Present(level) = self.level {
+            ListChange::Level(level)
+        } else {
+            invalid!(sort => "list.sortInvalid")
+        };
+        Ok((change.column(), change))
+    }
 }

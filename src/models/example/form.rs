@@ -1,9 +1,7 @@
-use laravel::prelude::route;
 use serde_json::{Map, Value, json};
 
 use super::{Article, Example, ExampleInput};
 use crate::admin_form::{self, AdminForm, AdminSection, FieldKind, FormField, RelationOption};
-use crate::http::handlers::admin::lists;
 use crate::models::UploadField;
 
 const IMAGE_UPLOAD: UploadField = UploadField::image(Example::SECTION);
@@ -17,10 +15,6 @@ impl AdminSection for Example {
 
     fn id(&self) -> u64 {
         self.id
-    }
-
-    fn list_url() -> laravel::Result<String> {
-        route!(lists::index::<Example>)
     }
 
     async fn find_with_title(id: u64) -> laravel::Result<Self> {

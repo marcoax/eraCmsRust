@@ -1,8 +1,8 @@
 # Register standard admin routes from the Admin Section registry
 
-Accepted for [#140](https://github.com/marcoax/eraCmsRust/issues/140). Implementation is pending.
+Accepted for [#140](https://github.com/marcoax/eraCmsRust/issues/140). Implemented by the typed `SectionRoutes` declaration on `ListSection`.
 
-Today a developer can remove a section from `SECTIONS` and still reach its routes. The menu also holds the form links, so the declaration that shows a command can disagree with the router. Domain Value already exposes bulk deletion but lacks the single DELETE route needed to apply the same refusal to both requests.
+Previously, removing a section from `SECTIONS` left its routes reachable. The menu held the form links and could disagree with the router. Domain Value exposed bulk deletion but lacked the single DELETE route needed to apply the same refusal to both requests.
 
 ## Decision
 

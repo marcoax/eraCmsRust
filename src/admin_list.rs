@@ -5,10 +5,12 @@
 //! Requested sort and filter keys select only mappings declared by the section configuration.
 
 use std::collections::HashMap;
+use std::pin::Pin;
 
 use laravel::db::{Builder, Decode, Order};
 use laravel::http::QueryInput;
 use laravel::model::Column as ModelColumn;
+use laravel::prelude::{Router, route};
 use laravel::time::{Dates, Timestamp, civil::Date};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -16,7 +18,9 @@ use serde_json::{Value, json};
 
 use crate::admin_form::{AdminForm, AdminSection};
 use crate::config::media as presets;
+use crate::http::handlers::admin::{lists, sections};
 use crate::models::{AdminUser, IMAGES, Media};
+use crate::routes::admin::{register_form_routes, register_list_routes};
 
 const DATE_FORMAT: &str = "%d/%m/%Y";
 /// The timezone of the eraCms PHP admin, whose dates the list shows.
@@ -24,8 +28,7 @@ const TIME_ZONE: &str = "Europe/Rome";
 
 /// A section's entry in the central list configuration, as one `section.*` of eraCms PHP `config/eraCms/admin/list.php`.
 pub struct ListSection {
-    /// The section's model name, as PHP `model`, which the extension Column Kinds receive.
-    pub model: &'static str,
+    pub routes: SectionRoutes,
     pub menu: SectionMenu,
     pub columns: &'static [Column],
     /// PHP `field_searchable`, in the order the search bar shows them.
@@ -41,7 +44,7 @@ pub struct ListSection {
 }
 
 pub struct SectionMenu {
-    pub key: &'static str,
+    pub visible: bool,
     pub title: &'static str,
     pub icon: &'static str,
     pub group: &'static str,
@@ -49,11 +52,50 @@ pub struct SectionMenu {
     pub top_bar: TopBar,
     /// The section's place in the Tool Menu, as PHP `menu.tool.order`; `None` keeps it out.
     pub tool: Option<u32>,
-    pub list_url: fn() -> laravel::Result<String>,
-    /// The section's form pages, `None` until the section has a form: its create and edit actions are then drawn
-    /// disabled.
-    pub form: Option<FormUrls>,
+}
+
+#[derive(Clone, Copy)]
+pub struct Sections(pub &'static [&'static ListSection]);
+
+impl Sections {
+    pub fn find(self, key: &str) -> Option<&'static ListSection> {
+        self.0.iter().copied().find(|s| s.routes.key == key)
+    }
+}
+
+pub type Suggestions = Pin<Box<dyn Future<Output = laravel::Result<Vec<Suggestion>>> + Send>>;
+
+pub struct SectionRoutes {
+    pub key: &'static str,
+    pub model: &'static str,
     pub table: &'static str,
+    pub list_url: fn() -> laravel::Result<String>,
+    pub form: Option<FormUrls>,
+    pub(crate) register: fn(&mut Router, &'static ListSection),
+}
+
+impl SectionRoutes {
+    pub const fn list<S: AdminList>() -> Self {
+        Self {
+            key: S::SECTION,
+            model: S::META.name,
+            table: S::META.table,
+            list_url: || route!(lists::index::<S>),
+            form: None,
+            register: register_list_routes::<S>,
+        }
+    }
+
+    pub const fn with_form<S: AdminList + AdminForm>() -> Self {
+        Self {
+            form: Some(FormUrls {
+                create: || route!(sections::create::<S>),
+                edit: |id| route!(sections::edit::<S>, id),
+            }),
+            register: register_form_routes::<S>,
+            ..Self::list::<S>()
+        }
+    }
 }
 
 pub struct FormUrls {
@@ -68,19 +110,9 @@ pub struct TopBar {
 }
 
 impl SectionMenu {
-    pub const fn new<S: AdminList + AdminForm>(title: &'static str, icon: &'static str, group: &'static str) -> Self {
+    pub const fn new(title: &'static str, icon: &'static str, group: &'static str) -> Self {
         Self {
-            form: Some(FormUrls {
-                create: || laravel::prelude::route!(crate::http::handlers::admin::sections::create::<S>),
-                edit: |id| laravel::prelude::route!(crate::http::handlers::admin::sections::edit::<S>, id),
-            }),
-            ..Self::without_form::<S>(title, icon, group)
-        }
-    }
-
-    pub const fn without_form<S: AdminList>(title: &'static str, icon: &'static str, group: &'static str) -> Self {
-        Self {
-            key: S::SECTION,
+            visible: true,
             title,
             icon,
             group,
@@ -90,9 +122,6 @@ impl SectionMenu {
                 group: false,
             },
             tool: None,
-            list_url: S::list_url,
-            form: None,
-            table: S::META.table,
         }
     }
 }
@@ -165,8 +194,7 @@ pub struct SearchField {
     pub roles: &'static [&'static str],
 }
 
-#[derive(Clone, Copy, Serialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Clone, Copy)]
 pub enum FilterKind {
     /// Rows whose value contains the text.
     Text,
@@ -176,21 +204,37 @@ pub enum FilterKind {
     Select(&'static [(&'static str, &'static str)]),
     /// One of the records the section offers through `AdminList::filter_options`.
     Relation,
-    Suggest,
+    Suggest(fn(String) -> Suggestions),
     DateRange,
     Distinct,
 }
 
 /// PHP `actions`. `export` (#54), `copy` (#60) and `view` are drawn as configured but stay disabled until they exist.
 pub struct Actions {
-    pub edit: bool,
-    pub create: bool,
+    /// PHP store checks edit access, except where creation requires a section role even for su.
+    pub store_requires_section_role: bool,
+    pub edit: ActionAvailability,
+    pub create: ActionAvailability,
     pub placeholder_content: ActionAvailability,
     pub delete: ActionAvailability,
     pub selectable: ActionAvailability,
-    pub export: bool,
-    pub copy: bool,
-    pub view: bool,
+    pub export: ActionAvailability,
+    pub copy: ActionAvailability,
+    pub view: ActionAvailability,
+}
+
+impl Actions {
+    pub const DEFAULT: Self = Self {
+        store_requires_section_role: false,
+        edit: ActionAvailability::Enabled,
+        create: ActionAvailability::Enabled,
+        delete: ActionAvailability::Enabled,
+        selectable: ActionAvailability::Enabled,
+        placeholder_content: ActionAvailability::Disabled,
+        export: ActionAvailability::Disabled,
+        copy: ActionAvailability::Disabled,
+        view: ActionAvailability::Disabled,
+    };
 }
 
 pub enum ActionAvailability {
@@ -242,19 +286,29 @@ pub enum ListChange {
     Level(Option<i32>),
 }
 
+pub trait CellInput: laravel::validation::ValidatesRequest + DeserializeOwned + Send {
+    type Change: Send;
+
+    fn resolve(self) -> laravel::Result<(&'static str, Self::Change)>;
+}
+
 /// What an Admin Section supplies to the one list of `handlers::admin::lists`: its configuration entry and the typed
 /// queries and values behind its keys.
 pub trait AdminList: AdminSection {
-    const LIST: &'static ListSection;
+    type CellInput: CellInput;
 
     /// The section's filters, as the query string carries them.
-    type Filters: QueryInput + DeserializeOwned + Serialize + Send;
+    type Filters: QueryInput + DeserializeOwned + Serialize + Send + Sync;
 
     /// What the cells of a page read beyond their own record, loaded once per page whatever its number of rows.
     type Page: Send + Sync;
 
     /// Every record the list may show, with what its cells read loaded.
-    fn list_query() -> Builder<Self>;
+    fn list_query(user: &AdminUser) -> Builder<Self>;
+
+    fn authorize_targets(_user: &AdminUser, _ids: &[u64]) -> impl Future<Output = laravel::Result<()>> + Send {
+        async { Ok(()) }
+    }
 
     /// Loads what the cells of `records`, one page of the list, share.
     fn list_page(records: &[Self]) -> impl Future<Output = laravel::Result<Self::Page>> + Send;
@@ -275,14 +329,11 @@ pub trait AdminList: AdminSection {
         async { Ok(Vec::new()) }
     }
 
-    fn suggestions(_key: &str, _term: &str) -> impl Future<Output = laravel::Result<Vec<Suggestion>>> + Send {
-        async { Ok(Vec::new()) }
-    }
-
     /// The value of the column `key` in the record's row.
     fn cell(&self, key: &str, page: &Self::Page) -> laravel::Result<Value>;
 
-    fn change(self, change: ListChange) -> impl Future<Output = laravel::Result<()>> + Send;
+    fn change(self, change: <Self::CellInput as CellInput>::Change)
+    -> impl Future<Output = laravel::Result<()>> + Send;
 
     /// The selected records still there, in the order they can be deleted.
     fn selected(ids: &[u64]) -> impl Future<Output = laravel::Result<Vec<Self>>> + Send;
@@ -300,13 +351,41 @@ impl ListSection {
         admin_user.is_su() || self.is_open_to(admin_user)
     }
 
+    pub fn can_create(&self, user: &AdminUser) -> bool {
+        self.routes.form.is_some() && self.is_open_to(user) && self.actions.create.allows(user)
+    }
+
+    pub fn create_url(&self, user: &AdminUser) -> laravel::Result<Option<String>> {
+        self.routes
+            .form
+            .as_ref()
+            .filter(|_| self.can_create(user))
+            .map(|form| (form.create)())
+            .transpose()
+    }
+
+    pub fn edit_url(&self, user: &AdminUser, id: u64) -> laravel::Result<Option<String>> {
+        self.routes
+            .form
+            .as_ref()
+            .filter(|_| self.can_edit(user))
+            .map(|form| (form.edit)(id))
+            .transpose()
+    }
+
+    pub fn can_edit(&self, user: &AdminUser) -> bool {
+        self.is_editable_by(user) && self.actions.edit.allows(user)
+    }
+
+    pub fn can_delete(&self, user: &AdminUser) -> bool {
+        self.is_open_to(user) && self.actions.delete.allows(user)
+    }
+
     pub(crate) fn can_generate_placeholder_content(&self, user: &AdminUser) -> bool {
         laravel::config()
             .section::<crate::config::placeholder_content::PlaceholderContent>()
             .enabled
-            && self.actions.create
-            && self.is_open_to(user)
-            && self.is_editable_by(user)
+            && self.can_create(user)
             && self.actions.placeholder_content.allows(user)
     }
 
@@ -362,13 +441,15 @@ impl ListSection {
 
     /// Whether the Admin User may save the column `key` from the list.
     pub fn is_editable(&self, key: &str, admin_user: &AdminUser) -> bool {
-        self.column(key)
-            .is_some_and(|column| column.editable && allows(column.roles, admin_user))
+        self.can_edit(admin_user)
+            && self
+                .column(key)
+                .is_some_and(|column| column.editable && allows(column.roles, admin_user))
     }
 
     /// As PHP `AdminList::isSelectable`: selection only feeds the bulk delete.
     pub fn is_selectable_by(&self, admin_user: &AdminUser) -> bool {
-        self.actions.selectable.allows(admin_user) && self.actions.delete.allows(admin_user)
+        self.can_delete(admin_user) && self.actions.selectable.allows(admin_user)
     }
 }
 

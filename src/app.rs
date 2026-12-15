@@ -13,6 +13,10 @@ use crate::routes;
 laravel::db::migrations!(fn migrations = "database/migrations");
 
 pub fn configure() -> ApplicationBuilder {
+    configure_sections(crate::admin_list::Sections(crate::config::admin_list::SECTIONS))
+}
+
+pub(crate) fn configure_sections(sections: crate::admin_list::Sections) -> ApplicationBuilder {
     Application::configure()
         .with_migrations(migrations())
         .with_schema(laravel::db::schema!("database/schema"))
@@ -25,15 +29,16 @@ pub fn configure() -> ApplicationBuilder {
                 .listen(delete_attached_media::<Article>)
                 .listen(delete_attached_media::<Example>);
         })
-        .with_services(|app| {
+        .with_services(move |app| {
+            app.instance(sections);
             let password_rule = app.config().section::<PasswordPolicy>().rule();
             app.instance(password_rule);
         })
-        .with_routing(|routing, config| {
+        .with_routing(move |routing, config| {
             let locales = config.section::<WebsiteLocales>().clone();
             let admin_path = config.section::<AdminPath>().clone();
             routing
-                .web(move |route| routes::web::routes(route, &locales, &admin_path))
+                .web(move |route| routes::web::routes(route, &locales, &admin_path, sections))
                 .api(routes::api::routes)
                 .channels(routes::channels::routes)
                 .health("/up");

@@ -1,13 +1,10 @@
 use laravel::db::Builder;
-use laravel::prelude::*;
 use serde::Serialize;
 
 use super::{DESCRIPTION, DOMAIN, Setting, VALUE};
 use crate::admin_form::AdminSection;
-use crate::admin_list::{self, AdminList, FilterOption, ListChange, ListSection};
+use crate::admin_list::{self, AdminList, FilterOption, ListChange};
 
-use crate::config::admin_list::SETTINGS;
-use crate::http::handlers::admin::lists;
 use laravel::model::update;
 use serde_json::{Value, json};
 
@@ -17,10 +14,6 @@ impl AdminSection for Setting {
 
     fn id(&self) -> u64 {
         self.id
-    }
-
-    fn list_url() -> laravel::Result<String> {
-        route!(lists::index::<Setting>)
     }
 
     async fn find_with_title(id: u64) -> laravel::Result<Self> {
@@ -43,13 +36,12 @@ pub struct SettingFilters {
 }
 
 impl AdminList for Setting {
-    const LIST: &'static ListSection = &SETTINGS;
-
+    type CellInput = crate::http::handlers::admin::list_changes::ListCellChange;
     type Filters = SettingFilters;
 
     type Page = ();
 
-    fn list_query() -> Builder<Setting> {
+    fn list_query(_user: &crate::models::AdminUser) -> Builder<Setting> {
         Setting::query()
     }
 

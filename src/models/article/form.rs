@@ -2,13 +2,11 @@
 
 use std::collections::HashMap;
 
-use laravel::prelude::route;
 use serde_json::{Map, Value, json};
 
 use super::{Article, ArticleHasChildren, ArticleInput, ArticleTranslation};
 use crate::admin_form::{self, AdminForm, AdminSection, FieldKind, FormField, TreeNode};
 use crate::config::website_locales::WebsiteLocales;
-use crate::http::handlers::admin::lists;
 use crate::models::UploadField;
 
 const IMAGE_UPLOAD: UploadField = UploadField::image(Article::SECTION);
@@ -20,10 +18,6 @@ impl AdminSection for Article {
 
     fn id(&self) -> u64 {
         self.id
-    }
-
-    fn list_url() -> laravel::Result<String> {
-        route!(lists::index::<Article>)
     }
 
     async fn find_with_title(id: u64) -> laravel::Result<Self> {

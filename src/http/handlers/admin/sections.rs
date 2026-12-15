@@ -3,16 +3,18 @@
 //!
 //! A page's own query string is the list's, carried along to come back to the same page, filters and order.
 
+use laravel::auth::Authenticated;
 use laravel::head::{self, Head};
 use laravel::http::Response;
 use laravel::inertia::{self, props};
 use laravel::prelude::*;
 use laravel::routing::Bound;
-use laravel::url;
 use laravel::validation::ValidRequest;
 
 use super::{Notice, list_query, website_locales};
-use crate::admin_form::{self, AdminForm, AdminSection};
+use crate::admin_form::{self, AdminForm};
+use crate::admin_list::{AdminList, Sections};
+use crate::models::AdminUser;
 
 pub async fn create<S: AdminForm>(request: Request) -> laravel::Result<Response> {
     head::merge(Head::new().exact_title(format!("New · {} · eraCms", S::PAGE_TITLE)));
@@ -20,7 +22,11 @@ pub async fn create<S: AdminForm>(request: Request) -> laravel::Result<Response>
     form_page::<S>(None, &request).await
 }
 
-pub async fn store<S: AdminForm>(input: ValidRequest<S::Input>) -> laravel::Result<Redirect> {
+pub async fn store<S: AdminForm>(
+    registry: Inject<Sections>,
+    Authenticated(user): Authenticated<AdminUser>,
+    input: ValidRequest<S::Input>,
+) -> laravel::Result<Redirect> {
     let (input, request) = input.into_parts();
 
     let record = S::create_record(input).await?;
@@ -29,8 +35,12 @@ pub async fn store<S: AdminForm>(input: ValidRequest<S::Input>) -> laravel::Resu
     Notice::success("message.itemCreated")
         .with("record", record.title())
         .flash()?;
-    let edit_url = url::route(edit::<S>, record.id())?;
-    Ok(Redirect::to(format!("{edit_url}{}", list_query(&request))))
+    let section = registry.find(S::SECTION).or_abort(404)?;
+    let target = match section.edit_url(&user, record.id())? {
+        Some(url) => url,
+        None => (section.routes.list_url)()?,
+    };
+    Ok(Redirect::to(format!("{target}{}", list_query(&request))))
 }
 
 pub async fn edit<S: AdminForm>(record: Bound<S>, request: Request) -> laravel::Result<Response> {
@@ -51,7 +61,11 @@ pub async fn update<S: AdminForm>(Bound(record): Bound<S>, input: ValidRequest<S
 }
 
 /// Deletes from the list and goes back to it; the section's own rules may refuse, with a notice naming the record.
-pub async fn destroy<S: AdminSection>(record: Bound<S>) -> laravel::Result<Redirect> {
+pub async fn destroy<S: AdminList>(
+    Authenticated(user): Authenticated<AdminUser>,
+    record: Bound<S>,
+) -> laravel::Result<Redirect> {
+    S::authorize_targets(&user, &[record.id()]).await?;
     let record = S::find_with_title(record.id()).await?;
     let title = record.title().to_owned();
 
@@ -69,6 +83,9 @@ pub async fn destroy<S: AdminSection>(record: Bound<S>) -> laravel::Result<Redir
 /// The generic admin form page drawing the section's form declaration, as eraCms PHP `admin/edit.blade.php`.
 async fn form_page<S: AdminForm>(record: Option<&S>, request: &Request) -> laravel::Result<Response> {
     let query = list_query(request);
+    let user = request.user::<AdminUser>().await?.or_abort(403)?;
+    let section = laravel::resolve::<Sections>().await?.find(S::SECTION).or_abort(404)?;
+    let create_url = section.create_url(&user)?.map(|url| format!("{url}{query}"));
 
     Ok(inertia::render(
         "Admin/Edit",
@@ -80,8 +97,8 @@ async fn form_page<S: AdminForm>(record: Option<&S>, request: &Request) -> larav
             locales => website_locales(),
             method => if record.is_some() { "put" } else { "post" },
             action => request.full_url(),
-            "listUrl" => format!("{}{query}", S::list_url()?),
-            "createUrl" => format!("{}{query}", url::route(create::<S>, ())?),
+            "listUrl" => format!("{}{query}", (section.routes.list_url)()?),
+            "createUrl" => create_url,
             "pageUrl" => record.and_then(S::page_url),
         },
     )

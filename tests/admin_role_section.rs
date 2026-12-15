@@ -544,3 +544,24 @@ async fn a_description_omitted_from_the_form_keeps_its_value_and_an_empty_one_cl
     assert_eq!(Role::find_or_fail(role.id).await?.description, None);
     Ok(())
 }
+
+#[laravel::test]
+async fn renaming_or_deleting_the_su_role_cannot_strip_the_last_administrator(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+    let role = Role::su().first_or_fail().await?;
+    authenticated(app.patch(row(role.id)), &login)
+        .form([("name", "former")])
+        .await
+        .assert_forbidden();
+    authenticated(app.put(edit(role.id)), &login)
+        .form([("name", "former"), ("display_name", "Admin"), ("level", "1")])
+        .await
+        .assert_forbidden();
+    authenticated(app.delete(row(role.id)), &login).await.assert_forbidden();
+    authenticated(app.delete(LIST), &login)
+        .form([("ids[]", role.id)])
+        .await
+        .assert_forbidden();
+    assert!(Role::find_or_fail(role.id).await?.is_su());
+    Ok(())
+}

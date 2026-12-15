@@ -5,7 +5,8 @@ use laravel::http::{Next, middleware};
 use laravel::prelude::*;
 
 pub use admin::{
-    SectionAccess, authenticate_admin, redirect_authenticated_admin, require_csrf_token, require_section_role,
+    SectionAccess, authenticate_admin, redirect_authenticated_admin, require_csrf_token, require_list_access,
+    require_section_role,
 };
 pub use handle_inertia_requests::HandleInertiaRequests;
 pub(crate) use handle_inertia_requests::language_links;

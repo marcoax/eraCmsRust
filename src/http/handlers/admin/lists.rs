@@ -12,7 +12,8 @@ use serde_json::Value;
 
 use super::{list_changes, list_selections, list_suggestions, placeholder_content, sections};
 use crate::admin_list::{
-    AdminList, Column, ColumnKind, Direction, FilterKind, FilterOption, ListSort, MobileRole, SearchField,
+    AdminList, Column, ColumnKind, Direction, FilterKind, FilterOption, ListSection, ListSort, MobileRole, SearchField,
+    Sections,
 };
 use crate::models::AdminUser;
 
@@ -122,12 +123,13 @@ struct Pagination {
 
 /// The columns and filters are those the Admin User's roles allow: any other sort or filter key is ignored.
 pub async fn index<S: AdminList>(
+    registry: Inject<Sections>,
     Authenticated(admin_user): Authenticated<AdminUser>,
     Query(list): Query<ListQuery>,
     Query(filters): Query<S::Filters>,
     request: Request,
 ) -> laravel::Result<Response> {
-    let config = S::LIST;
+    let config = registry.find(S::SECTION).or_abort(404)?;
     let columns = config.columns_for(&admin_user);
     let search = config.search_for(&admin_user);
     let sorts = config.sorts_for(&list.order_by, &list.order_type, &admin_user);
@@ -136,10 +138,10 @@ pub async fn index<S: AdminList>(
         .filter(|size| config.page_sizes.contains(size))
         .unwrap_or(config.default_page_size);
 
-    let filtered = search
-        .iter()
-        .fold(S::list_query(), |query, field| S::filter(query, field.key, &filters));
-    let records = ordered::<S>(filtered, &sorts).paginate(per_page).await?;
+    let filtered = search.iter().fold(S::list_query(&admin_user), |query, field| {
+        S::filter(query, field.key, &filters)
+    });
+    let records = ordered::<S>(filtered, &sorts, config).paginate(per_page).await?;
     if records.items().is_empty() && records.total() > 0 {
         let last_page = records.last_page().to_string();
         return Ok(Redirect::to(request.full_url_with_query([("page", last_page.as_str())])).into_response());
@@ -149,7 +151,7 @@ pub async fn index<S: AdminList>(
     let rows = records
         .items()
         .iter()
-        .map(|record| row(record, &page, &columns, &admin_user))
+        .map(|record| row(record, &page, &columns, &admin_user, config))
         .collect::<laravel::Result<Vec<_>>>()?;
     let from = (!rows.is_empty()).then(|| (records.current_page() - 1) * per_page + 1);
     let pagination = Pagination {
@@ -171,7 +173,7 @@ pub async fn index<S: AdminList>(
             columns => column_props(&columns, &sorts),
             search => search_fields::<S>(&search, &filters, &page).await?,
             selectable => config.is_selectable_by(&admin_user),
-            actions => page_actions::<S>(&admin_user)?,
+            actions => page_actions(config, &admin_user)?,
             rows,
             "customTitles" => S::custom_titles(&page),
             pagination,
@@ -182,13 +184,13 @@ pub async fn index<S: AdminList>(
     .into_response())
 }
 
-fn ordered<S: AdminList>(query: Builder<S>, sorts: &[ListSort]) -> Builder<S> {
+fn ordered<S: AdminList>(query: Builder<S>, sorts: &[ListSort], config: &ListSection) -> Builder<S> {
     let query = if sorts.is_empty() {
-        S::LIST
+        config
             .default_order
             .iter()
             .filter_map(|(key, direction)| {
-                let order_field = S::LIST.column(key)?.order_field?;
+                let order_field = config.column(key)?.order_field?;
                 Some(order_field(*direction))
             })
             .fold(query, Builder::order_by)
@@ -234,8 +236,8 @@ async fn search_fields<S: AdminList>(
         let mut suggest_url = None;
         let (kind, options) = match field.kind {
             FilterKind::DateRange => ("date_range", Vec::new()),
-            FilterKind::Suggest => {
-                suggest_url = Some(route!(list_suggestions::index::<S>, field.key)?);
+            FilterKind::Suggest(_) => {
+                suggest_url = Some(route!(list_suggestions::index, S::SECTION, field.key)?);
                 ("suggest", S::filter_options(field.key, page, filters).await?)
             }
             FilterKind::Text => ("text", Vec::new()),
@@ -268,11 +270,11 @@ async fn search_fields<S: AdminList>(
     Ok(serde_json::json!({ "fields": fields, "activeCount": active_count }))
 }
 
-fn page_actions<S: AdminList>(admin_user: &AdminUser) -> laravel::Result<Vec<Action>> {
-    let actions = &S::LIST.actions;
+fn page_actions(config: &ListSection, admin_user: &AdminUser) -> laravel::Result<Vec<Action>> {
+    let actions = &config.actions;
     let mut page = Vec::new();
 
-    if S::LIST.can_generate_placeholder_content(admin_user) {
+    if config.can_generate_placeholder_content(admin_user) {
         page.push(Action {
             key: "placeholderContent",
             label: "placeholderContent.open",
@@ -282,20 +284,24 @@ fn page_actions<S: AdminList>(admin_user: &AdminUser) -> laravel::Result<Vec<Act
             url: Some(route!(placeholder_content::store)?),
         });
     }
-    if actions.export {
+    if actions.export.allows(admin_user) {
         page.push(Action::link("export", "list.export", "fa-file-excel", "GET", None));
     }
-    if actions.create {
-        let url = S::LIST.menu.form.as_ref().map(|form| (form.create)()).transpose()?;
-        page.push(Action::link("create", "list.new", "fa-plus", "GET", url));
+    if let Some(url) = config.create_url(admin_user)? {
+        page.push(Action::link("create", "list.new", "fa-plus", "GET", Some(url)));
     }
 
     Ok(page)
 }
 
 /// The row's cells and actions, the actions in the button order of PHP `ListRowAction`.
-fn row<S: AdminList>(record: &S, page: &S::Page, columns: &[&Column], admin_user: &AdminUser) -> laravel::Result<Row> {
-    let config = S::LIST;
+fn row<S: AdminList>(
+    record: &S,
+    page: &S::Page,
+    columns: &[&Column],
+    admin_user: &AdminUser,
+    config: &ListSection,
+) -> laravel::Result<Row> {
     let id = record.id();
     let change_url = route!(list_changes::update::<S>, id)?;
 
@@ -306,28 +312,27 @@ fn row<S: AdminList>(record: &S, page: &S::Page, columns: &[&Column], admin_user
             Ok(Cell {
                 column: column.key,
                 value: record.cell(column.key, page)?,
-                edit: column.editable.then(|| CellEdit {
+                edit: config.is_editable(column.key, admin_user).then(|| CellEdit {
                     url: change_url.clone(),
                     field: column.key,
                 }),
                 field: column.field.filter(|_| is_extension),
-                model: is_extension.then_some(config.model),
+                model: is_extension.then_some(config.routes.model),
             })
         })
         .collect::<laravel::Result<Vec<_>>>()?;
 
     let mut actions = Vec::new();
-    if config.actions.edit {
-        let url = config.menu.form.as_ref().map(|form| (form.edit)(id)).transpose()?;
-        actions.push(Action::link("edit", "list.edit", "fa-edit", "GET", url));
+    if let Some(url) = config.edit_url(admin_user, id)? {
+        actions.push(Action::link("edit", "list.edit", "fa-edit", "GET", Some(url)));
     }
-    if config.actions.view {
+    if config.actions.view.allows(admin_user) {
         actions.push(Action::link("view", "list.view", "fa-eye", "GET", None));
     }
-    if config.actions.copy {
+    if config.actions.copy.allows(admin_user) && config.can_create(admin_user) {
         actions.push(Action::link("copy", "list.copy", "fa-copy", "POST", None));
     }
-    if config.actions.delete.allows(admin_user) {
+    if config.can_delete(admin_user) {
         actions.push(Action::link(
             "delete",
             "list.delete",

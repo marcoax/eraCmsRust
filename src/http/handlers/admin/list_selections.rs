@@ -20,22 +20,24 @@ pub async fn destroy<S: AdminList>(
     Authenticated(admin_user): Authenticated<AdminUser>,
     Valid(selection): Valid<ListSelection>,
 ) -> laravel::Result<Redirect> {
-    if !S::LIST.is_selectable_by(&admin_user) {
-        laravel::abort!(403);
-    }
+    S::authorize_targets(&admin_user, &selection.ids).await?;
 
     let records = S::selected(&selection.ids).await?;
     let found = records.len();
-    let mut deleted = 0;
+    let deleted = laravel::db::transaction(async |_| {
+        let mut deleted = 0;
 
-    for record in records {
-        match record.delete_record().await {
-            Ok(()) => deleted += 1,
-            Err(error) if S::refused_deletion(&error).is_some() => {}
-            Err(error) => return Err(error),
+        for record in records {
+            match record.delete_record().await {
+                Ok(()) => deleted += 1,
+                Err(error) if S::refused_deletion(&error).is_some() => {}
+                Err(error) => return Err(error),
+            }
         }
-    }
 
+        Ok(deleted)
+    })
+    .await?;
     let failed = found - deleted;
     if failed == 0 {
         Notice::success("dialog.deletedItems").with("count", deleted).flash()?;
