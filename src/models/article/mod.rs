@@ -10,6 +10,7 @@ use laravel::validation::{InvalidInput, Rule, Rules, Validate, ValidatesRequest}
 use serde_json::{Map, Value, json};
 
 use super::media::delete_unless_kept;
+use crate::admin_fields::SORT;
 use crate::config::admin_path::{AdminPath, RESERVED_PREFIXES};
 use crate::config::website_locales::WebsiteLocales;
 
@@ -87,7 +88,6 @@ pub struct ArticleInput {
     pub video: Option<String>,
     pub image_media_id: Option<u64>,
     pub doc_media_id: Option<u64>,
-    #[validate(min_value(0))]
     pub sort: Option<i32>,
     pub top_menu: Option<bool>,
     pub is_active: bool,
@@ -148,6 +148,7 @@ impl Article {
     ///
     /// Generates the slug from the title when none is given and puts the Article after the last of its siblings.
     pub async fn compose(mut input: ArticleInput) -> laravel::Result<Article> {
+        SORT.validate("sort", input.sort).await?;
         let config = laravel::config();
         let texts = input.take_validated_texts(config.section::<WebsiteLocales>()).await?;
 
@@ -187,6 +188,7 @@ impl Article {
     /// Rejects a parent that is the Article itself or one of its descendants.
     /// The slug never follows a changed title: only a blank one is generated again, from the current title.
     pub async fn revise(&mut self, mut input: ArticleInput) -> laravel::Result<()> {
+        SORT.validate("sort", input.sort).await?;
         let config = laravel::config();
         let texts = input.take_validated_texts(config.section::<WebsiteLocales>()).await?;
         let id = self.id;
@@ -242,7 +244,7 @@ impl ValidatesRequest for ArticleInput {
     }
 
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
-        super::media::attachment_rules(request, rules)
+        super::media::attachment_rules(request, rules.field("sort", SORT.rules()))
     }
 }
 

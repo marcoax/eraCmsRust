@@ -267,7 +267,9 @@ async fn the_create_page_draws_the_declared_fields_without_the_id(app: Applicati
             "fields",
             json!({
                 "key": "sort",
-                "kind": "sort",
+                "kind": "integer",
+                "min": 0,
+                "max": null,
                 "label": "field.sort",
                 "required": false,
                 "perLocale": false,
@@ -387,6 +389,30 @@ async fn a_missing_article_has_no_edit_page(app: Application) -> laravel::Result
 
     app.get(edit(999)).with_cookies_from(&login).await.assert_not_found();
 
+    Ok(())
+}
+
+#[laravel::test]
+async fn article_sort_is_optional_and_accepts_zero_but_not_negative_values(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let article = Article::compose(article("Storia", 7)).await?;
+    let url = edit(article.id);
+
+    for (sort, expected) in [("-1", 7), ("", 7), ("0", 0)] {
+        let response = app
+            .put(&url)
+            .from(&url)
+            .with_cookies_from(&login)
+            .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+            .form([("title", "Storia"), ("is_active", "1"), ("sort", sort)])
+            .await;
+        if sort == "-1" {
+            response.assert_invalid(&["sort"]);
+        } else {
+            response.assert_valid(&["sort"]);
+        }
+        assert_eq!(Article::find_or_fail(article.id).await?.sort, expected);
+    }
     Ok(())
 }
 

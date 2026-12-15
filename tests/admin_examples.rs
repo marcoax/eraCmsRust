@@ -70,6 +70,40 @@ fn authenticated(request: TestRequest, login: &TestResponse) -> TestRequest {
 }
 
 #[laravel::test]
+async fn example_sort_is_optional_and_accepts_zero_but_not_negative_values(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let article = Article::factory().create().await?;
+    let example = Example::save_form(
+        None,
+        ExampleInput {
+            title: "Sample".into(),
+            article_2_id: Some(article.id),
+            sort: Some(7),
+            ..Default::default()
+        },
+    )
+    .await?;
+    let url = edit(example.id);
+    for (sort, expected) in [("-1", 7), ("", 7), ("0", 0)] {
+        let response = authenticated(app.put(&url).from(&url), &login)
+            .form([
+                ("title", "Sample"),
+                ("article_2_id", &article.id.to_string()),
+                ("is_active", "1"),
+                ("sort", sort),
+            ])
+            .await;
+        if sort == "-1" {
+            response.assert_invalid(&["sort"]);
+        } else {
+            response.assert_redirect_to(&url).assert_valid(&["sort"]);
+        }
+        assert_eq!(Example::find_or_fail(example.id).await?.sort, expected);
+    }
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_example_form_saves_localized_text_and_an_optional_url(app: Application) -> laravel::Result<()> {
     let login = logged_in(&app).await?;
     let article = Article::factory().create().await?;
@@ -105,7 +139,7 @@ async fn the_example_form_saves_localized_text_and_an_optional_url(app: Applicat
             ("link", "link"),
             ("color", "colour"),
             ("lat", "coordinates"),
-            ("sort", "sort"),
+            ("sort", "integer"),
             ("file_name", "readOnly"),
             ("example_articles", "relationCheckboxes"),
             ("is_active", "checkbox"),
@@ -114,6 +148,9 @@ async fn the_example_form_saves_localized_text_and_an_optional_url(app: Applicat
             ("seo_no_index", "switch"),
         ]
     );
+    let sort = fields.iter().find(|field| field["key"] == "sort").unwrap();
+    assert_eq!(sort["min"], 0);
+    assert_eq!(sort["required"], false);
     authenticated(app.post(CREATE), &login)
         .from(CREATE)
         .form([("is_active", "1"), ("link", "invalid")])

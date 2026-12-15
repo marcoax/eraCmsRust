@@ -8,7 +8,7 @@ use super::{
     media::{CroppedImage, Media, ValidCrop, attachment_rules, delete_unless_kept},
     translated_text::{no_reserved_slug, translated_text},
 };
-use crate::{admin_form::AdminSection, config::website_locales::WebsiteLocales};
+use crate::{admin_fields::SORT, admin_form::AdminSection, config::website_locales::WebsiteLocales};
 use laravel::db;
 use laravel::http::Request;
 use laravel::model::{
@@ -106,7 +106,6 @@ pub struct ExampleInput {
     /// A new crop, as a data URI, which replaces the kept one.
     #[validate(ValidCrop)]
     pub image_crop: Option<String>,
-    #[validate(min_value(0))]
     pub sort: Option<i32>,
     pub is_active: bool,
     #[validate(required, max_length(255))]
@@ -126,6 +125,7 @@ pub struct ExampleInput {
 
 impl Example {
     pub async fn save_form(id: Option<u64>, mut input: ExampleInput) -> laravel::Result<Example> {
+        SORT.validate("sort", input.sort).await?;
         let config = laravel::config();
         let texts = input.take_validated_texts(config.section::<WebsiteLocales>()).await?;
         let date = parse_date(input.date.as_deref())?;
@@ -278,7 +278,7 @@ impl ValidatesRequest for ExampleInput {
         Ok(true)
     }
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
-        attachment_rules(request, rules)
+        attachment_rules(request, rules.field("sort", SORT.rules()))
     }
 }
 

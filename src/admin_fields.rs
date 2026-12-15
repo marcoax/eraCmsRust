@@ -57,6 +57,12 @@ pub struct IntegerField {
     pub max: Option<i32>,
 }
 
+pub const SORT: IntegerField = IntegerField {
+    required: false,
+    min: Some(0),
+    max: None,
+};
+
 impl IntegerField {
     pub async fn validate(&self, field: &str, value: Option<i32>) -> laravel::Result<()> {
         validate_field(field, value.into(), self.required, self.rules()).await
