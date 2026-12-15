@@ -20,7 +20,7 @@ use crate::admin_form::{AdminForm, AdminSection};
 use crate::config::media as presets;
 use crate::http::handlers::admin::{lists, sections};
 use crate::models::{AdminUser, IMAGES, Media};
-use crate::routes::admin::{register_form_routes, register_list_routes};
+use crate::routes::admin::sections::{register_form_routes, register_list_routes};
 
 const DATE_FORMAT: &str = "%d/%m/%Y";
 /// The timezone of the eraCms PHP admin, whose dates the list shows.
