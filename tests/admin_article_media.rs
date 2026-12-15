@@ -1,3 +1,5 @@
+use app::admin_list::{ActionAvailability, Actions, ListSection};
+use app::config::admin_list::ARTICLES;
 use app::models::{AdminUser, Article, ArticleInput, Media};
 use laravel::http::client::Attachment;
 use laravel::model::create;
@@ -456,6 +458,79 @@ async fn deleting_the_article_deletes_its_document(app: Application) -> laravel:
     disk.assert_missing("docs/articles/scheda.pdf").await;
     assert!(Media::find(other).await?.is_some());
     disk.assert_exists("docs/articles/listino.pdf").await;
+
+    Ok(())
+}
+
+const CREATE_DISABLED: ListSection = ListSection {
+    actions: Actions {
+        create: ActionAvailability::Disabled,
+        ..ARTICLES.actions
+    },
+    ..ARTICLES
+};
+
+const EDIT_DISABLED: ListSection = ListSection {
+    actions: Actions {
+        edit: ActionAvailability::Disabled,
+        ..ARTICLES.actions
+    },
+    ..ARTICLES
+};
+
+const FORM_DISABLED: ListSection = ListSection {
+    actions: Actions {
+        edit: ActionAvailability::Disabled,
+        ..CREATE_DISABLED.actions
+    },
+    ..ARTICLES
+};
+
+fn create_disabled() -> Application {
+    app::testing::with_sections(&[&CREATE_DISABLED]).create()
+}
+
+fn edit_disabled() -> Application {
+    app::testing::with_sections(&[&EDIT_DISABLED]).create()
+}
+
+fn form_disabled() -> Application {
+    app::testing::with_sections(&[&FORM_DISABLED]).create()
+}
+
+#[laravel::test(app = form_disabled)]
+async fn upload_is_refused_even_to_su_when_create_and_edit_are_disabled(app: Application) -> laravel::Result<()> {
+    storage::fake("media")?;
+    let login = logged_in(&app).await?;
+
+    send(&app, &login, UPLOAD, Attachment::from_data(PDF.to_vec(), "scheda.pdf"))
+        .await
+        .assert_forbidden();
+
+    assert_eq!(media_count().await?, 0);
+
+    Ok(())
+}
+
+#[laravel::test(app = create_disabled)]
+async fn upload_is_allowed_when_only_edit_is_enabled(app: Application) -> laravel::Result<()> {
+    assert_upload_is_stored(&app).await
+}
+
+#[laravel::test(app = edit_disabled)]
+async fn upload_is_allowed_when_only_create_is_enabled(app: Application) -> laravel::Result<()> {
+    assert_upload_is_stored(&app).await
+}
+
+async fn assert_upload_is_stored(app: &Application) -> laravel::Result<()> {
+    storage::fake("media")?;
+    let login = logged_in(app).await?;
+
+    send(app, &login, UPLOAD, Attachment::from_data(PDF.to_vec(), "scheda.pdf"))
+        .await
+        .assert_ok();
+
+    assert_eq!(media_count().await?, 1);
 
     Ok(())
 }

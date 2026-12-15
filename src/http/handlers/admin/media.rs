@@ -37,8 +37,8 @@ fn upload_field(request: &Request) -> Option<UploadField> {
     }
 }
 
-/// Uploading saves into a section's record, so it asks what saving the form does, as PHP `AdminCrudRole`: an unknown
-/// section is a 404.
+/// Both forms upload through this route, so it asks for edit access to the section, as PHP `AdminCrudRole`, and for the
+/// create or the edit action: an unknown section is a 404.
 impl ValidatesRequest for MediaUpload {
     async fn authorize(request: &Request) -> laravel::Result<bool> {
         let Some(admin_user) = request.user::<AdminUser>().await? else {
@@ -50,7 +50,10 @@ impl ValidatesRequest for MediaUpload {
             .and_then(|key| registry.find(key))
             .or_abort(404)?;
 
-        Ok(section.is_editable_by(&admin_user))
+        let actions = &section.actions;
+
+        Ok(section.is_editable_by(&admin_user)
+            && (actions.create.allows(&admin_user) || actions.edit.allows(&admin_user)))
     }
 
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {

@@ -557,11 +557,33 @@ async fn renaming_or_deleting_the_su_role_cannot_strip_the_last_administrator(ap
         .form([("name", "former"), ("display_name", "Admin"), ("level", "1")])
         .await
         .assert_forbidden();
-    authenticated(app.delete(row(role.id)), &login).await.assert_forbidden();
-    authenticated(app.delete(LIST), &login)
-        .form([("ids[]", role.id)])
+    authenticated(app.delete(row(role.id)).from(LIST), &login)
+        .follow_redirects()
         .await
-        .assert_forbidden();
+        .assert_inertia()
+        .flash(
+            "notice",
+            json!({ "kind": "error", "label": "list.roleProtected", "params": { "record": "su" } }),
+        );
     assert!(Role::find_or_fail(role.id).await?.is_su());
+    Ok(())
+}
+
+#[laravel::test]
+async fn bulk_delete_skips_the_su_role_and_deletes_the_others(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+    let su = Role::su().first_or_fail().await?;
+    let other = Role::factory().create().await?;
+    authenticated(app.delete(LIST).from(LIST), &login)
+        .form([("ids[]", su.id), ("ids[]", other.id)])
+        .follow_redirects()
+        .await
+        .assert_inertia()
+        .flash(
+            "notice",
+            json!({ "kind": "error", "label": "dialog.deletedPartially", "params": { "deleted": 1, "failed": 1 } }),
+        );
+    assert!(Role::find_or_fail(su.id).await?.is_su());
+    assert!(!Role::query().filter(Role::id.eq(other.id)).exists().await?);
     Ok(())
 }

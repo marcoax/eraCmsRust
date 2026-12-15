@@ -1,7 +1,7 @@
 use laravel::db::Builder;
 use serde::Serialize;
 
-use super::{DISPLAY_NAME, LEVEL, Role, name_rules};
+use super::{DISPLAY_NAME, LEVEL, Role, SuRoleProtected, name_rules};
 use crate::admin_form::AdminSection;
 use crate::admin_list::{self, AdminList, ListChange};
 
@@ -28,6 +28,10 @@ impl AdminSection for Role {
 
     async fn delete_record(self) -> laravel::Result<()> {
         self.delete().await
+    }
+
+    fn refused_deletion(error: &laravel::Error) -> Option<&'static str> {
+        error.is::<SuRoleProtected>().then_some("list.roleProtected")
     }
 }
 
