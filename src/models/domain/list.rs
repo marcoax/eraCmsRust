@@ -2,7 +2,7 @@ use laravel::db::Builder;
 use laravel::prelude::*;
 use serde::Serialize;
 
-use super::{Domain, DomainTranslation};
+use super::{Domain, DomainTranslation, VALUE};
 use crate::admin_form::AdminSection;
 use crate::admin_list::{self, AdminList, ListChange, ListSection};
 
@@ -10,7 +10,6 @@ use crate::config::admin_list::DOMAINS;
 use crate::config::website_locales::WebsiteLocales;
 use crate::http::handlers::admin::lists;
 use laravel::model::update;
-use laravel::validation::invalid;
 use serde_json::{Value, json};
 
 impl AdminSection for Domain {
@@ -89,8 +88,10 @@ impl AdminList for Domain {
             ListChange::IsActive(is_active) => update!(self { is_active: is_active }).await?,
             ListChange::TopMenu(_) => laravel::abort!(403),
             ListChange::Sort(sort) => update!(self { sort: sort }).await?,
-            ListChange::Value(Some(value)) => update!(self { value: value }).await?,
-            ListChange::Value(None) => invalid!(value => "list.valueRequired"),
+            ListChange::Value(value) => {
+                let value = VALUE.validate_required("value", value, "list.valueRequired").await?;
+                update!(self { value: value }).await?
+            }
             ListChange::Domain(_) => laravel::abort!(403),
             ListChange::Description(_) => laravel::abort!(403),
             ListChange::Name(_) => laravel::abort!(403),
