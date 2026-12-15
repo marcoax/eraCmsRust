@@ -9,7 +9,6 @@ impl AdminForm for Setting {
     type Input = SettingInput;
     async fn form_fields(_setting: Option<&Setting>) -> laravel::Result<Vec<FormField>> {
         Ok(vec![
-            FormField::new("id", "field.id", FieldKind::ReadOnly).saved_record_only(),
             FormField::text("domain", "field.domain", FieldKind::Input, &DOMAIN),
             FormField::new("key", "field.key", FieldKind::Input).required(),
             FormField::text("value", "field.value", FieldKind::Input, &VALUE),
@@ -20,7 +19,6 @@ impl AdminForm for Setting {
     async fn form_values(setting: Option<&Setting>) -> laravel::Result<Value> {
         Ok(match setting {
             Some(setting) => json!({
-                "id": setting.id,
                 "domain": setting.domain,
                 "key": setting.key,
                 "value": setting.value,

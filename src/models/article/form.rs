@@ -53,7 +53,6 @@ impl AdminForm for Article {
     /// The form of a new Article, or of the saved `article`.
     async fn form_fields(article: Option<&Article>) -> laravel::Result<Vec<FormField>> {
         let mut fields = vec![
-            FormField::new("id", "field.id", FieldKind::ReadOnly).saved_record_only(),
             FormField::new(
                 "parent_id",
                 "field.parent",
@@ -130,9 +129,6 @@ impl AdminForm for Article {
             ]
             .map(|(name, value)| (name.to_owned(), value)),
         );
-        if let Some(article) = article {
-            values.insert("id".into(), json!(article.id));
-        }
 
         Ok(Value::Object(values))
     }

@@ -61,7 +61,6 @@ impl AdminForm for Example {
             .collect();
         let tree = admin_form::parent_tree(nodes, None);
         let mut fields = vec![
-            FormField::new("id", "field.id", FieldKind::ReadOnly).saved_record_only(),
             FormField::new(
                 "article_id",
                 "field.articleRelation",
@@ -216,7 +215,6 @@ impl AdminForm for Example {
             .map(|(name, value)| (name.to_owned(), value)),
         );
         if let Some(example) = example {
-            values.insert("id".into(), json!(example.id));
             values.insert("created_at".into(), json!(example.created_at.to_string()));
             values.insert("updated_at".into(), json!(example.updated_at.to_string()));
         }

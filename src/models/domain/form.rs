@@ -12,7 +12,6 @@ impl AdminForm for Domain {
     type Input = DomainInput;
     async fn form_fields(_domain: Option<&Domain>) -> laravel::Result<Vec<FormField>> {
         Ok(vec![
-            FormField::new("id", "field.id", FieldKind::ReadOnly).saved_record_only(),
             FormField::new("domain", "field.domain", FieldKind::Input).required(),
             FormField::new("title", "field.title", FieldKind::Input)
                 .required()
@@ -28,7 +27,6 @@ impl AdminForm for Domain {
     async fn form_values(domain: Option<&Domain>) -> laravel::Result<Value> {
         let mut values = match domain {
             Some(domain) => json!({
-                "id": domain.id,
                 "domain": domain.domain,
                 "title": domain.translation.title,
                 "value": domain.value,

@@ -17,7 +17,7 @@ function field(key: string, perLocale: boolean, tab: FormTab = 'content'): FormF
 }
 
 const FIELDS = [
-    field('id', false),
+    field('parent_id', false),
     field('title', true),
     field('slug', true),
     field('is_active', false),
