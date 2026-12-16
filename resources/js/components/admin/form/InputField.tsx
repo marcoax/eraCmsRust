@@ -2,12 +2,11 @@
 import { controlAttributes, text, type FieldProps } from './types';
 
 export default function InputField(props: FieldProps) {
-    const { kind } = props.field;
     return (
         <input
-            type={kind === 'email' || kind === 'password' ? kind : 'text'}
+            type={props.field.kind === 'email' ? 'email' : 'text'}
             className="form-control"
-            autoComplete={kind === 'password' ? 'new-password' : 'off'}
+            autoComplete="off"
             {...controlAttributes(props)}
             value={text(props.value)}
             onChange={(event) => props.onChange(event.target.value)}

@@ -53,7 +53,3 @@ it('keeps domain values as text and relation IDs numeric', () => {
     expect(choose('textSelect', ['01', '02'], '01')).toBe('02');
     expect(choose('select', [1, 2], 1)).toBe(2);
 });
-
-it('keeps the previous selection when adding a second role', () => {
-    expect(choose('multipleSelect', [2, 3], [2])).toEqual([2, 3]);
-});

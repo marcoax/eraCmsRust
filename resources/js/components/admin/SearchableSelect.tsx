@@ -9,6 +9,8 @@ type Props = {
     options?: RelationOption[];
     suggestUrl?: string;
     selected?: RelationOption;
+    /** The options picked when several can be, drawn as tags: `onChange` then gives the one to add or remove. */
+    chosen?: RelationOption[];
     onChange: (option?: RelationOption) => void;
 };
 
@@ -45,6 +47,8 @@ export default function SearchableSelect(props: Props) {
     const [query, setQuery] = useState<string | null>(null);
     const [active, setActive] = useState(-1);
     const options = props.options ?? [];
+    const { chosen } = props;
+    const picked = chosen ?? (props.selected ? [props.selected] : []);
     const term = query?.trim() ?? '';
     const suggestions = useSuggestions(props.suggestUrl, term);
     const matches = props.suggestUrl
@@ -73,7 +77,8 @@ export default function SearchableSelect(props: Props) {
 
     function choose(option?: RelationOption) {
         props.onChange(option);
-        close();
+        if (chosen) setQuery(null);
+        else close();
         input.current?.focus();
     }
 
@@ -92,6 +97,8 @@ export default function SearchableSelect(props: Props) {
         } else if (open && event.key === 'Escape') {
             event.preventDefault();
             close();
+        } else if (event.key === 'Backspace' && chosen?.length && !query) {
+            props.onChange(chosen[chosen.length - 1]);
         }
     }
 
@@ -102,7 +109,26 @@ export default function SearchableSelect(props: Props) {
                 if (!event.currentTarget.contains(event.relatedTarget)) close();
             }}
         >
-            <div className="form-control flex items-center gap-1 py-1 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/25 has-[[aria-invalid=true]]:border-destructive">
+            <div className="form-control flex flex-wrap items-center gap-1 py-1 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/25 has-[[aria-invalid=true]]:border-destructive">
+                {chosen?.map((option) => (
+                    <span
+                        key={option.value}
+                        className="inline-flex max-w-full items-center gap-1 rounded-sm bg-accent py-0.5 pr-1 pl-2 text-sm font-semibold text-accent-foreground"
+                    >
+                        <span className="truncate">{option.label}</span>
+                        <button
+                            type="button"
+                            className="inline-flex size-5 shrink-0 items-center justify-center rounded-sm opacity-75 hover:opacity-100 max-lg:size-7"
+                            aria-label={t('form.removeOption', { label: option.label })}
+                            onClick={() => {
+                                props.onChange(option);
+                                input.current?.focus();
+                            }}
+                        >
+                            <i className="fa-solid fa-times text-xs" aria-hidden="true" />
+                        </button>
+                    </span>
+                ))}
                 <input
                     {...props.attributes}
                     ref={input}
@@ -113,7 +139,7 @@ export default function SearchableSelect(props: Props) {
                     aria-controls={showList ? listId : undefined}
                     aria-activedescendant={activeId}
                     className="min-w-16 flex-1 bg-transparent py-0.5 outline-none placeholder:text-muted-foreground"
-                    placeholder={props.placeholder ?? t('form.selectOption')}
+                    placeholder={chosen?.length ? undefined : (props.placeholder ?? t('form.selectOption'))}
                     value={query ?? props.selected?.label ?? ''}
                     onFocus={(event) => event.target.select()}
                     onClick={() => {
@@ -158,6 +184,7 @@ export default function SearchableSelect(props: Props) {
                         id={listId}
                         role="listbox"
                         aria-labelledby={props.labelId}
+                        aria-multiselectable={chosen ? true : undefined}
                         aria-label={props.placeholder}
                         className="max-h-72 overflow-y-auto"
                     >
@@ -166,13 +193,16 @@ export default function SearchableSelect(props: Props) {
                                 key={value}
                                 id={`${listId}-${value}`}
                                 role="option"
-                                aria-selected={value === props.selected?.value}
+                                aria-selected={picked.some((option) => option.value === value)}
                                 data-highlighted={index === active}
                                 onMouseDown={(event) => event.preventDefault()}
                                 onClick={() => choose(matches[index])}
-                                className="cursor-pointer rounded-sm px-2 py-1.5 text-sm hover:bg-secondary aria-selected:bg-accent aria-selected:font-semibold data-[highlighted=true]:bg-secondary max-lg:py-2.5"
+                                className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-secondary aria-selected:bg-accent aria-selected:font-semibold data-[highlighted=true]:bg-secondary max-lg:py-2.5"
                             >
-                                {label}
+                                <span className="flex-1">{label}</span>
+                                {chosen?.some((option) => option.value === value) && (
+                                    <i className="fa-solid fa-check text-xs" aria-hidden="true" />
+                                )}
                             </li>
                         ))}
                     </ul>

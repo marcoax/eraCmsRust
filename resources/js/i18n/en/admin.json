@@ -160,7 +160,8 @@
         "itemCreated": "The item \"{{record}}\" has been created!"
     },
     "field": {
-        "passwordConfirmation": "Confirm password",
+        "passwordConfirmation": "Confirm Password",
+        "role": "Role",
         "code": "Code",
         "parent": "Parent",
         "color": "Color",
@@ -231,6 +232,9 @@
         "breadcrumb": "Breadcrumb",
         "clear": "Clear",
         "select": "Select",
+        "selectOptions": "Select options",
+        "removeOption": "Remove {{label}}",
+        "passwordPolicy": "The password must be at least {{min}} characters long and contain upper case and lower case letters, numbers and special characters",
         "selectOption": "Select an option",
         "selectAllOptions": "Select all options",
         "noResults": "No results",

@@ -273,13 +273,15 @@ async fn admins_create_reopen_and_edit_users_with_roles(app: Application) -> lar
         .await
         .assert_inertia()
         .component("Admin/Edit")
+        .equals("fields.0.key", "first_name")
         .equals("fields.2.kind", "multipleSelect")
         .has_count("fields.2.options", 2)
         .equals("fields.2.options.1.label", "Editor")
         .has_count("fields.4.options", 2)
         .equals("fields.4.options.0.value", "en")
         .equals("fields.4.options.1.value", "it")
-        .equals("fields.5.required", true);
+        .equals("fields.5.required", true)
+        .equals("fields.5.minLength", 10);
     let mut form = user_form(editor.id);
     let response = authenticated(app.post(CREATE), &session).json(&form).await;
     response.assert_redirect();
@@ -296,7 +298,11 @@ async fn admins_create_reopen_and_edit_users_with_roles(app: Application) -> lar
         .assert_inertia()
         .equals("values.role", json!([editor.id]))
         .equals("values.locale", "it")
-        .equals("fields.5.required", false)
+        .equals("fields.0.key", "id")
+        .equals("fields.0.kind", "readOnly")
+        .equals("values.id", user.id)
+        .equals("fields.6.key", "password")
+        .equals("fields.6.required", false)
         .satisfies("values", |v: Value| {
             v.get("password").is_none() && v.get("password_confirmation").is_none()
         });
@@ -420,7 +426,7 @@ async fn a_superuser_can_assign_su_and_change_a_password(app: Application) -> la
         .with_cookies_from(&session)
         .await
         .assert_inertia()
-        .satisfies("fields.2.options", move |options: Vec<Value>| {
+        .satisfies("fields.3.options", move |options: Vec<Value>| {
             options.iter().any(|o| o["value"] == su.id)
         });
     authenticated(app.put(&url), &session)

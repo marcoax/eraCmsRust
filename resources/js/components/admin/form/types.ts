@@ -25,6 +25,8 @@ export type FormField = {
     recommendedLength?: number;
     /** A `countedText` field's rows: `null` is a one-line input. */
     lines?: number | null;
+    /** A `password` field's shortest length, explained under it; `null` explains nothing. */
+    minLength?: number | null;
     /** The Label key of the tip behind the info icon above the label. */
     tip?: string;
     /** A `dateRange` field's key of its end date: the field's own key is its start. */

@@ -141,7 +141,12 @@ pub enum FieldKind {
     ReadOnly,
     Input,
     Email,
-    Password,
+    /// A password that can be shown while typing, as eraCms PHP `BasePassword`. With `min_length` it explains the
+    /// Password Policy.
+    #[serde(rename_all = "camelCase")]
+    Password {
+        min_length: Option<usize>,
+    },
     MultipleSelect {
         options: Vec<RelationOption>,
     },

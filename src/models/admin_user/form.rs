@@ -5,6 +5,7 @@ use serde_json::{Map, Value, json};
 
 use super::{AdminUser, AdminUserInput, NAME};
 use crate::admin_form::{AdminForm, AdminSection, FieldKind, FormField, RelationOption};
+use crate::config::password_policy::PasswordPolicy;
 use crate::models::{Domain, Role, RoleBuilder};
 
 fn languages() -> Builder<Domain> {
@@ -44,18 +45,20 @@ impl AdminForm for AdminUser {
                 value: domain.value,
             })
             .collect();
-        let password = |key, label| {
-            let field = FormField::new(key, label, FieldKind::Password);
+        let password = |key, label, min_length| {
+            let field = FormField::new(key, label, FieldKind::Password { min_length });
             if record.is_none() { field.required() } else { field }
         };
+        let min_length = laravel::config().section::<PasswordPolicy>().required_length();
         Ok(vec![
+            FormField::new("id", "column.id", FieldKind::ReadOnly).saved_record_only(),
             FormField::text("first_name", "column.firstName", FieldKind::Input, &NAME).start_row(),
             FormField::text("last_name", "column.lastName", FieldKind::Input, &NAME).stop_row(),
-            FormField::new("role", "column.roles", FieldKind::MultipleSelect { options: roles }).required(),
+            FormField::new("role", "field.role", FieldKind::MultipleSelect { options: roles }).required(),
             FormField::new("email", "column.email", FieldKind::Email).required(),
             FormField::new("locale", "form.locale", FieldKind::TextSelect { options: locales }).required(),
-            password("password", "field.password"),
-            password("password_confirmation", "field.passwordConfirmation"),
+            password("password", "field.password", Some(min_length)),
+            password("password_confirmation", "field.passwordConfirmation", None),
             FormField::new("is_active", "field.isActive", FieldKind::Checkbox),
         ])
     }
@@ -64,6 +67,7 @@ impl AdminForm for AdminUser {
         let mut values = Map::new();
         if let Some(user) = record {
             let ids = user.roles().query().order_by(Role::id.asc()).pluck(Role::id).await?;
+            values.insert("id".into(), json!(user.id));
             values.insert("role".into(), json!(ids));
         }
         Ok(values)

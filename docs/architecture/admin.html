@@ -48,8 +48,8 @@
             <header class="space-y-4">
                 <h1 class="font-serif text-4xl">eraCmsRust · Architettura dell’admin</h1>
                 <p class="text-sm text-slate-600">
-                    16 dicembre 2026 · Rust <code>259345d</code> · PHP <code>d14dcde</code> · <code>cargo test</code>:
-                    416 superati · <code>npm test</code>: 83 superati
+                    16 dicembre 2026 · Rust <code>1c4614c</code> più i ritocchi del form Admin User · PHP
+                    <code>d14dcde</code> · <code>cargo test</code>: 423 superati · <code>npm test</code>: 85 superati
                 </p>
                 <div class="flex flex-wrap gap-5 text-xs text-slate-600">
                     <span class="flex items-center gap-2"
@@ -269,14 +269,14 @@ flowchart LR
                                 <td class="px-3 py-2">
                                     GET e POST <code>/<wbr />create/<wbr />{section}</code>
                                 </td>
-                                <td class="px-3 py-2">cinque, non <code>adminusers</code></td>
+                                <td class="px-3 py-2">tutte e sei</td>
                                 <td class="px-3 py-2">azione <code>create</code></td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
                                 <td class="px-3 py-2">
                                     GET e PUT <code>/<wbr />edit/<wbr />{section}/<wbr />{record}</code>
                                 </td>
-                                <td class="px-3 py-2">cinque, non <code>adminusers</code></td>
+                                <td class="px-3 py-2">tutte e sei</td>
                                 <td class="px-3 py-2">azione <code>edit</code></td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
@@ -330,9 +330,9 @@ flowchart LR
                             <strong>Colonna</strong> · <code>is_editable</code>: editabile e visibile al ruolo,
                             altrimenti 403.
                         </div>
-                        <div class="border-l-4 border-red-600 bg-red-50 px-4 py-2">
-                            <strong>Record</strong> · <code>authorize_targets</code>: chiamato da PATCH e dai due
-                            DELETE, <strong>non</strong> da <code>edit</code> e <code>update</code> del form.
+                        <div class="border-l-4 border-emerald-600 bg-emerald-50 px-4 py-2">
+                            <strong>Record</strong> · <code>authorize_targets</code>: chiamato da PATCH, dai due DELETE
+                            e da <code>edit</code>, <code>update</code> e <code>destroy</code> del form.
                         </div>
                         <div class="border-l-4 border-slate-400 bg-slate-50 px-4 py-2">
                             <strong>Dominio</strong> · hook e blocchi del modello: ultimo <code>su</code> attivo, ruolo
@@ -355,13 +355,11 @@ flowchart LR
                         query.
                     </li>
                 </ul>
-                <div class="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm">
-                    <strong>Punto da chiudere prima del form Admin User.</strong> Oggi nessuna sezione con form ha
-                    record vietati, quindi non c’è un varco aperto. Se si attiva il form di Admin User con il flusso
-                    attuale, un <code>admin</code> può aprire e aggiornare un <code>su</code> conoscendone l’ID. PHP lo
-                    impedisce in <code>AdminRole::<wbr />canReachTarget</code>. Il commento di
-                    <a href="https://github.com/marcoax/eraCmsRust/issues/133">#133</a> chiede i test; nessuna issue lo
-                    descrive come capacità condivisa.
+                <div class="rounded-lg border border-emerald-300 bg-emerald-50 p-4 text-sm">
+                    <strong>Record vietati anche nel form.</strong> Un <code>admin</code> non apre né aggiorna un
+                    <code>su</code> nemmeno conoscendone l’ID, come in PHP
+                    <code>AdminRole::<wbr />canReachTarget</code>. Il salvataggio di Admin User ripete il controllo
+                    nella transazione, dopo il blocco della riga del ruolo <code>su</code>.
                 </div>
                 <h3 class="font-serif text-xl pt-4">Lista</h3>
                 <p class="font-mono text-sm text-slate-600">
@@ -481,7 +479,7 @@ flowchart LR
   FV --> E["Edit.tsx + AdminForm.tsx"]
   FI --> E
   E -->|POST / PUT| V["S::Input<br/>validazione"]
-  V --> S["create_record / update_record<br/>del modello"]
+  V --> S["create_record / update_record<br/>del modello, con l’Admin User che agisce"]
   S --> T["Transazione:<br/>record, traduzioni, relazioni, media"]
   classDef deep fill:#0f172a,color:#ffffff,stroke:#0f172a,stroke-width:3px
   class FP deep
@@ -490,7 +488,7 @@ flowchart LR
                 </figure>
                 <ul class="list-disc space-y-1 pl-5">
                     <li>
-                        Cinque sezioni passano dallo stesso flusso. <code>create!</code> e <code>update!</code> restano
+                        Le sei sezioni passano dallo stesso flusso. <code>create!</code> e <code>update!</code> restano
                         nel modello, così il compilatore controlla le colonne.
                     </li>
                     <li>
@@ -503,8 +501,8 @@ flowchart LR
                         dichiarato ma il modale non esiste.
                     </li>
                     <li>
-                        <code>Edit.tsx:15</code> elenca le cinque sezioni in un’unione TypeScript: una sesta sezione con
-                        form deve modificarlo.
+                        <code>Edit.tsx</code> ricava le sezioni ammesse dalle Label <code>section.*</code>: una nuova
+                        sezione con form non lo modifica.
                     </li>
                 </ul>
                 <h3 class="font-serif text-xl pt-4">Media</h3>
@@ -632,21 +630,18 @@ flowchart LR
                                 <td class="px-3 py-2">Protezione del singolo record</td>
                                 <td class="px-3 py-2">
                                     <span
-                                        class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-amber-100 text-amber-900"
-                                        >parziale</span
+                                        class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900"
+                                        >implementato</span
                                     >
                                 </td>
                                 <td class="px-3 py-2">
-                                    <code>AdminList::<wbr />authorize_targets</code>
+                                    <code>AdminSection::<wbr />authorize_targets</code>
                                 </td>
                                 <td class="px-3 py-2">
                                     <code>Admin/<wbr />Middleware/<wbr />AdminRole.php</code>,
                                     <code>AdminEditRole.php</code>
                                 </td>
-                                <td class="px-3 py-2">
-                                    Solo nella lista. Serve al form di
-                                    <a href="https://github.com/marcoax/eraCmsRust/issues/133">#133</a>.
-                                </td>
+                                <td class="px-3 py-2">Lista e form.</td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
                                 <td class="px-3 py-2">Lista</td>
@@ -795,9 +790,7 @@ flowchart LR
                                     <code>Admin/<wbr />Decorators/<wbr />DataTypeFactory.php</code>
                                 </td>
                                 <td class="px-3 py-2">
-                                    Mancano email, password con conferma, select a valore testuale, relazione multipla a
-                                    select, decimale:
-                                    <a href="https://github.com/marcoax/eraCmsRust/issues/133">#133</a> e
+                                    Manca il decimale:
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/143">#143</a>. File manager,
                                     json, hidden: nessuna issue trovata.
                                 </td>
@@ -1094,14 +1087,15 @@ flowchart LR
                                     >
                                 </td>
                                 <td class="px-3 py-2">
-                                    <code>models/<wbr />admin_user/<wbr />list.rs</code>
+                                    <code>models/<wbr />admin_user/<wbr />{list,form}.rs</code>
                                 </td>
                                 <td class="px-3 py-2">
                                     <code>app/<wbr />Models/<wbr />AdminUser.php</code>
                                 </td>
                                 <td class="px-3 py-2">
-                                    Lista fatta; form in
-                                    <a href="https://github.com/marcoax/eraCmsRust/issues/133">#133</a>.
+                                    Lista e form fatti (<a href="https://github.com/marcoax/eraCmsRust/issues/133"
+                                        >#133</a
+                                    >). Mancano impersonazione e token.
                                 </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
@@ -1409,7 +1403,8 @@ flowchart LR
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
                                 <td class="px-3 py-2">
-                                    L’ultimo <code>su</code> attivo non si disattiva né si elimina
+                                    L’ultimo <code>su</code> attivo non si disattiva, non perde il ruolo e non si
+                                    elimina
                                 </td>
                                 <td class="px-3 py-2">Nessun controllo</td>
                                 <td class="px-3 py-2">Richiesto dalla mappa</td>
@@ -1534,8 +1529,7 @@ flowchart LR
                 <h3 class="font-serif text-xl pt-4">Lacune</h3>
                 <ul class="list-disc space-y-1 pl-5">
                     <li>
-                        <strong>Con issue:</strong> form Admin User
-                        <a href="https://github.com/marcoax/eraCmsRust/issues/133">#133</a>, Country
+                        <strong>Con issue:</strong> Country
                         <a href="https://github.com/marcoax/eraCmsRust/issues/143">#143</a>, template
                         <a href="https://github.com/marcoax/eraCmsRust/issues/129">#129</a>, modale
                         <a href="https://github.com/marcoax/eraCmsRust/issues/59">#59</a>, copia Article
@@ -1564,14 +1558,13 @@ flowchart LR
                         <pre class="mermaid">
 flowchart LR
   A["1 · Inline e regole<br/>#146"] --> C["4 · Prova Country<br/>#154"]
-  B["2 · Record autorizzato<br/>anche nel form"] --> D["3 · Form Admin User<br/>#133"]
-  A --> D
+  B["2 · Record autorizzato<br/>anche nel form · fatto"] --> D["3 · Form Admin User<br/>#133 · fatto"]
   C --> E["5 · Country<br/>#143"]
   C --> F["6 · Skill<br/>#155"]
   G["Upload da dichiarazione<br/>#158 + possesso e listener"] --> H["Altre sezioni<br/>con media"]
   F --> H
   classDef deep fill:#0f172a,color:#ffffff,stroke:#0f172a,stroke-width:3px
-  class A,B,G deep
+  class A,G deep
 </pre>
                     </div>
                 </figure>
@@ -1591,15 +1584,14 @@ flowchart LR
                         <ul class="list-disc space-y-1 pl-5">
                             <li><code>CellInput</code>: da enum globale a modifica decisa dalla sezione</li>
                             <li><code>admin_fields</code>: regole obbligatorie per ogni colonna editabile</li>
-                            <li><code>authorize_targets</code>: anche apertura e salvataggio del form</li>
                             <li>Media: campi, possesso ed eliminazione dalla sezione</li>
-                            <li><code>FieldKind</code>: email, password, select testuale, ruoli, decimale</li>
+                            <li><code>FieldKind</code>: decimale</li>
                         </ul>
                     </div>
                     <div class="rounded-lg border border-slate-200 bg-white p-5">
                         <h3 class="font-serif text-xl mb-2">Manca</h3>
                         <ul class="list-disc space-y-1 pl-5">
-                            <li>Form Admin User e sezione Country</li>
+                            <li>Sezione Country</li>
                             <li>Modale, copia, export, vista record</li>
                             <li>Template React per sezione</li>
                             <li>Media Library, galleria, Blocks</li>
@@ -1635,18 +1627,15 @@ flowchart LR
                                 </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
-                                <td class="px-3 py-2">2. Autorizzazione del record nel form</td>
+                                <td class="px-3 py-2">2. Autorizzazione del record nel form (fatto)</td>
                                 <td class="px-3 py-2">
                                     <code>edit</code> e <code>update</code> controllano il record come la lista.
                                 </td>
-                                <td class="px-3 py-2">
-                                    Serve prima di registrare le route form di Admin User. Può stare dentro
-                                    <a href="https://github.com/marcoax/eraCmsRust/issues/133">#133</a>.
-                                </td>
+                                <td class="px-3 py-2">Serviva prima delle route form di Admin User.</td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
                                 <td class="px-3 py-2">
-                                    3. <a href="https://github.com/marcoax/eraCmsRust/issues/133">#133</a>
+                                    3. <a href="https://github.com/marcoax/eraCmsRust/issues/133">#133</a> (fatto)
                                 </td>
                                 <td class="px-3 py-2">
                                     Form Admin User con i Field Kind mancanti, ruoli filtrati e ultimo
@@ -1761,17 +1750,6 @@ flowchart LR
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/146">#146</a>, ADR richiesto
                                 </td>
                                 <td class="px-3 py-2">Passi 1 e 4</td>
-                            </tr>
-                            <tr class="border-t border-slate-200 align-top">
-                                <td class="px-3 py-2">
-                                    L’autorizzazione del record diventa capacità del form condiviso o resta in Admin
-                                    User?
-                                </td>
-                                <td class="px-3 py-2">
-                                    <a href="https://github.com/marcoax/eraCmsRust/issues/133">#133</a> chiede il
-                                    risultato, non il modo
-                                </td>
-                                <td class="px-3 py-2">Form Admin User</td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
                                 <td class="px-3 py-2">

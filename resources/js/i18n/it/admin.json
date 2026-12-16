@@ -161,6 +161,7 @@
     },
     "field": {
         "passwordConfirmation": "Conferma password",
+        "role": "Ruolo",
         "code": "Codice",
         "parent": "Genitore",
         "color": "Colore",
@@ -231,6 +232,9 @@
         "breadcrumb": "Percorso",
         "clear": "Svuota",
         "select": "Seleziona",
+        "selectOptions": "Seleziona un’opzione",
+        "removeOption": "Rimuovi {{label}}",
+        "passwordPolicy": "La password deve avere almeno {{min}} caratteri e deve contenere lettere maiuscole e minuscole, numeri e caratteri speciali",
         "selectOption": "Seleziona un’opzione",
         "selectAllOptions": "Seleziona tutte le opzioni",
         "noResults": "Nessun risultato",
