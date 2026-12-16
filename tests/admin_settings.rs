@@ -515,6 +515,13 @@ async fn inline_edits_distinguish_clearing_a_field_from_missing_or_invalid_input
     let saved = Setting::find_or_fail(setting.id).await?;
     assert_eq!(saved.value, None);
     assert_eq!(saved.description.as_deref(), Some("keep"));
+
+    authenticated(app.patch(&row), &login)
+        .from(LIST)
+        .json(json!({"field": "description", "value": null}))
+        .await
+        .assert_redirect_to(LIST);
+    assert_eq!(Setting::find_or_fail(setting.id).await?.description, None);
     Ok(())
 }
 

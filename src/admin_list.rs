@@ -190,28 +190,6 @@ impl<S> ColumnBinding<S> {
     }
 }
 
-#[test]
-fn every_editable_column_has_a_typed_writer_and_a_unique_key() {
-    for section in crate::config::admin_list::SECTIONS {
-        let mut keys = std::collections::HashSet::new();
-        for column in section.columns {
-            assert!(
-                keys.insert(column.key),
-                "Duplicate {}.{}",
-                section.routes.key,
-                column.key
-            );
-            if column.kind == ColumnKind::Editable {
-                assert!(
-                    column.editable,
-                    "Missing writer for {}.{}",
-                    section.routes.key, column.key
-                );
-            }
-        }
-    }
-}
-
 /// A Column Kind: how a column draws its cell, each drawn by its component in the cell registry of the `Admin/List`
 /// page.
 #[derive(Clone, Copy, PartialEq, Serialize)]
@@ -654,4 +632,31 @@ const fn is(key: &str, name: &str) -> bool {
         index += 1;
     }
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ColumnKind;
+
+    #[test]
+    fn every_editable_column_has_a_typed_writer_and_a_unique_key() {
+        for section in crate::config::admin_list::SECTIONS {
+            let mut keys = std::collections::HashSet::new();
+            for column in section.columns {
+                assert!(
+                    keys.insert(column.key),
+                    "Duplicate {}.{}",
+                    section.routes.key,
+                    column.key
+                );
+                if column.kind == ColumnKind::Editable {
+                    assert!(
+                        column.editable,
+                        "Missing writer for {}.{}",
+                        section.routes.key, column.key
+                    );
+                }
+            }
+        }
+    }
 }
