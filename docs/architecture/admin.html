@@ -130,16 +130,16 @@ flowchart LR
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
                                 <td class="px-3 py-2">
-                                    <code>src/<wbr />admin_list.rs</code>
+                                    <code>src/<wbr />admin_list/</code>
                                 </td>
                                 <td class="px-3 py-2">
-                                    Tipi del registro, <code>AdminList</code>, <code>CellInput</code>,
-                                    <code>Actions</code>, calcolo dei permessi, formati di cella.
+                                    <code>AdminList</code> in <code>mod.rs</code>; registro in <code>sections.rs</code>,
+                                    colonne e formati di cella in <code>columns.rs</code>, filtri in
+                                    <code>filters.rs</code>, <code>Actions</code> e permessi in <code>actions.rs</code>.
                                 </td>
                                 <td class="px-3 py-2">
-                                    618 righe e quattro responsabilità.
-                                    <a href="https://github.com/marcoax/eraCmsRust/issues/166">#166</a> lo divide senza
-                                    cambiare comportamento.
+                                    Diviso per responsabilità in
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/166">#166</a>.
                                 </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
@@ -364,7 +364,7 @@ flowchart LR
                 </div>
                 <h3 class="font-serif text-xl pt-4">Lista</h3>
                 <p class="font-mono text-sm text-slate-600">
-                    handlers/admin/lists.rs:125 · admin_list.rs:297 · pages/Admin/List.tsx
+                    handlers/admin/lists.rs:125 · admin_list/mod.rs · pages/Admin/List.tsx
                 </p>
                 <ul class="list-disc space-y-1 pl-5">
                     <li>
@@ -620,7 +620,7 @@ flowchart LR
                                     >
                                 </td>
                                 <td class="px-3 py-2">
-                                    <code>middleware/<wbr />admin.rs</code>, <code>admin_list.rs:342</code>
+                                    <code>middleware/<wbr />admin.rs</code>, <code>admin_list/<wbr />actions.rs</code>
                                 </td>
                                 <td class="px-3 py-2">
                                     <code>Domain/<wbr />Admin/<wbr />AdminAcl.php</code>,
