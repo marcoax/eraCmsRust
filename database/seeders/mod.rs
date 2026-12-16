@@ -2,10 +2,7 @@ use laravel::db::seeder;
 use laravel::model::create;
 
 use crate::config::website_locales::WebsiteLocales;
-use crate::models::{
-    AdminUser, Article, ArticleInput, ArticleTextInput, ArticleTranslation, Domain, DomainTranslation, HOME_SLUG, Role,
-    User,
-};
+use crate::models::{AdminUser, Article, ArticleInput, ArticleTextInput, ArticleTranslation, HOME_SLUG, Role, User};
 
 #[seeder(default, without_events)]
 pub async fn database() -> laravel::Result<()> {
@@ -20,7 +17,6 @@ pub async fn database() -> laravel::Result<()> {
     )
     .await?;
 
-    admin_languages().await?;
     admin_user().await?;
     home_article().await?;
 
@@ -121,25 +117,4 @@ fn sample_home_text(locale: &str) -> ArticleTextInput {
         description: Some(description.into()),
         ..Default::default()
     }
-}
-
-#[seeder]
-pub async fn admin_languages() -> laravel::Result<()> {
-    for (value, sort, title) in [("en", 10, "English"), ("it", 20, "Italiano")] {
-        Domain::first_or_create(
-            Domain::domain.eq("admin_lang") & Domain::value.eq(value),
-            create!(Domain {
-                domain: "admin_lang",
-                value: value,
-                sort: sort,
-                is_active: true,
-                translation: DomainTranslation {
-                    locale: &laravel::config().section::<WebsiteLocales>().primary,
-                    title: title,
-                },
-            }),
-        )
-        .await?;
-    }
-    Ok(())
 }

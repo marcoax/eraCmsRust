@@ -10,9 +10,6 @@ use crate::admin_list::{self, AdminList, FilterOption, Suggestion, Thumbnails};
 use crate::config::website_locales::WebsiteLocales;
 use crate::models::ArticleTranslation;
 
-// Keep in step with the Admin UI's language while Admin Locale selection is pending (#21).
-const ADMIN_LOCALE: &str = "en";
-
 #[derive(Default)]
 pub struct ExamplesPage {
     thumbnails: Thumbnails,
@@ -64,7 +61,7 @@ impl AdminList for Example {
         }
 
         let custom_titles = ExampleTranslation::query()
-            .filter(ExampleTranslation::locale.eq(ADMIN_LOCALE))
+            .filter(ExampleTranslation::locale.eq(&laravel::config().section::<WebsiteLocales>().primary))
             .order_by(ExampleTranslation::example_id)
             .pluck(ExampleTranslation::title)
             .await?;

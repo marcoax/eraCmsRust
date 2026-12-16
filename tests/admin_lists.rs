@@ -292,9 +292,7 @@ fn primary_italian() -> Application {
 }
 
 #[laravel::test(app = primary_italian)]
-async fn custom_titles_follow_the_admin_locale_even_when_the_website_uses_italian(
-    app: Application,
-) -> laravel::Result<()> {
+async fn custom_titles_follow_the_primary_locale_whoever_is_looking(app: Application) -> laravel::Result<()> {
     let login = logged_in(&app).await?;
     let article = Article::factory().create().await?;
     for (italian, english) in [("Uno", Some("One")), ("Due", Some("Two")), ("Tre", None)] {
@@ -319,7 +317,7 @@ async fn custom_titles_follow_the_admin_locale_even_when_the_website_uses_italia
         .assert_inertia()
         .has_count("rows", 1)
         .equals("rows.0.cells.5.value", "Uno")
-        .equals("customTitles", json!(["One", "Two"]));
+        .equals("customTitles", json!(["Uno", "Due", "Tre"]));
 
     Ok(())
 }

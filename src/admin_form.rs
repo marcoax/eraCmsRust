@@ -24,7 +24,7 @@ use crate::models::{AdminUser, Media, UploadField};
 pub trait AdminSection: Model + RouteModel {
     /// Names its upload routes and its media folder, and its Label `section.<SECTION>`.
     const SECTION: &'static str;
-    /// The section's name in the page title.
+    /// The section's name in the page title if its Label is missing from both catalogs.
     const PAGE_TITLE: &'static str;
 
     fn id(&self) -> u64;

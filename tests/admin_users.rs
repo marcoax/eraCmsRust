@@ -19,7 +19,7 @@ async fn the_su_role_exists_after_the_migrations_without_a_seeder(app: Applicati
 }
 
 #[laravel::test]
-async fn an_admin_user_created_with_only_the_required_fields_is_active_and_italian(
+async fn an_admin_user_created_with_only_the_required_fields_is_active_and_english(
     _app: Application,
 ) -> laravel::Result<()> {
     let created = admin_user_with_email("ada@example.com").await?;
@@ -27,7 +27,7 @@ async fn an_admin_user_created_with_only_the_required_fields_is_active_and_itali
     let admin_user = AdminUser::find_or_fail(created.id).await?;
 
     assert!(admin_user.is_active);
-    assert_eq!(admin_user.locale, "it");
+    assert_eq!(admin_user.locale, "en");
     assert_eq!(admin_user.first_name, "Ada");
     assert_eq!(admin_user.last_name, "Lovelace");
 
@@ -119,13 +119,13 @@ async fn deleting_an_admin_user_removes_its_role_links_and_keeps_the_su_role(app
 }
 
 #[laravel::test]
-async fn the_factory_creates_an_active_italian_admin_user_without_roles(app: Application) -> laravel::Result<()> {
+async fn the_factory_creates_an_active_english_admin_user_without_roles(app: Application) -> laravel::Result<()> {
     let created = AdminUser::factory().create().await?;
 
     let admin_user = AdminUser::with_roles().find_or_fail(created.id).await?;
 
     assert!(admin_user.is_active);
-    assert_eq!(admin_user.locale, "it");
+    assert_eq!(admin_user.locale, "en");
     assert!(admin_user.roles.is_empty());
     app.assert_database_empty("admin_user_role").await;
 

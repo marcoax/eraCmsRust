@@ -1,4 +1,4 @@
-use app::models::{AdminUser, User};
+use app::models::{AdminUser, Article, ArticleTranslation, Role, User};
 use laravel::model::{create, update};
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -390,6 +390,91 @@ async fn a_reactivated_admin_user_can_log_in_again(app: Application) -> laravel:
         .assert_ok()
         .assert_inertia()
         .component("Admin/Dashboard");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_admin_interface_follows_the_locale_of_the_admin_user_and_defaults_to_english(
+    app: Application,
+) -> laravel::Result<()> {
+    app.get(LOGIN)
+        .await
+        .assert_see_html("<html lang=\"en\">")
+        .assert_inertia()
+        .equals("adminLocale", "en");
+
+    let mut admin_user = ada().await?;
+    for (stored, shown) in [("it", "it"), ("en", "en"), ("fr", "en"), ("", "en")] {
+        update!(admin_user { locale: stored }).await?;
+        let response = log_in(&app, "ada@example.com", PASSWORD).await;
+        app.get(DASHBOARD)
+            .with_cookies_from(&response)
+            .await
+            .assert_see_html(&format!("<html lang=\"{shown}\">"))
+            .assert_inertia()
+            .equals("adminLocale", shown);
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn admin_errors_use_the_admin_locale_even_for_an_unknown_route(app: Application) -> laravel::Result<()> {
+    let mut admin_user = ada().await?;
+    update!(admin_user { locale: "it" }).await?;
+    let login = log_in(&app, "ada@example.com", PASSWORD).await;
+    let url = "/admin-era/not-a-route";
+
+    app.get(url)
+        .with_cookies_from(&login)
+        .await
+        .assert_not_found()
+        .assert_see_html("<html lang=\"it\">")
+        .assert_inertia()
+        .component("Error")
+        .equals("adminLocale", "it");
+
+    app.get("/not-a-route")
+        .with_cookies_from(&login)
+        .await
+        .assert_not_found()
+        .assert_see_html("<html lang=\"en\">")
+        .assert_inertia()
+        .missing("adminLocale");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn admin_tab_titles_use_admin_labels(app: Application) -> laravel::Result<()> {
+    let mut admin_user = ada().await?;
+    update!(admin_user { locale: "it" }).await?;
+    let su = Role::su().first_or_fail().await?;
+    admin_user.roles().attach(&su).await?;
+    let login = log_in(&app, "ada@example.com", PASSWORD).await;
+    let article = create!(Article {
+        translation: ArticleTranslation {
+            locale: "en",
+            title: "About us",
+            slug: "about-us",
+        },
+    })
+    .await?;
+    let edit_url = format!("/admin-era/edit/articles/{}", article.id);
+
+    for (url, title) in [
+        ("/admin-era/list/articles", "Pagine · eraCms"),
+        ("/admin-era/create/articles", "Nuovo · Pagine · eraCms"),
+        (&edit_url, "About us · Pagine · eraCms"),
+    ] {
+        app.get(url)
+            .with_cookies_from(&login)
+            .await
+            .assert_ok()
+            .assert_head()
+            .title(title);
+    }
 
     Ok(())
 }

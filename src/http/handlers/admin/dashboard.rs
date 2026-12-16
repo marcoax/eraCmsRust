@@ -6,6 +6,7 @@ use laravel::head::{self, Head};
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::Inject;
 
+use super::admin_label;
 use crate::admin_list::Sections;
 use crate::models::AdminUser;
 
@@ -13,7 +14,8 @@ pub async fn show(
     registry: Inject<Sections>,
     Authenticated(admin_user): Authenticated<AdminUser>,
 ) -> laravel::Result<Page> {
-    head::merge(Head::new().exact_title("Dashboard · eraCms"));
+    let title = admin_label(admin_user.admin_locale(), "label", "dashboard", "Dashboard");
+    head::merge(Head::new().exact_title(format!("{title} · eraCms")));
 
     let mut section_counts = BTreeMap::new();
     let shown = registry

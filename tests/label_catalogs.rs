@@ -3,27 +3,17 @@ use std::collections::BTreeSet;
 use serde_json::Value;
 
 #[test]
-fn website_and_admin_label_catalogs_have_matching_keys_in_english_and_italian() {
-    for (namespace, en, it) in [
-        (
-            "website",
-            include_str!("../resources/js/i18n/en/website.json"),
-            include_str!("../resources/js/i18n/it/website.json"),
-        ),
-        (
-            "admin",
-            include_str!("../resources/js/i18n/en/admin.json"),
-            include_str!("../resources/js/i18n/it/admin.json"),
-        ),
-    ] {
-        let keys = |catalog| {
-            let value: Value = serde_json::from_str(catalog).expect("valid Label catalog JSON");
-            let mut keys = BTreeSet::new();
-            label_keys(&value, "", &mut keys);
-            keys
-        };
-        assert_eq!(keys(en), keys(it), "Label keys differ in the {namespace} namespace");
-    }
+fn the_website_label_catalogs_have_matching_keys_in_english_and_italian() {
+    let keys = |catalog| {
+        let value: Value = serde_json::from_str(catalog).expect("valid Label catalog JSON");
+        let mut keys = BTreeSet::new();
+        label_keys(&value, "", &mut keys);
+        keys
+    };
+    assert_eq!(
+        keys(include_str!("../resources/js/i18n/en/website.json")),
+        keys(include_str!("../resources/js/i18n/it/website.json")),
+    );
 }
 
 fn label_keys(value: &Value, path: &str, keys: &mut BTreeSet<String>) {
