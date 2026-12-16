@@ -40,7 +40,7 @@ export default defineConfig({
         ignorePatterns: ['**/*.md', 'docs/architecture/**', 'resources/views/**', '.claude/settings.local.json'],
     },
     test: {
-        include: ['resources/js/**/*.test.{ts,tsx}'],
+        include: ['resources/js/**/*.test.{ts,tsx}', 'scripts/**/*.test.mjs'],
     },
     // laravel-vite-plugin refuses to start a dev server in CI, and Vitest starts one.
     plugins: lazyPlugins(() =>

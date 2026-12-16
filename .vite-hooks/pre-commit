@@ -1,7 +1,8 @@
 #!/bin/sh
-# Stops a commit CI would reject on formatting, lint or `npm ci`. Install with `npx vp hooks enable`.
+# Stops a commit CI would reject on formatting, lint, `npm ci` or data in a migration. Install with `npx vp hooks enable`.
 set -e
 cargo fmt --check
 cargo clippy --quiet --all-targets -- -D warnings
 npm run --silent check
 node scripts/check-lockfile-bundles.mjs
+node scripts/check-migrations.mjs
