@@ -86,6 +86,9 @@ jobs:
             - name: Lint and format
               run: npm run check
 
+            - name: Check that migrations only define the schema
+              run: node scripts/check-migrations.mjs
+
             - name: Test
               run: npm test
 
