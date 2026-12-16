@@ -37,7 +37,7 @@ export default defineConfig({
         printWidth: 120,
         tabWidth: 4,
         singleQuote: true,
-        ignorePatterns: ['**/*.md', 'resources/views/**', '.claude/settings.local.json'],
+        ignorePatterns: ['**/*.md', 'docs/architecture/**', 'resources/views/**', '.claude/settings.local.json'],
     },
     test: {
         include: ['resources/js/**/*.test.{ts,tsx}'],
