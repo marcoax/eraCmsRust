@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-/** A field of an admin form as its section declares it: see `FormField` in src/admin_form.rs. */
+/** A field of an admin form as its section declares it: see `FormField` in src/admin_form/fields.rs. */
 export type FormField = {
     key: string;
     kind: FieldKind;

@@ -144,15 +144,16 @@ flowchart LR
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
                                 <td class="px-3 py-2">
-                                    <code>src/<wbr />admin_form.rs</code>
+                                    <code>src/<wbr />admin_form/</code>
                                 </td>
                                 <td class="px-3 py-2">
-                                    <code>AdminSection</code>, <code>AdminForm</code>, Field Kind, tab, righe, upload,
-                                    albero.
+                                    <code>AdminSection</code> e <code>AdminForm</code> in <code>mod.rs</code>; campi,
+                                    tab e righe in <code>fields.rs</code>, upload e ritaglio in <code>media.rs</code>,
+                                    albero dei genitori in <code>parent_tree.rs</code>.
                                 </td>
                                 <td class="px-3 py-2">
-                                    Deep: cinque metodi di <code>AdminForm</code> danno create, store, edit e update.
-                                    <a href="https://github.com/marcoax/eraCmsRust/issues/167">#167</a> lo divide.
+                                    Diviso per responsabilità in
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/167">#167</a>.
                                 </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
@@ -737,7 +738,8 @@ flowchart LR
                                     >
                                 </td>
                                 <td class="px-3 py-2">
-                                    <code>handlers/<wbr />admin/<wbr />sections.rs</code>, <code>admin_form.rs</code>
+                                    <code>handlers/<wbr />admin/<wbr />sections.rs</code>,
+                                    <code>admin_form/<wbr />mod.rs</code>
                                 </td>
                                 <td class="px-3 py-2">
                                     <code>Admin/<wbr />AdminFormFieldsProcessor.php</code>,
@@ -757,7 +759,9 @@ flowchart LR
                                         >mancante</span
                                     >
                                 </td>
-                                <td class="px-3 py-2">solo <code>modal_width</code> in <code>admin_form.rs</code></td>
+                                <td class="px-3 py-2">
+                                    solo <code>modal_width</code> in <code>admin_form/<wbr />fields.rs</code>
+                                </td>
                                 <td class="px-3 py-2">
                                     <code>Admin/<wbr />Controllers/<wbr />Api/<wbr />AdminCrudController.php</code>
                                 </td>
@@ -791,7 +795,9 @@ flowchart LR
                                         >parziale</span
                                     >
                                 </td>
-                                <td class="px-3 py-2"><code>FieldKind</code> in <code>admin_form.rs:140</code></td>
+                                <td class="px-3 py-2">
+                                    <code>FieldKind</code> in <code>admin_form/<wbr />fields.rs</code>
+                                </td>
                                 <td class="px-3 py-2">
                                     <code>Tools/<wbr />ValueObject/<wbr />Form/<wbr /></code>,
                                     <code>Admin/<wbr />Decorators/<wbr />DataTypeFactory.php</code>

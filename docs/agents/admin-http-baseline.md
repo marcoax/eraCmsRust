@@ -10,7 +10,7 @@
 | Article · `admin_article_form.rs`, `admin_articles.rs`, `admin_article_image.rs`, `admin_article_media.rs` | Defaults, saved translations, slug, validation, guest and CSRF rejection, menu and publication toggles, sort limits, attachment replacement and removal | Change title with both media IDs submitted, then sort inline and reopen with both IDs intact. Deny direct store, update and sort requests from an Admin User without roles in `admin_roles.rs`. |
 | Example · `admin_examples.rs`, `admin_lists.rs`, `admin_roles.rs` | Localized text, omission and clearing, relations, invalid dates and coordinates, uploads, editable sort, read-only switches and denied admin access | Check exact form redirect destinations. Reopen after sorting with title, Article relation and both media IDs intact. Submit a valid relation in denied form requests. |
 
-`admin_sections.rs` exercises Article and Example with list query parameters on creation, save and return to edit, plus a rejected translation. `admin_form.rs` checks field layout and tree construction separately.
+`admin_sections.rs` exercises Article and Example with list query parameters on creation, save and return to edit, plus a rejected translation. `tests/admin_form.rs` checks field layout and tree construction separately.
 
 ## PHP comparison
 

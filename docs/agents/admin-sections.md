@@ -89,7 +89,7 @@ For Domain Value, disabling `delete` also removes selection. For Example, restri
 
 ## Opting a section into the form flow
 
-Every section with a form implements `AdminForm` (`src/admin_form.rs`). Setting and Role fill their own columns only: start from them. Domain adds translated titles; Article and Example add the shared translated text, media and relations.
+Every section with a form implements `AdminForm` (`src/admin_form/mod.rs`). The module re-exports field definitions from `fields.rs`, upload and crop helpers from `media.rs`, and tree helpers from `parent_tree.rs`. Setting and Role fill their own columns only: start from them. Domain adds translated titles; Article and Example add the shared translated text, media and relations.
 
 1. In the model's `mod.rs`, derive `Default` and `Serialize` on the input. `Default` is what Create shows, unless `extra_values` says otherwise.
 2. Declare each optional column on the input as `Sometimes<Option<T>>` with `#[serde(serialize_with = "serialize_optional")]`: a field the request leaves out keeps its value, an empty one clears it. Keep required fields plain, so that a missing one is refused. The model struct keeps `Option<T>`.

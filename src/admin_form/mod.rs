@@ -1,0 +1,95 @@
+//! The fields an Admin Section's form shows, declared next to its model and drawn by the generic `Admin/Edit` page.
+//!
+//! In the spirit of eraCms PHP `getFieldSpec` and `DataTypeFactory`: a field declares how it is shown, never how it is
+//! validated (the typed input of the model does that).
+
+mod fields;
+mod media;
+mod parent_tree;
+
+use laravel::model::Model;
+use laravel::routing::RouteModel;
+use laravel::validation::ValidatesRequest;
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+use serde_json::{Map, Value};
+
+pub use fields::{FieldKind, FormField, FormTab, RelationOption, RowItem, coordinates, seo_fields, shown};
+pub use media::{Cropper, ImageCrop, MediaUpload, SQUARE_CROPPER, StoredFile, image_crop, media_upload};
+pub use parent_tree::{TreeNode, TreeOption, parent_tree};
+
+use crate::models::AdminUser;
+
+/// What every Admin Section supplies, with or without a form: its name, its list, the title of a record and how a
+/// record is deleted, with its own domain rules.
+pub trait AdminSection: Model + RouteModel {
+    /// Names its upload routes and its media folder, and its Label `section.<SECTION>`.
+    const SECTION: &'static str;
+    /// The section's name in the page title if its Label is missing from both catalogs.
+    const PAGE_TITLE: &'static str;
+
+    fn id(&self) -> u64;
+
+    /// The record with its Primary Locale text loaded.
+    fn find_with_title(id: u64) -> impl Future<Output = laravel::Result<Self>> + Send;
+
+    /// The title in the Primary Locale: `find_with_title` loads it.
+    fn title(&self) -> &str;
+
+    /// The Attached Media the record owns, deleted with it.
+    fn attached_media(&self) -> Vec<u64> {
+        Vec::new()
+    }
+
+    fn delete_record(self) -> impl Future<Output = laravel::Result<()>> + Send;
+
+    /// The Label of the notice for a deletion the section's rules refuse, given the refusal.
+    fn refused_deletion(_error: &laravel::Error) -> Option<&'static str> {
+        None
+    }
+
+    fn authorize_targets(_user: &AdminUser, _ids: &[u64]) -> impl Future<Output = laravel::Result<()>> + Send {
+        async { Ok(()) }
+    }
+}
+
+/// What an Admin Section with a form supplies to the one Create and Edit flow of `handlers::admin::sections`, as an
+/// eraCms PHP model does to `AdminPagesController`: its form declaration, its typed input and how it saves one.
+///
+/// The same input shows a new record (`Default`) and a saved one (`From<&Self>`), as eraCms PHP prepares the form from
+/// an empty model or a loaded one.
+pub trait AdminForm: AdminSection {
+    type Input: ValidatesRequest + DeserializeOwned + Send + Serialize + Default + for<'a> From<&'a Self>;
+
+    /// The fields of a new record, or of the saved `record`.
+    fn fields(record: Option<&Self>, actor: &AdminUser)
+    -> impl Future<Output = laravel::Result<Vec<FormField>>> + Send;
+
+    /// The values the input alone does not give, such as translated text, relations and what a new record starts from
+    /// when it is not the input's `Default`. They win over the input's.
+    fn extra_values(_record: Option<&Self>) -> impl Future<Output = laravel::Result<Map<String, Value>>> + Send {
+        async { Ok(Map::new()) }
+    }
+
+    /// The record's page on the website, for the form's preview.
+    fn page_url(&self) -> Option<String> {
+        None
+    }
+
+    /// Saves a new record, its dependent writes in the same transaction.
+    fn create_record(input: Self::Input, actor: &AdminUser) -> impl Future<Output = laravel::Result<Self>> + Send;
+
+    /// Saves the record, its dependent writes in the same transaction.
+    fn update_record(self, input: Self::Input, actor: &AdminUser) -> impl Future<Output = laravel::Result<()>> + Send;
+}
+
+/// The values the form of a new record, or of the saved `record`, starts from.
+pub async fn form_values<S: AdminForm>(record: Option<&S>) -> laravel::Result<Value> {
+    let input = record.map(S::Input::from).unwrap_or_default();
+    let mut values = serde_json::to_value(input)?;
+    for (key, value) in S::extra_values(record).await? {
+        values[key] = value;
+    }
+
+    Ok(values)
+}
