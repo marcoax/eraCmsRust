@@ -3,14 +3,14 @@ use laravel::db::{self, Builder};
 use laravel::hash::{self, Password, PasswordHash};
 use laravel::http::Request;
 use laravel::model::{BelongsToMany, Changes, Draft, Faker, Hooks, IntoCreate, create, factory, model};
-use laravel::prelude::DatabaseRules;
+use laravel::prelude::{DatabaseRules, OrAbort};
 use laravel::time::Timestamp;
-use laravel::validation::{Rule, Rules, ValidatesRequest};
+use laravel::validation::{Field, InvalidInput, Rule, RuleError, Rules, ValidatesRequest, ValidationRule};
 use serde::Serialize;
 use serde_json::json;
 
 use crate::admin_fields::TextField;
-use crate::models::Role;
+use crate::models::{Domain, Role, RoleBuilder};
 
 mod form;
 mod list;
@@ -37,14 +37,18 @@ pub struct AdminUser {
     pub roles: BelongsToMany<Role>,
 }
 
+/// The required texts are `Option` so that a blank one reaches `rules`: a field that cannot be read stops them, and the
+/// form would show only part of its errors.
 #[laravel::input]
 #[derive(Default, Serialize)]
 pub struct AdminUserInput {
-    pub first_name: String,
-    pub last_name: String,
+    pub first_name: Option<String>,
+    pub last_name: Option<String>,
+    #[serde(default)]
     pub role: Vec<u64>,
-    pub email: String,
-    pub locale: String,
+    #[transform(lowercase)]
+    pub email: Option<String>,
+    pub locale: Option<String>,
     #[serde(skip_serializing)]
     #[validate(password, confirmed)]
     pub password: Option<Password>,
@@ -56,11 +60,11 @@ pub struct AdminUserInput {
 impl From<&AdminUser> for AdminUserInput {
     fn from(user: &AdminUser) -> Self {
         Self {
-            first_name: user.first_name.clone(),
-            last_name: user.last_name.clone(),
+            first_name: Some(user.first_name.clone()),
+            last_name: Some(user.last_name.clone()),
             role: Vec::new(),
-            email: user.email.clone(),
-            locale: user.locale.clone(),
+            email: Some(user.email.clone()),
+            locale: Some(user.locale.clone()),
             password: None,
             password_confirmation: None,
             is_active: user.is_active,
@@ -73,8 +77,84 @@ impl ValidatesRequest for AdminUserInput {
         Ok(true)
     }
 
-    async fn rules(&self, _: &Request, rules: Rules) -> laravel::Result<Rules> {
-        Ok(rules.field("first_name", NAME.rules()).field("last_name", NAME.rules()))
+    /// Every rule of the form runs here, so a refused save shows all its errors together, as eraCms PHP
+    /// `AdminFormRequest`.
+    async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
+        let actor = request.user::<AdminUser>().await?.or_abort(403)?;
+        let current_id: Option<u64> = request.route("admin_user").and_then(|id| id.parse().ok());
+        let rules = rules
+            .field("first_name", NAME.rules())
+            .field("last_name", NAME.rules())
+            .field("email", email_rules(current_id))
+            .field(
+                "role",
+                [
+                    Rule::required().message("form.invalidRoles"),
+                    Rule::custom(AssignableRoles {
+                        chosen: self.role.clone(),
+                        actor,
+                    }),
+                ],
+            )
+            .field(
+                "locale",
+                (
+                    Rule::required().message("form.invalidLocale"),
+                    Rule::max_length(10).message("form.invalidLocale"),
+                    Rule::exists(Domain::value)
+                        .filter(form::admin_language())
+                        .message("form.invalidLocale"),
+                ),
+            );
+        Ok(match current_id {
+            Some(_) => rules,
+            None => rules.field("password", [Rule::required().message("form.passwordRequired")]),
+        })
+    }
+}
+
+fn email_rules(current_id: Option<u64>) -> [Rule; 4] {
+    [
+        Rule::required().message("list.emailInvalid"),
+        Rule::email().message("list.emailInvalid"),
+        Rule::max_length(255),
+        Rule::unique(AdminUser::email)
+            .ignore(current_id)
+            .message("list.emailTaken")
+            .into(),
+    ]
+}
+
+/// The error of a save that lost the email to another one after `email_rules` found it free.
+fn reject_taken_email(error: laravel::Error) -> laravel::Error {
+    if !db::is_unique_violation(&error) {
+        return error;
+    }
+
+    InvalidInput::new().with("email", "list.emailTaken").into()
+}
+
+/// Passes when every chosen role exists and may be given by the Admin User who saves.
+struct AssignableRoles {
+    chosen: Vec<u64>,
+    actor: AdminUser,
+}
+
+impl ValidationRule for AssignableRoles {
+    async fn validate(&self, field: &Field<'_>) -> Result<(), RuleError> {
+        let mut chosen = self.chosen.clone();
+        chosen.sort_unstable();
+        chosen.dedup();
+        let assignable = Role::query()
+            .filter(Role::id.is_in(&chosen))
+            .assignable_by(&self.actor)
+            .count()
+            .await?;
+        if assignable as usize == chosen.len() {
+            Ok(())
+        } else {
+            Err(field.reject("form.invalidRoles"))
+        }
     }
 }
 
@@ -87,18 +167,7 @@ impl AdminUser {
     async fn validated_email(value: &str, id: Option<u64>) -> laravel::Result<String> {
         let email = Self::normalize_email(value);
         let input = serde_json::Map::from_iter([("email".to_owned(), json!(email))]);
-        Rules::new()
-            .field(
-                "email",
-                [
-                    Rule::required().message("list.emailInvalid"),
-                    Rule::email().message("list.emailInvalid"),
-                    Rule::max_length(255),
-                    Rule::unique(Self::email).ignore(id).message("list.emailTaken").into(),
-                ],
-            )
-            .validate(&input)
-            .await?;
+        Rules::new().field("email", email_rules(id)).validate(&input).await?;
         Ok(email)
     }
 

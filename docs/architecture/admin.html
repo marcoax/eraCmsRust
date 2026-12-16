@@ -48,8 +48,9 @@
             <header class="space-y-4">
                 <h1 class="font-serif text-4xl">eraCmsRust · Architettura dell’admin</h1>
                 <p class="text-sm text-slate-600">
-                    16 dicembre 2026 · Rust <code>1c4614c</code> più i ritocchi del form Admin User · PHP
-                    <code>d14dcde</code> · <code>cargo test</code>: 423 superati · <code>npm test</code>: 85 superati
+                    16 dicembre 2026 · Rust <code>d1b5800</code> più le correzioni della review della PR
+                    <a href="https://github.com/marcoax/eraCmsRust/pull/170">#170</a> · PHP <code>d14dcde</code> ·
+                    <code>cargo test</code>: 424 superati · <code>npm test</code>: 85 superati
                 </p>
                 <div class="flex flex-wrap gap-5 text-xs text-slate-600">
                     <span class="flex items-center gap-2"
@@ -501,6 +502,12 @@ flowchart LR
                         dichiarato ma il modale non esiste.
                     </li>
                     <li>
+                        In Admin User tutte le regole stanno in <code>ValidatesRequest::rules</code>: un salvataggio
+                        rifiutato mostra insieme gli errori di ogni campo, come <code>AdminFormRequest</code> in PHP. I
+                        testi obbligatori sono <code>Option</code>: un valore vuoto in un <code>String</code> fermerebbe
+                        le regole.
+                    </li>
+                    <li>
                         <code>Edit.tsx</code> ricava le sezioni ammesse dalle Label <code>section.*</code>: una nuova
                         sezione con form non lo modifica.
                     </li>
@@ -784,7 +791,7 @@ flowchart LR
                                         >parziale</span
                                     >
                                 </td>
-                                <td class="px-3 py-2"><code>FieldKind</code> in <code>admin_form.rs:135</code></td>
+                                <td class="px-3 py-2"><code>FieldKind</code> in <code>admin_form.rs:140</code></td>
                                 <td class="px-3 py-2">
                                     <code>Tools/<wbr />ValueObject/<wbr />Form/<wbr /></code>,
                                     <code>Admin/<wbr />Decorators/<wbr />DataTypeFactory.php</code>
@@ -925,7 +932,9 @@ flowchart LR
                                 <td class="px-3 py-2">
                                     Interfaccia fissa in inglese; <code>AdminUser.locale</code> esiste ma non ha
                                     effetto. Il commento cita
-                                    <a href="https://github.com/marcoax/eraCmsRust/issues/21">#21</a>.
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/21">#21</a>. Gestione delle
+                                    lingue <code>admin_lang</code> da decidere in
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/171">#171</a>.
                                 </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
@@ -1244,8 +1253,7 @@ flowchart LR
                         <dt class="text-xs uppercase tracking-wider text-slate-500 pt-1">Conseguenze</dt>
                         <dd>
                             Un ramo con nome di sezione in un handler condiviso segnala una capacità mancante. Oggi lo
-                            segnalano <code>ListCellChange</code>, i quattro punti media e l’unione in
-                            <code>Edit.tsx</code>.
+                            segnalano <code>ListCellChange</code> e i quattro punti media.
                         </dd>
                     </dl>
                 </article>
@@ -1753,8 +1761,11 @@ flowchart LR
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
                                 <td class="px-3 py-2">
-                                    Le righe Country di <code>db/<wbr />era_install.sql</code> si caricano con una
-                                    migrazione?
+                                    Con quale seeder si caricano le righe Country di
+                                    <code>db/<wbr />era_install.sql</code>? Le migration definiscono solo lo schema (<a
+                                        href="https://github.com/marcoax/eraCmsRust/issues/169"
+                                        >#169</a
+                                    >).
                                 </td>
                                 <td class="px-3 py-2">
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/143">#143</a>
@@ -1810,7 +1821,8 @@ flowchart LR
                                 <td class="px-3 py-2">Quando l’Admin Locale ha effetto, e su cosa oltre alle Label?</td>
                                 <td class="px-3 py-2">
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/21">#21</a>,
-                                    <a href="https://github.com/marcoax/eraCmsRust/issues/133">#133</a> salva il campo
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/133">#133</a> salva il campo,
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/171">#171</a>
                                 </td>
                                 <td class="px-3 py-2">Lingua dell’interfaccia</td>
                             </tr>

@@ -1,17 +1,16 @@
-use laravel::db::{self, Builder};
+use laravel::db::{self, Condition};
 use laravel::model::{create, update};
 use laravel::validation::InvalidInput;
 use serde_json::{Map, Value, json};
 
-use super::{AdminUser, AdminUserInput, NAME};
+use super::{AdminUser, AdminUserInput, NAME, reject_taken_email};
 use crate::admin_form::{AdminForm, AdminSection, FieldKind, FormField, RelationOption};
 use crate::config::password_policy::PasswordPolicy;
 use crate::models::{Domain, Role, RoleBuilder};
 
-fn languages() -> Builder<Domain> {
-    Domain::query()
-        .filter(Domain::domain.eq("admin_lang"))
-        .filter(Domain::is_active.eq(true))
+/// The languages an Admin User may choose, as eraCms PHP `RelationObject::locale`.
+pub(super) fn admin_language() -> Condition {
+    Domain::domain.eq("admin_lang") & Domain::is_active.eq(true)
 }
 
 impl AdminForm for AdminUser {
@@ -29,7 +28,8 @@ impl AdminForm for AdminUser {
                 label: role.display_name.unwrap_or(role.name),
             })
             .collect();
-        let locales = languages()
+        let locales = Domain::query()
+            .filter(admin_language())
             .with(Domain::translation)
             .order_by(Domain::sort.asc())
             .order_by(Domain::id.asc())
@@ -51,7 +51,6 @@ impl AdminForm for AdminUser {
         };
         let min_length = laravel::config().section::<PasswordPolicy>().required_length();
         Ok(vec![
-            FormField::new("id", "column.id", FieldKind::ReadOnly).saved_record_only(),
             FormField::text("first_name", "column.firstName", FieldKind::Input, &NAME).start_row(),
             FormField::text("last_name", "column.lastName", FieldKind::Input, &NAME).stop_row(),
             FormField::new("role", "field.role", FieldKind::MultipleSelect { options: roles }).required(),
@@ -67,24 +66,22 @@ impl AdminForm for AdminUser {
         let mut values = Map::new();
         if let Some(user) = record {
             let ids = user.roles().query().order_by(Role::id.asc()).pluck(Role::id).await?;
-            values.insert("id".into(), json!(user.id));
             values.insert("role".into(), json!(ids));
         }
         Ok(values)
     }
 
-    async fn create_record(mut input: AdminUserInput, actor: &AdminUser) -> laravel::Result<Self> {
+    async fn create_record(input: AdminUserInput, _: &AdminUser) -> laravel::Result<Self> {
         db::transaction(async |_| {
-            input.prepare(actor, None).await?;
             let password = input
                 .password
                 .as_ref()
                 .ok_or_else(|| InvalidInput::new().with("password", "form.passwordRequired"))?;
             let user = create!(AdminUser {
-                first_name: &input.first_name,
-                last_name: &input.last_name,
-                email: &input.email,
-                locale: &input.locale,
+                first_name: input.first_name.unwrap_or_default(),
+                last_name: input.last_name.unwrap_or_default(),
+                email: input.email.unwrap_or_default(),
+                locale: input.locale.unwrap_or_default(),
                 is_active: input.is_active,
                 password: password.as_ref(),
             })
@@ -93,22 +90,22 @@ impl AdminForm for AdminUser {
             Ok(user)
         })
         .await
+        .map_err(reject_taken_email)
     }
 
-    async fn update_record(mut self, mut input: AdminUserInput, actor: &AdminUser) -> laravel::Result<()> {
+    async fn update_record(mut self, input: AdminUserInput, actor: &AdminUser) -> laravel::Result<()> {
         db::transaction(async |_| {
             // Recheck the target after acquiring the same lock as deactivation and deletion.
             let su = Role::su().lock_for_update().first_or_fail().await?;
             Self::authorize_targets(actor, &[self.id]).await?;
-            input.prepare(actor, Some(self.id)).await?;
             if !input.is_active || !input.role.contains(&su.id) {
                 self.ensure_other_su(su.id).await?;
             }
             update!(self {
-                first_name: &input.first_name,
-                last_name: &input.last_name,
-                email: &input.email,
-                locale: &input.locale,
+                first_name: input.first_name.unwrap_or_default(),
+                last_name: input.last_name.unwrap_or_default(),
+                email: input.email.unwrap_or_default(),
+                locale: input.locale.unwrap_or_default(),
                 is_active: input.is_active,
             })
             .await?;
@@ -122,30 +119,6 @@ impl AdminForm for AdminUser {
             Ok(())
         })
         .await
-    }
-}
-
-impl AdminUserInput {
-    async fn prepare(&mut self, actor: &AdminUser, id: Option<u64>) -> laravel::Result<()> {
-        self.email = AdminUser::validated_email(&self.email, id).await?;
-        self.role.sort_unstable();
-        self.role.dedup();
-        if self.role.is_empty()
-            || Role::query()
-                .filter(Role::id.is_in(&self.role))
-                .assignable_by(actor)
-                .count()
-                .await? as usize
-                != self.role.len()
-        {
-            return Err(InvalidInput::new().with("role", "form.invalidRoles").into());
-        }
-        if self.locale.is_empty()
-            || self.locale.chars().count() > 10
-            || !languages().filter(Domain::value.eq(&self.locale)).exists().await?
-        {
-            return Err(InvalidInput::new().with("locale", "form.invalidLocale").into());
-        }
-        Ok(())
+        .map_err(reject_taken_email)
     }
 }

@@ -185,6 +185,8 @@
         "articleRelation": "Relazione con un altro modello",
         "searchableArticleRelation": "Relazione con un altro modello e selectize",
         "articleRelationTree": "Relazione ad albero con un altro modello",
+        "articleRelationMultiple": "Relazione multipla e selectize",
+        "typedPassword": "Password con il pulsante occhio",
         "articleRelationCheckboxes": "Relazione multipla con caselle di selezione",
         "datePicker": "Selettore data",
         "datePickerTip": "Esempio di selettore data",

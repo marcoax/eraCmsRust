@@ -273,8 +273,25 @@ async fn admins_create_reopen_and_edit_users_with_roles(app: Application) -> lar
         .await
         .assert_inertia()
         .component("Admin/Edit")
-        .equals("fields.0.key", "first_name")
-        .equals("fields.2.kind", "multipleSelect")
+        .satisfies("fields", |fields: Vec<Value>| {
+            fields
+                .iter()
+                .map(|field| {
+                    let text = |key: &str| field[key].as_str().unwrap_or_default().to_owned();
+                    (text("key"), text("kind"), text("label"), text("rowItem"))
+                })
+                .eq([
+                    ("first_name", "input", "column.firstName", "start"),
+                    ("last_name", "input", "column.lastName", "stop"),
+                    ("role", "multipleSelect", "field.role", ""),
+                    ("email", "email", "column.email", ""),
+                    ("locale", "textSelect", "form.locale", ""),
+                    ("password", "password", "field.password", ""),
+                    ("password_confirmation", "password", "field.passwordConfirmation", ""),
+                    ("is_active", "checkbox", "field.isActive", ""),
+                ]
+                .map(|(key, kind, label, row)| (key.into(), kind.into(), label.into(), row.into())))
+        })
         .has_count("fields.2.options", 2)
         .equals("fields.2.options.1.label", "Editor")
         .has_count("fields.4.options", 2)
@@ -298,13 +315,11 @@ async fn admins_create_reopen_and_edit_users_with_roles(app: Application) -> lar
         .assert_inertia()
         .equals("values.role", json!([editor.id]))
         .equals("values.locale", "it")
-        .equals("fields.0.key", "id")
-        .equals("fields.0.kind", "readOnly")
-        .equals("values.id", user.id)
-        .equals("fields.6.key", "password")
-        .equals("fields.6.required", false)
+        .equals("fields.0.key", "first_name")
+        .equals("fields.5.key", "password")
+        .equals("fields.5.required", false)
         .satisfies("values", |v: Value| {
-            v.get("password").is_none() && v.get("password_confirmation").is_none()
+            v.get("id").is_none() && v.get("password").is_none() && v.get("password_confirmation").is_none()
         });
     form["role"] = json!([admin.id, editor.id]);
     form["locale"] = json!("en");
@@ -325,6 +340,7 @@ async fn admins_create_reopen_and_edit_users_with_roles(app: Application) -> lar
 async fn forged_user_changes_leave_the_user_and_roles_untouched(app: Application) -> laravel::Result<()> {
     let (actor, session) = login(&app, "admin").await?;
     app.seed(app::seeders::admin_languages).await;
+    create!(Domain::factory(){domain:"admin_lang",value:"de",is_active:false}).await?;
     let su = Role::su().first_or_fail().await?;
     let target = AdminUser::factory().role("editor").create().await?;
     let admin = actor.roles().query().first_or_fail().await?;
@@ -337,6 +353,7 @@ async fn forged_user_changes_leave_the_user_and_roles_untouched(app: Application
         ("role", json!([admin.id, su.id])),
         ("role", json!([999999])),
         ("locale", json!("fr")),
+        ("locale", json!("de")),
         ("password", json!("wrong")),
         ("email", json!(actor.email.to_uppercase())),
     ] {
@@ -416,6 +433,24 @@ async fn password_and_role_rules_apply_before_creating_a_user(app: Application) 
 }
 
 #[laravel::test]
+async fn a_refused_save_reports_every_invalid_field_at_once(app: Application) -> laravel::Result<()> {
+    let (actor, session) = login(&app, "admin").await?;
+    let fields = ["first_name", "last_name", "role", "email", "locale", "password"];
+    let empty = json!({"first_name":"","last_name":"","role":[],"email":"","locale":"","password":"",
+        "password_confirmation":"","is_active":true});
+    let wrong = json!({"first_name":"","last_name":"","role":[999999],"email":actor.email.to_uppercase(),
+        "locale":"fr","password":"weak","password_confirmation":"weak","is_active":true});
+    for form in [empty, wrong] {
+        authenticated(app.post(CREATE), &session)
+            .json(form)
+            .await
+            .assert_invalid(&fields);
+    }
+    assert_eq!(AdminUser::query().count().await?, 1);
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_superuser_can_assign_su_and_change_a_password(app: Application) -> laravel::Result<()> {
     let (_, session) = login(&app, "su").await?;
     app.seed(app::seeders::admin_languages).await;
@@ -426,7 +461,7 @@ async fn a_superuser_can_assign_su_and_change_a_password(app: Application) -> la
         .with_cookies_from(&session)
         .await
         .assert_inertia()
-        .satisfies("fields.3.options", move |options: Vec<Value>| {
+        .satisfies("fields.2.options", move |options: Vec<Value>| {
             options.iter().any(|o| o["value"] == su.id)
         });
     authenticated(app.put(&url), &session)

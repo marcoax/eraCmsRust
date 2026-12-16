@@ -30,7 +30,7 @@ cargo run -- migrate
 APP_ENV=local cargo run -- db:seed
 ```
 
-The default seeder is safe to run again. It creates the sample Home Article and, only when `APP_ENV` is `local`, the development `su` Admin User.
+The default seeder is safe to run again. It creates the sample Home Article, the `admin_lang` Domain Values the Admin User form needs to save and, only when `APP_ENV` is `local`, the development `su` and `admin` Admin Users.
 
 ## Log in to the admin
 

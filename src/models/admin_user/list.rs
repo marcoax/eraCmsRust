@@ -4,7 +4,7 @@ use laravel::validation::Sometimes;
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::{AdminUser, NAME};
+use super::{AdminUser, NAME, reject_taken_email};
 use crate::admin_form::AdminSection;
 use crate::admin_list::{self, AdminList, CellInput};
 use crate::models::Role;
@@ -118,7 +118,7 @@ impl AdminList for AdminUser {
             }
             UserChange::Email(value) => {
                 let email = Self::validated_email(&value.unwrap_or_default(), Some(self.id)).await?;
-                update!(self { email: email }).await?;
+                update!(self { email: email }).await.map_err(reject_taken_email)?;
             }
         }
         Ok(())
