@@ -301,6 +301,7 @@ async fn a_migrated_database_holds_the_su_and_admin_roles_with_their_levels(_app
     let held: Vec<_> = roles.iter().map(|role| (role.name.as_str(), role.level)).collect();
     assert_eq!(held, [("su", Some(10)), ("admin", Some(8))]);
     assert_eq!(roles[1].display_name.as_deref(), Some("admin"));
+    assert_eq!(roles[1].description.as_deref(), Some("Admin User"));
 
     Ok(())
 }
