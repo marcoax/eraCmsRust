@@ -5,10 +5,13 @@ use app::admin_form::AdminSection;
 use app::admin_list::{ActionAvailability, Actions, Column, ColumnKind, FilterKind, ListSection, SearchField};
 use app::config::admin_list::EXAMPLES;
 use app::models::{AdminUser, Article, Example, ExampleTranslation, Role};
-use laravel::model::create;
+use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
 use serde_json::json;
+
+#[path = "../database/migrations/2026_12_16_090000_add_admin_role.rs"]
+mod add_admin_role;
 
 const LOGIN: &str = "/admin-era/login";
 const DASHBOARD: &str = "/admin-era";
@@ -303,5 +306,33 @@ async fn a_migrated_database_holds_the_su_and_admin_roles_with_their_levels(_app
     assert_eq!(roles[1].display_name.as_deref(), Some("admin"));
     assert_eq!(roles[1].description.as_deref(), Some("Admin User"));
 
+    Ok(())
+}
+
+#[laravel::test]
+async fn upgrading_keeps_existing_roles_and_fills_only_missing_levels(_app: Application) -> laravel::Result<()> {
+    let mut admin = Role::query().filter(Role::name.eq(Role::ADMIN)).first_or_fail().await?;
+    let mut su = Role::su().first_or_fail().await?;
+
+    update!(admin {
+        display_name: "Operator",
+        description: "Custom description",
+        level: None,
+    })
+    .await?;
+    update!(su { level: 12 }).await?;
+
+    laravel::db::transaction(async |tx| add_admin_role::migrate(tx).await).await?;
+
+    let mut admin = Role::find_or_fail(admin.id).await?;
+    assert_eq!(admin.name, "admin");
+    assert_eq!(admin.display_name.as_deref(), Some("Operator"));
+    assert_eq!(admin.description.as_deref(), Some("Custom description"));
+    assert_eq!(admin.level, Some(8));
+    assert_eq!(Role::find_or_fail(su.id).await?.level, Some(12));
+
+    update!(admin { level: 4 }).await?;
+    laravel::db::transaction(async |tx| add_admin_role::migrate(tx).await).await?;
+    assert_eq!(Role::find_or_fail(admin.id).await?.level, Some(4));
     Ok(())
 }

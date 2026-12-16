@@ -134,7 +134,7 @@ impl AdminUserFactory {
         self.role(Role::SU)
     }
 
-    /// Gives the role `name`, creating it if missing: only `su` is inserted by the migrations.
+    /// Gives the role `name`, creating it if missing.
     pub fn role(self, name: &'static str) -> Self {
         self.after_creating(move |admin_user| async move {
             let role = Role::first_or_create(
