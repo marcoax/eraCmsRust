@@ -1,3 +1,4 @@
+use laravel::auth::RequestGuard;
 use laravel::head::{self, Head};
 use laravel::inertia::{self, Props, RootPage, props};
 use laravel::prelude::*;
@@ -5,6 +6,7 @@ use laravel::view::Html;
 
 use crate::config::admin_path::AdminPath;
 use crate::config::website_locales::WebsiteLocales;
+use crate::http::guards::AdminSession;
 use crate::http::handlers::articles;
 
 pub struct HandleInertiaRequests;
@@ -16,6 +18,13 @@ impl inertia::Middleware for HandleInertiaRequests {
         let (locale, page_path) = locales.for_path(request.path());
         // Admin pages have no localized addresses to point to.
         let is_admin = config.section::<AdminPath>().prefix.contains(request.path());
+        // Missing admin routes never reach the authentication middleware.
+        let admin_locale = if is_admin {
+            let guard = laravel::resolve::<AdminSession>().await?;
+            Some(guard.user(request).await?.map_or("en", |user| user.admin_locale()))
+        } else {
+            None
+        };
         // An Article page shares the addresses of the same Article instead.
         let website_locales = if locales.is_multilingual() && !is_admin && !request.route_is(articles::show) {
             let query = request
@@ -33,6 +42,9 @@ impl inertia::Middleware for HandleInertiaRequests {
 
         Ok(props! {
             name => config.app.name.clone(),
+            if let Some(locale) = admin_locale {
+                "adminLocale" => inertia::always(locale),
+            }
             "websiteLocale" => inertia::always(locale),
             "websitePrimaryLocale" => inertia::always(&locales.primary),
             if let Some(links) = website_locales {
@@ -44,7 +56,7 @@ impl inertia::Middleware for HandleInertiaRequests {
 
     /// Admin pages load the admin stylesheet, and website pages the website's: neither reaches the other.
     fn root_view(&self, page: &RootPage<'_>) -> laravel::Result<Html> {
-        let view = if page.page().component.starts_with("Admin/") {
+        let view = if page.page().props.contains_key("adminLocale") {
             "admin"
         } else {
             "app"

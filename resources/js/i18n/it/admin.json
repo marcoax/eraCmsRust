@@ -21,6 +21,14 @@
         "throttle_other": "Troppi tentativi di login. Riprova tra {{count}} secondi.",
         "passwordRequired": "Il campo password è richiesto."
     },
+    "error": {
+        "forbidden": "Accesso negato",
+        "notFound": "Pagina non trovata",
+        "methodNotAllowed": "Metodo non consentito",
+        "tooManyRequests": "Troppe richieste",
+        "serviceUnavailable": "Servizio non disponibile",
+        "unexpected": "Si è verificato un errore"
+    },
     "dashboard": {
         "filterMessage": "Digita una parola per cercare ...",
         "all": "Tutte",

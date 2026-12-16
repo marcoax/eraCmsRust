@@ -1,8 +1,13 @@
-import { Head } from '@inertiajs/react';
+import { Head, usePage } from '@inertiajs/react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { AdminLocale } from '../i18n/admin';
+import AdminLayout from '../layouts/AdminLayout';
+import WebsiteLayout from '../layouts/WebsiteLayout';
 
 interface Props {
     error: { status: number };
+    adminLocale?: AdminLocale;
 }
 
 function errorLabel(status: number) {
@@ -22,8 +27,8 @@ function errorLabel(status: number) {
     }
 }
 
-export default function Error({ error }: Props) {
-    const { t } = useTranslation('website');
+export default function Error({ error, adminLocale }: Props) {
+    const { t } = useTranslation(adminLocale ? 'admin' : 'website');
     const label = t(errorLabel(error.status));
 
     return (
@@ -38,3 +43,9 @@ export default function Error({ error }: Props) {
         </div>
     );
 }
+
+Error.layout = function ErrorLayout({ children }: { children: ReactNode }) {
+    const { adminLocale } = usePage<Pick<Props, 'adminLocale'>>().props;
+    const Layout = adminLocale ? AdminLayout : WebsiteLayout;
+    return <Layout>{children}</Layout>;
+};

@@ -10,7 +10,7 @@ use laravel::prelude::*;
 use serde::Serialize;
 use serde_json::Value;
 
-use super::{list_changes, list_selections, list_suggestions, placeholder_content, sections};
+use super::{admin_label, list_changes, list_selections, list_suggestions, placeholder_content, sections};
 use crate::admin_list::{
     AdminList, Column, ColumnKind, Direction, FilterKind, FilterOption, ListSection, ListSort, MobileRole, SearchField,
     Sections,
@@ -164,7 +164,8 @@ pub async fn index<S: AdminList>(
         page_sizes: config.page_sizes,
     };
 
-    head::merge(Head::new().exact_title(format!("{} · eraCms", S::PAGE_TITLE)));
+    let title = admin_label(admin_user.admin_locale(), "section", S::SECTION, S::PAGE_TITLE);
+    head::merge(Head::new().exact_title(format!("{title} · eraCms")));
 
     Ok(inertia::render(
         "Admin/List",

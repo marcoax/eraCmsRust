@@ -930,8 +930,9 @@ flowchart LR
                                     <code>Admin/<wbr />Middleware/<wbr />SetLocaleAdmin.php</code>
                                 </td>
                                 <td class="px-3 py-2">
-                                    <code>AdminUser.locale</code> guida l'interfaccia; inglese al login e senza
-                                    catalogo. Lingue dal codice, non dal Domain <code>admin_lang</code>: deciso in
+                                    Il middleware Inertia legge <code>AdminUser.locale</code> anche per le pagine di
+                                    errore. I titoli delle schede usano le stesse Label dell'interfaccia. Inglese al
+                                    login e senza catalogo; lingue dal codice, non dal Domain <code>admin_lang</code>:
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/171">#171</a>.
                                 </td>
                             </tr>
@@ -1523,7 +1524,9 @@ flowchart LR
                                 <td class="px-3 py-2"><code>store_requires_section_role</code></td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
-                                <td class="px-3 py-2">Interfaccia admin sempre in inglese</td>
+                                <td class="px-3 py-2">
+                                    Interfaccia e titoli nel locale dell’Admin User, inglese se manca
+                                </td>
                                 <td class="px-3 py-2">Lingua dell’Admin User, <code>it</code> se manca</td>
                                 <td class="px-3 py-2">
                                     <code>i18n/<wbr />admin.ts</code>

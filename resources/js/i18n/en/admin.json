@@ -21,6 +21,14 @@
         "throttle_other": "Too many login attempts. Please try again in {{count}} seconds.",
         "passwordRequired": "The password field is required."
     },
+    "error": {
+        "forbidden": "Access denied",
+        "notFound": "Page not found",
+        "methodNotAllowed": "Method not allowed",
+        "tooManyRequests": "Too many requests",
+        "serviceUnavailable": "Service unavailable",
+        "unexpected": "Something went wrong"
+    },
     "dashboard": {
         "filterMessage": "Type a word to filter ...",
         "all": "All",

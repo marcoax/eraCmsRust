@@ -11,14 +11,12 @@ use laravel::prelude::*;
 use laravel::routing::Bound;
 use laravel::validation::ValidRequest;
 
-use super::{Notice, list_query, website_locales};
+use super::{Notice, admin_label, list_query, website_locales};
 use crate::admin_form::{self, AdminForm};
 use crate::admin_list::{AdminList, Sections};
 use crate::models::AdminUser;
 
 pub async fn create<S: AdminForm>(request: Request) -> laravel::Result<Response> {
-    head::merge(Head::new().exact_title(format!("New · {} · eraCms", S::PAGE_TITLE)));
-
     form_page::<S>(None, &request).await
 }
 
@@ -50,8 +48,6 @@ pub async fn edit<S: AdminForm>(
 ) -> laravel::Result<Response> {
     S::authorize_targets(&user, &[record.id()]).await?;
     let record = S::find_with_title(record.id()).await?;
-    head::merge(Head::new().exact_title(format!("{} · {} · eraCms", record.title(), S::PAGE_TITLE)));
-
     form_page(Some(&record), &request).await
 }
 
@@ -95,6 +91,10 @@ async fn form_page<S: AdminForm>(record: Option<&S>, request: &Request) -> larav
     let user = request.user::<AdminUser>().await?.or_abort(403)?;
     let section = laravel::resolve::<Sections>().await?.find(S::SECTION).or_abort(404)?;
     let create_url = section.create_url(&user)?.map(|url| format!("{url}{query}"));
+    let locale = user.admin_locale();
+    let section_title = admin_label(locale, "section", S::SECTION, S::PAGE_TITLE);
+    let record_title = record.map_or_else(|| admin_label(locale, "form", "new", "New"), S::title);
+    head::merge(Head::new().exact_title(format!("{record_title} · {section_title} · eraCms")));
 
     Ok(inertia::render(
         "Admin/Edit",

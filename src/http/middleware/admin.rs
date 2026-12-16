@@ -78,7 +78,6 @@ pub async fn authenticate_admin(
             initials => admin_user.initials(),
         },
     )?;
-    inertia::share("adminLocale", admin_user.admin_locale())?;
     inertia::share("adminDashboardUrl", route!(dashboard::show)?)?;
     inertia::share("adminLogoutUrl", route!(sessions::destroy)?)?;
     inertia::share(
