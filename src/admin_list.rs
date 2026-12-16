@@ -16,6 +16,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
+use crate::admin_fields::Field;
 use crate::admin_form::{AdminForm, AdminSection};
 use crate::config::media as presets;
 use crate::http::handlers::admin::{lists, sections};
@@ -64,6 +65,7 @@ impl Sections {
 }
 
 pub type Suggestions = Pin<Box<dyn Future<Output = laravel::Result<Vec<Suggestion>>> + Send>>;
+pub type CellSave = Pin<Box<dyn Future<Output = laravel::Result<()>> + Send>>;
 
 pub struct SectionRoutes {
     pub key: &'static str,
@@ -140,6 +142,43 @@ pub struct Column {
     pub mobile: MobileRole,
     /// The roles that may see the column, as PHP `roles`; empty for all.
     pub roles: &'static [&'static str],
+}
+
+pub struct CellWriter<S, F: Field> {
+    pub field: F,
+    pub save: fn(S, F::Output) -> CellSave,
+}
+
+// Columns share a record type, but each writer keeps its own field's output type.
+trait SaveCell<S>: Sync {
+    fn save(&'static self, record: S, key: &'static str, value: Value) -> CellSave;
+}
+
+impl<S: Send + 'static, F: Field + Sync> SaveCell<S> for CellWriter<S, F> {
+    fn save(&'static self, record: S, key: &'static str, value: Value) -> CellSave {
+        Box::pin(async move {
+            let parsed = self.field.parse(key, value).await?;
+            (self.save)(record, parsed).await
+        })
+    }
+}
+
+pub struct ColumnBinding<S: 'static> {
+    column: Column,
+    writer: Option<&'static dyn SaveCell<S>>,
+}
+
+impl<S> ColumnBinding<S> {
+    pub fn is_editable(&self) -> bool {
+        self.writer.is_some()
+    }
+
+    pub async fn save(&self, record: S, value: Value) -> laravel::Result<()> {
+        let Some(writer) = self.writer else {
+            laravel::abort!(403);
+        };
+        writer.save(record, self.column.key, value).await
+    }
 }
 
 /// A Column Kind: how a column draws its cell, each drawn by its component in the cell registry of the `Admin/List`
@@ -483,6 +522,23 @@ impl Column {
         }
     }
 
+    pub const fn read_only<S>(self) -> ColumnBinding<S> {
+        ColumnBinding {
+            column: self,
+            writer: None,
+        }
+    }
+
+    pub const fn writable<S: Send + 'static, F: Field + Sync>(
+        self,
+        writer: &'static CellWriter<S, F>,
+    ) -> ColumnBinding<S> {
+        ColumnBinding {
+            column: self,
+            writer: Some(writer),
+        }
+    }
+
     /// PHP `editable` on a boolean: a switch saving from the list. A text cell saving from the list is
     /// `ColumnKind::Editable`.
     pub const fn editable(self) -> Self {
@@ -611,4 +667,31 @@ const fn is(key: &str, name: &str) -> bool {
         index += 1;
     }
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::admin_fields::BooleanField;
+    use std::sync::{Arc, Mutex};
+
+    #[tokio::test]
+    async fn only_valid_cell_values_reach_the_writer() {
+        type Record = Arc<Mutex<Vec<bool>>>;
+        const ACTIVE: ColumnBinding<Record> =
+            Column::new("is_active", "active", ColumnKind::Boolean).writable(&CellWriter {
+                field: BooleanField,
+                save: |record: Record, active| {
+                    Box::pin(async move {
+                        record.lock().unwrap().push(active);
+                        Ok(())
+                    })
+                },
+            });
+
+        let record = Record::default();
+        assert!(ACTIVE.save(record.clone(), json!("invalid")).await.is_err());
+        ACTIVE.save(record.clone(), json!("false")).await.unwrap();
+        assert_eq!(*record.lock().unwrap(), [false]);
+    }
 }
