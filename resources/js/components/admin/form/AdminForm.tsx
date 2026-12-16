@@ -43,7 +43,7 @@ type KindDrawing = {
     ownsErrors?: boolean;
 };
 
-/** One React component per Field Kind: a new kind adds its entry here and its variant to `FieldKind` in src/admin_form.rs. */
+/** One React component per Field Kind: a new kind adds its entry here and its variant to `FieldKind` in src/admin_form/fields.rs. */
 const FIELD_KINDS: Record<FieldKind, KindDrawing> = {
     readOnly: { component: ReadOnlyField, labelFor: true },
     textarea: { component: TextareaField, labelFor: true },
