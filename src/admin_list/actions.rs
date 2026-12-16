@@ -1,0 +1,110 @@
+//! Section actions: which ones a section offers and which Admin Users may take them.
+
+use super::ListSection;
+use crate::models::AdminUser;
+
+/// PHP `actions`. `export` (#54), `copy` (#60) and `view` are drawn as configured but stay disabled until they exist.
+pub struct Actions {
+    /// PHP store checks edit access, except where creation requires a section role even for su.
+    pub store_requires_section_role: bool,
+    pub edit: ActionAvailability,
+    pub create: ActionAvailability,
+    pub placeholder_content: ActionAvailability,
+    pub delete: ActionAvailability,
+    pub selectable: ActionAvailability,
+    pub export: ActionAvailability,
+    pub copy: ActionAvailability,
+    pub view: ActionAvailability,
+}
+
+impl Actions {
+    pub const DEFAULT: Self = Self {
+        store_requires_section_role: false,
+        edit: ActionAvailability::Enabled,
+        create: ActionAvailability::Enabled,
+        delete: ActionAvailability::Enabled,
+        selectable: ActionAvailability::Enabled,
+        placeholder_content: ActionAvailability::Disabled,
+        export: ActionAvailability::Disabled,
+        copy: ActionAvailability::Disabled,
+        view: ActionAvailability::Disabled,
+    };
+}
+
+pub enum ActionAvailability {
+    Disabled,
+    Enabled,
+    WithRoles(&'static [&'static str]),
+}
+
+impl ActionAvailability {
+    /// As PHP `AdminAcl::action`: `su` may do any configured action.
+    pub fn allows(&self, admin_user: &AdminUser) -> bool {
+        match self {
+            Self::Disabled => false,
+            Self::Enabled => true,
+            Self::WithRoles(roles) => admin_user.is_su() || admin_user.has_role(roles),
+        }
+    }
+}
+
+impl ListSection {
+    /// Whether the Admin User holds one of the section's roles, as PHP `AdminAcl::canViewSection`: the menu, the list,
+    /// the new record form and deletion ask this.
+    pub fn is_open_to(&self, admin_user: &AdminUser) -> bool {
+        allows(self.roles, admin_user)
+    }
+
+    /// As PHP `AdminEditRole`: saving and editing a record are also open to `su`.
+    pub fn is_editable_by(&self, admin_user: &AdminUser) -> bool {
+        admin_user.is_su() || self.is_open_to(admin_user)
+    }
+
+    pub fn can_create(&self, user: &AdminUser) -> bool {
+        self.routes.form.is_some() && self.is_open_to(user) && self.actions.create.allows(user)
+    }
+
+    pub fn create_url(&self, user: &AdminUser) -> laravel::Result<Option<String>> {
+        self.routes
+            .form
+            .as_ref()
+            .filter(|_| self.can_create(user))
+            .map(|form| (form.create)())
+            .transpose()
+    }
+
+    pub fn edit_url(&self, user: &AdminUser, id: u64) -> laravel::Result<Option<String>> {
+        self.routes
+            .form
+            .as_ref()
+            .filter(|_| self.can_edit(user))
+            .map(|form| (form.edit)(id))
+            .transpose()
+    }
+
+    pub fn can_edit(&self, user: &AdminUser) -> bool {
+        self.is_editable_by(user) && self.actions.edit.allows(user)
+    }
+
+    pub fn can_delete(&self, user: &AdminUser) -> bool {
+        self.is_open_to(user) && self.actions.delete.allows(user)
+    }
+
+    pub(crate) fn can_generate_placeholder_content(&self, user: &AdminUser) -> bool {
+        laravel::config()
+            .section::<crate::config::placeholder_content::PlaceholderContent>()
+            .enabled
+            && self.can_create(user)
+            && self.actions.placeholder_content.allows(user)
+    }
+
+    /// As PHP `AdminList::isSelectable`: selection only feeds the bulk delete.
+    pub fn is_selectable_by(&self, admin_user: &AdminUser) -> bool {
+        self.can_delete(admin_user) && self.actions.selectable.allows(admin_user)
+    }
+}
+
+/// PHP `cmsUserValidateRoles`: no roles is open to every Admin User, and `su` gets no exception.
+pub(super) fn allows(roles: &[&str], admin_user: &AdminUser) -> bool {
+    roles.is_empty() || admin_user.has_role(roles)
+}
