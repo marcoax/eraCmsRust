@@ -43,7 +43,12 @@ pub async fn store<S: AdminForm>(
     Ok(Redirect::to(format!("{target}{}", list_query(&request))))
 }
 
-pub async fn edit<S: AdminForm>(record: Bound<S>, request: Request) -> laravel::Result<Response> {
+pub async fn edit<S: AdminForm>(
+    Authenticated(user): Authenticated<AdminUser>,
+    record: Bound<S>,
+    request: Request,
+) -> laravel::Result<Response> {
+    S::authorize_targets(&user, &[record.id()]).await?;
     let record = S::find_with_title(record.id()).await?;
     head::merge(Head::new().exact_title(format!("{} · {} · eraCms", record.title(), S::PAGE_TITLE)));
 
@@ -51,9 +56,13 @@ pub async fn edit<S: AdminForm>(record: Bound<S>, request: Request) -> laravel::
 }
 
 /// Saves and stays on the edit page, keeping the list's query string it carries.
-pub async fn update<S: AdminForm>(Bound(record): Bound<S>, input: ValidRequest<S::Input>) -> laravel::Result<Redirect> {
+pub async fn update<S: AdminForm>(
+    Authenticated(user): Authenticated<AdminUser>,
+    Bound(record): Bound<S>,
+    input: ValidRequest<S::Input>,
+) -> laravel::Result<Redirect> {
     let (input, request) = input.into_parts();
-
+    S::authorize_targets(&user, &[record.id()]).await?;
     record.update_record(input).await?;
 
     Notice::success("message.dataUpdated").flash()?;

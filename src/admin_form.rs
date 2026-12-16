@@ -17,7 +17,7 @@ use crate::admin_fields::{IntegerField, TextField};
 use crate::config::media as presets;
 use crate::config::services::GoogleMaps;
 use crate::http::handlers::admin::media;
-use crate::models::{Media, UploadField};
+use crate::models::{AdminUser, Media, UploadField};
 
 /// What every Admin Section supplies, with or without a form: its name, its list, the title of a record and how a
 /// record is deleted, with its own domain rules.
@@ -45,6 +45,10 @@ pub trait AdminSection: Model + RouteModel {
     /// The Label of the notice for a deletion the section's rules refuse, given the refusal.
     fn refused_deletion(_error: &laravel::Error) -> Option<&'static str> {
         None
+    }
+
+    fn authorize_targets(_user: &AdminUser, _ids: &[u64]) -> impl Future<Output = laravel::Result<()>> + Send {
+        async { Ok(()) }
     }
 }
 

@@ -34,6 +34,18 @@ impl AdminSection for AdminUser {
         })
         .await
     }
+    async fn authorize_targets(user: &AdminUser, ids: &[u64]) -> laravel::Result<()> {
+        if !user.is_su()
+            && Self::query()
+                .filter(Self::id.is_in(ids))
+                .has_where(Self::roles, Role::name.eq(Role::SU))
+                .exists()
+                .await?
+        {
+            laravel::abort!(403);
+        }
+        Ok(())
+    }
 }
 
 #[laravel::query]
@@ -80,19 +92,6 @@ impl AdminList for AdminUser {
             "updated_at" => admin_list::date(&self.updated_at)?,
             _ => Value::Null,
         })
-    }
-
-    async fn authorize_targets(user: &AdminUser, ids: &[u64]) -> laravel::Result<()> {
-        if !user.is_su()
-            && Self::query()
-                .filter(Self::id.is_in(ids))
-                .has_where(Self::roles, Role::name.eq(Role::SU))
-                .exists()
-                .await?
-        {
-            laravel::abort!(403);
-        }
-        Ok(())
     }
 
     async fn change(mut self, change: UserChange) -> laravel::Result<()> {
