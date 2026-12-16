@@ -10,10 +10,13 @@ use serde::Serialize;
 use serde_json::json;
 
 use crate::admin_fields::{RequiredTextField, TextRules};
-use crate::models::{Domain, Role, RoleBuilder};
+use crate::models::{Role, RoleBuilder};
 
 mod form;
 mod list;
+
+/// The Admin Locales: the languages the admin interface has a Label catalog for, with the name each is offered under.
+const ADMIN_LOCALES: [(&str, &str); 2] = [("en", "English"), ("it", "Italiano")];
 
 #[model(hooks)]
 #[derive(Authenticatable)]
@@ -100,10 +103,7 @@ impl ValidatesRequest for AdminUserInput {
                 "locale",
                 (
                     Rule::required().message("form.invalidLocale"),
-                    Rule::max_length(10).message("form.invalidLocale"),
-                    Rule::exists(Domain::value)
-                        .filter(form::admin_language())
-                        .message("form.invalidLocale"),
+                    Rule::one_of(ADMIN_LOCALES.map(|(code, _)| code)).message("form.invalidLocale"),
                 ),
             );
         Ok(match current_id {
@@ -179,6 +179,14 @@ impl crate::admin_fields::Field for Email {
 }
 
 impl AdminUser {
+    /// The language to show the admin interface in: English when the stored one has no Label catalog.
+    pub fn admin_locale(&self) -> &'static str {
+        ADMIN_LOCALES
+            .iter()
+            .find_map(|(code, _)| (*code == self.locale).then_some(*code))
+            .unwrap_or("en")
+    }
+
     async fn validated_email(value: &str, id: Option<u64>) -> laravel::Result<String> {
         let email = Self::normalize_email(value);
         let input = serde_json::Map::from_iter([("email".to_owned(), json!(email))]);

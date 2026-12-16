@@ -393,3 +393,28 @@ async fn a_reactivated_admin_user_can_log_in_again(app: Application) -> laravel:
 
     Ok(())
 }
+
+#[laravel::test]
+async fn the_admin_interface_follows_the_locale_of_the_admin_user_and_defaults_to_english(
+    app: Application,
+) -> laravel::Result<()> {
+    app.get(LOGIN)
+        .await
+        .assert_see_html("<html lang=\"en\">")
+        .assert_inertia()
+        .missing("adminLocale");
+
+    let mut admin_user = ada().await?;
+    for (stored, shown) in [("it", "it"), ("en", "en"), ("fr", "en"), ("", "en")] {
+        update!(admin_user { locale: stored }).await?;
+        let response = log_in(&app, "ada@example.com", PASSWORD).await;
+        app.get(DASHBOARD)
+            .with_cookies_from(&response)
+            .await
+            .assert_see_html(&format!("<html lang=\"{shown}\">"))
+            .assert_inertia()
+            .equals("adminLocale", shown);
+    }
+
+    Ok(())
+}

@@ -7,7 +7,7 @@ const resources = { en: { admin: en }, it: { admin: it } };
 export type AdminSectionKey = keyof typeof en.section;
 export type AdminLocale = keyof typeof resources;
 
-// The Admin Locale has no behaviour yet (spec #21): the admin speaks English, the PHP admin's default `APP_LOCALE`.
+// A guest has no Admin Locale, so the login page is in English. A new language also goes in `ADMIN_LOCALES` (src/models/admin_user/mod.rs).
 export function createAdminI18n(locale: AdminLocale = 'en') {
     const instance = createInstance();
     // Bundled Labels must be ready on the first render, including SSR.

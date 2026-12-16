@@ -1,17 +1,12 @@
-use laravel::db::{self, Condition};
+use laravel::db;
 use laravel::model::{create, update};
 use laravel::validation::InvalidInput;
 use serde_json::{Map, Value, json};
 
-use super::{AdminUser, AdminUserInput, FIRST_NAME, LAST_NAME, reject_taken_email};
+use super::{ADMIN_LOCALES, AdminUser, AdminUserInput, FIRST_NAME, LAST_NAME, reject_taken_email};
 use crate::admin_form::{AdminForm, AdminSection, FieldKind, FormField, RelationOption};
 use crate::config::password_policy::PasswordPolicy;
-use crate::models::{Domain, Role, RoleBuilder};
-
-/// The languages an Admin User may choose, as eraCms PHP `RelationObject::locale`.
-pub(super) fn admin_language() -> Condition {
-    Domain::domain.eq("admin_lang") & Domain::is_active.eq(true)
-}
+use crate::models::{Role, RoleBuilder};
 
 impl AdminForm for AdminUser {
     type Input = AdminUserInput;
@@ -28,23 +23,12 @@ impl AdminForm for AdminUser {
                 label: role.display_name.unwrap_or(role.name),
             })
             .collect();
-        let locales = Domain::query()
-            .filter(admin_language())
-            .with(Domain::translation)
-            .order_by(Domain::sort.asc())
-            .order_by(Domain::id.asc())
-            .get()
-            .await?
-            .into_iter()
-            .map(|domain| RelationOption {
-                label: domain
-                    .translation
-                    .try_loaded()
-                    .map(|t| t.title.clone())
-                    .unwrap_or_else(|| domain.value.clone()),
-                value: domain.value,
+        let locales = ADMIN_LOCALES
+            .map(|(value, label)| RelationOption {
+                value: value.to_owned(),
+                label: label.to_owned(),
             })
-            .collect();
+            .to_vec();
         let password = |key, label, min_length| {
             let field = FormField::new(key, label, FieldKind::Password { min_length });
             if record.is_none() { field.required() } else { field }

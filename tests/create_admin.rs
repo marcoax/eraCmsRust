@@ -41,7 +41,7 @@ async fn creates_the_first_administrator_in_production(app: Application) -> lara
     assert_eq!(admin.first_name, "Ada");
     assert_eq!(admin.last_name, "Lovelace");
     assert_eq!(admin.email, "ada@example.com");
-    assert_eq!(admin.locale, "it");
+    assert_eq!(admin.locale, "en");
     assert!(admin.is_active);
     assert!(admin.is_su());
     assert_ne!(admin.password.as_str(), PASSWORD);

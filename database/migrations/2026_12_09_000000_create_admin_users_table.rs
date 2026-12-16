@@ -10,7 +10,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.string("password");
             table.remember_token();
             table.boolean("is_active").default(true);
-            table.string("locale").length(10).default("it");
+            table.string("locale").length(10).default("en");
             table.timestamps();
         })
         .await?;

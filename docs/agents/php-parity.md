@@ -34,6 +34,7 @@ Sort is hidden in mobile cards in both sections (#113). The Articles list uses a
 | Coordinates Field Kind and its map (`src/models/coordinates.rs`, `resources/js/components/admin/form/CoordinatesField.tsx`, `coordinatesMap.ts`, `GOOGLE_MAPS_BROWSER_KEY`) | `app/eraCms/Tools/ValueObject/Form/GeoMap.php`, `resources/views/admin/inputs/map.blade.php`, `resources/js/components/admin/AdminMapField.vue`, the `GMAPS_KEY` setting |
 | Admin CSS (`resources/css/admin/`) | `resources/css/admin/` (same file names) |
 | Admin labels and translations (`resources/js/i18n/`) | `resources/lang/it/admin.php`, `resources/lang/en/admin.php`, `resources/js/admin/lang/` |
+| Admin Locale (`src/models/admin_user/mod.rs`, `src/http/middleware/admin.rs`, `resources/js/layouts/AdminLayout.tsx`). Departures decided in #171: the languages are those with Labels, not the `admin_lang` Domain; the default is `en`; content stays in the Primary Locale | `app/eraCms/Admin/Middleware/SetLocaleAdmin.php`, `RelationObject::locale()` |
 | Admin login, session and roles (`src/http/handlers/admin/sessions.rs`, `src/http/guards.rs`, `src/models/admin_user/mod.rs`, `src/models/role/`) | `app/eraCms/Admin/Controllers/AuthController.php`, `app/eraCms/Admin/Middleware/`, `app/Models/AdminUser.php`, `app/Models/Role.php`, `resources/views/admin/auth/` |
 | Admin Path (`ERACMS_ADMIN_PATH`, `src/config/`) | `config/eraCms/admin/path.php`, `config/eraCms/admin/path_shared.php` |
 | Admin routes (`src/routes/admin.rs`) | `routes/admin/index.php` |

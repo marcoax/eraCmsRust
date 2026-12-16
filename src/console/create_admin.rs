@@ -62,7 +62,7 @@ async fn create_admin(console: &mut Console) -> laravel::Result<u8> {
             email: &input.email,
             password: input.password.as_ref(),
             is_active: true,
-            locale: "it",
+            locale: "en",
         })
         .await?;
         admin_user.roles().attach(&su).await?;
