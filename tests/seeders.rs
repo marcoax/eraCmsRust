@@ -100,9 +100,24 @@ async fn in_a_local_environment_the_development_seeder_gives_an_su_admin_login(
         .await;
 
     login.assert_redirect_to("/admin-era");
-    let admin_user = AdminUser::with_roles().first_or_fail().await?;
+    let admin_user = AdminUser::with_roles()
+        .filter(AdminUser::email.eq("admin@example.com"))
+        .first_or_fail()
+        .await?;
     assert!(admin_user.is_su());
-    app.assert_database_count("admin_users", 1).await;
+
+    app.post("/admin-era/login")
+        .from("/admin-era/login")
+        .form([("email", "operator@example.com"), ("password", "password")])
+        .await
+        .assert_redirect_to("/admin-era");
+    let operator = AdminUser::with_roles()
+        .filter(AdminUser::email.eq("operator@example.com"))
+        .first_or_fail()
+        .await?;
+    assert!(!operator.is_su());
+    assert!(operator.has_role(&["admin"]));
+    app.assert_database_count("admin_users", 2).await;
 
     Ok(())
 }

@@ -37,6 +37,9 @@ impl Role {
     /// The role that may do everything. Its row is inserted by the migration that creates `roles`.
     pub const SU: &str = "su";
 
+    /// The standard role of operators without superuser access. Its row is inserted by a migration.
+    pub const ADMIN: &str = "admin";
+
     pub fn su() -> Builder<Role> {
         Role::query().filter(Role::name.eq(Role::SU))
     }
