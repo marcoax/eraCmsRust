@@ -11,7 +11,7 @@ use crate::models::translated_text::Texts;
 impl AdminForm for Domain {
     type Input = DomainInput;
 
-    async fn fields(_record: Option<&Self>) -> laravel::Result<Vec<FormField>> {
+    async fn fields(_record: Option<&Self>, _: &crate::models::AdminUser) -> laravel::Result<Vec<FormField>> {
         Ok(vec![
             FormField::new("domain", "field.domain", FieldKind::Input).required(),
             FormField::new("title", "field.title", FieldKind::Input)
@@ -38,7 +38,7 @@ impl AdminForm for Domain {
         Ok(values)
     }
 
-    async fn create_record(mut input: DomainInput) -> laravel::Result<Self> {
+    async fn create_record(mut input: DomainInput, _: &crate::models::AdminUser) -> laravel::Result<Self> {
         let config = laravel::config();
         let texts = input.take_texts(config.section::<WebsiteLocales>())?;
 
@@ -57,7 +57,7 @@ impl AdminForm for Domain {
         .await
     }
 
-    async fn update_record(mut self, mut input: DomainInput) -> laravel::Result<()> {
+    async fn update_record(mut self, mut input: DomainInput, _: &crate::models::AdminUser) -> laravel::Result<()> {
         let config = laravel::config();
         let texts = input.take_texts(config.section::<WebsiteLocales>())?;
         let sort = input.sort.unwrap_or(self.sort);

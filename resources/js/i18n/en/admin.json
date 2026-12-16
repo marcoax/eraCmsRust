@@ -160,6 +160,7 @@
         "itemCreated": "The item \"{{record}}\" has been created!"
     },
     "field": {
+        "passwordConfirmation": "Confirm password",
         "code": "Code",
         "parent": "Parent",
         "color": "Color",
@@ -214,6 +215,9 @@
         "close": "Close"
     },
     "form": {
+        "invalidRoles": "Select at least one permitted role.",
+        "invalidLocale": "Select an available language.",
+        "passwordRequired": "A password is required.",
         "content": "Content",
         "save": "Save",
         "actions": "Actions",

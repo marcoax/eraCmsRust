@@ -295,7 +295,7 @@ pub const ROLES: ListSection = ListSection {
 };
 
 pub const ADMIN_USERS: ListSection = ListSection {
-    routes: SectionRoutes::list::<AdminUser>(),
+    routes: SectionRoutes::with_form::<AdminUser>(),
     menu: SectionMenu {
         tool: Some(1),
         ..SectionMenu::new("section.adminusers", "fas fa-users", "group.admincms")

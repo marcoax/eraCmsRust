@@ -8,11 +8,12 @@ import { useTranslation } from 'react-i18next';
 import AdminForm, { type AdminFormValues, FORM_TABS, firstError } from '../../components/admin/form/AdminForm';
 import type { FormField, FormTab } from '../../components/admin/form/types';
 import { sameValues, useUnsavedChangesWarning } from '../../components/admin/form/useUnsavedChangesWarning';
+import type { AdminSectionKey } from '../../i18n/admin';
 import AdminLayout from '../../layouts/AdminLayout';
 
 type Props = {
     /** The Admin Section, whose Label is `section.<section>`. */
-    section: 'articles' | 'domains' | 'examples' | 'roles' | 'settings';
+    section: AdminSectionKey;
     /** The record's title; `null` while creating. */
     title: string | null;
     fields: FormField[];

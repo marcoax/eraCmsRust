@@ -4,6 +4,8 @@ Article, Example, Domain, Setting and Role show current behaviour; take structur
 
 ## Before planning, teaching, implementing or reviewing
 
+Start with the [Admin architecture map](../architecture/admin.html). If `docs/architecture-reviews/` exists locally, read the reviews relevant to the issue or capability. Check their findings against the current code, ADRs and issue decisions before relying on them.
+
 1. Trace the PHP operation from section configuration and field spec through rendering, authorization, validation and the database write, using the Admin create, edit and inline rows of [PHP parity](php-parity.md). For a changed field, follow both the form and the list.
 2. Identify the shared behaviour, the declaration that enables it and any genuine exception. Check a second section with the same capability. State which files the second use would touch.
 3. If the second use would not stay local, address the missing shared capability first. For a scoped task, report the gap and link the relevant phase of #149 before expanding scope. In a teach-mode ticket, teach the missing capability rather than implementing it.
@@ -102,5 +104,7 @@ The handlers in `sections.rs` need no change.
 - Media: preserve [ADR 0001](../adr/0001-one-media-record-for-every-upload.md). Read PHP for responsibilities, not for its dynamic persistence mechanism.
 
 ## Evidence for review
+
+When a change affects responsibilities, request flows, architectural decisions or migration status, update the corresponding sections and diagrams in the [Admin architecture map](../architecture/admin.html). Keep proposals separate from verified behaviour and identify the revision covered by any test results.
 
 Use the existing HTTP feature suites for admin sections, forms, lists and the affected models. Assert visible values, errors, redirects and reloaded records, including unchanged siblings on failure. Verify authorization through direct requests. Include the second-use diff and explain any new shared capability or deliberate PHP departure. Passing tests alone cannot establish that the second use stays local.

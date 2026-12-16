@@ -18,7 +18,7 @@ export type FormField = {
     /** The tab of the form page holding the field. */
     tab: FormTab;
     /** Choices for a relation control. */
-    options?: RelationOption[];
+    options?: RelationOption<number | string>[];
     min?: number | null;
     max?: number | null;
     /** A `countedText` field's length past which the counter warns. */
@@ -66,6 +66,10 @@ export type FieldKind =
     | 'readOnly'
     | 'textarea'
     | 'input'
+    | 'email'
+    | 'password'
+    | 'multipleSelect'
+    | 'textSelect'
     | 'copyableInput'
     | 'clearableInput'
     | 'codeGenerator'
@@ -89,8 +93,8 @@ export type FieldKind =
     | 'imageUpload'
     | 'imageCrop';
 
-export type RelationOption = {
-    value: number | null;
+export type RelationOption<T = number> = {
+    value: T | null;
     label: string;
     disabled?: boolean;
 };

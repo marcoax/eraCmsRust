@@ -1,8 +1,10 @@
 import SearchableSelect from '../SearchableSelect';
-import { controlAttributes, type FieldProps } from './types';
+import { controlAttributes, type FieldProps, type RelationOption } from './types';
 
 export default function SearchableSelectField(props: FieldProps) {
-    const options = props.field.options ?? [];
+    const options = (props.field.options ?? []).filter(
+        (option): option is RelationOption => typeof option.value !== 'string',
+    );
     return (
         <SearchableSelect
             attributes={controlAttributes(props)}

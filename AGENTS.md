@@ -12,6 +12,7 @@ This is a full-stack Laravel for Rust application with an Inertia + React + Type
 ## Conventions
 
 - Before any work on an Admin Section, admin route, form, list, field or save operation, read [Extending Admin Sections](docs/agents/admin-sections.md): the second use of a capability must stay local.
+- Consult the [Admin architecture map](docs/architecture/admin.html) and check `docs/architecture-reviews/` for relevant local reviews when available.
 - This is a port of eraCms PHP: `docs/agents/php-parity.md` gives the PHP checkout, the parity rules, and where each area lives there.
 - `CODING_STANDARDS.md` holds the judgement rules reviews check.
 - Check the installed framework docs first. Never guess Laravel for Rust APIs from Laravel PHP or other Rust frameworks—use the `writing-laravel-rust-apps` skill to locate and read the exact Markdown docs for the installed `laravel-rust` version.

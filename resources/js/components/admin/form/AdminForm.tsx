@@ -46,6 +46,10 @@ type KindDrawing = {
 const FIELD_KINDS: Record<FieldKind, KindDrawing> = {
     readOnly: { component: ReadOnlyField, labelFor: true },
     textarea: { component: TextareaField, labelFor: true },
+    email: { component: InputField, labelFor: true },
+    password: { component: InputField, labelFor: true },
+    multipleSelect: { component: ParentTreeField, labelFor: true },
+    textSelect: { component: ParentTreeField, labelFor: true },
     input: { component: InputField, labelFor: true },
     copyableInput: { component: CopyableInputField, labelFor: true },
     codeGenerator: { component: CodeGeneratorField, labelFor: true, hint: 'form.codeHelp' },

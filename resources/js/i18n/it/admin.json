@@ -160,6 +160,7 @@
         "itemCreated": "L'elemento \"{{record}}\" è stato creato!"
     },
     "field": {
+        "passwordConfirmation": "Conferma password",
         "code": "Codice",
         "parent": "Genitore",
         "color": "Colore",
@@ -214,6 +215,9 @@
         "close": "Chiudi"
     },
     "form": {
+        "invalidRoles": "Seleziona almeno un ruolo consentito.",
+        "invalidLocale": "Seleziona una lingua disponibile.",
+        "passwordRequired": "La password è obbligatoria.",
         "content": "Contenuto",
         "save": "Salva",
         "actions": "Azioni",

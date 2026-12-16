@@ -1,11 +1,18 @@
 use laravel::auth::{Authenticatable, RememberToken};
 use laravel::db::{self, Builder};
-use laravel::hash::{self, PasswordHash};
+use laravel::hash::{self, Password, PasswordHash};
+use laravel::http::Request;
 use laravel::model::{BelongsToMany, Changes, Draft, Faker, Hooks, IntoCreate, create, factory, model};
+use laravel::prelude::DatabaseRules;
 use laravel::time::Timestamp;
+use laravel::validation::{Rule, Rules, ValidatesRequest};
+use serde::Serialize;
+use serde_json::json;
 
+use crate::admin_fields::TextField;
 use crate::models::Role;
 
+mod form;
 mod list;
 
 #[model(hooks)]
@@ -30,7 +37,87 @@ pub struct AdminUser {
     pub roles: BelongsToMany<Role>,
 }
 
+#[laravel::input]
+#[derive(Default, Serialize)]
+pub struct AdminUserInput {
+    pub first_name: String,
+    pub last_name: String,
+    pub role: Vec<u64>,
+    pub email: String,
+    pub locale: String,
+    #[serde(skip_serializing)]
+    #[validate(password, confirmed)]
+    pub password: Option<Password>,
+    #[serde(skip_serializing)]
+    pub password_confirmation: Option<Password>,
+    pub is_active: bool,
+}
+
+impl From<&AdminUser> for AdminUserInput {
+    fn from(user: &AdminUser) -> Self {
+        Self {
+            first_name: user.first_name.clone(),
+            last_name: user.last_name.clone(),
+            role: Vec::new(),
+            email: user.email.clone(),
+            locale: user.locale.clone(),
+            password: None,
+            password_confirmation: None,
+            is_active: user.is_active,
+        }
+    }
+}
+
+impl ValidatesRequest for AdminUserInput {
+    async fn authorize(_request: &Request) -> laravel::Result<bool> {
+        Ok(true)
+    }
+
+    async fn rules(&self, _: &Request, rules: Rules) -> laravel::Result<Rules> {
+        Ok(rules.field("first_name", NAME.rules()).field("last_name", NAME.rules()))
+    }
+}
+
+const NAME: TextField = TextField {
+    required: true,
+    max_length: Some(255),
+};
+
 impl AdminUser {
+    async fn validated_email(value: &str, id: Option<u64>) -> laravel::Result<String> {
+        let email = Self::normalize_email(value);
+        let input = serde_json::Map::from_iter([("email".to_owned(), json!(email))]);
+        Rules::new()
+            .field(
+                "email",
+                [
+                    Rule::required().message("list.emailInvalid"),
+                    Rule::email().message("list.emailInvalid"),
+                    Rule::max_length(255),
+                    Rule::unique(Self::email).ignore(id).message("list.emailTaken").into(),
+                ],
+            )
+            .validate(&input)
+            .await?;
+        Ok(email)
+    }
+
+    async fn ensure_removable(&self) -> laravel::Result<()> {
+        // Serialize competing deletions and deactivations on the same role row.
+        let su = Role::su().lock_for_update().first_or_fail().await?;
+        self.ensure_other_su(su.id).await
+    }
+
+    async fn ensure_other_su(&self, su_id: u64) -> laravel::Result<()> {
+        let active = || Self::active().has_where(Self::roles, Role::id.eq(su_id));
+        if active().filter(Self::id.eq(self.id)).exists().await?
+            && !active().filter(Self::id.ne(self.id)).exists().await?
+        {
+            laravel::abort!(403);
+        }
+        Ok(())
+    }
+
     pub fn active() -> Builder<AdminUser> {
         AdminUser::query().filter(AdminUser::is_active.eq(true))
     }

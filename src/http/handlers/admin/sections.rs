@@ -29,7 +29,7 @@ pub async fn store<S: AdminForm>(
 ) -> laravel::Result<Redirect> {
     let (input, request) = input.into_parts();
 
-    let record = S::create_record(input).await?;
+    let record = S::create_record(input, &user).await?;
 
     let record = S::find_with_title(record.id()).await?;
     Notice::success("message.itemCreated")
@@ -63,7 +63,7 @@ pub async fn update<S: AdminForm>(
 ) -> laravel::Result<Redirect> {
     let (input, request) = input.into_parts();
     S::authorize_targets(&user, &[record.id()]).await?;
-    record.update_record(input).await?;
+    record.update_record(input, &user).await?;
 
     Notice::success("message.dataUpdated").flash()?;
     Ok(Redirect::to(request.full_url()))
@@ -101,7 +101,7 @@ async fn form_page<S: AdminForm>(record: Option<&S>, request: &Request) -> larav
         props! {
             section => S::SECTION,
             title => record.map(|record| record.title().to_owned()),
-            fields => admin_form::shown(S::fields(record).await?, record.is_some()),
+            fields => admin_form::shown(S::fields(record, &user).await?, record.is_some()),
             values => admin_form::form_values(record).await?,
             locales => website_locales(),
             method => if record.is_some() { "put" } else { "post" },

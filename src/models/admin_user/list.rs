@@ -1,12 +1,10 @@
 use laravel::db::{self, Builder};
 use laravel::model::update;
-use laravel::prelude::*;
-use laravel::validation::{Rule, Rules, Sometimes};
+use laravel::validation::Sometimes;
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::AdminUser;
-use crate::admin_fields::TextField;
+use super::{AdminUser, NAME};
 use crate::admin_form::AdminSection;
 use crate::admin_list::{self, AdminList, CellInput};
 use crate::models::Role;
@@ -119,23 +117,7 @@ impl AdminList for AdminUser {
                 update!(self { last_name: name }).await?;
             }
             UserChange::Email(value) => {
-                let email = Self::normalize_email(&value.unwrap_or_default());
-                let input = serde_json::Map::from_iter([("email".to_owned(), json!(email))]);
-                Rules::new()
-                    .field(
-                        "email",
-                        [
-                            Rule::required().message("list.emailInvalid"),
-                            Rule::email().message("list.emailInvalid"),
-                            Rule::max_length(255),
-                            Rule::unique(Self::email)
-                                .ignore(self.id)
-                                .message("list.emailTaken")
-                                .into(),
-                        ],
-                    )
-                    .validate(&input)
-                    .await?;
+                let email = Self::validated_email(&value.unwrap_or_default(), Some(self.id)).await?;
                 update!(self { email: email }).await?;
             }
         }
@@ -146,25 +128,6 @@ impl AdminList for AdminUser {
         Self::query().filter(Self::id.is_in(ids)).get().await
     }
 }
-
-impl AdminUser {
-    async fn ensure_removable(&self) -> laravel::Result<()> {
-        // Serialize competing deletions and deactivations on the same role row.
-        let su = Role::su().lock_for_update().first_or_fail().await?;
-        let active = || Self::active().has_where(Self::roles, Role::id.eq(su.id));
-        if active().filter(Self::id.eq(self.id)).exists().await?
-            && !active().filter(Self::id.ne(self.id)).exists().await?
-        {
-            laravel::abort!(403);
-        }
-        Ok(())
-    }
-}
-
-const NAME: TextField = TextField {
-    required: true,
-    max_length: Some(255),
-};
 
 #[laravel::input]
 #[validate(anyone)]

@@ -1,8 +1,8 @@
-use app::models::AdminUser;
+use app::models::{AdminUser, Domain, Role};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 const LIST: &str = "/admin-era/list/adminusers";
 const LOGIN: &str = "/admin-era/login";
@@ -25,7 +25,7 @@ fn authenticated(request: TestRequest, session: &TestResponse) -> TestRequest {
 }
 
 #[laravel::test]
-async fn admins_see_a_list_without_forms_or_superusers(app: Application) -> laravel::Result<()> {
+async fn admins_see_form_actions_but_no_superusers(app: Application) -> laravel::Result<()> {
     let (actor, session) = login(&app, "admin").await?;
     AdminUser::factory().su().create().await?;
     let user = create!(AdminUser::factory().role("user") { first_name: "Ada" }).await?;
@@ -36,9 +36,11 @@ async fn admins_see_a_list_without_forms_or_superusers(app: Application) -> lara
         .component("Admin/List")
         .equals("section.key", "adminusers")
         .satisfies("sections", |items: Vec<Value>| {
-            items
-                .iter()
-                .any(|s| s["key"] == "adminusers" && s["tool"] == 1 && s["createUrl"].is_null())
+            items.iter().any(|s| {
+                s["key"] == "adminusers"
+                    && s["tool"] == 1
+                    && s["createUrl"].as_str().is_some_and(|url| url.ends_with(CREATE))
+            })
         })
         .satisfies("columns", |cols: Vec<Value>| {
             cols.iter().map(|c| &c["key"]).collect::<Vec<_>>()
@@ -57,14 +59,9 @@ async fn admins_see_a_list_without_forms_or_superusers(app: Application) -> lara
         .equals("rows.0.id", user.id)
         .equals("rows.0.cells.1.value", "user")
         .equals("rows.1.id", actor.id)
-        .has_count("actions", 0)
-        .has_count("rows.0.actions", 1)
-        .equals("rows.0.actions.0.key", "delete");
-    let create = "/admin-era/create/adminusers";
-    let edit = format!("/admin-era/edit/adminusers/{}", user.id);
-    for request in [app.get(create), app.post(create), app.get(&edit), app.put(&edit)] {
-        authenticated(request, &session).await.assert_not_found();
-    }
+        .has_count("actions", 1)
+        .equals("rows.0.actions.0.key", "edit")
+        .equals("rows.0.actions.1.key", "delete");
     Ok(())
 }
 
@@ -101,6 +98,17 @@ async fn tools_and_direct_requests_are_restricted_to_admin_and_su(app: Applicati
         .with_cookies_from(&session)
         .await
         .assert_redirect_to("/admin-era");
+    let edit = format!("/admin-era/edit/adminusers/{}", actor.id);
+    for url in [CREATE, &edit] {
+        app.get(url).await.assert_redirect_to(LOGIN);
+        app.get(url)
+            .with_cookies_from(&session)
+            .await
+            .assert_redirect_to("/admin-era");
+    }
+    for request in [app.post(CREATE), app.put(&edit)] {
+        authenticated(request, &session).await.assert_redirect_to("/admin-era");
+    }
     assert_refused(&app, &session, &actor).await
 }
 
@@ -243,5 +251,208 @@ async fn bulk_delete_cannot_remove_all_active_superusers_even_in_one_selection(
         .assert_forbidden();
     AdminUser::find_or_fail(actor.id).await?;
     AdminUser::find_or_fail(other.id).await?;
+    Ok(())
+}
+
+const CREATE: &str = "/admin-era/create/adminusers";
+
+fn user_form(role: u64) -> Value {
+    json!({"first_name":"Ada","last_name":"Byron","email":"ADA@example.com","locale":"it","role":[role,role],"is_active":true,"password":PASSWORD,"password_confirmation":PASSWORD})
+}
+
+#[laravel::test]
+async fn admins_create_reopen_and_edit_users_with_roles(app: Application) -> laravel::Result<()> {
+    let (_, session) = login(&app, "admin").await?;
+    app.seed(app::seeders::admin_languages).await;
+    create!(Domain::factory(){domain:"admin_lang",value:"de",is_active:false}).await?;
+    create!(Domain::factory(){domain:"other",value:"fr"}).await?;
+    let admin = Role::query().filter(Role::name.eq(Role::ADMIN)).first_or_fail().await?;
+    let editor = create!(Role::factory(){name:"editor", display_name:Some("Editor")}).await?;
+    app.get(CREATE)
+        .with_cookies_from(&session)
+        .await
+        .assert_inertia()
+        .component("Admin/Edit")
+        .equals("fields.2.kind", "multipleSelect")
+        .has_count("fields.2.options", 2)
+        .equals("fields.2.options.1.label", "Editor")
+        .has_count("fields.4.options", 2)
+        .equals("fields.4.options.0.value", "en")
+        .equals("fields.4.options.1.value", "it")
+        .equals("fields.5.required", true);
+    let mut form = user_form(editor.id);
+    let response = authenticated(app.post(CREATE), &session).json(&form).await;
+    response.assert_redirect();
+    let user = AdminUser::query()
+        .filter(AdminUser::email.eq("ada@example.com"))
+        .first_or_fail()
+        .await?;
+    let url = format!("/admin-era/edit/adminusers/{}", user.id);
+    response.assert_redirect_to(&url);
+    assert!(laravel::hash::check(PASSWORD, &user.password).await);
+    app.get(&url)
+        .with_cookies_from(&session)
+        .await
+        .assert_inertia()
+        .equals("values.role", json!([editor.id]))
+        .equals("values.locale", "it")
+        .equals("fields.5.required", false)
+        .satisfies("values", |v: Value| {
+            v.get("password").is_none() && v.get("password_confirmation").is_none()
+        });
+    form["role"] = json!([admin.id, editor.id]);
+    form["locale"] = json!("en");
+    form["password"] = json!("");
+    form["password_confirmation"] = json!("");
+    authenticated(app.put(&url), &session)
+        .json(&form)
+        .await
+        .assert_redirect_to(&url);
+    let saved = AdminUser::with_roles().find_or_fail(user.id).await?;
+    assert_eq!(saved.locale, "en");
+    assert!(saved.has_role(&["admin"]) && saved.has_role(&["editor"]));
+    assert_eq!(saved.password.as_ref(), user.password.as_ref());
+    Ok(())
+}
+
+#[laravel::test]
+async fn forged_user_changes_leave_the_user_and_roles_untouched(app: Application) -> laravel::Result<()> {
+    let (actor, session) = login(&app, "admin").await?;
+    app.seed(app::seeders::admin_languages).await;
+    let su = Role::su().first_or_fail().await?;
+    let target = AdminUser::factory().role("editor").create().await?;
+    let admin = actor.roles().query().first_or_fail().await?;
+    let url = format!("/admin-era/edit/adminusers/{}", target.id);
+    for (field, bad) in [
+        ("first_name", json!("")),
+        ("last_name", json!("")),
+        ("email", json!("invalid")),
+        ("role", json!([])),
+        ("role", json!([admin.id, su.id])),
+        ("role", json!([999999])),
+        ("locale", json!("fr")),
+        ("password", json!("wrong")),
+        ("email", json!(actor.email.to_uppercase())),
+    ] {
+        let mut form = user_form(admin.id);
+        form[field] = bad;
+        authenticated(app.put(&url), &session)
+            .json(form)
+            .await
+            .assert_invalid(&[field]);
+    }
+    let saved = AdminUser::with_roles().find_or_fail(target.id).await?;
+    assert_eq!(saved.email, target.email);
+    assert_eq!(saved.password.as_ref(), target.password.as_ref());
+    assert!(saved.has_role(&["editor"]) && !saved.has_role(&["admin", "su"]));
+    let hidden = AdminUser::factory().su().create().await?;
+    let url = format!("/admin-era/edit/adminusers/{}", hidden.id);
+    app.get(&url).with_cookies_from(&session).await.assert_forbidden();
+    authenticated(app.put(&url), &session)
+        .json(user_form(admin.id))
+        .await
+        .assert_forbidden();
+    let saved = AdminUser::with_roles().find_or_fail(hidden.id).await?;
+    assert!(saved.is_su());
+    assert_eq!(saved.email, hidden.email);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_last_active_su_cannot_be_demoted_or_disabled_by_form(app: Application) -> laravel::Result<()> {
+    let (actor, session) = login(&app, "su").await?;
+    app.seed(app::seeders::admin_languages).await;
+    let admin = Role::query().filter(Role::name.eq("admin")).first_or_fail().await?;
+    let su = Role::su().first_or_fail().await?;
+    let url = format!("/admin-era/edit/adminusers/{}", actor.id);
+    for (role, active) in [(admin.id, true), (su.id, false)] {
+        let mut form = user_form(role);
+        form["is_active"] = json!(active);
+        authenticated(app.put(&url), &session)
+            .json(form)
+            .await
+            .assert_forbidden();
+    }
+    let saved = AdminUser::with_roles().find_or_fail(actor.id).await?;
+    assert!(saved.is_su() && saved.is_active);
+    assert_eq!(saved.email, actor.email);
+    Ok(())
+}
+
+#[laravel::test]
+async fn password_and_role_rules_apply_before_creating_a_user(app: Application) -> laravel::Result<()> {
+    let (actor, session) = login(&app, "admin").await?;
+    app.seed(app::seeders::admin_languages).await;
+    let admin = actor.roles().query().first_or_fail().await?;
+    let su = Role::su().first_or_fail().await?;
+    for (password, confirmation) in [("", ""), ("weak", "weak"), (PASSWORD, "different")] {
+        let mut form = user_form(admin.id);
+        form["password"] = json!(password);
+        form["password_confirmation"] = json!(confirmation);
+        authenticated(app.post(CREATE), &session)
+            .json(form)
+            .await
+            .assert_invalid(&["password"]);
+    }
+    let mut form = user_form(su.id);
+    authenticated(app.post(CREATE), &session)
+        .json(&form)
+        .await
+        .assert_invalid(&["role"]);
+    form["role"] = json!([admin.id]);
+    form.as_object_mut().unwrap().remove("password");
+    authenticated(app.post(CREATE), &session)
+        .json(form)
+        .await
+        .assert_invalid(&["password"]);
+    assert_eq!(AdminUser::query().count().await?, 1);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_superuser_can_assign_su_and_change_a_password(app: Application) -> laravel::Result<()> {
+    let (_, session) = login(&app, "su").await?;
+    app.seed(app::seeders::admin_languages).await;
+    let target = AdminUser::factory().role("admin").create().await?;
+    let su = Role::su().first_or_fail().await?;
+    let url = format!("/admin-era/edit/adminusers/{}", target.id);
+    app.get(&url)
+        .with_cookies_from(&session)
+        .await
+        .assert_inertia()
+        .satisfies("fields.2.options", move |options: Vec<Value>| {
+            options.iter().any(|o| o["value"] == su.id)
+        });
+    authenticated(app.put(&url), &session)
+        .json(user_form(su.id))
+        .await
+        .assert_redirect_to(&url);
+    let saved = AdminUser::with_roles().find_or_fail(target.id).await?;
+    assert!(saved.is_su() && !saved.has_role(&["admin"]));
+    assert!(laravel::hash::check(PASSWORD, &saved.password).await);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_failed_role_sync_rolls_back_the_user_and_previous_memberships(app: Application) -> laravel::Result<()> {
+    let (_, session) = login(&app, "su").await?;
+    app.seed(app::seeders::admin_languages).await;
+    let target = AdminUser::factory().role("admin").create().await?;
+    let editor = create!(Role::factory(){name:"editor"}).await?;
+    laravel::db::query!("ALTER TABLE admin_user_role ADD CONSTRAINT existing_roles_only CHECK (false) NOT VALID")
+        .statement()
+        .await?;
+    let url = format!("/admin-era/edit/adminusers/{}", target.id);
+    for request in [app.post(CREATE), app.put(&url)] {
+        authenticated(request, &session)
+            .json(user_form(editor.id))
+            .await
+            .assert_status(500);
+    }
+    assert_eq!(AdminUser::query().count().await?, 2);
+    let saved = AdminUser::with_roles().find_or_fail(target.id).await?;
+    assert_eq!(saved.email, target.email);
+    assert_eq!(saved.password.as_ref(), target.password.as_ref());
+    assert!(saved.has_role(&["admin"]) && !saved.has_role(&["editor"]));
     Ok(())
 }

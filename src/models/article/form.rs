@@ -44,7 +44,7 @@ impl AdminSection for Article {
 impl AdminForm for Article {
     type Input = ArticleInput;
 
-    async fn fields(article: Option<&Article>) -> laravel::Result<Vec<FormField>> {
+    async fn fields(article: Option<&Article>, _: &crate::models::AdminUser) -> laravel::Result<Vec<FormField>> {
         let mut fields = vec![
             FormField::new(
                 "parent_id",
@@ -121,7 +121,7 @@ impl AdminForm for Article {
     }
 
     /// The template is not part of the form yet: whatever template id is posted is ignored.
-    async fn create_record(input: ArticleInput) -> laravel::Result<Self> {
+    async fn create_record(input: ArticleInput, _: &crate::models::AdminUser) -> laravel::Result<Self> {
         Article::compose(ArticleInput {
             template_id: None,
             ..input
@@ -130,7 +130,7 @@ impl AdminForm for Article {
     }
 
     /// The template is not part of the form yet: the Article keeps its own whatever is posted.
-    async fn update_record(mut self, input: ArticleInput) -> laravel::Result<()> {
+    async fn update_record(mut self, input: ArticleInput, _: &crate::models::AdminUser) -> laravel::Result<()> {
         let template_id = self.template_id;
 
         self.revise(ArticleInput { template_id, ..input }).await

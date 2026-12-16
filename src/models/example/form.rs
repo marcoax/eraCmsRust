@@ -40,7 +40,7 @@ impl AdminSection for Example {
 impl AdminForm for Example {
     type Input = ExampleInput;
 
-    async fn fields(example: Option<&Example>) -> laravel::Result<Vec<FormField>> {
+    async fn fields(example: Option<&Example>, _: &crate::models::AdminUser) -> laravel::Result<Vec<FormField>> {
         let mut nodes = Article::tree_nodes().await?;
         nodes.sort_by(|a, b| a.title.cmp(&b.title).then(a.id.cmp(&b.id)));
         let options: Vec<_> = nodes
@@ -179,11 +179,11 @@ impl AdminForm for Example {
         Ok(values)
     }
 
-    async fn create_record(input: ExampleInput) -> laravel::Result<Self> {
+    async fn create_record(input: ExampleInput, _: &crate::models::AdminUser) -> laravel::Result<Self> {
         Example::save_form(None, input).await
     }
 
-    async fn update_record(self, input: ExampleInput) -> laravel::Result<()> {
+    async fn update_record(self, input: ExampleInput, _: &crate::models::AdminUser) -> laravel::Result<()> {
         Example::save_form(Some(self.id), input).await.map(drop)
     }
 }
