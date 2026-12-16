@@ -17,7 +17,7 @@ use crate::admin_fields::{IntegerField, TextField};
 use crate::config::media as presets;
 use crate::config::services::GoogleMaps;
 use crate::http::handlers::admin::media;
-use crate::models::{Media, UploadField};
+use crate::models::{AdminUser, Media, UploadField};
 
 /// What every Admin Section supplies, with or without a form: its name, its list, the title of a record and how a
 /// record is deleted, with its own domain rules.
@@ -46,6 +46,10 @@ pub trait AdminSection: Model + RouteModel {
     fn refused_deletion(_error: &laravel::Error) -> Option<&'static str> {
         None
     }
+
+    fn authorize_targets(_user: &AdminUser, _ids: &[u64]) -> impl Future<Output = laravel::Result<()>> + Send {
+        async { Ok(()) }
+    }
 }
 
 /// What an Admin Section with a form supplies to the one Create and Edit flow of `handlers::admin::sections`, as an
@@ -57,7 +61,8 @@ pub trait AdminForm: AdminSection {
     type Input: ValidatesRequest + DeserializeOwned + Send + Serialize + Default + for<'a> From<&'a Self>;
 
     /// The fields of a new record, or of the saved `record`.
-    fn fields(record: Option<&Self>) -> impl Future<Output = laravel::Result<Vec<FormField>>> + Send;
+    fn fields(record: Option<&Self>, actor: &AdminUser)
+    -> impl Future<Output = laravel::Result<Vec<FormField>>> + Send;
 
     /// The values the input alone does not give, such as translated text, relations and what a new record starts from
     /// when it is not the input's `Default`. They win over the input's.
@@ -71,10 +76,10 @@ pub trait AdminForm: AdminSection {
     }
 
     /// Saves a new record, its dependent writes in the same transaction.
-    fn create_record(input: Self::Input) -> impl Future<Output = laravel::Result<Self>> + Send;
+    fn create_record(input: Self::Input, actor: &AdminUser) -> impl Future<Output = laravel::Result<Self>> + Send;
 
     /// Saves the record, its dependent writes in the same transaction.
-    fn update_record(self, input: Self::Input) -> impl Future<Output = laravel::Result<()>> + Send;
+    fn update_record(self, input: Self::Input, actor: &AdminUser) -> impl Future<Output = laravel::Result<()>> + Send;
 }
 
 /// The values the form of a new record, or of the saved `record`, starts from.
@@ -135,6 +140,19 @@ pub enum FormTab {
 pub enum FieldKind {
     ReadOnly,
     Input,
+    Email,
+    /// A password that can be shown while typing, as eraCms PHP `BasePassword`. With `min_length` it explains the
+    /// Password Policy.
+    #[serde(rename_all = "camelCase")]
+    Password {
+        min_length: Option<usize>,
+    },
+    MultipleSelect {
+        options: Vec<RelationOption>,
+    },
+    TextSelect {
+        options: Vec<RelationOption<String>>,
+    },
     /// Text with a button that copies it to the clipboard, as eraCms PHP `copyable-input-component`.
     CopyableInput,
     Textarea,
@@ -265,8 +283,8 @@ pub struct StoredFile {
 }
 
 #[derive(Debug, Clone, Serialize)]
-pub struct RelationOption {
-    pub value: u64,
+pub struct RelationOption<T = u64> {
+    pub value: T,
     pub label: String,
 }
 

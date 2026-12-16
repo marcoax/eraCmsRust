@@ -18,13 +18,15 @@ export type FormField = {
     /** The tab of the form page holding the field. */
     tab: FormTab;
     /** Choices for a relation control. */
-    options?: RelationOption[];
+    options?: RelationOption<number | string>[];
     min?: number | null;
     max?: number | null;
     /** A `countedText` field's length past which the counter warns. */
     recommendedLength?: number;
     /** A `countedText` field's rows: `null` is a one-line input. */
     lines?: number | null;
+    /** A `password` field's shortest length, explained under it; `null` explains nothing. */
+    minLength?: number | null;
     /** The Label key of the tip behind the info icon above the label. */
     tip?: string;
     /** A `dateRange` field's key of its end date: the field's own key is its start. */
@@ -66,6 +68,10 @@ export type FieldKind =
     | 'readOnly'
     | 'textarea'
     | 'input'
+    | 'email'
+    | 'password'
+    | 'multipleSelect'
+    | 'textSelect'
     | 'copyableInput'
     | 'clearableInput'
     | 'codeGenerator'
@@ -89,8 +95,8 @@ export type FieldKind =
     | 'imageUpload'
     | 'imageCrop';
 
-export type RelationOption = {
-    value: number | null;
+export type RelationOption<T = number> = {
+    value: T | null;
     label: string;
     disabled?: boolean;
 };

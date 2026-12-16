@@ -8,8 +8,11 @@ use laravel::prelude::*;
 use laravel::validation::{Rule, Rules, Sometimes, ValidatesRequest};
 use serde::Serialize;
 
+mod builder;
 mod form;
 mod list;
+
+pub use builder::RoleBuilder;
 
 const DISPLAY_NAME: TextField = TextField {
     max_length: Some(255),

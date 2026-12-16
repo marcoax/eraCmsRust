@@ -29,7 +29,7 @@ pub async fn store<S: AdminForm>(
 ) -> laravel::Result<Redirect> {
     let (input, request) = input.into_parts();
 
-    let record = S::create_record(input).await?;
+    let record = S::create_record(input, &user).await?;
 
     let record = S::find_with_title(record.id()).await?;
     Notice::success("message.itemCreated")
@@ -43,7 +43,12 @@ pub async fn store<S: AdminForm>(
     Ok(Redirect::to(format!("{target}{}", list_query(&request))))
 }
 
-pub async fn edit<S: AdminForm>(record: Bound<S>, request: Request) -> laravel::Result<Response> {
+pub async fn edit<S: AdminForm>(
+    Authenticated(user): Authenticated<AdminUser>,
+    record: Bound<S>,
+    request: Request,
+) -> laravel::Result<Response> {
+    S::authorize_targets(&user, &[record.id()]).await?;
     let record = S::find_with_title(record.id()).await?;
     head::merge(Head::new().exact_title(format!("{} · {} · eraCms", record.title(), S::PAGE_TITLE)));
 
@@ -51,10 +56,14 @@ pub async fn edit<S: AdminForm>(record: Bound<S>, request: Request) -> laravel::
 }
 
 /// Saves and stays on the edit page, keeping the list's query string it carries.
-pub async fn update<S: AdminForm>(Bound(record): Bound<S>, input: ValidRequest<S::Input>) -> laravel::Result<Redirect> {
+pub async fn update<S: AdminForm>(
+    Authenticated(user): Authenticated<AdminUser>,
+    Bound(record): Bound<S>,
+    input: ValidRequest<S::Input>,
+) -> laravel::Result<Redirect> {
     let (input, request) = input.into_parts();
-
-    record.update_record(input).await?;
+    S::authorize_targets(&user, &[record.id()]).await?;
+    record.update_record(input, &user).await?;
 
     Notice::success("message.dataUpdated").flash()?;
     Ok(Redirect::to(request.full_url()))
@@ -92,7 +101,7 @@ async fn form_page<S: AdminForm>(record: Option<&S>, request: &Request) -> larav
         props! {
             section => S::SECTION,
             title => record.map(|record| record.title().to_owned()),
-            fields => admin_form::shown(S::fields(record).await?, record.is_some()),
+            fields => admin_form::shown(S::fields(record, &user).await?, record.is_some()),
             values => admin_form::form_values(record).await?,
             locales => website_locales(),
             method => if record.is_some() { "put" } else { "post" },

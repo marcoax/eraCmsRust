@@ -6,7 +6,7 @@ use crate::admin_form::{AdminForm, FieldKind, FormField};
 impl AdminForm for Setting {
     type Input = SettingInput;
 
-    async fn fields(_record: Option<&Self>) -> laravel::Result<Vec<FormField>> {
+    async fn fields(_record: Option<&Self>, _: &crate::models::AdminUser) -> laravel::Result<Vec<FormField>> {
         Ok(vec![
             FormField::text("domain", "field.domain", FieldKind::Input, &DOMAIN),
             FormField::new("key", "field.key", FieldKind::Input).required(),
@@ -15,11 +15,11 @@ impl AdminForm for Setting {
         ])
     }
 
-    async fn create_record(input: SettingInput) -> laravel::Result<Self> {
+    async fn create_record(input: SettingInput, _: &crate::models::AdminUser) -> laravel::Result<Self> {
         create!(Setting { ..input }).await
     }
 
-    async fn update_record(mut self, input: SettingInput) -> laravel::Result<()> {
+    async fn update_record(mut self, input: SettingInput, _: &crate::models::AdminUser) -> laravel::Result<()> {
         update!(self { ..input }).await?;
         Ok(())
     }

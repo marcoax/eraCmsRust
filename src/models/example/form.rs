@@ -2,10 +2,20 @@ use serde_json::{Map, Value, json};
 
 use super::{Article, Example, ExampleInput};
 use crate::admin_form::{self, AdminForm, AdminSection, FieldKind, FormField, RelationOption};
+use crate::config::password_policy::PasswordPolicy;
 use crate::models::UploadField;
 
 const IMAGE_UPLOAD: UploadField = UploadField::image(Example::SECTION);
 const DOC_UPLOAD: UploadField = UploadField::document(Example::SECTION);
+/// The fields that show a Field Kind without a column to save it in.
+const UNSAVED: [&str; 6] = [
+    "password",
+    "file_name",
+    "multiple_articles",
+    "language",
+    "email",
+    "typed_password",
+];
 /// eraCms PHP `GeoMap` `cssClassElement`.
 const MAP_WIDTH: &str = "col-span-12 sm:col-span-10";
 
@@ -40,7 +50,7 @@ impl AdminSection for Example {
 impl AdminForm for Example {
     type Input = ExampleInput;
 
-    async fn fields(example: Option<&Example>) -> laravel::Result<Vec<FormField>> {
+    async fn fields(example: Option<&Example>, _: &crate::models::AdminUser) -> laravel::Result<Vec<FormField>> {
         let mut nodes = Article::tree_nodes().await?;
         nodes.sort_by(|a, b| a.title.cmp(&b.title).then(a.id.cmp(&b.id)));
         let options: Vec<_> = nodes
@@ -51,6 +61,13 @@ impl AdminForm for Example {
             })
             .collect();
         let tree = admin_form::parent_tree(nodes, None);
+        let languages = [("en", "English"), ("it", "Italiano")]
+            .map(|(value, label)| RelationOption {
+                value: value.to_owned(),
+                label: label.to_owned(),
+            })
+            .to_vec();
+        let min_length = laravel::config().section::<PasswordPolicy>().required_length();
         let mut fields = vec![
             FormField::new(
                 "article_id",
@@ -68,6 +85,14 @@ impl AdminForm for Example {
             )
             .required(),
             FormField::new("article_3_id", "field.articleRelationTree", tree),
+            FormField::new(
+                "multiple_articles",
+                "field.articleRelationMultiple",
+                FieldKind::MultipleSelect {
+                    options: options.clone(),
+                },
+            ),
+            FormField::new("language", "form.locale", FieldKind::TextSelect { options: languages }),
             FormField::new("title", "field.title", FieldKind::CopyableInput)
                 .required()
                 .per_locale(),
@@ -84,6 +109,14 @@ impl AdminForm for Example {
             FormField::new("slug", "field.slug", FieldKind::ClearableInput).per_locale(),
             FormField::new("code", "field.code", FieldKind::CodeGenerator),
             FormField::new("password", "field.password", FieldKind::PasswordGenerator).required(),
+            FormField::new("email", "column.email", FieldKind::Email),
+            FormField::new(
+                "typed_password",
+                "field.typedPassword",
+                FieldKind::Password {
+                    min_length: Some(min_length),
+                },
+            ),
             FormField::new("description", "field.description", FieldKind::Textarea).per_locale(),
             FormField::new("description_2", "field.description2", FieldKind::RichText).per_locale(),
             FormField::new(
@@ -149,7 +182,7 @@ impl AdminForm for Example {
 
     /// The per-locale fields come from the translated text block, and the checked Articles from their relation. A new
     /// Example starts active. eraCms PHP keeps neither the password nor a file name: the generated password is never
-    /// saved, and an Example has no file name.
+    /// saved, and an Example has no file name. The keys of `UNSAVED` only show their Field Kind.
     async fn extra_values(example: Option<&Example>) -> laravel::Result<Map<String, Value>> {
         let mut values = Example::text_form_values(example).await?;
         let example_articles = match example {
@@ -164,8 +197,7 @@ impl AdminForm for Example {
             None => Vec::new(),
         };
         values.insert("example_articles".into(), json!(example_articles));
-        values.insert("password".into(), Value::Null);
-        values.insert("file_name".into(), Value::Null);
+        values.extend(UNSAVED.map(|key| (key.to_owned(), Value::Null)));
         match example {
             Some(example) => {
                 values.insert("created_at".into(), json!(example.created_at.to_string()));
@@ -179,11 +211,11 @@ impl AdminForm for Example {
         Ok(values)
     }
 
-    async fn create_record(input: ExampleInput) -> laravel::Result<Self> {
+    async fn create_record(input: ExampleInput, _: &crate::models::AdminUser) -> laravel::Result<Self> {
         Example::save_form(None, input).await
     }
 
-    async fn update_record(self, input: ExampleInput) -> laravel::Result<()> {
+    async fn update_record(self, input: ExampleInput, _: &crate::models::AdminUser) -> laravel::Result<()> {
         Example::save_form(Some(self.id), input).await.map(drop)
     }
 }

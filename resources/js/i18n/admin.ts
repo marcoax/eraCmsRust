@@ -4,6 +4,7 @@ import it from './it/admin.json';
 
 const resources = { en: { admin: en }, it: { admin: it } };
 
+export type AdminSectionKey = keyof typeof en.section;
 export type AdminLocale = keyof typeof resources;
 
 // The Admin Locale has no behaviour yet (spec #21): the admin speaks English, the PHP admin's default `APP_LOCALE`.

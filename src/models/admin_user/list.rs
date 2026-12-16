@@ -1,12 +1,10 @@
 use laravel::db::{self, Builder};
 use laravel::model::update;
-use laravel::prelude::*;
-use laravel::validation::{Rule, Rules, Sometimes};
+use laravel::validation::Sometimes;
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::AdminUser;
-use crate::admin_fields::TextField;
+use super::{AdminUser, NAME, reject_taken_email};
 use crate::admin_form::AdminSection;
 use crate::admin_list::{self, AdminList, CellInput};
 use crate::models::Role;
@@ -33,6 +31,18 @@ impl AdminSection for AdminUser {
             self.delete().await
         })
         .await
+    }
+    async fn authorize_targets(user: &AdminUser, ids: &[u64]) -> laravel::Result<()> {
+        if !user.is_su()
+            && Self::query()
+                .filter(Self::id.is_in(ids))
+                .has_where(Self::roles, Role::name.eq(Role::SU))
+                .exists()
+                .await?
+        {
+            laravel::abort!(403);
+        }
+        Ok(())
     }
 }
 
@@ -82,19 +92,6 @@ impl AdminList for AdminUser {
         })
     }
 
-    async fn authorize_targets(user: &AdminUser, ids: &[u64]) -> laravel::Result<()> {
-        if !user.is_su()
-            && Self::query()
-                .filter(Self::id.is_in(ids))
-                .has_where(Self::roles, Role::name.eq(Role::SU))
-                .exists()
-                .await?
-        {
-            laravel::abort!(403);
-        }
-        Ok(())
-    }
-
     async fn change(mut self, change: UserChange) -> laravel::Result<()> {
         match change {
             UserChange::Active(active) => {
@@ -120,24 +117,8 @@ impl AdminList for AdminUser {
                 update!(self { last_name: name }).await?;
             }
             UserChange::Email(value) => {
-                let email = Self::normalize_email(&value.unwrap_or_default());
-                let input = serde_json::Map::from_iter([("email".to_owned(), json!(email))]);
-                Rules::new()
-                    .field(
-                        "email",
-                        [
-                            Rule::required().message("list.emailInvalid"),
-                            Rule::email().message("list.emailInvalid"),
-                            Rule::max_length(255),
-                            Rule::unique(Self::email)
-                                .ignore(self.id)
-                                .message("list.emailTaken")
-                                .into(),
-                        ],
-                    )
-                    .validate(&input)
-                    .await?;
-                update!(self { email: email }).await?;
+                let email = Self::validated_email(&value.unwrap_or_default(), Some(self.id)).await?;
+                update!(self { email: email }).await.map_err(reject_taken_email)?;
             }
         }
         Ok(())
@@ -147,25 +128,6 @@ impl AdminList for AdminUser {
         Self::query().filter(Self::id.is_in(ids)).get().await
     }
 }
-
-impl AdminUser {
-    async fn ensure_removable(&self) -> laravel::Result<()> {
-        // Serialize competing deletions and deactivations on the same role row.
-        let su = Role::su().lock_for_update().first_or_fail().await?;
-        let active = || Self::active().has_where(Self::roles, Role::id.eq(su.id));
-        if active().filter(Self::id.eq(self.id)).exists().await?
-            && !active().filter(Self::id.ne(self.id)).exists().await?
-        {
-            laravel::abort!(403);
-        }
-        Ok(())
-    }
-}
-
-const NAME: TextField = TextField {
-    required: true,
-    max_length: Some(255),
-};
 
 #[laravel::input]
 #[validate(anyone)]

@@ -160,6 +160,8 @@
         "itemCreated": "L'elemento \"{{record}}\" è stato creato!"
     },
     "field": {
+        "passwordConfirmation": "Conferma password",
+        "role": "Ruolo",
         "code": "Codice",
         "parent": "Genitore",
         "color": "Colore",
@@ -183,6 +185,8 @@
         "articleRelation": "Relazione con un altro modello",
         "searchableArticleRelation": "Relazione con un altro modello e selectize",
         "articleRelationTree": "Relazione ad albero con un altro modello",
+        "articleRelationMultiple": "Relazione multipla e selectize",
+        "typedPassword": "Password con il pulsante occhio",
         "articleRelationCheckboxes": "Relazione multipla con caselle di selezione",
         "datePicker": "Selettore data",
         "datePickerTip": "Esempio di selettore data",
@@ -214,6 +218,9 @@
         "close": "Chiudi"
     },
     "form": {
+        "invalidRoles": "Seleziona almeno un ruolo consentito.",
+        "invalidLocale": "Seleziona una lingua disponibile.",
+        "passwordRequired": "La password è obbligatoria.",
         "content": "Contenuto",
         "save": "Salva",
         "actions": "Azioni",
@@ -227,6 +234,9 @@
         "breadcrumb": "Percorso",
         "clear": "Svuota",
         "select": "Seleziona",
+        "selectOptions": "Seleziona un’opzione",
+        "removeOption": "Rimuovi {{label}}",
+        "passwordPolicy": "La password deve avere almeno {{min}} caratteri e deve contenere lettere maiuscole e minuscole, numeri e caratteri speciali",
         "selectOption": "Seleziona un’opzione",
         "selectAllOptions": "Seleziona tutte le opzioni",
         "noResults": "Nessun risultato",

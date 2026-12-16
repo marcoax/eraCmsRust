@@ -4,7 +4,7 @@ import { controlAttributes, text, type FieldProps } from './types';
 export default function InputField(props: FieldProps) {
     return (
         <input
-            type="text"
+            type={props.field.kind === 'email' ? 'email' : 'text'}
             className="form-control"
             autoComplete="off"
             {...controlAttributes(props)}

@@ -20,6 +20,7 @@ import TextareaField from './TextareaField';
 import InputField from './InputField';
 import LinkField from './LinkField';
 import ParentTreeField from './ParentTreeField';
+import PasswordField from './PasswordField';
 import PasswordGeneratorField from './PasswordGeneratorField';
 import ReadOnlyField from './ReadOnlyField';
 import RelationCheckboxesField from './RelationCheckboxesField';
@@ -46,6 +47,10 @@ type KindDrawing = {
 const FIELD_KINDS: Record<FieldKind, KindDrawing> = {
     readOnly: { component: ReadOnlyField, labelFor: true },
     textarea: { component: TextareaField, labelFor: true },
+    email: { component: InputField, labelFor: true },
+    password: { component: PasswordField, labelFor: true },
+    multipleSelect: { component: SearchableSelectField, labelFor: true },
+    textSelect: { component: ParentTreeField, labelFor: true },
     input: { component: InputField, labelFor: true },
     copyableInput: { component: CopyableInputField, labelFor: true },
     codeGenerator: { component: CodeGeneratorField, labelFor: true, hint: 'form.codeHelp' },

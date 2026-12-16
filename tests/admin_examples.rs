@@ -125,6 +125,8 @@ async fn the_example_form_saves_localized_text_and_an_optional_url(app: Applicat
             ("article_id", "select"),
             ("article_2_id", "searchableSelect"),
             ("article_3_id", "parentTree"),
+            ("multiple_articles", "multipleSelect"),
+            ("language", "textSelect"),
             ("title", "copyableInput"),
             ("date", "date"),
             ("date_start", "dateRange"),
@@ -132,6 +134,8 @@ async fn the_example_form_saves_localized_text_and_an_optional_url(app: Applicat
             ("slug", "clearableInput"),
             ("code", "codeGenerator"),
             ("password", "passwordGenerator"),
+            ("email", "email"),
+            ("typed_password", "password"),
             ("description", "textarea"),
             ("description_2", "richText"),
             ("image_media_id", "imageUpload"),
@@ -377,6 +381,7 @@ async fn the_example_form_lists_and_saves_all_four_article_relations(app: Applic
             ("article_2_id", "searchableSelect", &flat, true),
             ("article_3_id", "parentTree", &tree, false),
             ("example_articles", "relationCheckboxes", &flat, false),
+            ("multiple_articles", "multipleSelect", &flat, false),
         ] {
             let field = fields.iter().find(|field| field["key"] == key).unwrap();
             assert_eq!(field["kind"], kind);

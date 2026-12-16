@@ -160,6 +160,8 @@
         "itemCreated": "The item \"{{record}}\" has been created!"
     },
     "field": {
+        "passwordConfirmation": "Confirm Password",
+        "role": "Role",
         "code": "Code",
         "parent": "Parent",
         "color": "Color",
@@ -183,6 +185,8 @@
         "articleRelation": "Relation with another model",
         "searchableArticleRelation": "Relation with another model and selectize",
         "articleRelationTree": "Relation tree with another model",
+        "articleRelationMultiple": "Multiple relation and selectize",
+        "typedPassword": "Password with the eye button",
         "articleRelationCheckboxes": "CheckBoxes Multiple relation",
         "datePicker": "Date picker",
         "datePickerTip": "Data Picker sample",
@@ -214,6 +218,9 @@
         "close": "Close"
     },
     "form": {
+        "invalidRoles": "Select at least one permitted role.",
+        "invalidLocale": "Select an available language.",
+        "passwordRequired": "A password is required.",
         "content": "Content",
         "save": "Save",
         "actions": "Actions",
@@ -227,6 +234,9 @@
         "breadcrumb": "Breadcrumb",
         "clear": "Clear",
         "select": "Select",
+        "selectOptions": "Select options",
+        "removeOption": "Remove {{label}}",
+        "passwordPolicy": "The password must be at least {{min}} characters long and contain upper case and lower case letters, numbers and special characters",
         "selectOption": "Select an option",
         "selectAllOptions": "Select all options",
         "noResults": "No results",

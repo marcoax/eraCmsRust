@@ -4,6 +4,8 @@ Article, Example, Domain, Setting and Role show current behaviour; take structur
 
 ## Before planning, teaching, implementing or reviewing
 
+Start with the [Admin architecture map](../architecture/admin.html). If `docs/architecture-reviews/` exists locally, read the reviews relevant to the issue or capability. Check their findings against the current code, ADRs and issue decisions before relying on them.
+
 1. Trace the PHP operation from section configuration and field spec through rendering, authorization, validation and the database write, using the Admin create, edit and inline rows of [PHP parity](php-parity.md). For a changed field, follow both the form and the list.
 2. Identify the shared behaviour, the declaration that enables it and any genuine exception. Check a second section with the same capability. State which files the second use would touch.
 3. If the second use would not stay local, address the missing shared capability first. For a scoped task, report the gap and link the relevant phase of #149 before expanding scope. In a teach-mode ticket, teach the missing capability rather than implementing it.
@@ -36,7 +38,7 @@ A new Field Kind or Column Kind extends shared infrastructure once. Its second u
 3. Add the declaration once to `SECTIONS`. Check the generated list links and direct requests, including when the menu entry is hidden. No per-model registration belongs in `src/routes/admin.rs`.
 4. To add the form later, follow [the form steps](#opting-a-section-into-the-form-flow) and opt in on the same typed declaration. Require `AdminForm` at compile time. Keep list-only sections usable without that trait.
 
-For a list-only example see `ADMIN_USERS`, `src/models/admin_user/list.rs`, the two admin translation files and `tests/admin_user_section.rs`. Its first position in Tools is visible to `su` and `admin`. The latter cannot see or change superusers. Inline changes use the same request keys as the other lists. A local `CellInput` resolves typed changes without adding cases to other models. A missing form leaves inline editing available where authorized.
+No current section is list-only: `tests/admin_registry.rs` exercises one. For a section whose records and choices depend on who is logged in see `ADMIN_USERS`, `src/models/admin_user/`, the two admin translation files and `tests/admin_user_section.rs`. Its first position in Tools is visible to `su` and `admin`. The latter cannot see, open, change or assign superusers. Inline changes use the same request keys as the other lists. A local `CellInput` resolves typed changes without adding cases to other models. A missing form leaves inline editing available where authorized.
 
 For a model that implements both traits, the entire routing change to enable its form is one line, as exercised with Role in `tests/admin_registry.rs` and `tests/admin_role_section.rs`.
 
@@ -78,7 +80,7 @@ For Domain Value, disabling `delete` also removes selection. For Example, restri
 ### Verify the behaviour
 
 - Exercise generated URLs and direct HTTP requests. Check the Admin Path, login redirects, section-role denials, typed binding, validation, CSRF and persisted state. With valid authentication, section access and CSRF where required, expect 404 for absent form routes and 403 for disabled actions. Existing role-based page redirects remain distinct.
-- Check the POST create paths carefully. Role sets `store_requires_section_role`. The other four form sections retain the PHP store allowance for `su` outside the section roles. Both policies require the create action. Test the `create` action independently of `edit`.
+- Check the POST create paths carefully. Role sets `store_requires_section_role`. The other five form sections retain the PHP store allowance for `su` outside the section roles. Both policies require the create action. Test the `create` action independently of `edit`.
 - Register GET `/list/{section}/suggest/{field}` once. A visible `FilterKind::Suggest` enables lookup without another flag. Test two sections with the same filter key and different results. Reject unknown sections and unknown, hidden or incompatible filters. Preserve section authorization before lookup.
 - Exercise Article placeholder generation with and without configuration and permission. Keep the existing shared upload route and explicit Article operation. Preserve `section.key` for [React templates #163](https://github.com/marcoax/eraCmsRust/issues/163).
 - Prove locality with a list-only fixture, then enable its form. Show the files changed for this second use. Compare against the [HTTP baseline](admin-http-baseline.md) and include both DELETE paths for Domain Value with unchanged records.
@@ -102,5 +104,7 @@ The handlers in `sections.rs` need no change.
 - Media: preserve [ADR 0001](../adr/0001-one-media-record-for-every-upload.md). Read PHP for responsibilities, not for its dynamic persistence mechanism.
 
 ## Evidence for review
+
+When a change affects responsibilities, request flows, architectural decisions or migration status, update the corresponding sections and diagrams in the [Admin architecture map](../architecture/admin.html). Keep proposals separate from verified behaviour and identify the revision covered by any test results.
 
 Use the existing HTTP feature suites for admin sections, forms, lists and the affected models. Assert visible values, errors, redirects and reloaded records, including unchanged siblings on failure. Verify authorization through direct requests. Include the second-use diff and explain any new shared capability or deliberate PHP departure. Passing tests alone cannot establish that the second use stays local.

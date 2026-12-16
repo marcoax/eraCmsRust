@@ -5,7 +5,7 @@ import type { FieldProps } from './types';
 export default function RelationCheckboxesField(props: FieldProps) {
     const { t } = useTranslation('admin');
     const options = props.field.options ?? [];
-    const ids = options.flatMap(({ value }) => (value === null ? [] : [value]));
+    const ids = options.flatMap(({ value }) => (typeof value === 'number' ? [value] : []));
     const selected = new Set(Array.isArray(props.value) ? props.value : []);
     const allSelected = ids.length > 0 && ids.every((id) => selected.has(id));
 
@@ -31,7 +31,7 @@ export default function RelationCheckboxesField(props: FieldProps) {
             <div className="grid gap-x-4 sm:grid-cols-2 lg:grid-cols-3">
                 {options.map(
                     ({ value, label }) =>
-                        value !== null && (
+                        typeof value === 'number' && (
                             <label className="block" key={value}>
                                 <input
                                     type="checkbox"

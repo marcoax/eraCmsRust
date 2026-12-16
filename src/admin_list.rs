@@ -306,10 +306,6 @@ pub trait AdminList: AdminSection {
     /// Every record the list may show, with what its cells read loaded.
     fn list_query(user: &AdminUser) -> Builder<Self>;
 
-    fn authorize_targets(_user: &AdminUser, _ids: &[u64]) -> impl Future<Output = laravel::Result<()>> + Send {
-        async { Ok(()) }
-    }
-
     /// Loads what the cells of `records`, one page of the list, share.
     fn list_page(records: &[Self]) -> impl Future<Output = laravel::Result<Self::Page>> + Send;
 

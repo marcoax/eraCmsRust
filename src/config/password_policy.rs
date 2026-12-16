@@ -11,8 +11,12 @@ pub(crate) struct PasswordPolicy {
 }
 
 impl PasswordPolicy {
+    pub fn required_length(&self) -> usize {
+        self.min_length.max(MIN_LENGTH_FLOOR)
+    }
+
     pub fn rule(&self) -> PasswordRule {
-        PasswordRule::min(self.min_length.max(MIN_LENGTH_FLOOR))
+        PasswordRule::min(self.required_length())
             .letters()
             .mixed_case()
             .numbers()
