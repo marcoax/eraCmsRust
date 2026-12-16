@@ -1,13 +1,12 @@
 use std::collections::HashMap;
 
 use laravel::db::{self, Builder};
-use laravel::model::update;
 use laravel::time::civil::Date;
 use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::{Example, ExampleTranslation};
-use crate::admin_list::{self, AdminList, FilterOption, ListChange, Suggestion, Thumbnails};
+use crate::admin_list::{self, AdminList, FilterOption, Suggestion, Thumbnails};
 use crate::config::website_locales::WebsiteLocales;
 use crate::models::ArticleTranslation;
 
@@ -39,7 +38,6 @@ pub struct ExampleFilters {
 }
 
 impl AdminList for Example {
-    type CellInput = crate::http::handlers::admin::list_changes::ListCellChange;
     type Filters = ExampleFilters;
 
     type Page = ExamplesPage;
@@ -150,22 +148,6 @@ impl AdminList for Example {
             "updated_at" => admin_list::date(&self.updated_at)?,
             _ => Value::Null,
         })
-    }
-
-    async fn change(mut self, change: ListChange) -> laravel::Result<()> {
-        match change {
-            ListChange::IsActive(is_active) => update!(self { is_active: is_active }).await?,
-            ListChange::TopMenu(_) => laravel::abort!(403),
-            ListChange::Sort(sort) => update!(self { sort: sort }).await?,
-            ListChange::Value(_) => laravel::abort!(403),
-            ListChange::Domain(_) => laravel::abort!(403),
-            ListChange::Description(_) => laravel::abort!(403),
-            ListChange::Name(_) => laravel::abort!(403),
-            ListChange::DisplayName(_) => laravel::abort!(403),
-            ListChange::Level(_) => laravel::abort!(403),
-        };
-
-        Ok(())
     }
 
     async fn selected(ids: &[u64]) -> laravel::Result<Vec<Example>> {

@@ -128,6 +128,8 @@
         "noItemFound": "No item found",
         "hasChildren": "«{{record}}» has child pages and cannot be deleted.",
         "roleProtected": "«{{record}}» is a protected role and cannot be deleted.",
+        "booleanInvalid": "Choose true or false.",
+        "textInvalid": "Enter a text value.",
         "sortInvalid": "The sort must be a whole number from 0 to 2,147,483,647.",
         "valueRequired": "The value field is required.",
         "domainRequired": "The domain field is required.",

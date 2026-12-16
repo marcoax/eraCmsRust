@@ -3,7 +3,7 @@ use laravel::model::{create, update};
 use laravel::validation::InvalidInput;
 use serde_json::{Map, Value, json};
 
-use super::{AdminUser, AdminUserInput, NAME, reject_taken_email};
+use super::{AdminUser, AdminUserInput, FIRST_NAME, LAST_NAME, reject_taken_email};
 use crate::admin_form::{AdminForm, AdminSection, FieldKind, FormField, RelationOption};
 use crate::config::password_policy::PasswordPolicy;
 use crate::models::{Domain, Role, RoleBuilder};
@@ -51,8 +51,8 @@ impl AdminForm for AdminUser {
         };
         let min_length = laravel::config().section::<PasswordPolicy>().required_length();
         Ok(vec![
-            FormField::text("first_name", "column.firstName", FieldKind::Input, &NAME).start_row(),
-            FormField::text("last_name", "column.lastName", FieldKind::Input, &NAME).stop_row(),
+            FormField::text("first_name", "column.firstName", FieldKind::Input, &FIRST_NAME).start_row(),
+            FormField::text("last_name", "column.lastName", FieldKind::Input, &LAST_NAME).stop_row(),
             FormField::new("role", "field.role", FieldKind::MultipleSelect { options: roles }).required(),
             FormField::new("email", "column.email", FieldKind::Email).required(),
             FormField::new("locale", "form.locale", FieldKind::TextSelect { options: locales }).required(),

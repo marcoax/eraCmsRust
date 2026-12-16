@@ -1,4 +1,4 @@
-use crate::admin_fields::{TextField, serialize_optional};
+use crate::admin_fields::{RequiredTextField, TextField, TextRules, serialize_optional};
 use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
@@ -8,19 +8,11 @@ use serde::Serialize;
 mod form;
 mod list;
 
-const VALUE: TextField = TextField {
+pub(crate) const VALUE: TextField = TextField { max_length: Some(255) };
+pub(crate) const DESCRIPTION: TextField = TextField { max_length: Some(255) };
+pub(crate) const DOMAIN: RequiredTextField = RequiredTextField {
     max_length: Some(255),
-    required: false,
-};
-
-const DESCRIPTION: TextField = TextField {
-    max_length: Some(255),
-    required: false,
-};
-
-const DOMAIN: TextField = TextField {
-    max_length: Some(255),
-    required: true,
+    required_message: "list.domainRequired",
 };
 
 #[model]

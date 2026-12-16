@@ -1,4 +1,4 @@
-use crate::admin_fields::{SORT, TextField};
+use crate::admin_fields::{RequiredTextField, SORT, TextRules};
 use crate::config::website_locales::WebsiteLocales;
 use laravel::model::{BelongsTo, Faker, HasMany, HasOne, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
@@ -9,9 +9,9 @@ use laravel::prelude::*;
 use laravel::validation::{Rules, ValidatesRequest};
 use serde::Serialize;
 
-const VALUE: TextField = TextField {
+pub(crate) const VALUE: RequiredTextField = RequiredTextField {
     max_length: None,
-    required: true,
+    required_message: "list.valueRequired",
 };
 
 #[model]

@@ -19,6 +19,32 @@ fn authenticated(request: TestRequest, session: &TestResponse) -> TestRequest {
         .header("X-CSRF-TOKEN", session.cookie("XSRF-TOKEN").unwrap())
 }
 
+fn restricted_domain_column() -> Application {
+    const RESTRICTED: &[&ListSection] = &[&ListSection {
+        columns: &[SETTINGS.columns[1].roles(&["su"])],
+        ..SETTINGS
+    }];
+    app::testing::with_sections(RESTRICTED).create()
+}
+
+#[laravel::test(app = restricted_domain_column)]
+async fn inline_edits_require_the_column_role_even_with_section_edit_access(app: Application) -> laravel::Result<()> {
+    let setting = create!(Setting::factory() { domain: "mail" }).await?;
+    let row = format!("/admin-era/list/settings/{}", setting.id);
+    let body = json!({"field": "domain", "value": "site"});
+    let admin = login(&app, "admin").await?;
+    authenticated(app.patch(&row), &admin)
+        .json(body.clone())
+        .await
+        .assert_forbidden();
+    assert_eq!(Setting::find_or_fail(setting.id).await?.domain, "mail");
+
+    let su = login(&app, "su").await?;
+    authenticated(app.patch(&row), &su).json(body).await.assert_redirect();
+    assert_eq!(Setting::find_or_fail(setting.id).await?.domain, "site");
+    Ok(())
+}
+
 fn excludes_su() -> Application {
     const RESTRICTED: &[&ListSection] = &[
         &ListSection {

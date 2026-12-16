@@ -1,13 +1,41 @@
 //! The central list configuration of every Admin Section, ported from eraCms PHP `config/eraCms/admin/list.php`
 //! (`section.*`) and `config/eraCms/admin/option.php`. A new Admin Section adds an entry here, not a list page.
 
+use crate::admin_fields::{BooleanField, SortField};
 use crate::admin_list::{
-    ActionAvailability, Actions, Column, ColumnKind, Direction, FilterKind, ListSection, MobileRole, SearchField,
-    SectionMenu, SectionRoutes, TopBar,
+    ActionAvailability, Actions, CellWriter, Column, ColumnBinding, ColumnKind, Direction, FilterKind, ListColumns,
+    ListSection, MobileRole, SearchField, SectionMenu, SectionRoutes, TopBar,
 };
 use crate::models::{
     AdminUser, Article, ArticleTranslation, Domain, DomainTranslation, Example, ExampleTranslation, Role, Setting,
 };
+use crate::models::{admin_user, domain, role, setting};
+use laravel::model::update;
+
+// The registry sees column metadata; the PATCH handler keeps the model-specific writers.
+macro_rules! list_columns {
+    ($model:ty, $($binding:expr),+ $(,)?) => {
+        impl ListColumns for $model {
+            const BINDINGS: &'static [ColumnBinding<Self>] = &[$($binding),+];
+            const COLUMNS: &'static [Column] = &[$(ColumnBinding::<Self>::metadata($binding)),+];
+        }
+    };
+}
+
+macro_rules! cell_writer {
+    ($model:ty, $column:ident, $field:expr) => {
+        CellWriter {
+            target: stringify!($column),
+            field: $field,
+            save: |mut record: $model, value| {
+                Box::pin(async move {
+                    update!(record { $column: value }).await?;
+                    Ok(())
+                })
+            },
+        }
+    };
+}
 
 /// PHP `item_per_pages`.
 const DEFAULT_PAGE_SIZE: u64 = 25;
@@ -20,6 +48,36 @@ const SORT: Column = Column::new("sort", "column.sort", ColumnKind::Editable).cl
 
 pub const SECTIONS: &[&ListSection] = &[&ARTICLES, &EXAMPLES, &DOMAINS, &SETTINGS, &ROLES, &ADMIN_USERS];
 
+list_columns!(
+    Article,
+    Column::new("id", "column.id", ColumnKind::Text)
+        .orderable(|direction| direction.of(Article::id))
+        .read_only(),
+    Column::new("image", "column.image", ColumnKind::Image).read_only(),
+    Column::new("parent", "column.parent", ColumnKind::Relation).read_only(),
+    Column::new("title", "column.title", ColumnKind::Text)
+        .orderable(|direction| direction.of(ArticleTranslation::title))
+        .class("w-2/12")
+        .read_only(),
+    Column::new("slug", "column.slug", ColumnKind::Text)
+        .orderable(|direction| direction.of(ArticleTranslation::slug))
+        .read_only(),
+    Column::new("is_active", "column.isActive", ColumnKind::Boolean)
+        .orderable(|direction| direction.of(Article::is_active))
+        .writable(&cell_writer!(Article, is_active, BooleanField)),
+    Column::new("top_menu", "column.topMenu", ColumnKind::Boolean)
+        .orderable(|direction| direction.of(Article::top_menu))
+        .writable(&cell_writer!(Article, top_menu, BooleanField)),
+    SORT.orderable(|direction| direction.of(Article::sort))
+        .writable(&cell_writer!(Article, sort, SortField)),
+    Column::new("created_at", "column.createdAt", ColumnKind::Date)
+        .orderable(|direction| direction.of(Article::created_at))
+        .read_only(),
+    Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
+        .orderable(|direction| direction.of(Article::updated_at))
+        .read_only(),
+);
+
 pub const ARTICLES: ListSection = ListSection {
     routes: SectionRoutes::with_form::<Article>(),
     menu: SectionMenu {
@@ -30,27 +88,7 @@ pub const ARTICLES: ListSection = ListSection {
         },
         ..SectionMenu::new("section.articles", "fas fa-newspaper", "group.cms")
     },
-    columns: &[
-        Column::new("id", "column.id", ColumnKind::Text).orderable(|direction| direction.of(Article::id)),
-        Column::new("image", "column.image", ColumnKind::Image),
-        Column::new("parent", "column.parent", ColumnKind::Relation),
-        Column::new("title", "column.title", ColumnKind::Text)
-            .orderable(|direction| direction.of(ArticleTranslation::title))
-            .class("w-2/12"),
-        Column::new("slug", "column.slug", ColumnKind::Text)
-            .orderable(|direction| direction.of(ArticleTranslation::slug)),
-        Column::new("is_active", "column.isActive", ColumnKind::Boolean)
-            .orderable(|direction| direction.of(Article::is_active))
-            .editable(),
-        Column::new("top_menu", "column.topMenu", ColumnKind::Boolean)
-            .orderable(|direction| direction.of(Article::top_menu))
-            .editable(),
-        SORT.orderable(|direction| direction.of(Article::sort)),
-        Column::new("created_at", "column.createdAt", ColumnKind::Date)
-            .orderable(|direction| direction.of(Article::created_at)),
-        Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
-            .orderable(|direction| direction.of(Article::updated_at)),
-    ],
+    columns: Article::COLUMNS,
     search: &[
         SearchField {
             key: "parent_id",
@@ -95,10 +133,51 @@ pub const ARTICLES: ListSection = ListSection {
     roles: &["su", "admin", "user"],
 };
 
-/// PHP orders Examples by `article_translations.title`, a copy of the `articles` entry: here the title and the slug are
-/// the Example's own.
-///
-/// PHP declares `date` as a text column; here it is a date, in the admin's format.
+list_columns!(
+    Example,
+    Column::new("id", "column.id", ColumnKind::Text)
+        .orderable(|direction| direction.of(Example::id))
+        .read_only(),
+    Column::new("date", "column.date", ColumnKind::Date)
+        .orderable(|direction| direction.of(Example::date))
+        .read_only(),
+    Column::new("article", "column.article", ColumnKind::Relation).read_only(),
+    Column::new("article_2", "column.article2", ColumnKind::Relation)
+        .roles(&["su", "admin"])
+        .read_only(),
+    Column::new("image", "column.image", ColumnKind::Image).read_only(),
+    Column::new("title", "column.title", ColumnKind::Text)
+        .orderable(|direction| direction.of(ExampleTranslation::title))
+        .read_only(),
+    Column::new("slug", "column.slug", ColumnKind::Text)
+        .orderable(|direction| direction.of(ExampleTranslation::slug))
+        .read_only(),
+    Column::new("is_active", "column.isActive", ColumnKind::Boolean)
+        .orderable(|direction| direction.of(Example::is_active))
+        .read_only(),
+    SORT.orderable(|direction| direction.of(Example::sort))
+        .writable(&cell_writer!(Example, sort, SortField)),
+    Column::new("readonly", "column.readonly", ColumnKind::Readonly)
+        .field("title")
+        .orderable(|direction| direction.of(ExampleTranslation::title))
+        .read_only(),
+    Column::new("custom", "column.custom", ColumnKind::Custom)
+        .field("title")
+        .orderable(|direction| direction.of(ExampleTranslation::title))
+        .class("w-3/12")
+        .read_only(),
+    Column::new("color", "column.color", ColumnKind::Color)
+        .orderable(|direction| direction.of(Example::color))
+        .read_only(),
+    Column::new("created_at", "column.createdAt", ColumnKind::Date)
+        .orderable(|direction| direction.of(Example::created_at))
+        .read_only(),
+    Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
+        .orderable(|direction| direction.of(Example::updated_at))
+        .read_only(),
+);
+
+/// Unlike PHP, Example sorts by its own translations and displays a formatted date.
 pub const EXAMPLES: ListSection = ListSection {
     routes: SectionRoutes::with_form::<Example>(),
     menu: SectionMenu {
@@ -109,32 +188,7 @@ pub const EXAMPLES: ListSection = ListSection {
         },
         ..SectionMenu::new("section.examples", "fas fa-graduation-cap", "group.example")
     },
-    columns: &[
-        Column::new("id", "column.id", ColumnKind::Text).orderable(|direction| direction.of(Example::id)),
-        Column::new("date", "column.date", ColumnKind::Date).orderable(|direction| direction.of(Example::date)),
-        Column::new("article", "column.article", ColumnKind::Relation),
-        Column::new("article_2", "column.article2", ColumnKind::Relation).roles(&["su", "admin"]),
-        Column::new("image", "column.image", ColumnKind::Image),
-        Column::new("title", "column.title", ColumnKind::Text)
-            .orderable(|direction| direction.of(ExampleTranslation::title)),
-        Column::new("slug", "column.slug", ColumnKind::Text)
-            .orderable(|direction| direction.of(ExampleTranslation::slug)),
-        Column::new("is_active", "column.isActive", ColumnKind::Boolean)
-            .orderable(|direction| direction.of(Example::is_active)),
-        SORT.orderable(|direction| direction.of(Example::sort)),
-        Column::new("readonly", "column.readonly", ColumnKind::Readonly)
-            .field("title")
-            .orderable(|direction| direction.of(ExampleTranslation::title)),
-        Column::new("custom", "column.custom", ColumnKind::Custom)
-            .field("title")
-            .orderable(|direction| direction.of(ExampleTranslation::title))
-            .class("w-3/12"),
-        Column::new("color", "column.color", ColumnKind::Color).orderable(|direction| direction.of(Example::color)),
-        Column::new("created_at", "column.createdAt", ColumnKind::Date)
-            .orderable(|direction| direction.of(Example::created_at)),
-        Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
-            .orderable(|direction| direction.of(Example::updated_at)),
-    ],
+    columns: Example::COLUMNS,
     search: &[
         SearchField {
             key: "article_id",
@@ -192,27 +246,38 @@ pub const EXAMPLES: ListSection = ListSection {
     roles: &["su"],
 };
 
+list_columns!(
+    Domain,
+    Column::new("id", "column.id", ColumnKind::Text)
+        .orderable(|direction| direction.of(Domain::id))
+        .read_only(),
+    Column::new("domain", "column.domain", ColumnKind::Text)
+        .orderable(|direction| direction.of(Domain::domain))
+        .read_only(),
+    Column::new("title", "column.title", ColumnKind::Text)
+        .orderable(|direction| direction.of(DomainTranslation::title))
+        .read_only(),
+    Column::new("value", "column.value", ColumnKind::Editable).writable(&cell_writer!(Domain, value, domain::VALUE)),
+    Column::new("is_active", "column.isActive", ColumnKind::Boolean)
+        .orderable(|direction| direction.of(Domain::is_active))
+        .writable(&cell_writer!(Domain, is_active, BooleanField)),
+    SORT.orderable(|direction| direction.of(Domain::sort))
+        .writable(&cell_writer!(Domain, sort, SortField)),
+    Column::new("created_at", "column.createdAt", ColumnKind::Date)
+        .orderable(|direction| direction.of(Domain::created_at))
+        .read_only(),
+    Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
+        .orderable(|direction| direction.of(Domain::updated_at))
+        .read_only(),
+);
+
 pub const DOMAINS: ListSection = ListSection {
     routes: SectionRoutes::with_form::<Domain>(),
     menu: SectionMenu {
         tool: Some(3),
         ..SectionMenu::new("section.domains", "fas fa-folder", "group.admincms")
     },
-    columns: &[
-        Column::new("id", "column.id", ColumnKind::Text).orderable(|direction| direction.of(Domain::id)),
-        Column::new("domain", "column.domain", ColumnKind::Text).orderable(|direction| direction.of(Domain::domain)),
-        Column::new("title", "column.title", ColumnKind::Text)
-            .orderable(|direction| direction.of(DomainTranslation::title)),
-        Column::new("value", "column.value", ColumnKind::Editable),
-        Column::new("is_active", "column.isActive", ColumnKind::Boolean)
-            .orderable(|direction| direction.of(Domain::is_active))
-            .editable(),
-        SORT.orderable(|direction| direction.of(Domain::sort)),
-        Column::new("created_at", "column.createdAt", ColumnKind::Date)
-            .orderable(|direction| direction.of(Domain::created_at)),
-        Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
-            .orderable(|direction| direction.of(Domain::updated_at)),
-    ],
+    columns: Domain::COLUMNS,
     search: &[],
     actions: Actions {
         delete: ActionAvailability::Disabled,
@@ -225,29 +290,40 @@ pub const DOMAINS: ListSection = ListSection {
     roles: &["su"],
 };
 
+list_columns!(
+    Setting,
+    Column::new("id", "column.id", ColumnKind::Text)
+        .orderable(|direction| direction.of(Setting::id))
+        .read_only(),
+    Column::new("domain", "column.domain", ColumnKind::Editable)
+        .orderable(|direction| direction.of(Setting::domain))
+        .writable(&cell_writer!(Setting, domain, setting::DOMAIN)),
+    Column::new("key", "column.key", ColumnKind::Text)
+        .mobile(MobileRole::Title)
+        .orderable(|direction| direction.of(Setting::key))
+        .read_only(),
+    Column::new("value", "column.value", ColumnKind::Editable)
+        .mobile(MobileRole::Control)
+        .orderable(|direction| direction.of(Setting::value))
+        .writable(&cell_writer!(Setting, value, setting::VALUE)),
+    Column::new("description", "column.description", ColumnKind::Editable)
+        .orderable(|direction| direction.of(Setting::description))
+        .writable(&cell_writer!(Setting, description, setting::DESCRIPTION)),
+    Column::new("created_at", "column.createdAt", ColumnKind::Date)
+        .orderable(|direction| direction.of(Setting::created_at))
+        .read_only(),
+    Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
+        .orderable(|direction| direction.of(Setting::updated_at))
+        .read_only(),
+);
+
 pub const SETTINGS: ListSection = ListSection {
     routes: SectionRoutes::with_form::<Setting>(),
     menu: SectionMenu {
         tool: Some(2),
         ..SectionMenu::new("section.settings", "fas fa-wrench", "group.admincms")
     },
-    columns: &[
-        Column::new("id", "column.id", ColumnKind::Text).orderable(|direction| direction.of(Setting::id)),
-        Column::new("domain", "column.domain", ColumnKind::Editable)
-            .orderable(|direction| direction.of(Setting::domain)),
-        Column::new("key", "column.key", ColumnKind::Text)
-            .mobile(MobileRole::Title)
-            .orderable(|direction| direction.of(Setting::key)),
-        Column::new("value", "column.value", ColumnKind::Editable)
-            .mobile(MobileRole::Control)
-            .orderable(|direction| direction.of(Setting::value)),
-        Column::new("description", "column.description", ColumnKind::Editable)
-            .orderable(|direction| direction.of(Setting::description)),
-        Column::new("created_at", "column.createdAt", ColumnKind::Date)
-            .orderable(|direction| direction.of(Setting::created_at)),
-        Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
-            .orderable(|direction| direction.of(Setting::updated_at)),
-    ],
+    columns: Setting::COLUMNS,
     search: &[SearchField {
         key: "domain",
         label: "column.domain",
@@ -264,25 +340,38 @@ pub const SETTINGS: ListSection = ListSection {
     roles: &["su", "admin"],
 };
 
+list_columns!(
+    Role,
+    Column::new("id", "column.id", ColumnKind::Text)
+        .orderable(|direction| direction.of(Role::id))
+        .read_only(),
+    Column::new("name", "column.name", ColumnKind::Editable)
+        .orderable(|direction| direction.of(Role::name))
+        .writable(&cell_writer!(Role, name, role::RoleName)),
+    Column::new("display_name", "column.displayName", ColumnKind::Editable)
+        .orderable(|direction| direction.of(Role::display_name))
+        .writable(&cell_writer!(Role, display_name, role::DISPLAY_NAME)),
+    Column::new("description", "column.description", ColumnKind::Text)
+        .orderable(|direction| direction.of(Role::description))
+        .read_only(),
+    Column::new("level", "column.level", ColumnKind::Editable)
+        .orderable(|direction| direction.of(Role::level))
+        .writable(&cell_writer!(Role, level, role::LEVEL)),
+    Column::new("created_at", "column.createdAt", ColumnKind::Date)
+        .orderable(|direction| direction.of(Role::created_at))
+        .read_only(),
+    Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
+        .orderable(|direction| direction.of(Role::updated_at))
+        .read_only(),
+);
+
 pub const ROLES: ListSection = ListSection {
     routes: SectionRoutes::with_form::<Role>(),
     menu: SectionMenu {
         tool: Some(5),
         ..SectionMenu::new("section.roles", "fas fa-graduation-cap", "group.admincms")
     },
-    columns: &[
-        Column::new("id", "column.id", ColumnKind::Text).orderable(|direction| direction.of(Role::id)),
-        Column::new("name", "column.name", ColumnKind::Editable).orderable(|direction| direction.of(Role::name)),
-        Column::new("display_name", "column.displayName", ColumnKind::Editable)
-            .orderable(|direction| direction.of(Role::display_name)),
-        Column::new("description", "column.description", ColumnKind::Text)
-            .orderable(|direction| direction.of(Role::description)),
-        Column::new("level", "column.level", ColumnKind::Editable).orderable(|direction| direction.of(Role::level)),
-        Column::new("created_at", "column.createdAt", ColumnKind::Date)
-            .orderable(|direction| direction.of(Role::created_at)),
-        Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
-            .orderable(|direction| direction.of(Role::updated_at)),
-    ],
+    columns: Role::COLUMNS,
     search: &[],
     actions: Actions {
         store_requires_section_role: true,
@@ -294,24 +383,47 @@ pub const ROLES: ListSection = ListSection {
     roles: &["su"],
 };
 
+list_columns!(
+    AdminUser,
+    Column::new("id", "column.id", ColumnKind::Text)
+        .orderable(|d| d.of(AdminUser::id))
+        .read_only(),
+    Column::new("roles", "column.roles", ColumnKind::Relation).read_only(),
+    Column::new("email", "column.email", ColumnKind::Editable)
+        .orderable(|d| d.of(AdminUser::email))
+        .writable(&CellWriter {
+            target: "email",
+            field: admin_user::Email,
+            save: AdminUser::save_email
+        }),
+    Column::new("first_name", "column.firstName", ColumnKind::Editable)
+        .orderable(|d| d.of(AdminUser::first_name))
+        .writable(&cell_writer!(AdminUser, first_name, admin_user::FIRST_NAME)),
+    Column::new("last_name", "column.lastName", ColumnKind::Editable)
+        .orderable(|d| d.of(AdminUser::last_name))
+        .writable(&cell_writer!(AdminUser, last_name, admin_user::LAST_NAME)),
+    Column::new("is_active", "column.isActive", ColumnKind::Boolean)
+        .orderable(|d| d.of(AdminUser::is_active))
+        .writable(&CellWriter {
+            target: "is_active",
+            field: BooleanField,
+            save: AdminUser::save_active
+        }),
+    Column::new("created_at", "column.createdAt", ColumnKind::Date)
+        .orderable(|d| d.of(AdminUser::created_at))
+        .read_only(),
+    Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
+        .orderable(|d| d.of(AdminUser::updated_at))
+        .read_only(),
+);
+
 pub const ADMIN_USERS: ListSection = ListSection {
     routes: SectionRoutes::with_form::<AdminUser>(),
     menu: SectionMenu {
         tool: Some(1),
         ..SectionMenu::new("section.adminusers", "fas fa-users", "group.admincms")
     },
-    columns: &[
-        Column::new("id", "column.id", ColumnKind::Text).orderable(|d| d.of(AdminUser::id)),
-        Column::new("roles", "column.roles", ColumnKind::Relation),
-        Column::new("email", "column.email", ColumnKind::Editable).orderable(|d| d.of(AdminUser::email)),
-        Column::new("first_name", "column.firstName", ColumnKind::Editable).orderable(|d| d.of(AdminUser::first_name)),
-        Column::new("last_name", "column.lastName", ColumnKind::Editable).orderable(|d| d.of(AdminUser::last_name)),
-        Column::new("is_active", "column.isActive", ColumnKind::Boolean)
-            .orderable(|d| d.of(AdminUser::is_active))
-            .editable(),
-        Column::new("created_at", "column.createdAt", ColumnKind::Date).orderable(|d| d.of(AdminUser::created_at)),
-        Column::new("updated_at", "column.updatedAt", ColumnKind::Date).orderable(|d| d.of(AdminUser::updated_at)),
-    ],
+    columns: AdminUser::COLUMNS,
     search: &[],
     actions: Actions::DEFAULT,
     default_order: &[("first_name", Direction::Asc)],

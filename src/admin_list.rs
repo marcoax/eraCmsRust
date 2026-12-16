@@ -129,6 +129,7 @@ impl SectionMenu {
 }
 
 /// A list column, as an entry of PHP `field`.
+#[derive(Clone, Copy)]
 pub struct Column {
     pub key: &'static str,
     /// The Label key of its header, translated by the page.
@@ -138,13 +139,14 @@ pub struct Column {
     pub field: Option<&'static str>,
     pub class: Option<&'static str>,
     pub order_field: Option<fn(Direction) -> Order>,
-    pub editable: bool,
+    editable: bool,
     pub mobile: MobileRole,
     /// The roles that may see the column, as PHP `roles`; empty for all.
     pub roles: &'static [&'static str],
 }
 
 pub struct CellWriter<S, F: Field> {
+    pub target: &'static str,
     pub field: F,
     pub save: fn(S, F::Output) -> CellSave,
 }
@@ -154,10 +156,10 @@ trait SaveCell<S>: Sync {
     fn save(&'static self, record: S, key: &'static str, value: Value) -> CellSave;
 }
 
-impl<S: Send + 'static, F: Field + Sync> SaveCell<S> for CellWriter<S, F> {
+impl<S: AdminSection, F: Field + Sync> SaveCell<S> for CellWriter<S, F> {
     fn save(&'static self, record: S, key: &'static str, value: Value) -> CellSave {
         Box::pin(async move {
-            let parsed = self.field.parse(key, value).await?;
+            let parsed = self.field.parse(key, value, record.id()).await?;
             (self.save)(record, parsed).await
         })
     }
@@ -169,8 +171,15 @@ pub struct ColumnBinding<S: 'static> {
 }
 
 impl<S> ColumnBinding<S> {
-    pub fn is_editable(&self) -> bool {
-        self.writer.is_some()
+    pub const fn metadata(self) -> Column {
+        Column {
+            editable: self.writer.is_some(),
+            ..self.column
+        }
+    }
+
+    pub fn key(&self) -> &'static str {
+        self.column.key
     }
 
     pub async fn save(&self, record: S, value: Value) -> laravel::Result<()> {
@@ -178,6 +187,28 @@ impl<S> ColumnBinding<S> {
             laravel::abort!(403);
         };
         writer.save(record, self.column.key, value).await
+    }
+}
+
+#[test]
+fn every_editable_column_has_a_typed_writer_and_a_unique_key() {
+    for section in crate::config::admin_list::SECTIONS {
+        let mut keys = std::collections::HashSet::new();
+        for column in section.columns {
+            assert!(
+                keys.insert(column.key),
+                "Duplicate {}.{}",
+                section.routes.key,
+                column.key
+            );
+            if column.kind == ColumnKind::Editable {
+                assert!(
+                    column.editable,
+                    "Missing writer for {}.{}",
+                    section.routes.key, column.key
+                );
+            }
+        }
     }
 }
 
@@ -312,30 +343,14 @@ pub struct Suggestion {
     pub caption: String,
 }
 
-/// A value the list saves on a row, from an editable column.
-pub enum ListChange {
-    IsActive(bool),
-    TopMenu(bool),
-    Sort(i32),
-    Value(Option<String>),
-    Domain(Option<String>),
-    Description(Option<String>),
-    Name(Option<String>),
-    DisplayName(Option<String>),
-    Level(Option<i32>),
-}
-
-pub trait CellInput: laravel::validation::ValidatesRequest + DeserializeOwned + Send {
-    type Change: Send;
-
-    fn resolve(self) -> laravel::Result<(&'static str, Self::Change)>;
+pub trait ListColumns: Sized + 'static {
+    const BINDINGS: &'static [ColumnBinding<Self>];
+    const COLUMNS: &'static [Column];
 }
 
 /// What an Admin Section supplies to the one list of `handlers::admin::lists`: its configuration entry and the typed
 /// queries and values behind its keys.
-pub trait AdminList: AdminSection {
-    type CellInput: CellInput;
-
+pub trait AdminList: AdminSection + ListColumns {
     /// The section's filters, as the query string carries them.
     type Filters: QueryInput + DeserializeOwned + Serialize + Send + Sync;
 
@@ -366,9 +381,6 @@ pub trait AdminList: AdminSection {
 
     /// The value of the column `key` in the record's row.
     fn cell(&self, key: &str, page: &Self::Page) -> laravel::Result<Value>;
-
-    fn change(self, change: <Self::CellInput as CellInput>::Change)
-    -> impl Future<Output = laravel::Result<()>> + Send;
 
     /// The selected records still there, in the order they can be deleted.
     fn selected(ids: &[u64]) -> impl Future<Output = laravel::Result<Vec<Self>>> + Send;
@@ -509,7 +521,7 @@ impl Column {
             field: None,
             class: None,
             order_field: None,
-            editable: matches!(kind, ColumnKind::Editable),
+            editable: false,
             mobile: MobileRole::default_for(key, kind),
             roles: &[],
         }
@@ -529,24 +541,15 @@ impl Column {
         }
     }
 
-    pub const fn writable<S: Send + 'static, F: Field + Sync>(
+    pub const fn writable<S: AdminSection, F: Field + Sync>(
         self,
         writer: &'static CellWriter<S, F>,
     ) -> ColumnBinding<S> {
+        assert!(is(self.key, writer.target), "The writer targets a different column");
         ColumnBinding {
             column: self,
             writer: Some(writer),
         }
-    }
-
-    /// PHP `editable` on a boolean: a switch saving from the list. A text cell saving from the list is
-    /// `ColumnKind::Editable`.
-    pub const fn editable(self) -> Self {
-        assert!(
-            matches!(self.kind, ColumnKind::Boolean),
-            "Column::editable() draws a switch: use ColumnKind::Editable for a text input"
-        );
-        Self { editable: true, ..self }
     }
 
     /// The record field an extension Column Kind shows.
@@ -592,22 +595,6 @@ impl Direction {
         match self {
             Self::Asc => column.asc(),
             Self::Desc => column.desc(),
-        }
-    }
-}
-
-impl ListChange {
-    pub fn column(&self) -> &'static str {
-        match self {
-            Self::IsActive(_) => "is_active",
-            Self::TopMenu(_) => "top_menu",
-            Self::Sort(_) => "sort",
-            Self::Value(_) => "value",
-            Self::Domain(_) => "domain",
-            Self::Description(_) => "description",
-            Self::Name(_) => "name",
-            Self::DisplayName(_) => "display_name",
-            Self::Level(_) => "level",
         }
     }
 }
@@ -667,31 +654,4 @@ const fn is(key: &str, name: &str) -> bool {
         index += 1;
     }
     true
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::admin_fields::BooleanField;
-    use std::sync::{Arc, Mutex};
-
-    #[tokio::test]
-    async fn only_valid_cell_values_reach_the_writer() {
-        type Record = Arc<Mutex<Vec<bool>>>;
-        const ACTIVE: ColumnBinding<Record> =
-            Column::new("is_active", "active", ColumnKind::Boolean).writable(&CellWriter {
-                field: BooleanField,
-                save: |record: Record, active| {
-                    Box::pin(async move {
-                        record.lock().unwrap().push(active);
-                        Ok(())
-                    })
-                },
-            });
-
-        let record = Record::default();
-        assert!(ACTIVE.save(record.clone(), json!("invalid")).await.is_err());
-        ACTIVE.save(record.clone(), json!("false")).await.unwrap();
-        assert_eq!(*record.lock().unwrap(), [false]);
-    }
 }
