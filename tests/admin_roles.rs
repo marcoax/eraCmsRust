@@ -4,7 +4,7 @@
 use app::admin_form::AdminSection;
 use app::admin_list::{ActionAvailability, Actions, Column, ColumnKind, FilterKind, ListSection, SearchField};
 use app::config::admin_list::EXAMPLES;
-use app::models::{AdminUser, Article, Example, ExampleTranslation};
+use app::models::{AdminUser, Article, Example, ExampleTranslation, Role};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
@@ -290,6 +290,17 @@ async fn the_list_ignores_an_order_by_a_column_the_roles_hide(_app: Application)
 
     assert_eq!(sorted_by(&admin_user("su").await?), ["color", "title"]);
     assert_eq!(sorted_by(&admin_user("user").await?), ["title"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_migrated_database_holds_the_su_and_admin_roles_with_their_levels(_app: Application) -> laravel::Result<()> {
+    let roles = Role::query().order_by(Role::id.asc()).get().await?;
+
+    let held: Vec<_> = roles.iter().map(|role| (role.name.as_str(), role.level)).collect();
+    assert_eq!(held, [("su", Some(10)), ("admin", Some(8))]);
+    assert_eq!(roles[1].display_name.as_deref(), Some("admin"));
 
     Ok(())
 }

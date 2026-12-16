@@ -109,6 +109,7 @@ async fn the_list_is_ordered_by_id_with_its_columns_and_actions(app: Application
     let login = logged_in_as(&app, "su").await?;
     let editor = create!(Role::factory() { name: "editor", level: 5 }).await?;
     let su = Role::su().first_or_fail().await?;
+    let admin = Role::query().filter(Role::name.eq(Role::ADMIN)).first_or_fail().await?;
 
     app.get(LIST)
         .with_cookies_from(&login)
@@ -140,10 +141,11 @@ async fn the_list_is_ordered_by_id_with_its_columns_and_actions(app: Application
             editable == ["name", "display_name", "level"]
         })
         .equals("rows.0.id", su.id)
-        .equals("rows.1.id", editor.id)
-        .equals("rows.1.cells.4.value", 5)
+        .equals("rows.1.id", admin.id)
+        .equals("rows.2.id", editor.id)
+        .equals("rows.2.cells.4.value", 5)
         .equals("actions.0.key", "create")
-        .satisfies("rows.1.actions", |actions: Vec<Value>| {
+        .satisfies("rows.2.actions", |actions: Vec<Value>| {
             let keys: Vec<_> = actions.iter().map(|action| action["key"].clone()).collect();
             keys == ["edit", "delete"]
         });
@@ -492,7 +494,7 @@ async fn name_display_name_and_level_are_required_and_level_is_a_number(app: App
         .await
         .assert_redirect_back_with_errors(&["level"]);
 
-    assert_eq!(Role::query().count().await?, 1);
+    assert_eq!(Role::query().count().await?, 2);
     Ok(())
 }
 
@@ -511,7 +513,7 @@ async fn a_name_used_by_another_role_is_refused_on_create_and_edit(app: Applicat
         .await
         .assert_redirect_back_with_errors(&["name"]);
 
-    assert_eq!(Role::query().count().await?, 3);
+    assert_eq!(Role::query().count().await?, 4);
     assert_eq!(Role::find_or_fail(other.id).await?.name, "writer");
     Ok(())
 }
