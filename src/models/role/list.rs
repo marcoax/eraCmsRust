@@ -1,14 +1,11 @@
 use laravel::db::Builder;
 use serde::Serialize;
 
-use super::{DISPLAY_NAME, LEVEL, Role, SuRoleProtected, name_rules};
+use super::{Role, SuRoleProtected};
 use crate::admin_form::AdminSection;
-use crate::admin_list::{self, AdminList, ListChange};
+use crate::admin_list::{self, AdminList};
 
-use serde_json::{Map, Value, json};
-
-use laravel::model::update;
-use laravel::validation::Rules;
+use serde_json::{Value, json};
 
 impl AdminSection for Role {
     const SECTION: &'static str = "roles";
@@ -40,7 +37,6 @@ impl AdminSection for Role {
 pub struct RoleFilters {}
 
 impl AdminList for Role {
-    type CellInput = crate::http::handlers::admin::list_changes::ListCellChange;
     type Filters = RoleFilters;
 
     type Page = ();
@@ -68,38 +64,6 @@ impl AdminList for Role {
             "updated_at" => admin_list::date(&self.updated_at)?,
             _ => Value::Null,
         })
-    }
-
-    async fn change(mut self, change: ListChange) -> laravel::Result<()> {
-        match change {
-            ListChange::Name(name) => {
-                let name = name.unwrap_or_default();
-                let input = Map::from_iter([("name".to_owned(), json!(name))]);
-                Rules::new()
-                    .field("name", name_rules(Some(self.id)))
-                    .validate(&input)
-                    .await?;
-                update!(self { name: name }).await?
-            }
-            ListChange::DisplayName(display_name) => {
-                let display_name = DISPLAY_NAME
-                    .validate_required("display_name", display_name, "list.displayNameRequired")
-                    .await?;
-                update!(self {
-                    display_name: display_name
-                })
-                .await?
-            }
-            ListChange::Level(level) => {
-                let rules = LEVEL.rules().into_iter().map(|rule| rule.message("list.levelInvalid"));
-                let input = Map::from_iter([("level".to_owned(), json!(level))]);
-                Rules::new().field("level", rules).validate(&input).await?;
-                update!(self { level: level }).await?
-            }
-            _ => laravel::abort!(403),
-        };
-
-        Ok(())
     }
 
     async fn selected(ids: &[u64]) -> laravel::Result<Vec<Role>> {

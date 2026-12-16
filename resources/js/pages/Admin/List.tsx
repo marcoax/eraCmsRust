@@ -231,7 +231,7 @@ export default function List({
         if (!cell.edit) return;
         router.patch(
             cell.edit.url,
-            { [cell.edit.field]: value },
+            { field: cell.edit.field, value },
             {
                 preserveScroll: true,
                 onStart: () => setBusy(true),

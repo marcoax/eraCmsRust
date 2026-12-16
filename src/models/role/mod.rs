@@ -3,7 +3,7 @@ use laravel::errors::Status;
 use laravel::model::{Changes, Faker, Hooks, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
-use crate::admin_fields::{IntegerField, TextField, serialize_optional};
+use crate::admin_fields::{IntegerField, RequiredTextField, TextRules, serialize_optional};
 use laravel::prelude::*;
 use laravel::validation::{Rule, Rules, Sometimes, ValidatesRequest};
 use serde::Serialize;
@@ -14,12 +14,13 @@ mod list;
 
 pub use builder::RoleBuilder;
 
-const DISPLAY_NAME: TextField = TextField {
+pub(crate) const DISPLAY_NAME: RequiredTextField = RequiredTextField {
     max_length: Some(255),
-    required: true,
+    required_message: "list.displayNameRequired",
 };
 
-const LEVEL: IntegerField = IntegerField {
+pub(crate) const LEVEL: IntegerField = IntegerField {
+    invalid_message: "list.levelInvalid",
     max: None,
     min: Some(1),
     required: true,
@@ -97,6 +98,19 @@ pub struct RoleInput {
     #[serde(serialize_with = "serialize_optional")]
     pub description: Sometimes<Option<String>>,
     pub level: Option<i32>,
+}
+
+pub(crate) struct RoleName;
+
+impl crate::admin_fields::Field for RoleName {
+    type Output = String;
+
+    async fn parse(&self, field: &str, value: serde_json::Value, id: u64) -> laravel::Result<String> {
+        let name = crate::admin_fields::text_value(field, value)?.unwrap_or_default();
+        let input = serde_json::Map::from_iter([(field.to_owned(), serde_json::json!(name))]);
+        Rules::new().field(field, name_rules(Some(id))).validate(&input).await?;
+        Ok(name)
+    }
 }
 
 fn name_rules(current_id: Option<u64>) -> [Rule; 3] {

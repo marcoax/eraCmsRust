@@ -128,6 +128,8 @@
         "noItemFound": "Nessun elemento trovato",
         "hasChildren": "«{{record}}» ha delle pagine figlie e non può essere eliminato.",
         "roleProtected": "«{{record}}» è un ruolo protetto e non può essere eliminato.",
+        "booleanInvalid": "Seleziona un valore vero o falso.",
+        "textInvalid": "Inserisci un testo.",
         "sortInvalid": "L'ordinamento deve essere un numero intero da 0 a 2.147.483.647.",
         "valueRequired": "Il campo valore è richiesto.",
         "domainRequired": "Il campo dominio è richiesto.",

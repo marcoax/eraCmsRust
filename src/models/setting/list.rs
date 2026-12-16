@@ -1,11 +1,10 @@
 use laravel::db::Builder;
 use serde::Serialize;
 
-use super::{DESCRIPTION, DOMAIN, Setting, VALUE};
+use super::Setting;
 use crate::admin_form::AdminSection;
-use crate::admin_list::{self, AdminList, FilterOption, ListChange};
+use crate::admin_list::{self, AdminList, FilterOption};
 
-use laravel::model::update;
 use serde_json::{Value, json};
 
 impl AdminSection for Setting {
@@ -36,7 +35,6 @@ pub struct SettingFilters {
 }
 
 impl AdminList for Setting {
-    type CellInput = crate::http::handlers::admin::list_changes::ListCellChange;
     type Filters = SettingFilters;
 
     type Page = ();
@@ -86,31 +84,6 @@ impl AdminList for Setting {
             "updated_at" => admin_list::date(&self.updated_at)?,
             _ => Value::Null,
         })
-    }
-
-    async fn change(mut self, change: ListChange) -> laravel::Result<()> {
-        match change {
-            ListChange::Domain(domain) => {
-                let domain = DOMAIN
-                    .validate_required("domain", domain, "list.domainRequired")
-                    .await?;
-                update!(self { domain: domain }).await?
-            }
-            ListChange::Value(value) => {
-                VALUE.validate("value", value.as_deref()).await?;
-                update!(self { value: value }).await?
-            }
-            ListChange::Description(description) => {
-                DESCRIPTION.validate("description", description.as_deref()).await?;
-                update!(self {
-                    description: description
-                })
-                .await?
-            }
-            _ => laravel::abort!(403),
-        };
-
-        Ok(())
     }
 
     async fn selected(ids: &[u64]) -> laravel::Result<Vec<Setting>> {

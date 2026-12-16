@@ -413,7 +413,7 @@ async fn domain_value_and_description_are_saved_from_the_list(app: Application) 
     ] {
         authenticated(app.patch(&row), &login)
             .from(LIST)
-            .form([field])
+            .json(json!({"field": field.0, "value": field.1}))
             .await
             .assert_redirect_to(LIST);
         let saved = Setting::find_or_fail(setting.id).await?;
@@ -473,6 +473,55 @@ async fn domain_length_is_limited_to_255_characters_in_the_form_and_list(app: Ap
         .assert_redirect_to(LIST);
     assert_eq!(Setting::find_or_fail(setting.id).await?.domain, limit);
 
+    Ok(())
+}
+
+#[laravel::test]
+async fn inline_edits_distinguish_clearing_a_field_from_missing_or_invalid_input(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "admin").await?;
+    let setting = create!(Setting::factory() { domain: "mail", value: "old", description: "keep" }).await?;
+    let row = format!("{LIST}/{}", setting.id);
+
+    for body in [
+        json!({"field": "value"}),
+        json!({"field": "value", "value": null, "domain": "changed"}),
+        json!({"field": "key", "value": "changed"}),
+    ] {
+        authenticated(app.patch(&row), &login)
+            .from(LIST)
+            .json(body)
+            .await
+            .assert_forbidden();
+    }
+    for (field, value) in [("domain", Value::Null), ("value", json!(false))] {
+        authenticated(app.patch(&row), &login)
+            .from(LIST)
+            .json(json!({"field": field, "value": value}))
+            .await
+            .assert_invalid(&[field]);
+    }
+    let saved = Setting::find_or_fail(setting.id).await?;
+    assert_eq!(saved.key, setting.key);
+    assert_eq!(saved.domain, "mail");
+    assert_eq!(saved.value.as_deref(), Some("old"));
+
+    authenticated(app.patch(&row), &login)
+        .from(LIST)
+        .json(json!({"field":"value", "value":null}))
+        .await
+        .assert_redirect_to(LIST);
+    let saved = Setting::find_or_fail(setting.id).await?;
+    assert_eq!(saved.value, None);
+    assert_eq!(saved.description.as_deref(), Some("keep"));
+
+    authenticated(app.patch(&row), &login)
+        .from(LIST)
+        .json(json!({"field": "description", "value": null}))
+        .await
+        .assert_redirect_to(LIST);
+    assert_eq!(Setting::find_or_fail(setting.id).await?.description, None);
     Ok(())
 }
 

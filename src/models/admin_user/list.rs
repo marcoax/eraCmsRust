@@ -1,12 +1,11 @@
 use laravel::db::{self, Builder};
 use laravel::model::update;
-use laravel::validation::Sometimes;
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::{AdminUser, NAME, reject_taken_email};
+use super::{AdminUser, reject_taken_email};
 use crate::admin_form::AdminSection;
-use crate::admin_list::{self, AdminList, CellInput};
+use crate::admin_list::{self, AdminList, CellSave};
 use crate::models::Role;
 
 impl AdminSection for AdminUser {
@@ -51,7 +50,6 @@ impl AdminSection for AdminUser {
 pub struct AdminUserFilters {}
 
 impl AdminList for AdminUser {
-    type CellInput = AdminUserCell;
     type Filters = AdminUserFilters;
     type Page = ();
 
@@ -92,69 +90,29 @@ impl AdminList for AdminUser {
         })
     }
 
-    async fn change(mut self, change: UserChange) -> laravel::Result<()> {
-        match change {
-            UserChange::Active(active) => {
-                db::transaction(async |_| {
-                    if !active {
-                        self.ensure_removable().await?;
-                    }
-                    update!(self { is_active: active }).await?;
-                    Ok(())
-                })
-                .await?
-            }
-            UserChange::FirstName(value) => {
-                let name = NAME
-                    .validate_required("first_name", value, "list.firstNameRequired")
-                    .await?;
-                update!(self { first_name: name }).await?;
-            }
-            UserChange::LastName(value) => {
-                let name = NAME
-                    .validate_required("last_name", value, "list.lastNameRequired")
-                    .await?;
-                update!(self { last_name: name }).await?;
-            }
-            UserChange::Email(value) => {
-                let email = Self::validated_email(&value.unwrap_or_default(), Some(self.id)).await?;
-                update!(self { email: email }).await.map_err(reject_taken_email)?;
-            }
-        }
-        Ok(())
-    }
-
     async fn selected(ids: &[u64]) -> laravel::Result<Vec<Self>> {
         Self::query().filter(Self::id.is_in(ids)).get().await
     }
 }
 
-#[laravel::input]
-#[validate(anyone)]
-pub struct AdminUserCell {
-    first_name: Sometimes<Option<String>>,
-    last_name: Sometimes<Option<String>>,
-    email: Sometimes<Option<String>>,
-    is_active: Option<bool>,
-}
+impl AdminUser {
+    pub(crate) fn save_active(mut self, active: bool) -> CellSave {
+        Box::pin(async move {
+            db::transaction(async |_| {
+                if !active {
+                    self.ensure_removable().await?;
+                }
+                update!(self { is_active: active }).await?;
+                Ok(())
+            })
+            .await
+        })
+    }
 
-pub enum UserChange {
-    FirstName(Option<String>),
-    LastName(Option<String>),
-    Email(Option<String>),
-    Active(bool),
-}
-
-impl CellInput for AdminUserCell {
-    type Change = UserChange;
-    fn resolve(self) -> laravel::Result<(&'static str, UserChange)> {
-        use Sometimes::{Missing, Present};
-        Ok(match (self.first_name, self.last_name, self.email, self.is_active) {
-            (Present(name), Missing, Missing, None) => ("first_name", UserChange::FirstName(name)),
-            (Missing, Present(name), Missing, None) => ("last_name", UserChange::LastName(name)),
-            (Missing, Missing, Present(email), None) => ("email", UserChange::Email(email)),
-            (Missing, Missing, Missing, Some(active)) => ("is_active", UserChange::Active(active)),
-            _ => laravel::abort!(403),
+    pub(crate) fn save_email(mut self, email: String) -> CellSave {
+        Box::pin(async move {
+            update!(self { email: email }).await.map_err(reject_taken_email)?;
+            Ok(())
         })
     }
 }

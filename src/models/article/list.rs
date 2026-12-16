@@ -2,13 +2,12 @@ use std::cmp::Reverse;
 use std::collections::HashMap;
 
 use laravel::db::Builder;
-use laravel::model::update;
 use laravel::prelude::*;
 use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::{Article, ArticleTranslation};
-use crate::admin_list::{self, AdminList, FilterOption, ListChange, Thumbnails};
+use crate::admin_list::{self, AdminList, FilterOption, Thumbnails};
 use crate::config::website_locales::WebsiteLocales;
 
 /// The Articles list's filters, as the query string carries them.
@@ -28,7 +27,6 @@ pub struct ArticleFilters {
 /// The Articles list reads each Article with its text in the Primary Locale, which its title and slug filter and
 /// order on.
 impl AdminList for Article {
-    type CellInput = crate::http::handlers::admin::list_changes::ListCellChange;
     type Filters = ArticleFilters;
 
     type Page = Thumbnails;
@@ -106,22 +104,6 @@ impl AdminList for Article {
             "updated_at" => admin_list::date(&self.updated_at)?,
             _ => Value::Null,
         })
-    }
-
-    async fn change(mut self, change: ListChange) -> laravel::Result<()> {
-        match change {
-            ListChange::IsActive(is_active) => update!(self { is_active: is_active }).await?,
-            ListChange::TopMenu(top_menu) => update!(self { top_menu: top_menu }).await?,
-            ListChange::Sort(sort) => update!(self { sort: sort }).await?,
-            ListChange::Value(_) => laravel::abort!(403),
-            ListChange::Domain(_) => laravel::abort!(403),
-            ListChange::Description(_) => laravel::abort!(403),
-            ListChange::Name(_) => laravel::abort!(403),
-            ListChange::DisplayName(_) => laravel::abort!(403),
-            ListChange::Level(_) => laravel::abort!(403),
-        };
-
-        Ok(())
     }
 
     /// Children before their parents, so that a whole selected branch can go.

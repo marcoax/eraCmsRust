@@ -1,12 +1,11 @@
 use laravel::db::Builder;
 use serde::Serialize;
 
-use super::{Domain, DomainTranslation, VALUE};
+use super::{Domain, DomainTranslation};
 use crate::admin_form::AdminSection;
-use crate::admin_list::{self, AdminList, ListChange};
+use crate::admin_list::{self, AdminList};
 
 use crate::config::website_locales::WebsiteLocales;
-use laravel::model::update;
 use serde_json::{Value, json};
 
 impl AdminSection for Domain {
@@ -36,7 +35,6 @@ impl AdminSection for Domain {
 pub struct DomainFilters {}
 
 impl AdminList for Domain {
-    type CellInput = crate::http::handlers::admin::list_changes::ListCellChange;
     type Filters = DomainFilters;
 
     type Page = ();
@@ -73,25 +71,6 @@ impl AdminList for Domain {
             "updated_at" => admin_list::date(&self.updated_at)?,
             _ => Value::Null,
         })
-    }
-
-    async fn change(mut self, change: ListChange) -> laravel::Result<()> {
-        match change {
-            ListChange::IsActive(is_active) => update!(self { is_active: is_active }).await?,
-            ListChange::TopMenu(_) => laravel::abort!(403),
-            ListChange::Sort(sort) => update!(self { sort: sort }).await?,
-            ListChange::Value(value) => {
-                let value = VALUE.validate_required("value", value, "list.valueRequired").await?;
-                update!(self { value: value }).await?
-            }
-            ListChange::Domain(_) => laravel::abort!(403),
-            ListChange::Description(_) => laravel::abort!(403),
-            ListChange::Name(_) => laravel::abort!(403),
-            ListChange::DisplayName(_) => laravel::abort!(403),
-            ListChange::Level(_) => laravel::abort!(403),
-        };
-
-        Ok(())
     }
 
     async fn selected(ids: &[u64]) -> laravel::Result<Vec<Domain>> {

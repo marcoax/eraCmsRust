@@ -1,18 +1,18 @@
-mod admin_user;
+pub(crate) mod admin_user;
 mod article;
 pub(crate) use article::placeholder_content::TextSize;
 pub(crate) mod coordinates;
 pub(crate) mod date_fields;
-mod domain;
+pub(crate) mod domain;
 mod example;
 mod media;
-mod setting;
+pub(crate) mod setting;
 mod slug;
 mod translated_text;
 pub use domain::{Domain, DomainFactory, DomainTranslation};
 pub use example::{Example, ExampleFactory, ExampleInput, ExampleTextInput, ExampleTranslation};
 pub use setting::{Setting, SettingFactory};
-mod role;
+pub(crate) mod role;
 mod user;
 
 pub use admin_user::{AdminUser, AdminUserFactory};

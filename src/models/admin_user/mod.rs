@@ -9,7 +9,7 @@ use laravel::validation::{Field, InvalidInput, Rule, RuleError, Rules, Validates
 use serde::Serialize;
 use serde_json::json;
 
-use crate::admin_fields::TextField;
+use crate::admin_fields::{RequiredTextField, TextRules};
 use crate::models::{Domain, Role, RoleBuilder};
 
 mod form;
@@ -83,8 +83,8 @@ impl ValidatesRequest for AdminUserInput {
         let actor = request.user::<AdminUser>().await?.or_abort(403)?;
         let current_id: Option<u64> = request.route("admin_user").and_then(|id| id.parse().ok());
         let rules = rules
-            .field("first_name", NAME.rules())
-            .field("last_name", NAME.rules())
+            .field("first_name", FIRST_NAME.rules())
+            .field("last_name", LAST_NAME.rules())
             .field("email", email_rules(current_id))
             .field(
                 "role",
@@ -158,10 +158,25 @@ impl ValidationRule for AssignableRoles {
     }
 }
 
-const NAME: TextField = TextField {
-    required: true,
+pub(crate) const FIRST_NAME: RequiredTextField = RequiredTextField {
     max_length: Some(255),
+    required_message: "list.firstNameRequired",
 };
+pub(crate) const LAST_NAME: RequiredTextField = RequiredTextField {
+    required_message: "list.lastNameRequired",
+    ..FIRST_NAME
+};
+
+pub(crate) struct Email;
+
+impl crate::admin_fields::Field for Email {
+    type Output = String;
+
+    async fn parse(&self, field: &str, value: serde_json::Value, id: u64) -> laravel::Result<String> {
+        let email = crate::admin_fields::text_value(field, value)?.unwrap_or_default();
+        AdminUser::validated_email(&email, Some(id)).await
+    }
+}
 
 impl AdminUser {
     async fn validated_email(value: &str, id: Option<u64>) -> laravel::Result<String> {
