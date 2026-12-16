@@ -11,10 +11,8 @@ pub const ADMIN_USER_KEY: &str = "_auth.admin.id";
 #[singleton]
 pub struct AdminSession;
 
-impl RequestGuard for AdminSession {
-    type User = AdminUser;
-
-    async fn user(&self, request: &Request) -> laravel::Result<Option<AdminUser>> {
+impl AdminSession {
+    pub async fn admin_user(&self, request: &Request) -> laravel::Result<Option<AdminUser>> {
         let Some(id) = request.session()?.get::<u64>(ADMIN_USER_KEY) else {
             return Ok(None);
         };
@@ -28,5 +26,13 @@ impl RequestGuard for AdminSession {
                 .await
         })
         .await
+    }
+}
+
+impl RequestGuard for AdminSession {
+    type User = AdminUser;
+
+    async fn user(&self, request: &mut Request) -> laravel::Result<Option<AdminUser>> {
+        self.admin_user(request).await
     }
 }

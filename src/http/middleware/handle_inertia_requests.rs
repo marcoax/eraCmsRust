@@ -1,4 +1,3 @@
-use laravel::auth::RequestGuard;
 use laravel::head::{self, Head};
 use laravel::inertia::{self, Props, RootPage, props};
 use laravel::prelude::*;
@@ -21,7 +20,12 @@ impl inertia::Middleware for HandleInertiaRequests {
         // Missing admin routes never reach the authentication middleware.
         let admin_locale = if is_admin {
             let guard = laravel::resolve::<AdminSession>().await?;
-            Some(guard.user(request).await?.map_or("en", |user| user.admin_locale()))
+            Some(
+                guard
+                    .admin_user(request)
+                    .await?
+                    .map_or("en", |user| user.admin_locale()),
+            )
         } else {
             None
         };
