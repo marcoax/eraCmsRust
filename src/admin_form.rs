@@ -29,9 +29,6 @@ pub trait AdminSection: Model + RouteModel {
 
     fn id(&self) -> u64;
 
-    /// The section's list, which the form leads back to.
-    fn list_url() -> laravel::Result<String>;
-
     /// The record with its Primary Locale text loaded.
     fn find_with_title(id: u64) -> impl Future<Output = laravel::Result<Self>> + Send;
 

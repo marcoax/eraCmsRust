@@ -5,8 +5,7 @@ use laravel::inertia::{self, props};
 use laravel::prelude::*;
 use serde::Serialize;
 
-use crate::admin_list::ListSection;
-use crate::config::admin_list::SECTIONS;
+use crate::admin_list::{ListSection, Sections};
 use crate::http::guards::AdminSession;
 use crate::http::handlers::admin::{dashboard, sessions};
 use crate::models::AdminUser;
@@ -28,10 +27,10 @@ struct SectionNavigation {
 }
 
 impl SectionNavigation {
-    fn from_section(section: &ListSection) -> laravel::Result<Self> {
+    fn from_section(section: &ListSection, user: &AdminUser) -> laravel::Result<Self> {
         let menu = &section.menu;
         Ok(Self {
-            key: menu.key,
+            key: section.routes.key,
             title: menu.title,
             icon: menu.icon,
             group: menu.group,
@@ -39,23 +38,19 @@ impl SectionNavigation {
             top_bar: menu.top_bar.show,
             group_in_sidebar: menu.top_bar.group,
             tool: menu.tool,
-            list_url: (menu.list_url)()?,
-            create_url: menu
-                .form
-                .as_ref()
-                .filter(|_| section.actions.create)
-                .map(|form| (form.create)())
-                .transpose()?,
+            list_url: (section.routes.list_url)()?,
+            create_url: section.create_url(user)?,
         })
     }
 }
 
 /// The sections the Admin User may open, as PHP `NavigationBaseComponent::isVisible`.
-fn section_navigation(admin_user: &AdminUser) -> laravel::Result<Vec<SectionNavigation>> {
-    SECTIONS
+fn section_navigation(registry: &Sections, admin_user: &AdminUser) -> laravel::Result<Vec<SectionNavigation>> {
+    registry
+        .0
         .iter()
-        .filter(|section| section.is_open_to(admin_user))
-        .map(|section| SectionNavigation::from_section(section))
+        .filter(|section| section.menu.visible && section.is_open_to(admin_user))
+        .map(|section| SectionNavigation::from_section(section, admin_user))
         .collect()
 }
 
@@ -65,6 +60,7 @@ fn section_navigation(admin_user: &AdminUser) -> laravel::Result<Vec<SectionNavi
 #[middleware]
 pub async fn authenticate_admin(
     admin_session: Inject<AdminSession>,
+    registry: Inject<Sections>,
     request: Request,
     next: Next,
 ) -> laravel::Result<Response> {
@@ -84,7 +80,10 @@ pub async fn authenticate_admin(
     )?;
     inertia::share("adminDashboardUrl", route!(dashboard::show)?)?;
     inertia::share("adminLogoutUrl", route!(sessions::destroy)?)?;
-    inertia::share("sections", inertia::lazy(async move || section_navigation(&admin_user)))?;
+    inertia::share(
+        "sections",
+        inertia::lazy(async move || section_navigation(&registry, &admin_user)),
+    )?;
 
     Ok(next.run(request).await)
 }
@@ -96,12 +95,28 @@ pub enum SectionAccess {
     List,
     /// The new record form, as `AdminCreateRole`.
     Create,
+    Store,
     /// The edit form and the form saves, as `AdminEditRole` and `AdminStoreRole`.
     Edit,
     /// A save from the list, as `AdminJsonStoreRole`.
     ListEdit,
     /// A delete from the list, one row or the selection, as `AdminJsonDeleteRole`.
     Delete,
+    DeleteSelection,
+}
+
+#[middleware]
+pub async fn require_list_access(
+    registry: Inject<Sections>,
+    Authenticated(user): Authenticated<AdminUser>,
+    request: Request,
+    next: Next,
+) -> laravel::Result<Response> {
+    let section = registry.find(request.route("section").or_abort(404)?).or_abort(404)?;
+    if !section.is_open_to(&user) {
+        return Ok(redirect!(dashboard::show).into_response());
+    }
+    Ok(next.run(request).await)
 }
 
 /// Lets through an Admin User the section's roles allow. As PHP, a refused page goes back to the dashboard and a
@@ -115,20 +130,31 @@ pub async fn require_section_role(
     access: SectionAccess,
 ) -> laravel::Result<Response> {
     let allowed = match access {
-        SectionAccess::List | SectionAccess::Create => section.is_open_to(&admin_user),
-        SectionAccess::Edit | SectionAccess::ListEdit => section.is_editable_by(&admin_user),
-        SectionAccess::Delete => section.is_open_to(&admin_user) && section.actions.delete.allows(&admin_user),
+        SectionAccess::List => section.is_open_to(&admin_user),
+        SectionAccess::Create => section.can_create(&admin_user),
+        SectionAccess::Store => {
+            section.actions.create.allows(&admin_user)
+                && if section.actions.store_requires_section_role {
+                    section.is_open_to(&admin_user)
+                } else {
+                    section.is_editable_by(&admin_user)
+                }
+        }
+        SectionAccess::Edit | SectionAccess::ListEdit => section.can_edit(&admin_user),
+        SectionAccess::Delete => section.can_delete(&admin_user),
+        SectionAccess::DeleteSelection => section.is_selectable_by(&admin_user),
     };
     if allowed {
         return Ok(next.run(request).await);
     }
-
-    match access {
-        SectionAccess::List | SectionAccess::Create | SectionAccess::Edit => {
-            Ok(redirect!(dashboard::show).into_response())
-        }
-        SectionAccess::ListEdit | SectionAccess::Delete => laravel::abort!(403),
+    if matches!(
+        access,
+        SectionAccess::ListEdit | SectionAccess::Delete | SectionAccess::DeleteSelection
+    ) || section.is_open_to(&admin_user)
+    {
+        laravel::abort!(403);
     }
+    Ok(redirect!(dashboard::show).into_response())
 }
 
 #[middleware]
@@ -149,35 +175,4 @@ pub async fn require_csrf_token(mut request: Request, next: Next) -> laravel::Re
     // Force the framework's session-token check even for same-origin writes...
     request.headers_mut().remove("sec-fetch-site");
     PreventRequestForgery::new().handle(request, next).await
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::admin_list::{Actions, FormUrls, SectionMenu};
-    use crate::config::admin_list::ARTICLES;
-
-    #[test]
-    fn section_navigation_offers_create_url_only_with_the_create_action() -> laravel::Result<()> {
-        for create in [true, false] {
-            let section = ListSection {
-                menu: SectionMenu {
-                    list_url: || Ok("/list/articles".into()),
-                    form: Some(FormUrls {
-                        create: || Ok("/create/articles".into()),
-                        edit: |id| Ok(format!("/edit/articles/{id}")),
-                    }),
-                    ..ARTICLES.menu
-                },
-                actions: Actions {
-                    create,
-                    ..ARTICLES.actions
-                },
-                ..ARTICLES
-            };
-            let navigation = SectionNavigation::from_section(&section)?;
-            assert_eq!(navigation.create_url.as_deref(), create.then_some("/create/articles"));
-        }
-        Ok(())
-    }
 }

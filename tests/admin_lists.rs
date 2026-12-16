@@ -902,7 +902,7 @@ async fn admin_navigation_shares_ordered_sections_and_counts_only_on_the_dashboa
         .assert_inertia()
         .component("Admin/Dashboard")
         .equals("sectionCounts", json!({"articles": 3, "examples": 1}))
-        .has_count("sections", 5)
+        .has_count("sections", 6)
         .equals("sections.0", json!({
             "key": "articles", "title": "section.articles", "icon": "fas fa-newspaper", "group": "group.cms",
             "home": true, "topBar": true, "groupInSidebar": true, "tool": null,
@@ -934,7 +934,7 @@ async fn admin_navigation_shares_ordered_sections_and_counts_only_on_the_dashboa
         .await
         .assert_inertia()
         .component("Admin/List")
-        .has_count("sections", 5)
+        .has_count("sections", 6)
         .missing("sectionCounts");
 
     Ok(())

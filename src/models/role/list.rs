@@ -1,13 +1,10 @@
 use laravel::db::Builder;
-use laravel::prelude::*;
 use serde::Serialize;
 
-use super::{DISPLAY_NAME, LEVEL, Role, name_rules};
+use super::{DISPLAY_NAME, LEVEL, Role, SuRoleProtected, name_rules};
 use crate::admin_form::AdminSection;
-use crate::admin_list::{self, AdminList, ListChange, ListSection};
+use crate::admin_list::{self, AdminList, ListChange};
 
-use crate::config::admin_list::ROLES;
-use crate::http::handlers::admin::lists;
 use serde_json::{Map, Value, json};
 
 use laravel::model::update;
@@ -21,10 +18,6 @@ impl AdminSection for Role {
         self.id
     }
 
-    fn list_url() -> laravel::Result<String> {
-        route!(lists::index::<Role>)
-    }
-
     async fn find_with_title(id: u64) -> laravel::Result<Self> {
         Role::find_or_fail(id).await
     }
@@ -36,6 +29,10 @@ impl AdminSection for Role {
     async fn delete_record(self) -> laravel::Result<()> {
         self.delete().await
     }
+
+    fn refused_deletion(error: &laravel::Error) -> Option<&'static str> {
+        error.is::<SuRoleProtected>().then_some("list.roleProtected")
+    }
 }
 
 #[laravel::query]
@@ -43,13 +40,12 @@ impl AdminSection for Role {
 pub struct RoleFilters {}
 
 impl AdminList for Role {
-    const LIST: &'static ListSection = &ROLES;
-
+    type CellInput = crate::http::handlers::admin::list_changes::ListCellChange;
     type Filters = RoleFilters;
 
     type Page = ();
 
-    fn list_query() -> Builder<Role> {
+    fn list_query(_user: &crate::models::AdminUser) -> Builder<Role> {
         Role::query()
     }
 

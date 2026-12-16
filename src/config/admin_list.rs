@@ -3,10 +3,10 @@
 
 use crate::admin_list::{
     ActionAvailability, Actions, Column, ColumnKind, Direction, FilterKind, ListSection, MobileRole, SearchField,
-    SectionMenu, TopBar,
+    SectionMenu, SectionRoutes, TopBar,
 };
 use crate::models::{
-    Article, ArticleTranslation, Domain, DomainTranslation, Example, ExampleTranslation, Role, Setting,
+    AdminUser, Article, ArticleTranslation, Domain, DomainTranslation, Example, ExampleTranslation, Role, Setting,
 };
 
 /// PHP `item_per_pages`.
@@ -18,17 +18,17 @@ const ACTIVE_OPTIONS: &[(&str, &str)] = &[("0", "list.no"), ("1", "list.yes")];
 
 const SORT: Column = Column::new("sort", "column.sort", ColumnKind::Editable).class(SORT_CLASS);
 
-pub const SECTIONS: &[&ListSection] = &[&ARTICLES, &EXAMPLES, &DOMAINS, &SETTINGS, &ROLES];
+pub const SECTIONS: &[&ListSection] = &[&ARTICLES, &EXAMPLES, &DOMAINS, &SETTINGS, &ROLES, &ADMIN_USERS];
 
 pub const ARTICLES: ListSection = ListSection {
-    model: "Article",
+    routes: SectionRoutes::with_form::<Article>(),
     menu: SectionMenu {
         home: true,
         top_bar: TopBar {
             show: true,
             group: true,
         },
-        ..SectionMenu::new::<Article>("section.articles", "fas fa-newspaper", "group.cms")
+        ..SectionMenu::new("section.articles", "fas fa-newspaper", "group.cms")
     },
     columns: &[
         Column::new("id", "column.id", ColumnKind::Text).orderable(|direction| direction.of(Article::id)),
@@ -84,14 +84,10 @@ pub const ARTICLES: ListSection = ListSection {
         },
     ],
     actions: Actions {
-        edit: true,
-        create: true,
         placeholder_content: ActionAvailability::WithRoles(&["su", "admin"]),
-        delete: ActionAvailability::Enabled,
-        selectable: ActionAvailability::Enabled,
-        export: true,
-        copy: true,
-        view: false,
+        export: ActionAvailability::Enabled,
+        copy: ActionAvailability::Enabled,
+        ..Actions::DEFAULT
     },
     default_order: &[("sort", Direction::Asc), ("title", Direction::Asc)],
     page_sizes: PAGE_SIZES,
@@ -104,14 +100,14 @@ pub const ARTICLES: ListSection = ListSection {
 ///
 /// PHP declares `date` as a text column; here it is a date, in the admin's format.
 pub const EXAMPLES: ListSection = ListSection {
-    model: "Example",
+    routes: SectionRoutes::with_form::<Example>(),
     menu: SectionMenu {
         home: true,
         top_bar: TopBar {
             show: true,
             group: false,
         },
-        ..SectionMenu::new::<Example>("section.examples", "fas fa-graduation-cap", "group.example")
+        ..SectionMenu::new("section.examples", "fas fa-graduation-cap", "group.example")
     },
     columns: &[
         Column::new("id", "column.id", ColumnKind::Text).orderable(|direction| direction.of(Example::id)),
@@ -149,7 +145,7 @@ pub const EXAMPLES: ListSection = ListSection {
         SearchField {
             key: "article_2_id",
             label: "column.article2",
-            kind: FilterKind::Suggest,
+            kind: FilterKind::Suggest(|term| Box::pin(Example::article_suggestions(term))),
             roles: &["su", "admin"],
         },
         SearchField {
@@ -184,14 +180,11 @@ pub const EXAMPLES: ListSection = ListSection {
         },
     ],
     actions: Actions {
-        edit: true,
-        create: true,
-        placeholder_content: ActionAvailability::Disabled,
         delete: ActionAvailability::WithRoles(&["su", "admin"]),
-        selectable: ActionAvailability::WithRoles(&["su", "admin"]),
-        export: true,
-        copy: true,
-        view: true,
+        export: ActionAvailability::Enabled,
+        copy: ActionAvailability::Enabled,
+        view: ActionAvailability::Enabled,
+        ..Actions::DEFAULT
     },
     default_order: &[("title", Direction::Asc), ("sort", Direction::Asc)],
     page_sizes: PAGE_SIZES,
@@ -200,10 +193,10 @@ pub const EXAMPLES: ListSection = ListSection {
 };
 
 pub const DOMAINS: ListSection = ListSection {
-    model: "Domain",
+    routes: SectionRoutes::with_form::<Domain>(),
     menu: SectionMenu {
         tool: Some(3),
-        ..SectionMenu::new::<Domain>("section.domains", "fas fa-folder", "group.admincms")
+        ..SectionMenu::new("section.domains", "fas fa-folder", "group.admincms")
     },
     columns: &[
         Column::new("id", "column.id", ColumnKind::Text).orderable(|direction| direction.of(Domain::id)),
@@ -222,14 +215,9 @@ pub const DOMAINS: ListSection = ListSection {
     ],
     search: &[],
     actions: Actions {
-        edit: true,
-        create: true,
-        placeholder_content: ActionAvailability::Disabled,
         delete: ActionAvailability::Disabled,
-        selectable: ActionAvailability::Enabled,
-        export: false,
-        copy: true,
-        view: false,
+        copy: ActionAvailability::Enabled,
+        ..Actions::DEFAULT
     },
     default_order: &[("domain", Direction::Asc)],
     page_sizes: PAGE_SIZES,
@@ -238,10 +226,10 @@ pub const DOMAINS: ListSection = ListSection {
 };
 
 pub const SETTINGS: ListSection = ListSection {
-    model: "Setting",
+    routes: SectionRoutes::with_form::<Setting>(),
     menu: SectionMenu {
         tool: Some(2),
-        ..SectionMenu::new::<Setting>("section.settings", "fas fa-wrench", "group.admincms")
+        ..SectionMenu::new("section.settings", "fas fa-wrench", "group.admincms")
     },
     columns: &[
         Column::new("id", "column.id", ColumnKind::Text).orderable(|direction| direction.of(Setting::id)),
@@ -267,14 +255,8 @@ pub const SETTINGS: ListSection = ListSection {
         roles: &[],
     }],
     actions: Actions {
-        edit: true,
-        create: true,
-        placeholder_content: ActionAvailability::Disabled,
-        delete: ActionAvailability::Enabled,
-        selectable: ActionAvailability::Enabled,
-        export: false,
-        copy: true,
-        view: false,
+        copy: ActionAvailability::Enabled,
+        ..Actions::DEFAULT
     },
     default_order: &[("key", Direction::Asc)],
     page_sizes: PAGE_SIZES,
@@ -283,10 +265,10 @@ pub const SETTINGS: ListSection = ListSection {
 };
 
 pub const ROLES: ListSection = ListSection {
-    model: "Role",
+    routes: SectionRoutes::with_form::<Role>(),
     menu: SectionMenu {
         tool: Some(5),
-        ..SectionMenu::new::<Role>("section.roles", "fas fa-graduation-cap", "group.admincms")
+        ..SectionMenu::new("section.roles", "fas fa-graduation-cap", "group.admincms")
     },
     columns: &[
         Column::new("id", "column.id", ColumnKind::Text).orderable(|direction| direction.of(Role::id)),
@@ -303,17 +285,37 @@ pub const ROLES: ListSection = ListSection {
     ],
     search: &[],
     actions: Actions {
-        edit: true,
-        create: true,
-        placeholder_content: ActionAvailability::Disabled,
-        delete: ActionAvailability::Enabled,
-        selectable: ActionAvailability::Enabled,
-        export: false,
-        copy: false,
-        view: false,
+        store_requires_section_role: true,
+        ..Actions::DEFAULT
     },
     default_order: &[("id", Direction::Asc)],
     page_sizes: PAGE_SIZES,
     default_page_size: DEFAULT_PAGE_SIZE,
     roles: &["su"],
+};
+
+pub const ADMIN_USERS: ListSection = ListSection {
+    routes: SectionRoutes::list::<AdminUser>(),
+    menu: SectionMenu {
+        tool: Some(1),
+        ..SectionMenu::new("section.adminusers", "fas fa-users", "group.admincms")
+    },
+    columns: &[
+        Column::new("id", "column.id", ColumnKind::Text).orderable(|d| d.of(AdminUser::id)),
+        Column::new("roles", "column.roles", ColumnKind::Relation),
+        Column::new("email", "column.email", ColumnKind::Editable).orderable(|d| d.of(AdminUser::email)),
+        Column::new("first_name", "column.firstName", ColumnKind::Editable).orderable(|d| d.of(AdminUser::first_name)),
+        Column::new("last_name", "column.lastName", ColumnKind::Editable).orderable(|d| d.of(AdminUser::last_name)),
+        Column::new("is_active", "column.isActive", ColumnKind::Boolean)
+            .orderable(|d| d.of(AdminUser::is_active))
+            .editable(),
+        Column::new("created_at", "column.createdAt", ColumnKind::Date).orderable(|d| d.of(AdminUser::created_at)),
+        Column::new("updated_at", "column.updatedAt", ColumnKind::Date).orderable(|d| d.of(AdminUser::updated_at)),
+    ],
+    search: &[],
+    actions: Actions::DEFAULT,
+    default_order: &[("first_name", Direction::Asc)],
+    page_sizes: PAGE_SIZES,
+    default_page_size: DEFAULT_PAGE_SIZE,
+    roles: &["su", "admin"],
 };

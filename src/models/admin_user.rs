@@ -6,6 +6,8 @@ use laravel::time::Timestamp;
 
 use crate::models::Role;
 
+mod list;
+
 #[model(hooks)]
 #[derive(Authenticatable)]
 pub struct AdminUser {

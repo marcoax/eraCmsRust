@@ -33,6 +33,7 @@
         "footer": "eraCms · Rust"
     },
     "section": {
+        "adminusers": "Admin",
         "articles": "Pagine",
         "examples": "Esempi",
         "domains": "Domini",
@@ -45,6 +46,10 @@
         "admincms": "Amministrazione"
     },
     "column": {
+        "roles": "Ruoli",
+        "firstName": "Nome",
+        "lastName": "Cognome",
+        "email": "Email",
         "id": "ID",
         "parent": "Genitore",
         "title": "Titolo",
@@ -86,6 +91,10 @@
         "noPool": "Nessun testo segnaposto disponibile."
     },
     "list": {
+        "firstNameRequired": "Il nome è obbligatorio.",
+        "lastNameRequired": "Il cognome è obbligatorio.",
+        "emailInvalid": "Inserisci un indirizzo email valido.",
+        "emailTaken": "Questo indirizzo email è già in uso.",
         "dateFrom": "Da (gg-mm-aaaa)",
         "dateTo": "A (gg-mm-aaaa)",
         "suggestError": "Impossibile caricare i suggerimenti.",
@@ -118,6 +127,7 @@
         "sortPriority": "priorità {{rank}}",
         "noItemFound": "Nessun elemento trovato",
         "hasChildren": "«{{record}}» ha delle pagine figlie e non può essere eliminato.",
+        "roleProtected": "«{{record}}» è un ruolo protetto e non può essere eliminato.",
         "sortInvalid": "L'ordinamento deve essere un numero intero da 0 a 2.147.483.647.",
         "valueRequired": "Il campo valore è richiesto.",
         "domainRequired": "Il campo dominio è richiesto.",

@@ -8,8 +8,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::{Article, ArticleTranslation};
-use crate::admin_list::{self, AdminList, FilterOption, ListChange, ListSection, Thumbnails};
-use crate::config::admin_list::ARTICLES;
+use crate::admin_list::{self, AdminList, FilterOption, ListChange, Thumbnails};
 use crate::config::website_locales::WebsiteLocales;
 
 /// The Articles list's filters, as the query string carries them.
@@ -29,13 +28,12 @@ pub struct ArticleFilters {
 /// The Articles list reads each Article with its text in the Primary Locale, which its title and slug filter and
 /// order on.
 impl AdminList for Article {
-    const LIST: &'static ListSection = &ARTICLES;
-
+    type CellInput = crate::http::handlers::admin::list_changes::ListCellChange;
     type Filters = ArticleFilters;
 
     type Page = Thumbnails;
 
-    fn list_query() -> Builder<Article> {
+    fn list_query(_user: &crate::models::AdminUser) -> Builder<Article> {
         let config = laravel::config();
         let primary = config.section::<WebsiteLocales>().primary.clone();
 

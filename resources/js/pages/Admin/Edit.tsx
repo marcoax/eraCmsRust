@@ -21,7 +21,7 @@ type Props = {
     /** Where the form saves: this page's address, carrying the list's query string. */
     action: string;
     listUrl: string;
-    createUrl: string;
+    createUrl: string | null;
     /** The record's website page; `null` while creating. */
     pageUrl: string | null;
     /** The Website Locales, the Primary Locale first. */
@@ -167,9 +167,11 @@ function EditForm({
                             <span className="max-md:sr-only">{t('form.preview')}</span>
                         </a>
                     )}
-                    <Link href={createUrl} className={SQUARE_BUTTON} aria-label={t('form.create')}>
-                        <i className="fa-solid fa-plus" aria-hidden="true" />
-                    </Link>
+                    {createUrl && (
+                        <Link href={createUrl} className={SQUARE_BUTTON} aria-label={t('form.create')}>
+                            <i className="fa-solid fa-plus" aria-hidden="true" />
+                        </Link>
+                    )}
                     {/* Below 1024px the form's own Save bar is fixed to the screen. */}
                     <button
                         type="submit"
@@ -262,9 +264,11 @@ function EditForm({
                                 </div>
                                 <hr />
                                 <ul>
-                                    <SideBarLink href={createUrl} icon="plus">
-                                        {t('form.addNewItem')}
-                                    </SideBarLink>
+                                    {createUrl && (
+                                        <SideBarLink href={createUrl} icon="plus">
+                                            {t('form.addNewItem')}
+                                        </SideBarLink>
+                                    )}
                                     <SideBarLink href={listUrl} icon="reply">
                                         {t('form.backToList')}
                                     </SideBarLink>

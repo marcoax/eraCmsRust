@@ -7,7 +7,11 @@ pub fn create() -> Application {
 }
 
 pub fn configure() -> ApplicationBuilder {
-    crate::configure()
+    with_sections(crate::config::admin_list::SECTIONS)
+}
+
+pub fn with_sections(sections: &'static [&'static crate::admin_list::ListSection]) -> ApplicationBuilder {
+    crate::app::configure_sections(crate::admin_list::Sections(sections))
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_envs([
             ("APP_ENV", "testing"),

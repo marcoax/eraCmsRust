@@ -1,5 +1,6 @@
 use laravel::db::Builder;
-use laravel::model::{Faker, IntoCreate, create, factory, model};
+use laravel::errors::Status;
+use laravel::model::{Changes, Faker, Hooks, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
 use crate::admin_fields::{IntegerField, TextField, serialize_optional};
@@ -21,7 +22,7 @@ const LEVEL: IntegerField = IntegerField {
     required: true,
 };
 
-#[model]
+#[model(hooks)]
 pub struct Role {
     pub id: u64,
     pub name: String,
@@ -42,6 +43,29 @@ impl Role {
 
     pub fn is_su(&self) -> bool {
         self.name == Role::SU
+    }
+}
+
+#[derive(Debug, thiserror::Error, Status)]
+#[error("The su role cannot be deleted.")]
+#[status(403)]
+pub struct SuRoleProtected;
+
+// Renaming or deleting the seeded role would remove all superusers at once.
+impl Hooks for Role {
+    async fn updating(&mut self, changes: &Changes<Self>) -> laravel::Result<()> {
+        laravel::abort_if(
+            changes.has(Role::name) && changes.old(Role::name) == Role::SU && !self.is_su(),
+            403,
+        )
+    }
+
+    async fn deleting(&self) -> laravel::Result<()> {
+        if self.is_su() {
+            return Err(SuRoleProtected.into());
+        }
+
+        Ok(())
     }
 }
 
