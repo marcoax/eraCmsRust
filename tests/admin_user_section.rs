@@ -133,6 +133,22 @@ async fn admins_cannot_target_hidden_superusers(app: Application) -> laravel::Re
 }
 
 #[laravel::test]
+async fn admins_cannot_reactivate_an_inactive_admin_who_also_has_su(app: Application) -> laravel::Result<()> {
+    let (_, session) = login(&app, "admin").await?;
+    let target = AdminUser::factory().role("admin").su().inactive().create().await?;
+    authenticated(app.patch(format!("{LIST}/{}", target.id)), &session)
+        .form([("is_active", "1")])
+        .await
+        .assert_forbidden();
+
+    let saved = AdminUser::with_roles().find_or_fail(target.id).await?;
+    assert!(!saved.is_active);
+    assert!(saved.has_role(&["admin"]));
+    assert!(saved.is_su());
+    Ok(())
+}
+
+#[laravel::test]
 async fn an_inactive_su_cannot_replace_the_last_active_su(app: Application) -> laravel::Result<()> {
     let (actor, session) = login(&app, "su").await?;
     AdminUser::factory().su().inactive().create().await?;
