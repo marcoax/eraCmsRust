@@ -1,0 +1,1890 @@
+<!doctype html>
+<html lang="it">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Architettura dell’admin · eraCmsRust</title>
+        <script src="https://cdn.tailwindcss.com"></script>
+        <script type="module">
+            import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+            mermaid.initialize({ startOnLoad: true, theme: 'neutral', securityLevel: 'loose', deterministicIds: true });
+        </script>
+        <style>
+            .seam {
+                stroke-dasharray: 4 4;
+            }
+            .leak {
+                stroke: #dc2626;
+            }
+            .deep {
+                background: linear-gradient(135deg, #0f172a, #1e293b);
+            }
+            main a {
+                color: #047857;
+                text-decoration: underline;
+                text-underline-offset: 2px;
+            }
+            main code {
+                font-size: 0.88em;
+                background: #f1f5f9;
+                padding: 0.05em 0.3em;
+                border-radius: 0.2rem;
+                overflow-wrap: break-word;
+            }
+            .deep code {
+                background: transparent;
+            }
+            pre.mermaid {
+                display: flex;
+                justify-content: center;
+            }
+            pre.mermaid svg {
+                max-height: 520px;
+            }
+        </style>
+    </head>
+    <body class="bg-stone-50 text-slate-900 font-sans">
+        <main class="max-w-5xl mx-auto px-6 py-12 space-y-12">
+            <header class="space-y-4">
+                <h1 class="font-serif text-4xl">eraCmsRust · Architettura dell’admin</h1>
+                <p class="text-sm text-slate-600">
+                    16 dicembre 2026 · Rust <code>259345d</code> · PHP <code>d14dcde</code> · <code>cargo test</code>:
+                    416 superati · <code>npm test</code>: 83 superati
+                </p>
+                <div class="flex flex-wrap gap-5 text-xs text-slate-600">
+                    <span class="flex items-center gap-2"
+                        ><span class="h-4 w-7 border border-slate-600 bg-white"></span>modulo</span
+                    >
+                    <span class="flex items-center gap-2"
+                        ><svg width="30" height="8" aria-hidden="true">
+                            <line class="seam" x1="0" y1="4" x2="30" y2="4" stroke="#475569" stroke-width="2" /></svg
+                        >seam</span
+                    >
+                    <span class="flex items-center gap-2"
+                        ><svg width="30" height="10" aria-hidden="true">
+                            <path class="leak" d="M0 5H28M23 1l5 4-5 4" fill="none" stroke-width="2" /></svg
+                        >leakage</span
+                    >
+                    <span class="flex items-center gap-2"
+                        ><span class="deep h-4 w-7 rounded border-2 border-slate-900"></span>modulo deep</span
+                    >
+                </div>
+                <nav class="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+                    <a href="#architettura">1. Architettura</a><a href="#stato">2. Stato</a
+                    ><a href="#decisioni">3. Decisioni</a><a href="#differenze">4. Differenze e lacune</a
+                    ><a href="#arrivo">5. Arrivo</a><a href="#aperte">6. Aperte</a>
+                </nav>
+            </header>
+            <section id="architettura" class="space-y-5">
+                <h2 class="font-serif text-3xl"><span class="text-emerald-700">1.</span> Architettura Rust attuale</h2>
+                <p>
+                    Un registro tipizzato, <code>SECTIONS</code>, dichiara le sei Admin Section. Da lì nascono route,
+                    menu, permessi e URL. Handler generici eseguono lista e form; ogni modello fornisce query, celle,
+                    campi e scrittura. React disegna una sola pagina lista e una sola pagina form.
+                </p>
+                <figure class="rounded-lg border border-slate-200 bg-white p-4">
+                    <figcaption class="mb-3 text-xs uppercase tracking-wider text-slate-500">
+                        Moduli e dipendenze
+                    </figcaption>
+                    <div class="overflow-x-auto">
+                        <pre class="mermaid">
+flowchart LR
+  REG["SECTIONS<br/>config/admin_list.rs"] --> RT["Router<br/>routes/admin.rs"]
+  RT --> MW["Permessi<br/>middleware/admin.rs"]
+  MW --> LH["Handler lista<br/>lists, list_changes, list_selections"]
+  MW --> FH["Handler form<br/>sections.rs"]
+  MW --> MH["Handler media<br/>media.rs"]
+  LH -.->|AdminList| MOD["Modelli<br/>src/models/*"]
+  FH -.->|AdminForm| MOD
+  MH ==>|match su Article ed Example| MOD
+  LH --> RL["Admin/List.tsx"]
+  FH --> RE["Admin/Edit.tsx"]
+  classDef deep fill:#0f172a,color:#ffffff,stroke:#0f172a,stroke-width:3px
+  classDef leak stroke:#dc2626,stroke-width:2px
+  class REG,FH deep
+  class MH leak
+  linkStyle 7 stroke:#dc2626,stroke-width:3px
+</pre>
+                    </div>
+                </figure>
+                <h3 class="font-serif text-xl pt-4">Moduli e responsabilità</h3>
+                <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+                    <table class="w-full min-w-[760px] text-sm">
+                        <thead class="bg-slate-100 text-slate-700">
+                            <tr>
+                                <th class="px-3 py-2 text-left font-semibold" style="width: 28%">Modulo</th>
+                                <th class="px-3 py-2 text-left font-semibold" style="width: 38%">Responsabilità</th>
+                                <th class="px-3 py-2 text-left font-semibold" style="width: 34%">Osservazione</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    <code>src/<wbr />config/<wbr />admin_list.rs</code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    Le sei sezioni: ruoli, menu, colonne, filtri, azioni, ordinamento, route.
+                                </td>
+                                <td class="px-3 py-2">Unico elenco delle sezioni (riga 21).</td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    <code>src/<wbr />admin_list.rs</code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    Tipi del registro, <code>AdminList</code>, <code>CellInput</code>,
+                                    <code>Actions</code>, calcolo dei permessi, formati di cella.
+                                </td>
+                                <td class="px-3 py-2">
+                                    618 righe e quattro responsabilità.
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/166">#166</a> lo divide senza
+                                    cambiare comportamento.
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    <code>src/<wbr />admin_form.rs</code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <code>AdminSection</code>, <code>AdminForm</code>, Field Kind, tab, righe, upload,
+                                    albero.
+                                </td>
+                                <td class="px-3 py-2">
+                                    Deep: cinque metodi di <code>AdminForm</code> danno create, store, edit e update.
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/167">#167</a> lo divide.
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    <code>src/<wbr />admin_fields.rs</code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    Regole di campo condivise da form e lista: <code>TextField</code>,
+                                    <code>IntegerField</code>, <code>SORT</code>.
+                                </td>
+                                <td class="px-3 py-2">Copertura parziale, vedi modifica inline.</td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    <code>src/<wbr />routes/<wbr />admin.rs</code>,
+                                    <code>src/<wbr />routes/<wbr />admin/<wbr />sections.rs</code>
+                                </td>
+                                <td class="px-3 py-2">Registra le route di ogni voce del registro.</td>
+                                <td class="px-3 py-2">Nessun elenco di modelli.</td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    <code>src/<wbr />http/<wbr />middleware/<wbr />admin.rs</code>
+                                </td>
+                                <td class="px-3 py-2">Autenticazione, accesso alla sezione, azioni, CSRF.</td>
+                                <td class="px-3 py-2">
+                                    La stessa decisione vale per comandi della lista e richieste dirette.
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    <code>src/<wbr />http/<wbr />handlers/<wbr />admin/<wbr /></code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    Operazioni generiche su <code>S: AdminList</code> o <code>S: AdminForm</code>;
+                                    login, dashboard, media, contenuti Dummy.
+                                </td>
+                                <td class="px-3 py-2">
+                                    <code>media.rs</code> e <code>placeholder_content.rs</code> conoscono modelli
+                                    precisi.
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    <code>src/<wbr />models/<wbr />*/<wbr />{mod,list,form}.rs</code>
+                                </td>
+                                <td class="px-3 py-2">Regole di dominio, query, celle, campi e salvataggio.</td>
+                                <td class="px-3 py-2">
+                                    Due adapter di <code>CellInput</code>: quello globale e quello di Admin User.
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    <code>resources/<wbr />js/<wbr />pages/<wbr />Admin/<wbr /></code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <code>List.tsx</code>, <code>Edit.tsx</code>, <code>Dashboard.tsx</code>,
+                                    <code>Login.tsx</code>.
+                                </td>
+                                <td class="px-3 py-2">
+                                    Registri per tipo in <code>list/<wbr />cells.tsx</code> (<code>CELL_KINDS</code>) e
+                                    <code>form/<wbr />AdminForm.tsx</code> (<code>FIELD_KINDS</code>).
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <h3 class="font-serif text-xl pt-4">Routing</h3>
+                <p>
+                    All’avvio il router scorre il registro.
+                    <code>SectionRoutes::<wbr />list::<wbr />&lt;M&gt;()</code> registra quattro route;
+                    <code>with_form::<wbr />&lt;M&gt;()</code> ne aggiunge quattro e compila solo se il modello
+                    implementa <code>AdminForm</code>. Togliere una sezione da <code>SECTIONS</code> toglie le sue
+                    route; nasconderla dal menu no.
+                </p>
+                <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+                    <table class="w-full min-w-[760px] text-sm">
+                        <thead class="bg-slate-100 text-slate-700">
+                            <tr>
+                                <th class="px-3 py-2 text-left font-semibold">Metodo e percorso</th>
+                                <th class="px-3 py-2 text-left font-semibold">Sezioni</th>
+                                <th class="px-3 py-2 text-left font-semibold">Controllo</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    GET <code>/<wbr />list/<wbr />{section}</code>
+                                </td>
+                                <td class="px-3 py-2">tutte e sei</td>
+                                <td class="px-3 py-2">ruoli della sezione</td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    PATCH <code>/<wbr />list/<wbr />{section}/<wbr />{record}</code>
+                                </td>
+                                <td class="px-3 py-2">tutte e sei</td>
+                                <td class="px-3 py-2">azione <code>edit</code> + colonna editabile e visibile</td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    DELETE <code>/<wbr />list/<wbr />{section}/<wbr />{record}</code>
+                                </td>
+                                <td class="px-3 py-2">tutte e sei</td>
+                                <td class="px-3 py-2">azione <code>delete</code></td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    DELETE <code>/<wbr />list/<wbr />{section}</code>
+                                </td>
+                                <td class="px-3 py-2">tutte e sei</td>
+                                <td class="px-3 py-2"><code>delete</code> e <code>selectable</code></td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    GET e POST <code>/<wbr />create/<wbr />{section}</code>
+                                </td>
+                                <td class="px-3 py-2">cinque, non <code>adminusers</code></td>
+                                <td class="px-3 py-2">azione <code>create</code></td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    GET e PUT <code>/<wbr />edit/<wbr />{section}/<wbr />{record}</code>
+                                </td>
+                                <td class="px-3 py-2">cinque, non <code>adminusers</code></td>
+                                <td class="px-3 py-2">azione <code>edit</code></td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    GET <code>/<wbr />list/<wbr />{section}/<wbr />suggest/<wbr />{field}</code>
+                                </td>
+                                <td class="px-3 py-2">condivisa</td>
+                                <td class="px-3 py-2">ruoli della sezione + filtro Suggest visibile</td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    POST <code>/<wbr />media/<wbr />{section}/<wbr />{field}</code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    condivisa, di fatto <code>articles</code> ed <code>examples</code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    accesso in modifica + azione <code>create</code> o <code>edit</code>
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    POST <code>/<wbr />list/<wbr />articles/<wbr />placeholder-content</code>
+                                </td>
+                                <td class="px-3 py-2">solo Article</td>
+                                <td class="px-3 py-2">
+                                    azione <code>placeholder_content</code> + interruttore globale
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <h3 class="font-serif text-xl pt-4">Permessi</h3>
+                <div class="rounded-lg border border-slate-200 bg-white p-4">
+                    <p class="mb-3 text-xs uppercase tracking-wider text-slate-500">
+                        Cosa attraversa una richiesta di scrittura dalla lista
+                    </p>
+                    <div class="space-y-1 text-sm">
+                        <div class="border-l-4 border-slate-400 bg-slate-50 px-4 py-2">
+                            <strong>Sessione</strong> · <code>AdminSession</code>: solo Admin User attivi. Ospite:
+                            login, oppure 401 se JSON.
+                        </div>
+                        <div class="border-l-4 border-slate-400 bg-slate-50 px-4 py-2">
+                            <strong>CSRF</strong> · <code>require_csrf_token</code> sulle scritture.
+                        </div>
+                        <div class="border-l-4 border-emerald-600 bg-emerald-50 px-4 py-2">
+                            <strong>Sezione e azione</strong> · <code>require_section_role</code>: pagina rifiutata,
+                            dashboard; scrittura dalla lista rifiutata, 403.
+                        </div>
+                        <div class="border-l-4 border-emerald-600 bg-emerald-50 px-4 py-2">
+                            <strong>Colonna</strong> · <code>is_editable</code>: editabile e visibile al ruolo,
+                            altrimenti 403.
+                        </div>
+                        <div class="border-l-4 border-red-600 bg-red-50 px-4 py-2">
+                            <strong>Record</strong> · <code>authorize_targets</code>: chiamato da PATCH e dai due
+                            DELETE, <strong>non</strong> da <code>edit</code> e <code>update</code> del form.
+                        </div>
+                        <div class="border-l-4 border-slate-400 bg-slate-50 px-4 py-2">
+                            <strong>Dominio</strong> · hook e blocchi del modello: ultimo <code>su</code> attivo, ruolo
+                            <code>su</code>.
+                        </div>
+                    </div>
+                </div>
+                <ul class="list-disc space-y-1 pl-5">
+                    <li>
+                        <code>Enabled</code> richiede comunque accesso alla sezione. <code>WithRoles</code> ammette
+                        sempre <code>su</code>. <code>Disabled</code> nega anche a <code>su</code>.
+                    </li>
+                    <li>
+                        Aprire una lista richiede uno dei ruoli della sezione, senza eccezione per <code>su</code>.
+                        Modificare ammette <code>su</code> sempre. È la stessa asimmetria di
+                        <code>Domain/<wbr />Admin/<wbr />AdminAcl.php</code> in PHP.
+                    </li>
+                    <li>
+                        Colonne, filtri e chiavi di ordinamento nascosti al ruolo non arrivano né alla pagina né alla
+                        query.
+                    </li>
+                </ul>
+                <div class="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm">
+                    <strong>Punto da chiudere prima del form Admin User.</strong> Oggi nessuna sezione con form ha
+                    record vietati, quindi non c’è un varco aperto. Se si attiva il form di Admin User con il flusso
+                    attuale, un <code>admin</code> può aprire e aggiornare un <code>su</code> conoscendone l’ID. PHP lo
+                    impedisce in <code>AdminRole::<wbr />canReachTarget</code>. Il commento di
+                    <a href="https://github.com/marcoax/eraCmsRust/issues/133">#133</a> chiede i test; nessuna issue lo
+                    descrive come capacità condivisa.
+                </div>
+                <h3 class="font-serif text-xl pt-4">Lista</h3>
+                <p class="font-mono text-sm text-slate-600">
+                    handlers/admin/lists.rs:125 · admin_list.rs:297 · pages/Admin/List.tsx
+                </p>
+                <ul class="list-disc space-y-1 pl-5">
+                    <li>
+                        <code>index::<wbr />&lt;S&gt;</code> calcola colonne, filtri e ordinamenti per ruolo, pagina la
+                        query e risponde con <code>Admin/<wbr />List</code>.
+                    </li>
+                    <li>
+                        <code>AdminList</code> chiede al modello query, filtri, dati di pagina caricati una volta
+                        (<code>list_page</code>) e valore di cella.
+                    </li>
+                    <li>
+                        Una pagina oltre l’ultima rimanda all’ultima. La query string segue l’utente in create, edit e
+                        ritorno alla lista.
+                    </li>
+                    <li>
+                        L’eliminazione multipla accetta al massimo 500 record in una transazione; i record protetti
+                        vengono saltati e contati.
+                    </li>
+                    <li>
+                        <code>custom_titles</code> sta nel trait comune e nella pagina comune, ma serve solo alla cella
+                        dimostrativa di Example.
+                    </li>
+                </ul>
+                <h3 class="font-serif text-xl pt-4" id="inline">Modifica inline</h3>
+                <figure class="rounded-lg border border-slate-200 bg-white p-4">
+                    <figcaption class="mb-3 text-xs uppercase tracking-wider text-slate-500">
+                        PATCH di una cella: il flusso comune e i due adapter
+                    </figcaption>
+                    <div class="overflow-x-auto">
+                        <pre class="mermaid">
+sequenceDiagram
+  participant R as List.tsx
+  participant H as list_changes update
+  participant C as CellInput
+  participant M as Modello
+  R->>H: PATCH con una chiave per colonna
+  H->>C: validazione e resolve
+  Note over C: ListCellChange (5 sezioni)<br/>AdminUserCell (Admin User)
+  C-->>H: colonna + modifica tipizzata
+  H->>H: is_editable, altrimenti 403
+  H->>M: authorize_targets
+  H->>M: change
+  M->>M: regole del campo, poi salva
+  H-->>R: redirect con Notice o errori
+</pre>
+                    </div>
+                </figure>
+                <div class="grid gap-4 md:grid-cols-2">
+                    <div class="rounded-lg border border-slate-200 bg-white p-4">
+                        <p class="text-xs uppercase tracking-wider text-slate-500">ListCellChange · shallow</p>
+                        <div class="mt-3 flex h-40 items-end gap-3">
+                            <div
+                                class="flex h-36 w-1/2 items-center justify-center rounded border-2 border-red-600 bg-red-50 p-2 text-center text-xs"
+                            >
+                                interface: 9 colonne per nome
+                            </div>
+                            <div
+                                class="flex h-24 w-1/2 items-center justify-center rounded bg-slate-200 p-2 text-center text-xs"
+                            >
+                                implementation: scegli la prima presente
+                            </div>
+                        </div>
+                    </div>
+                    <div class="rounded-lg border border-slate-200 bg-white p-4">
+                        <p class="text-xs uppercase tracking-wider text-slate-500">Flusso form · deep</p>
+                        <div class="mt-3 flex h-40 items-end gap-3">
+                            <div
+                                class="flex h-16 w-1/2 items-center justify-center rounded border-2 border-emerald-600 bg-emerald-50 p-2 text-center text-xs"
+                            >
+                                interface: fields, extra_values, create, update…
+                            </div>
+                            <div
+                                class="deep flex h-40 w-1/2 items-center justify-center rounded p-2 text-center text-xs text-white"
+                            >
+                                implementation: pagina, default, valori, notice, query string, redirect, tab, lingue
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <ul class="list-disc space-y-1 pl-5">
+                    <li>
+                        Cinque sezioni usano l’enum globale <code>ListChange</code>: una nuova colonna editabile tocca
+                        richiesta, enum e i <code>change</code> delle altre sezioni. È il problema di
+                        <a href="https://github.com/marcoax/eraCmsRust/issues/146">#146</a>.
+                    </li>
+                    <li>Admin User usa già un <code>CellInput</code> locale. Il seam esiste e ha due adapter.</li>
+                    <li>
+                        Le regole condivise si applicano solo se il <code>change</code> del modello le chiama. Nulla
+                        obbliga a farlo: il rischio è descritto nel commento di
+                        <a href="https://github.com/marcoax/eraCmsRust/issues/146">#146</a>.
+                    </li>
+                    <li>
+                        Le regole di Setting <code>key</code>, Domain <code>domain</code> e <code>title</code>, Article
+                        ed Example restano in <code>#[validate]</code>; l’asterisco <code>.required()</code> si dichiara
+                        a parte e può divergere.
+                    </li>
+                    <li>
+                        In React, <code>cells.tsx:92</code> sceglie la textarea dal nome di campo
+                        <code>description</code>.
+                    </li>
+                </ul>
+                <h3 class="font-serif text-xl pt-4">Form</h3>
+                <figure class="rounded-lg border border-slate-200 bg-white p-4">
+                    <figcaption class="mb-3 text-xs uppercase tracking-wider text-slate-500">
+                        Apertura e salvataggio
+                    </figcaption>
+                    <div class="overflow-x-auto">
+                        <pre class="mermaid">
+flowchart LR
+  G["GET create / edit"] --> FP["form_page"]
+  FP --> FV["form_values<br/>Input default o From record<br/>+ extra_values"]
+  FP --> FI["fields<br/>Field Kind, tab, righe"]
+  FV --> E["Edit.tsx + AdminForm.tsx"]
+  FI --> E
+  E -->|POST / PUT| V["S::Input<br/>validazione"]
+  V --> S["create_record / update_record<br/>del modello"]
+  S --> T["Transazione:<br/>record, traduzioni, relazioni, media"]
+  classDef deep fill:#0f172a,color:#ffffff,stroke:#0f172a,stroke-width:3px
+  class FP deep
+</pre>
+                    </div>
+                </figure>
+                <ul class="list-disc space-y-1 pl-5">
+                    <li>
+                        Cinque sezioni passano dallo stesso flusso. <code>create!</code> e <code>update!</code> restano
+                        nel modello, così il compilatore controlla le colonne.
+                    </li>
+                    <li>
+                        Setting e Role distinguono campo omesso (conserva) e campo vuoto (cancella). In Article ed
+                        Example un campo opzionale omesso in una richiesta diretta viene ancora cancellato: PHP lo
+                        conserva. La pagina invia sempre tutti i campi.
+                    </li>
+                    <li>
+                        I tab sono due, <code>Content</code> e <code>Seo</code>. <code>modalWidth</code> è già
+                        dichiarato ma il modale non esiste.
+                    </li>
+                    <li>
+                        <code>Edit.tsx:15</code> elenca le cinque sezioni in un’unione TypeScript: una sesta sezione con
+                        form deve modificarlo.
+                    </li>
+                </ul>
+                <h3 class="font-serif text-xl pt-4">Media</h3>
+                <figure class="rounded-lg border border-slate-200 bg-white p-4">
+                    <figcaption class="mb-3 text-xs uppercase tracking-wider text-slate-500">
+                        Upload e ciclo di vita. In rosso i punti che nominano Article ed Example
+                    </figcaption>
+                    <div class="overflow-x-auto">
+                        <pre class="mermaid">
+flowchart LR
+  F["POST media"] --> UF["upload_field<br/>media.rs:31"]
+  UF --> ST["Media::upload<br/>file, riga, id"]
+  ST --> AR["attachment_rules<br/>media/mod.rs:233"]
+  AR --> VO["validate_attachment_owners<br/>media/mod.rs:285"]
+  VO --> DK["Record salvato<br/>vecchio file rimosso"]
+  DEL["Record eliminato"] --> LI["delete_attached_media<br/>app.rs:29"]
+  classDef leak stroke:#dc2626,stroke-width:3px
+  class UF,AR,VO,LI leak
+</pre>
+                    </div>
+                </figure>
+                <ul class="list-disc space-y-1 pl-5">
+                    <li>
+                        Tutti gli upload finiscono nella tabella <code>media</code>; il record salva l’id. Varianti:
+                        admin 100×100, medium 1024.
+                    </li>
+                    <li>
+                        Limiti in <code>src/<wbr />config/<wbr />media.rs</code>: 2048 KB, 3000 px, pdf/zip/doc,
+                        jpeg/jpg/png/gif/webp.
+                    </li>
+                    <li>
+                        <strong>Una terza sezione con upload tocca quattro punti condivisi.</strong>
+                        <a href="https://github.com/marcoax/eraCmsRust/issues/158">#158</a> copre il primo. Per regole
+                        di possesso e listener non ho trovato issue.
+                    </li>
+                    <li>
+                        Un upload mai salvato resta orfano: pulizia rinviata in
+                        <a href="https://github.com/marcoax/eraCmsRust/issues/77">#77</a>.
+                    </li>
+                </ul>
+            </section>
+            <section id="stato" class="space-y-5">
+                <h2 class="font-serif text-3xl"><span class="text-emerald-700">2.</span> Stato per area</h2>
+                <p>
+                    Stato letto nel codice. PHP: <code>../<wbr />eraCmsPhp</code> a <code>d14dcde</code>, percorsi
+                    relativi ad <code>app/<wbr />eraCms/<wbr /></code> salvo indicazione.
+                </p>
+                <h3 class="font-serif text-xl pt-4">Infrastruttura</h3>
+                <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+                    <table class="w-full min-w-[760px] text-sm">
+                        <thead class="bg-slate-100 text-slate-700">
+                            <tr>
+                                <th class="px-3 py-2 text-left font-semibold" style="width: 15%">Area</th>
+                                <th class="px-3 py-2 text-left font-semibold" style="width: 10%">Stato</th>
+                                <th class="px-3 py-2 text-left font-semibold" style="width: 23%">Rust</th>
+                                <th class="px-3 py-2 text-left font-semibold" style="width: 25%">PHP</th>
+                                <th class="px-3 py-2 text-left font-semibold" style="width: 27%">Issue e cosa manca</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Registro e routing</td>
+                                <td class="px-3 py-2">
+                                    <span
+                                        class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900"
+                                        >implementato</span
+                                    >
+                                </td>
+                                <td class="px-3 py-2">
+                                    <code>config/<wbr />admin_list.rs</code>,
+                                    <code>routes/<wbr />admin/<wbr />sections.rs</code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <code>config/<wbr />eraCms/<wbr />admin/<wbr />list.php</code>,
+                                    <code>routes/<wbr />admin/<wbr />index.php</code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/140">#140</a>
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Login, logout, sessione</td>
+                                <td class="px-3 py-2">
+                                    <span
+                                        class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-amber-100 text-amber-900"
+                                        >parziale</span
+                                    >
+                                </td>
+                                <td class="px-3 py-2">
+                                    <code>handlers/<wbr />admin/<wbr />sessions.rs</code>,
+                                    <code>http/<wbr />guards.rs</code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <code>Admin/<wbr />Controllers/<wbr />Auth/<wbr /></code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    Mancano reset password e remember me. Esclusi da
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/133">#133</a>, senza ticket
+                                    proprio.
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Ruoli su sezioni, colonne, filtri, azioni</td>
+                                <td class="px-3 py-2">
+                                    <span
+                                        class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900"
+                                        >implementato</span
+                                    >
+                                </td>
+                                <td class="px-3 py-2">
+                                    <code>middleware/<wbr />admin.rs</code>, <code>admin_list.rs:342</code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <code>Domain/<wbr />Admin/<wbr />AdminAcl.php</code>,
+                                    <code>Admin/<wbr />Middleware/<wbr /></code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/110">#110</a>,
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/134">#134</a>.
+                                    <code>read_only</code> rinviato in
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/110">#110</a>.
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Protezione del singolo record</td>
+                                <td class="px-3 py-2">
+                                    <span
+                                        class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-amber-100 text-amber-900"
+                                        >parziale</span
+                                    >
+                                </td>
+                                <td class="px-3 py-2">
+                                    <code>AdminList::<wbr />authorize_targets</code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <code>Admin/<wbr />Middleware/<wbr />AdminRole.php</code>,
+                                    <code>AdminEditRole.php</code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    Solo nella lista. Serve al form di
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/133">#133</a>.
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Lista</td>
+                                <td class="px-3 py-2">
+                                    <span
+                                        class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900"
+                                        >implementato</span
+                                    >
+                                </td>
+                                <td class="px-3 py-2">
+                                    <code>handlers/<wbr />admin/<wbr />lists.rs</code>, <code>List.tsx</code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <code>Admin/<wbr />AdminList.php</code>, <code>Admin/<wbr />AdminListData.php</code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/101">#101</a>,
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/107">#107</a>,
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/108">#108</a>. Coperti i tipi
+                                    usati dalle sezioni presenti.
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Altri tipi di colonna e filtro</td>
+                                <td class="px-3 py-2">
+                                    <span
+                                        class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900"
+                                        >mancante</span
+                                    >
+                                </td>
+                                <td class="px-3 py-2"><code>ColumnKind</code>, <code>FilterKind</code></td>
+                                <td class="px-3 py-2">
+                                    <code>Admin/<wbr />Dictionary/<wbr />ListFieldType.php</code>,
+                                    <code>Admin/<wbr />Dictionary/<wbr />SearchFieldType.php</code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    Row Group, upload, locale, relation_image, integer, string; filtri
+                                    <code>date</code>, <code>integer</code>, <code>null_check</code>. Nessuna issue
+                                    trovata.
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Modifica inline</td>
+                                <td class="px-3 py-2">
+                                    <span
+                                        class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-amber-100 text-amber-900"
+                                        >parziale</span
+                                    >
+                                </td>
+                                <td class="px-3 py-2">
+                                    <code>handlers/<wbr />admin/<wbr />list_changes.rs</code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <code>Admin/<wbr />Controllers/<wbr />AjaxController.php</code>,
+                                    <code>Admin/<wbr />Requests/<wbr />AdminListFieldRequest.php</code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    Funziona in tutte le sezioni.
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/146">#146</a>: estensione
+                                    locale e regole obbligatorie. Manca la relazione editabile in cella.
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Eliminazione singola e multipla</td>
+                                <td class="px-3 py-2">
+                                    <span
+                                        class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900"
+                                        >implementato</span
+                                    >
+                                </td>
+                                <td class="px-3 py-2"><code>sections.rs</code>, <code>list_selections.rs</code></td>
+                                <td class="px-3 py-2">
+                                    <code>Admin/<wbr />Middleware/<wbr />AdminJsonDeleteRole.php</code>,
+                                    <code>routes/<wbr />admin/<wbr />api.php</code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/140">#140</a>
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Flusso form a pagina</td>
+                                <td class="px-3 py-2">
+                                    <span
+                                        class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900"
+                                        >implementato</span
+                                    >
+                                </td>
+                                <td class="px-3 py-2">
+                                    <code>handlers/<wbr />admin/<wbr />sections.rs</code>, <code>admin_form.rs</code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <code>Admin/<wbr />AdminFormFieldsProcessor.php</code>,
+                                    <code>Admin/<wbr />AdminForm.php</code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/152">#152</a>,
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/153">#153</a>. Omissione di
+                                    campi opzionali: vedi sezione 4.
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Form in modale</td>
+                                <td class="px-3 py-2">
+                                    <span
+                                        class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900"
+                                        >mancante</span
+                                    >
+                                </td>
+                                <td class="px-3 py-2">solo <code>modal_width</code> in <code>admin_form.rs</code></td>
+                                <td class="px-3 py-2">
+                                    <code>Admin/<wbr />Controllers/<wbr />Api/<wbr />AdminCrudController.php</code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/59">#59</a>
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Regole di campo condivise</td>
+                                <td class="px-3 py-2">
+                                    <span
+                                        class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-amber-100 text-amber-900"
+                                        >parziale</span
+                                    >
+                                </td>
+                                <td class="px-3 py-2"><code>admin_fields.rs</code></td>
+                                <td class="px-3 py-2">
+                                    <code>Admin/<wbr />Requests/<wbr />Concerns/<wbr />BuildsFieldSpecRules.php</code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/151">#151</a> chiusa;
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/146">#146</a> per renderle
+                                    obbligatorie.
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Field Kind</td>
+                                <td class="px-3 py-2">
+                                    <span
+                                        class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-amber-100 text-amber-900"
+                                        >parziale</span
+                                    >
+                                </td>
+                                <td class="px-3 py-2"><code>FieldKind</code> in <code>admin_form.rs:135</code></td>
+                                <td class="px-3 py-2">
+                                    <code>Tools/<wbr />ValueObject/<wbr />Form/<wbr /></code>,
+                                    <code>Admin/<wbr />Decorators/<wbr />DataTypeFactory.php</code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    Mancano email, password con conferma, select a valore testuale, relazione multipla a
+                                    select, decimale:
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/133">#133</a> e
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/143">#143</a>. File manager,
+                                    json, hidden: nessuna issue trovata.
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Upload su record</td>
+                                <td class="px-3 py-2">
+                                    <span
+                                        class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-amber-100 text-amber-900"
+                                        >parziale</span
+                                    >
+                                </td>
+                                <td class="px-3 py-2">
+                                    <code>handlers/<wbr />admin/<wbr />media.rs</code>,
+                                    <code>models/<wbr />media/<wbr />mod.rs</code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <code>Admin/<wbr />FormProcessing/<wbr />AdminMediaProcessor.php</code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    Completo per Article ed Example.
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/158">#158</a> per le altre.
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Copia</td>
+                                <td class="px-3 py-2">
+                                    <span
+                                        class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900"
+                                        >mancante</span
+                                    >
+                                </td>
+                                <td class="px-3 py-2">azione dichiarata, nessun endpoint</td>
+                                <td class="px-3 py-2">
+                                    <code>AdminPagesController::<wbr />duplicate</code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/60">#60</a>, solo Article
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Export</td>
+                                <td class="px-3 py-2">
+                                    <span
+                                        class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900"
+                                        >mancante</span
+                                    >
+                                </td>
+                                <td class="px-3 py-2">azione dichiarata, nessun endpoint</td>
+                                <td class="px-3 py-2">
+                                    <code>Admin/<wbr />Exports/<wbr />AdminListExporter.php</code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/54">#54</a>, solo Article
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Vista record</td>
+                                <td class="px-3 py-2">
+                                    <span
+                                        class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900"
+                                        >mancante</span
+                                    >
+                                </td>
+                                <td class="px-3 py-2">azione dichiarata, nessun endpoint</td>
+                                <td class="px-3 py-2">
+                                    <code>Domain/<wbr />Admin/<wbr />AdminSectionViewModel.php</code>
+                                </td>
+                                <td class="px-3 py-2">nessuna issue trovata</td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Template e intestazioni di lista</td>
+                                <td class="px-3 py-2">
+                                    <span
+                                        class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900"
+                                        >mancante</span
+                                    >
+                                </td>
+                                <td class="px-3 py-2">nessun file</td>
+                                <td class="px-3 py-2">
+                                    <code>Admin/<wbr />Decorators/<wbr />AdminListExtraHeader.php</code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/163">#163</a>
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Galleria, Blocks, Media Library</td>
+                                <td class="px-3 py-2">
+                                    <span
+                                        class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900"
+                                        >mancante</span
+                                    >
+                                </td>
+                                <td class="px-3 py-2">nessun file</td>
+                                <td class="px-3 py-2">
+                                    <code
+                                        >resources/<wbr />js/<wbr />components/<wbr />admin/<wbr />Filemanager/<wbr /></code
+                                    >, <code>resources/<wbr />views/<wbr />admin/<wbr />helper/<wbr /></code>
+                                </td>
+                                <td class="px-3 py-2">nessuna issue trovata</td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Anteprima e suggerimenti SEO, revisione testo, generatori AI</td>
+                                <td class="px-3 py-2">
+                                    <span
+                                        class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900"
+                                        >mancante</span
+                                    >
+                                </td>
+                                <td class="px-3 py-2">solo campi SEO e contenuti Dummy</td>
+                                <td class="px-3 py-2">
+                                    <code>Domain/<wbr />Admin/<wbr />SeoSuggestion/<wbr /></code>,
+                                    <code>Domain/<wbr />Admin/<wbr />TextRevision/<wbr /></code>
+                                </td>
+                                <td class="px-3 py-2">nessuna issue trovata</td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Admin Locale</td>
+                                <td class="px-3 py-2">
+                                    <span
+                                        class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-amber-100 text-amber-900"
+                                        >parziale</span
+                                    >
+                                </td>
+                                <td class="px-3 py-2">
+                                    <code>i18n/<wbr />admin.ts</code>, cataloghi <code>en</code> e <code>it</code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <code>Admin/<wbr />Middleware/<wbr />SetLocaleAdmin.php</code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    Interfaccia fissa in inglese; <code>AdminUser.locale</code> esiste ma non ha
+                                    effetto. Il commento cita
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/21">#21</a>.
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Autore delle modifiche</td>
+                                <td class="px-3 py-2">
+                                    <span
+                                        class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900"
+                                        >mancante</span
+                                    >
+                                </td>
+                                <td class="px-3 py-2">nessuna colonna</td>
+                                <td class="px-3 py-2">
+                                    <code>Admin/<wbr />FormProcessing/<wbr />AdminUserTracker.php</code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    Scartato per Domain e Setting (<a
+                                        href="https://github.com/marcoax/eraCmsRust/issues/142"
+                                        >#142</a
+                                    >).
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Impersonazione, token, Admin API</td>
+                                <td class="px-3 py-2">
+                                    <span
+                                        class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900"
+                                        >mancante</span
+                                    >
+                                </td>
+                                <td class="px-3 py-2">nessun file</td>
+                                <td class="px-3 py-2">
+                                    <code>Domain/<wbr />Admin/<wbr />Service/<wbr />Impersonator.php</code>,
+                                    <code>Domain/<wbr />Admin/<wbr />AdminApiTokens.php</code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    Esclusi da <a href="https://github.com/marcoax/eraCmsRust/issues/133">#133</a>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <h3 class="font-serif text-xl pt-4">Admin Section</h3>
+                <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+                    <table class="w-full min-w-[760px] text-sm">
+                        <thead class="bg-slate-100 text-slate-700">
+                            <tr>
+                                <th class="px-3 py-2 text-left font-semibold" style="width: 15%">Sezione</th>
+                                <th class="px-3 py-2 text-left font-semibold" style="width: 10%">Stato</th>
+                                <th class="px-3 py-2 text-left font-semibold" style="width: 23%">Rust</th>
+                                <th class="px-3 py-2 text-left font-semibold" style="width: 25%">PHP</th>
+                                <th class="px-3 py-2 text-left font-semibold" style="width: 27%">Issue e cosa manca</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Article (<code>articles</code>)</td>
+                                <td class="px-3 py-2">
+                                    <span
+                                        class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-amber-100 text-amber-900"
+                                        >parziale</span
+                                    >
+                                </td>
+                                <td class="px-3 py-2">
+                                    <code>models/<wbr />article/<wbr /></code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <code>app/<wbr />Models/<wbr />Article.php</code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    Template <a href="https://github.com/marcoax/eraCmsRust/issues/129">#129</a>, copia
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/60">#60</a>, export
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/54">#54</a>.
+                                    <code>footer_menu</code>, <code>ignore_slug_translation</code>, galleria e Blocks:
+                                    nessuna issue trovata.
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Example (<code>examples</code>)</td>
+                                <td class="px-3 py-2">
+                                    <span
+                                        class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-amber-100 text-amber-900"
+                                        >parziale</span
+                                    >
+                                </td>
+                                <td class="px-3 py-2">
+                                    <code>models/<wbr />example/<wbr /></code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <code>app/<wbr />Models/<wbr />Example.php</code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    Mancano <code>image_media_id</code> via file manager, vista, copia, export.
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Domain (<code>domains</code>)</td>
+                                <td class="px-3 py-2">
+                                    <span
+                                        class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900"
+                                        >implementato</span
+                                    >
+                                </td>
+                                <td class="px-3 py-2">
+                                    <code>models/<wbr />domain/<wbr /></code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <code>app/<wbr />Models/<wbr />Domain.php</code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/130">#130</a>,
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/131">#131</a>. Modale in
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/59">#59</a>, copia senza
+                                    ticket.
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Setting (<code>settings</code>)</td>
+                                <td class="px-3 py-2">
+                                    <span
+                                        class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900"
+                                        >implementato</span
+                                    >
+                                </td>
+                                <td class="px-3 py-2">
+                                    <code>models/<wbr />setting/<wbr /></code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <code>app/<wbr />Models/<wbr />Setting.php</code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/142">#142</a>. Modale e copia
+                                    come sopra.
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Role (<code>roles</code>)</td>
+                                <td class="px-3 py-2">
+                                    <span
+                                        class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900"
+                                        >implementato</span
+                                    >
+                                </td>
+                                <td class="px-3 py-2">
+                                    <code>models/<wbr />role/<wbr /></code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <code>app/<wbr />Models/<wbr />Role.php</code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/144">#144</a>
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Admin User (<code>adminusers</code>)</td>
+                                <td class="px-3 py-2">
+                                    <span
+                                        class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-amber-100 text-amber-900"
+                                        >parziale</span
+                                    >
+                                </td>
+                                <td class="px-3 py-2">
+                                    <code>models/<wbr />admin_user/<wbr />list.rs</code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <code>app/<wbr />Models/<wbr />AdminUser.php</code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    Lista fatta; form in
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/133">#133</a>.
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Country (<code>countries</code>)</td>
+                                <td class="px-3 py-2">
+                                    <span
+                                        class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900"
+                                        >mancante</span
+                                    >
+                                </td>
+                                <td class="px-3 py-2">nessun file</td>
+                                <td class="px-3 py-2">
+                                    <code>app/<wbr />Models/<wbr />Country.php</code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/143">#143</a>, prova isolata
+                                    in <a href="https://github.com/marcoax/eraCmsRust/issues/154">#154</a>
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Le altre circa 30 sezioni</td>
+                                <td class="px-3 py-2">
+                                    <span
+                                        class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900"
+                                        >mancante</span
+                                    >
+                                </td>
+                                <td class="px-3 py-2">nessun file</td>
+                                <td class="px-3 py-2">
+                                    <code>config/<wbr />eraCms/<wbr />admin/<wbr />list.php</code>
+                                </td>
+                                <td class="px-3 py-2">
+                                    News, prodotti, ordini, contatti e altre: nessun perimetro deciso.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <h3 class="font-serif text-xl pt-4">Documenti non allineati al codice</h3>
+                <ul class="list-disc space-y-1 pl-5">
+                    <li>
+                        <code>docs/<wbr />agents/<wbr />admin-http-baseline.md</code>: «Field rules remain separate» non
+                        vale più dopo <a href="https://github.com/marcoax/eraCmsRust/issues/151">#151</a>.
+                    </li>
+                    <li>
+                        <code>PROGRESS.md</code> è fermo al 9 dicembre. Le note di
+                        <a href="https://github.com/marcoax/eraCmsRust/issues/1">#1</a> («handler e pagine scritti a
+                        mano per sezione», «solo il ruolo su») sono superate da
+                        <a href="https://github.com/marcoax/eraCmsRust/issues/101">#101</a>,
+                        <a href="https://github.com/marcoax/eraCmsRust/issues/149">#149</a> e
+                        <a href="https://github.com/marcoax/eraCmsRust/issues/134">#134</a>.
+                    </li>
+                    <li>
+                        <a href="https://github.com/marcoax/eraCmsRust/issues/149">#149</a> ha tutte le caselle vuote,
+                        ma le fasi 1, 2 e 4 hanno issue chiuse e codice corrispondente.
+                    </li>
+                    <li>
+                        <code>ADR 0002</code> descrive il registro com’è nel codice. <code>ADR 0001</code> pure, con i
+                        limiti di estensione elencati sopra.
+                    </li>
+                    <li>
+                        Il commento in testa a <code>List.tsx</code> parla di comandi disegnati disabilitati: il server
+                        ora li omette.
+                    </li>
+                </ul>
+            </section>
+            <section id="decisioni" class="space-y-5">
+                <h2 class="font-serif text-3xl"><span class="text-emerald-700">3.</span> Decisioni già prese</h2>
+                <article class="rounded-lg border border-slate-200 bg-white p-5">
+                    <h3 class="font-serif text-xl">Un record media per ogni upload</h3>
+                    <p class="mb-3 text-sm text-slate-500">
+                        ADR 0001 · <code>docs/<wbr />adr/<wbr />0001-one-media-record-for-every-upload.md</code>
+                    </p>
+                    <dl class="grid gap-x-5 gap-y-2 md:grid-cols-[8rem_1fr]">
+                        <dt class="text-xs uppercase tracking-wider text-slate-500 pt-1">Contesto</dt>
+                        <dd>
+                            In PHP <code>articles.image</code> e <code>articles.doc</code> contengono un nome di file;
+                            la Cover Image più recente usa già un id.
+                        </dd>
+                        <dt class="text-xs uppercase tracking-wider text-slate-500 pt-1">Scelta</dt>
+                        <dd>
+                            Ogni file diventa una riga di <code>media</code> e segue un solo percorso di validazione,
+                            salvataggio e miniatura. Il contenuto salva l’id.
+                        </dd>
+                        <dt class="text-xs uppercase tracking-wider text-slate-500 pt-1">Alternative</dt>
+                        <dd>
+                            L’ADR cita solo il nome di file nudo, come in PHP. Altre alternative non sono documentate.
+                        </dd>
+                        <dt class="text-xs uppercase tracking-wider text-slate-500 pt-1">Conseguenze</dt>
+                        <dd>
+                            Galleria, Media Library e varianti potranno riusare gli stessi record senza migrare dati.
+                            Nel codice il possesso esclusivo è verificato elencando le colonne di Article ed Example.
+                        </dd>
+                    </dl>
+                </article>
+                <article class="rounded-lg border border-slate-200 bg-white p-5">
+                    <h3 class="font-serif text-xl">Route generate dal registro</h3>
+                    <p class="mb-3 text-sm text-slate-500">
+                        ADR 0002 · <a href="https://github.com/marcoax/eraCmsRust/issues/140">#140</a> · PR
+                        <a href="https://github.com/marcoax/eraCmsRust/issues/165">#165</a>
+                    </p>
+                    <dl class="grid gap-x-5 gap-y-2 md:grid-cols-[8rem_1fr]">
+                        <dt class="text-xs uppercase tracking-wider text-slate-500 pt-1">Contesto</dt>
+                        <dd>
+                            Togliere una sezione lasciava raggiungibili le sue route. Il menu conteneva i link del form
+                            e poteva contraddire il router. Domain non aveva il DELETE singolo.
+                        </dd>
+                        <dt class="text-xs uppercase tracking-wider text-slate-500 pt-1">Scelta</dt>
+                        <dd>
+                            <code>SECTIONS</code> registra gli handler tipizzati all’avvio. Il tipo del modello si
+                            dichiara una volta. Il menu riguarda solo la presentazione.
+                        </dd>
+                        <dt class="text-xs uppercase tracking-wider text-slate-500 pt-1">Alternative</dt>
+                        <dd>
+                            Risolvere il modello da <code>{section}</code> a ogni richiesta, come PHP. La scelta
+                            tipizzata conserva binding, validazione e URL senza un secondo elenco.
+                        </dd>
+                        <dt class="text-xs uppercase tracking-wider text-slate-500 pt-1">Conseguenze</dt>
+                        <dd>
+                            Una sezione standard cambia solo file propri. Form assente: nessuna route. Azione
+                            disabilitata: 403 anche per <code>su</code>. Upload e contenuti Dummy restano espliciti.
+                        </dd>
+                    </dl>
+                </article>
+                <article class="rounded-lg border border-slate-200 bg-white p-5">
+                    <h3 class="font-serif text-xl">Il secondo uso resta locale</h3>
+                    <p class="mb-3 text-sm text-slate-500">
+                        <code>docs/<wbr />agents/<wbr />admin-sections.md</code> · <code>CODING_STANDARDS.md</code>
+                    </p>
+                    <dl class="grid gap-x-5 gap-y-2 md:grid-cols-[8rem_1fr]">
+                        <dt class="text-xs uppercase tracking-wider text-slate-500 pt-1">Contesto</dt>
+                        <dd>
+                            Aggiungere campi a Setting e Role aveva richiesto modifiche ad Article, Domain ed Example
+                            (<a href="https://github.com/marcoax/eraCmsRust/issues/149">#149</a>).
+                        </dd>
+                        <dt class="text-xs uppercase tracking-wider text-slate-500 pt-1">Scelta</dt>
+                        <dd>
+                            Un nuovo Field Kind o Column Kind estende il codice condiviso una volta. Dal secondo uso si
+                            toccano solo dichiarazioni, binding tipizzati, traduzioni e test.
+                        </dd>
+                        <dt class="text-xs uppercase tracking-wider text-slate-500 pt-1">Alternative</dt>
+                        <dd>
+                            Non elencate nella guida. La guida vieta di trasformare una chiave del client in
+                            assegnazione libera di attributi.
+                        </dd>
+                        <dt class="text-xs uppercase tracking-wider text-slate-500 pt-1">Conseguenze</dt>
+                        <dd>
+                            Un ramo con nome di sezione in un handler condiviso segnala una capacità mancante. Oggi lo
+                            segnalano <code>ListCellChange</code>, i quattro punti media e l’unione in
+                            <code>Edit.tsx</code>.
+                        </dd>
+                    </dl>
+                </article>
+                <article class="rounded-lg border border-slate-200 bg-white p-5">
+                    <h3 class="font-serif text-xl">Centralizzazione per passi</h3>
+                    <p class="mb-3 text-sm text-slate-500">
+                        <a href="https://github.com/marcoax/eraCmsRust/issues/149">#149</a>
+                    </p>
+                    <dl class="grid gap-x-5 gap-y-2 md:grid-cols-[8rem_1fr]">
+                        <dt class="text-xs uppercase tracking-wider text-slate-500 pt-1">Contesto</dt>
+                        <dd>
+                            Richiesta condivisa che conosceva i nomi delle colonne; valori del form ricostruiti da ogni
+                            modello; regole duplicate.
+                        </dd>
+                        <dt class="text-xs uppercase tracking-wider text-slate-500 pt-1">Scelta</dt>
+                        <dd>
+                            Sette fasi verificabili: comportamento attuale, route, regole di campo, flusso form, inline,
+                            dimostrazione, skill.
+                        </dd>
+                        <dt class="text-xs uppercase tracking-wider text-slate-500 pt-1">Alternative</dt>
+                        <dd>
+                            Il generatore autonomo è rimandato a una decisione separata. Altre alternative non sono
+                            documentate.
+                        </dd>
+                        <dt class="text-xs uppercase tracking-wider text-slate-500 pt-1">Conseguenze</dt>
+                        <dd>
+                            Chiuse <a href="https://github.com/marcoax/eraCmsRust/issues/150">#150</a>,
+                            <a href="https://github.com/marcoax/eraCmsRust/issues/151">#151</a>,
+                            <a href="https://github.com/marcoax/eraCmsRust/issues/152">#152</a>,
+                            <a href="https://github.com/marcoax/eraCmsRust/issues/153">#153</a> e
+                            <a href="https://github.com/marcoax/eraCmsRust/issues/140">#140</a>. Restano
+                            <a href="https://github.com/marcoax/eraCmsRust/issues/146">#146</a>,
+                            <a href="https://github.com/marcoax/eraCmsRust/issues/154">#154</a> e
+                            <a href="https://github.com/marcoax/eraCmsRust/issues/155">#155</a>;
+                            <a href="https://github.com/marcoax/eraCmsRust/issues/166">#166</a> e
+                            <a href="https://github.com/marcoax/eraCmsRust/issues/167">#167</a> sono sotto-issue
+                            aggiunte.
+                        </dd>
+                    </dl>
+                </article>
+                <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+                    <table class="w-full min-w-[760px] text-sm">
+                        <thead class="bg-slate-100 text-slate-700">
+                            <tr>
+                                <th class="px-3 py-2 text-left font-semibold">Altra decisione</th>
+                                <th class="px-3 py-2 text-left font-semibold">Fonte</th>
+                                <th class="px-3 py-2 text-left font-semibold">Motivo</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Identità admin separata su <code>_auth.admin.id</code></td>
+                                <td class="px-3 py-2">
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/2">#2</a>
+                                </td>
+                                <td class="px-3 py-2">Il framework ammette un solo session guard.</td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Admin Path configurabile</td>
+                                <td class="px-3 py-2">
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/7">#7</a>
+                                </td>
+                                <td class="px-3 py-2">Scelta registrata; <strong>Motivo non documentato.</strong></td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">React come registro di celle, nessun HTML dal server</td>
+                                <td class="px-3 py-2">
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/107">#107</a>
+                                </td>
+                                <td class="px-3 py-2">
+                                    In PHP <code>readonly</code> e <code>custom</code> sono punti di estensione Blade;
+                                    <strong>Motivo non documentato.</strong>
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Replica visiva di PHP e parità come regola</td>
+                                <td class="px-3 py-2">
+                                    <code>docs/<wbr />agents/<wbr />php-parity.md</code>
+                                </td>
+                                <td class="px-3 py-2">È la regola del progetto: PHP è la fonte del comportamento.</td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Example come vetrina di ogni Field Kind</td>
+                                <td class="px-3 py-2">
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/9">#9</a>,
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/58">#58</a>
+                                </td>
+                                <td class="px-3 py-2">Ogni input nuovo ha un riferimento funzionante.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            <section id="differenze" class="space-y-5">
+                <h2 class="font-serif text-3xl"><span class="text-emerald-700">4.</span> Differenze volute e lacune</h2>
+                <h3 class="font-serif text-xl pt-4">Differenze volute da PHP</h3>
+                <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+                    <table class="w-full min-w-[760px] text-sm">
+                        <thead class="bg-slate-100 text-slate-700">
+                            <tr>
+                                <th class="px-3 py-2 text-left font-semibold" style="width: 30%">Differenza</th>
+                                <th class="px-3 py-2 text-left font-semibold" style="width: 20%">PHP</th>
+                                <th class="px-3 py-2 text-left font-semibold" style="width: 32%">Motivo</th>
+                                <th class="px-3 py-2 text-left font-semibold" style="width: 18%">Fonte</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Id media al posto del nome file</td>
+                                <td class="px-3 py-2">Nome nel campo</td>
+                                <td class="px-3 py-2">Riuso dei record senza migrazione dati</td>
+                                <td class="px-3 py-2">ADR 0001</td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    Azioni applicate anche alle richieste dirette; <code>Disabled</code> nega a
+                                    <code>su</code>
+                                </td>
+                                <td class="px-3 py-2">Le route create non controllano <code>actions.create</code></td>
+                                <td class="px-3 py-2">Una sola decisione per comando e richiesta</td>
+                                <td class="px-3 py-2">
+                                    ADR 0002, <a href="https://github.com/marcoax/eraCmsRust/issues/140">#140</a>
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Inline solo su colonne editabili e visibili</td>
+                                <td class="px-3 py-2">Anche ogni chiave del field spec</td>
+                                <td class="px-3 py-2">Mostrare un campo nel form non concede l’accesso inline</td>
+                                <td class="px-3 py-2">
+                                    <code>admin-sections.md</code>,
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/146">#146</a>
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">File vecchio eliminato al salvataggio o con il record</td>
+                                <td class="px-3 py-2">Il file resta</td>
+                                <td class="px-3 py-2">
+                                    <strong>Motivo non documentato.</strong> La regola è in
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/77">#77</a>.
+                                </td>
+                                <td class="px-3 py-2">
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/77">#77</a>
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">HTML sanificato sul server</td>
+                                <td class="px-3 py-2">Nessuna sanificazione</td>
+                                <td class="px-3 py-2">
+                                    Da <a href="https://github.com/marcoax/eraCmsRust/issues/14">#14</a>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/14">#14</a>,
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/97">#97</a>
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    L’ultimo <code>su</code> attivo non si disattiva né si elimina
+                                </td>
+                                <td class="px-3 py-2">Nessun controllo</td>
+                                <td class="px-3 py-2">Richiesto dalla mappa</td>
+                                <td class="px-3 py-2">
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/1">#1</a>,
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/133">#133</a>
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Il ruolo <code>su</code> non si rinomina né si elimina</td>
+                                <td class="px-3 py-2">Permesso</td>
+                                <td class="px-3 py-2">Toglierebbe tutti i superuser insieme</td>
+                                <td class="px-3 py-2">
+                                    commento in <code>role/<wbr />mod.rs:57</code>
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Livello del ruolo almeno 1</td>
+                                <td class="px-3 py-2">Basta un numero</td>
+                                <td class="px-3 py-2">
+                                    Zero e negativi non sono livelli validi, scelta del maintainer
+                                </td>
+                                <td class="px-3 py-2">
+                                    PR <a href="https://github.com/marcoax/eraCmsRust/issues/159">#159</a>
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Domain <code>domain</code> obbligatorio</td>
+                                <td class="px-3 py-2">Opzionale</td>
+                                <td class="px-3 py-2">La colonna è NOT NULL: meglio un errore di campo</td>
+                                <td class="px-3 py-2">
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/131">#131</a>
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    Domain: <code>sort</code> e <code>is_active</code> sulla stessa riga
+                                </td>
+                                <td class="px-3 py-2">Righe separate</td>
+                                <td class="px-3 py-2">
+                                    Decisione del maintainer. <strong>Motivo non documentato.</strong>
+                                </td>
+                                <td class="px-3 py-2">
+                                    PR <a href="https://github.com/marcoax/eraCmsRust/issues/141">#141</a>
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    Example: foreign key reali, intervalli e coordinate validati dal server
+                                </td>
+                                <td class="px-3 py-2">Interi liberi</td>
+                                <td class="px-3 py-2">
+                                    Elencate come differenze. <strong>Motivo non documentato.</strong>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/9">#9</a>
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Bulk delete in una transazione</td>
+                                <td class="px-3 py-2">La rotta elimina un record per volta</td>
+                                <td class="px-3 py-2">Un errore inatteso annulla tutta la selezione</td>
+                                <td class="px-3 py-2">
+                                    PR <a href="https://github.com/marcoax/eraCmsRust/issues/165">#165</a>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm">
+                    L’id nascosto nel form non è una differenza: PHP non lo disegna (<a
+                        href="https://github.com/marcoax/eraCmsRust/issues/145"
+                        >#145</a
+                    >). Anche il redirect alla dashboard per una pagina vietata segue PHP.
+                </div>
+                <h3 class="font-serif text-xl pt-4">Differenze senza motivo documentato</h3>
+                <p>Presenti nel codice. Non le classifico come volute.</p>
+                <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+                    <table class="w-full min-w-[760px] text-sm">
+                        <thead class="bg-slate-100 text-slate-700">
+                            <tr>
+                                <th class="px-3 py-2 text-left font-semibold" style="width: 46%">Comportamento Rust</th>
+                                <th class="px-3 py-2 text-left font-semibold" style="width: 32%">PHP</th>
+                                <th class="px-3 py-2 text-left font-semibold" style="width: 22%">Dove</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    Filtro data con un solo estremo: intervallo aperto.
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/108">#108</a> lo prescrive,
+                                    senza spiegare la differenza.
+                                </td>
+                                <td class="px-3 py-2">Un solo estremo significa quel giorno esatto (ADR PHP 0009)</td>
+                                <td class="px-3 py-2">
+                                    <code>models/<wbr />example/<wbr />list.rs:89</code>
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Article ed Example: campo opzionale omesso, cancellato</td>
+                                <td class="px-3 py-2">Conservato da <code>castSubmittedFields</code></td>
+                                <td class="px-3 py-2">
+                                    <code>models/<wbr />{article,example}/<wbr />mod.rs</code>, PR
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/162">#162</a>
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Solo Role richiede il ruolo di sezione anche in POST create</td>
+                                <td class="px-3 py-2"><code>AdminStoreRole</code> ammette <code>su</code> ovunque</td>
+                                <td class="px-3 py-2"><code>store_requires_section_role</code></td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Interfaccia admin sempre in inglese</td>
+                                <td class="px-3 py-2">Lingua dell’Admin User, <code>it</code> se manca</td>
+                                <td class="px-3 py-2">
+                                    <code>i18n/<wbr />admin.ts</code>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <h3 class="font-serif text-xl pt-4">Lacune</h3>
+                <ul class="list-disc space-y-1 pl-5">
+                    <li>
+                        <strong>Con issue:</strong> form Admin User
+                        <a href="https://github.com/marcoax/eraCmsRust/issues/133">#133</a>, Country
+                        <a href="https://github.com/marcoax/eraCmsRust/issues/143">#143</a>, template
+                        <a href="https://github.com/marcoax/eraCmsRust/issues/129">#129</a>, modale
+                        <a href="https://github.com/marcoax/eraCmsRust/issues/59">#59</a>, copia Article
+                        <a href="https://github.com/marcoax/eraCmsRust/issues/60">#60</a>, export Article
+                        <a href="https://github.com/marcoax/eraCmsRust/issues/54">#54</a>, template React
+                        <a href="https://github.com/marcoax/eraCmsRust/issues/163">#163</a>, upload per dichiarazione
+                        <a href="https://github.com/marcoax/eraCmsRust/issues/158">#158</a>, inline locale
+                        <a href="https://github.com/marcoax/eraCmsRust/issues/146">#146</a>.
+                    </li>
+                    <li>
+                        <strong>Senza issue trovata:</strong> possesso ed eliminazione media per una terza sezione,
+                        campi omessi in Article ed Example, reset password, scelta Admin Locale, galleria, Blocks, Media
+                        Library, vista record, strumenti SEO e AI, Admin API, impersonazione, sezioni PHP restanti.
+                    </li>
+                    <li><strong>Comandi dichiarati ma inerti:</strong> copia, export e vista non hanno endpoint.</li>
+                </ul>
+            </section>
+            <section id="arrivo" class="space-y-5">
+                <h2 class="font-serif text-3xl"><span class="text-emerald-700">5.</span> Architettura di arrivo</h2>
+                <p>Ordine ricavato dalle dipendenze nel codice e nelle issue. Non è una roadmap approvata.</p>
+                <figure class="rounded-lg border border-slate-200 bg-white p-4">
+                    <figcaption class="mb-3 text-xs uppercase tracking-wider text-slate-500">
+                        Dipendenze. In scuro i moduli da approfondire
+                    </figcaption>
+                    <div class="overflow-x-auto">
+                        <pre class="mermaid">
+flowchart LR
+  A["1 · Inline e regole<br/>#146"] --> C["4 · Prova Country<br/>#154"]
+  B["2 · Record autorizzato<br/>anche nel form"] --> D["3 · Form Admin User<br/>#133"]
+  A --> D
+  C --> E["5 · Country<br/>#143"]
+  C --> F["6 · Skill<br/>#155"]
+  G["Upload da dichiarazione<br/>#158 + possesso e listener"] --> H["Altre sezioni<br/>con media"]
+  F --> H
+  classDef deep fill:#0f172a,color:#ffffff,stroke:#0f172a,stroke-width:3px
+  class A,B,G deep
+</pre>
+                    </div>
+                </figure>
+                <div class="grid gap-4 md:grid-cols-3">
+                    <div class="rounded-lg border border-slate-200 bg-white p-5">
+                        <h3 class="font-serif text-xl mb-2">Resta</h3>
+                        <ul class="list-disc space-y-1 pl-5">
+                            <li>Registro <code>SECTIONS</code> e route tipizzate</li>
+                            <li><code>require_section_role</code> e <code>ActionAvailability</code></li>
+                            <li>Flusso <code>AdminForm</code> e scritture nel modello</li>
+                            <li>Una pagina lista, una pagina form, registri per tipo</li>
+                            <li>Tabella <code>media</code> e id nei record</li>
+                        </ul>
+                    </div>
+                    <div class="rounded-lg border border-slate-200 bg-white p-5">
+                        <h3 class="font-serif text-xl mb-2">Si estende</h3>
+                        <ul class="list-disc space-y-1 pl-5">
+                            <li><code>CellInput</code>: da enum globale a modifica decisa dalla sezione</li>
+                            <li><code>admin_fields</code>: regole obbligatorie per ogni colonna editabile</li>
+                            <li><code>authorize_targets</code>: anche apertura e salvataggio del form</li>
+                            <li>Media: campi, possesso ed eliminazione dalla sezione</li>
+                            <li><code>FieldKind</code>: email, password, select testuale, ruoli, decimale</li>
+                        </ul>
+                    </div>
+                    <div class="rounded-lg border border-slate-200 bg-white p-5">
+                        <h3 class="font-serif text-xl mb-2">Manca</h3>
+                        <ul class="list-disc space-y-1 pl-5">
+                            <li>Form Admin User e sezione Country</li>
+                            <li>Modale, copia, export, vista record</li>
+                            <li>Template React per sezione</li>
+                            <li>Media Library, galleria, Blocks</li>
+                            <li>Admin Locale attivo, reset password</li>
+                            <li>Le sezioni PHP non ancora portate</li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+                    <table class="w-full min-w-[760px] text-sm">
+                        <thead class="bg-slate-100 text-slate-700">
+                            <tr>
+                                <th class="px-3 py-2 text-left font-semibold" style="width: 22%">Passo</th>
+                                <th class="px-3 py-2 text-left font-semibold" style="width: 42%">Cosa cambia</th>
+                                <th class="px-3 py-2 text-left font-semibold" style="width: 36%">
+                                    Perché in questa posizione
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    1. <a href="https://github.com/marcoax/eraCmsRust/issues/146">#146</a>
+                                </td>
+                                <td class="px-3 py-2">
+                                    Via i nomi di colonna dal codice condiviso; regole uguali fra form e cella; ADR
+                                    dedicato.
+                                </td>
+                                <td class="px-3 py-2">
+                                    Ogni colonna aggiunta prima aumenta l’enum globale.
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/154">#154</a> chiede un diff
+                                    solo locale.
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">2. Autorizzazione del record nel form</td>
+                                <td class="px-3 py-2">
+                                    <code>edit</code> e <code>update</code> controllano il record come la lista.
+                                </td>
+                                <td class="px-3 py-2">
+                                    Serve prima di registrare le route form di Admin User. Può stare dentro
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/133">#133</a>.
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    3. <a href="https://github.com/marcoax/eraCmsRust/issues/133">#133</a>
+                                </td>
+                                <td class="px-3 py-2">
+                                    Form Admin User con i Field Kind mancanti, ruoli filtrati e ultimo
+                                    <code>su</code> protetto anche al cambio ruolo.
+                                </td>
+                                <td class="px-3 py-2">
+                                    Le dipendenze dichiarate (<a href="https://github.com/marcoax/eraCmsRust/issues/130"
+                                        >#130</a
+                                    >, <a href="https://github.com/marcoax/eraCmsRust/issues/131">#131</a>,
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/134">#134</a>) sono chiuse.
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/146">#146</a> non è un blocco
+                                    dichiarato: farla prima evita di scrivere due volte le regole.
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    4. <a href="https://github.com/marcoax/eraCmsRust/issues/154">#154</a>
+                                </td>
+                                <td class="px-3 py-2">
+                                    Prova isolata con Country, inclusi i limiti del decimale <code>vat</code>.
+                                </td>
+                                <td class="px-3 py-2">Misura se il secondo uso resta locale.</td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    5. <a href="https://github.com/marcoax/eraCmsRust/issues/143">#143</a>
+                                </td>
+                                <td class="px-3 py-2">Country in produzione.</td>
+                                <td class="px-3 py-2">
+                                    La issue si dichiara senza blocchi; qui segue la prova per usarne l’esito.
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    6. <a href="https://github.com/marcoax/eraCmsRust/issues/155">#155</a>
+                                </td>
+                                <td class="px-3 py-2">Skill per nuove Admin Section.</td>
+                                <td class="px-3 py-2">
+                                    Richiede l’esempio verificato di
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/154">#154</a>.
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    In parallelo: <a href="https://github.com/marcoax/eraCmsRust/issues/158">#158</a>
+                                </td>
+                                <td class="px-3 py-2">
+                                    Upload risolti dalla sezione. Da aggiungere: possesso, unicità e listener.
+                                </td>
+                                <td class="px-3 py-2">
+                                    Indipendente da <a href="https://github.com/marcoax/eraCmsRust/issues/146">#146</a>.
+                                    Necessario prima di una terza sezione con file.
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    In parallelo: <a href="https://github.com/marcoax/eraCmsRust/issues/166">#166</a>,
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/167">#167</a>
+                                </td>
+                                <td class="px-3 py-2">Divisione dei due file grandi, senza cambi di comportamento.</td>
+                                <td class="px-3 py-2">
+                                    Toccano gli stessi file di
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/146">#146</a>: meglio non
+                                    sovrapporli.
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    Poi: <a href="https://github.com/marcoax/eraCmsRust/issues/129">#129</a>,
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/59">#59</a>,
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/60">#60</a>,
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/54">#54</a>,
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/163">#163</a>
+                                </td>
+                                <td class="px-3 py-2">Template Article, modale, copia, export, template React.</td>
+                                <td class="px-3 py-2">
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/129">#129</a> è già
+                                    indipendente. Le altre riusano lista, regole e permessi.
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Da definire</td>
+                                <td class="px-3 py-2">
+                                    Media Library, galleria, Blocks, Admin Locale, reset password, altre sezioni PHP.
+                                </td>
+                                <td class="px-3 py-2">Mancano perimetro e ticket.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            <section id="aperte" class="space-y-5">
+                <h2 class="font-serif text-3xl"><span class="text-emerald-700">6.</span> Decisioni ancora aperte</h2>
+                <p>Nessuna risposta proposta qui. Dove una issue contiene una proposta, è indicata come tale.</p>
+                <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+                    <table class="w-full min-w-[760px] text-sm">
+                        <thead class="bg-slate-100 text-slate-700">
+                            <tr>
+                                <th class="px-3 py-2 text-left font-semibold" style="width: 52%">Domanda</th>
+                                <th class="px-3 py-2 text-left font-semibold" style="width: 26%">Riferimento</th>
+                                <th class="px-3 py-2 text-left font-semibold" style="width: 22%">Cosa blocca</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    Forma della richiesta inline, tipo del valore e origine delle regole. Un commento
+                                    propone <code>field_rules(field, current_id)</code> e il rifiuto delle colonne senza
+                                    regole.
+                                </td>
+                                <td class="px-3 py-2">
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/146">#146</a>, ADR richiesto
+                                </td>
+                                <td class="px-3 py-2">Passi 1 e 4</td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    L’autorizzazione del record diventa capacità del form condiviso o resta in Admin
+                                    User?
+                                </td>
+                                <td class="px-3 py-2">
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/133">#133</a> chiede il
+                                    risultato, non il modo
+                                </td>
+                                <td class="px-3 py-2">Form Admin User</td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    Le righe Country di <code>db/<wbr />era_install.sql</code> si caricano con una
+                                    migrazione?
+                                </td>
+                                <td class="px-3 py-2">
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/143">#143</a>
+                                </td>
+                                <td class="px-3 py-2">Country</td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    Come trattare <code>vat</code> con un decimale: Field Kind riutilizzabile o altro?
+                                </td>
+                                <td class="px-3 py-2">
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/154">#154</a>
+                                </td>
+                                <td class="px-3 py-2">Country</td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    Chi dichiara possesso ed eliminazione dei media per una nuova sezione?
+                                </td>
+                                <td class="px-3 py-2">Nessuna issue trovata</td>
+                                <td class="px-3 py-2">Terza sezione con upload</td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Gli upload orfani si puliscono? Quando?</td>
+                                <td class="px-3 py-2">
+                                    rinviato in <a href="https://github.com/marcoax/eraCmsRust/issues/77">#77</a>
+                                </td>
+                                <td class="px-3 py-2">Nulla nell’immediato</td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    Cosa porta con sé la copia di un Article: testi, stato, figli, media?
+                                </td>
+                                <td class="px-3 py-2">
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/60">#60</a>
+                                </td>
+                                <td class="px-3 py-2">Copia</td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Article ed Example devono conservare i campi omessi come PHP?</td>
+                                <td class="px-3 py-2">Nessuna issue trovata</td>
+                                <td class="px-3 py-2">Client diretti e futura API</td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Il filtro data con un solo estremo deve seguire PHP?</td>
+                                <td class="px-3 py-2">
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/108">#108</a> dice intervallo
+                                    aperto
+                                </td>
+                                <td class="px-3 py-2">Parità dei filtri</td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Quando l’Admin Locale ha effetto, e su cosa oltre alle Label?</td>
+                                <td class="px-3 py-2">
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/21">#21</a>,
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/133">#133</a> salva il campo
+                                </td>
+                                <td class="px-3 py-2">Lingua dell’interfaccia</td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Contratto dei template React per sezione</td>
+                                <td class="px-3 py-2">
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/163">#163</a>,
+                                    <code>needs-triage</code>
+                                </td>
+                                <td class="px-3 py-2">Intestazioni dedicate</td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    Reset password, remember me, password compromesse: entrano e in che ordine?
+                                </td>
+                                <td class="px-3 py-2">
+                                    esclusi da <a href="https://github.com/marcoax/eraCmsRust/issues/133">#133</a>
+                                </td>
+                                <td class="px-3 py-2">Nulla nell’immediato</td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    Che significato operativo ha <code>level</code> nei ruoli? I ruoli
+                                    <code>user</code> e <code>Guest</code> servono?
+                                </td>
+                                <td class="px-3 py-2">
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/134">#134</a>,
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/133">#133</a>
+                                </td>
+                                <td class="px-3 py-2">Nulla nell’immediato</td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    Media Library, galleria, Blocks, testi alternativi: quali e in che forma?
+                                </td>
+                                <td class="px-3 py-2">ADR 0001 li prevede come riuso, non li specifica</td>
+                                <td class="px-3 py-2">Parità Article</td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    Quali delle altre sezioni PHP, funzioni AI e Admin API si portano?
+                                </td>
+                                <td class="px-3 py-2">
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/1">#1</a> copre Article,
+                                    Example e Admin User
+                                </td>
+                                <td class="px-3 py-2">Perimetro finale</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </body>
+</html>
