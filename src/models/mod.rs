@@ -9,11 +9,13 @@ mod example;
 mod media;
 pub(crate) mod setting;
 mod slug;
+pub(crate) mod state;
 mod translated_text;
 pub use country::Country;
 pub use domain::{Domain, DomainFactory, DomainTranslation};
 pub use example::{Example, ExampleFactory, ExampleInput, ExampleTextInput, ExampleTranslation};
 pub use setting::{Setting, SettingFactory};
+pub use state::{State, StateFactory};
 pub(crate) mod role;
 mod user;
 
