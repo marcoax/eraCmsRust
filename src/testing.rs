@@ -15,22 +15,22 @@ pub fn with_sections(sections: &'static [&'static crate::admin_list::ListSection
     without_database(sections).refresh_database()
 }
 
-/// The connection to the server's own `postgres` database, to drop the one of `on_committed_database` from.
+/// The connection to the server's own `postgres` database, to create and drop the one of `on_committed_database` from.
 pub const SERVER_CONNECTION: &str = "server";
 
 /// An application whose transactions really commit, for tests where two connections meet: under `configure` every
-/// connection stays in a transaction the others cannot see into. The test creates `database` with `migrate --force`, on
-/// the configured PostgreSQL server, and drops it.
-pub fn on_committed_database(database: String) -> ApplicationBuilder {
+/// connection stays in a transaction the others cannot see into. The test creates `database` on the configured
+/// PostgreSQL server, migrates it and drops it.
+pub fn on_committed_database(database: &'static str) -> ApplicationBuilder {
     without_database(crate::config::admin_list::SECTIONS).with_config(move |config, _| {
         let connections = config.section_mut::<Database>();
         let Some(Source::Url(configured)) = connections.connections.get(&connections.default).map(|c| &c.source) else {
             panic!("the test database is configured by URL");
         };
-        let (address, options) = configured.split_at(configured.find('?').unwrap_or(configured.len()));
-        let (server, _) = address.rsplit_once('/').expect("the URL names a database");
-        let on = |name: &str| ConnectionConfig::new(format!("{server}/{name}{options}"));
-        let (own, maintenance) = (on(&database), on("postgres"));
+        // The last `dbname` wins over the path and over any other `dbname` of the configured URL.
+        let separator = if configured.contains('?') { '&' } else { '?' };
+        let on = |name: &str| ConnectionConfig::new(format!("{configured}{separator}dbname={name}"));
+        let (own, maintenance) = (on(database), on("postgres"));
         connections
             .add_connection(connections.default.clone(), own)
             .add_connection(SERVER_CONNECTION, maintenance);

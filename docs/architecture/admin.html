@@ -1333,7 +1333,8 @@ flowchart LR
                                     Divergenza voluta: in PHP nessuna rotta usa <code>auth.session</code> e le sessioni
                                     restano valide. Il form lo dichiara in <code>AdminUser::update_from_request</code>.
                                     Creare, salvare, attivare o disattivare un Admin User con una richiesta autenticata
-                                    prima del cambio e arrivata dopo è rifiutato e porta al login.
+                                    prima del cambio e arrivata dopo è rifiutato: il browser va al login, una richiesta
+                                    JSON riceve 401.
                                 </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">

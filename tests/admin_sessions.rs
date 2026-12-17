@@ -1,5 +1,9 @@
-use std::sync::Arc;
+use std::future::poll_fn;
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
+use std::pin::pin;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, LazyLock};
+use std::task::Poll;
 
 use app::models::{AdminUser, Role, User};
 use app::testing::{SERVER_CONNECTION, on_committed_database};
@@ -194,12 +198,17 @@ async fn a_save_authenticated_before_a_password_change_is_refused(app: Applicati
     Ok(())
 }
 
-fn committed_database() -> String {
-    format!("eracms_test_commits_{}", std::process::id())
-}
+static COMMITTED_DATABASE: LazyLock<String> =
+    LazyLock::new(|| format!("eracms_test_{}", laravel::str::uuid().simple()));
 
 fn with_commits() -> Application {
-    on_committed_database(committed_database()).create()
+    on_committed_database(&COMMITTED_DATABASE).create()
+}
+
+async fn on_server(statement: String) -> laravel::Result<()> {
+    let server = db::connection(SERVER_CONNECTION)?;
+    let query = server.query(db::AssertSqlSafe(statement));
+    task::timeout(30.seconds(), query.statement()).await?.map(drop)
 }
 
 /// Here the write has authenticated and waits for the lock when the password change commits, so checking the actor
@@ -208,32 +217,33 @@ fn with_commits() -> Application {
 async fn a_write_waiting_for_the_lock_is_refused_once_the_password_change_commits(
     app: Application,
 ) -> laravel::Result<()> {
-    app.command("migrate --force").await.assert_successful();
+    let name = COMMITTED_DATABASE.as_str();
+    // Fails if the database exists, so everything below only touches one this test created.
+    on_server(format!("CREATE DATABASE {name}")).await?;
 
-    let outcome = writes_overtaken_by_a_password_change(&app).await;
+    let mut test = pin!(task::timeout(60.seconds(), writes_overtaken_by_a_password_change(&app)));
+    let outcome = poll_fn(|context| {
+        // A panic must not skip the cleanup.
+        match catch_unwind(AssertUnwindSafe(|| test.as_mut().poll(context))) {
+            Ok(progress) => progress.map(Ok),
+            Err(panic) => Poll::Ready(Err(panic)),
+        }
+    })
+    .await;
 
-    // Dropped before any assertion, so a failure leaves no database behind.
-    db::default_connection()?.close().await;
-    db::connection(SERVER_CONNECTION)?
-        .query(db::AssertSqlSafe(format!("DROP DATABASE {}", committed_database())))
-        .statement()
-        .await?;
-    let (statuses, grace, accomplice, created) = outcome?;
-    assert_eq!(statuses, [401, 401, 401]);
-    assert!(hash::check(PASSWORD, &grace.password).await);
-    assert!(!accomplice.is_active);
-    assert!(!created);
-
-    Ok(())
+    // `FORCE` closes the connections that a panic or the time limit left open.
+    let dropped = on_server(format!("DROP DATABASE {name} WITH (FORCE)")).await;
+    outcome.unwrap_or_else(|panic| resume_unwind(panic))??;
+    dropped
 }
 
-/// The statuses of an edit, a creation and a reactivation, then what they left stored.
-async fn writes_overtaken_by_a_password_change(
-    app: &Application,
-) -> laravel::Result<(Vec<u16>, AdminUser, AdminUser, bool)> {
+async fn writes_overtaken_by_a_password_change(app: &Application) -> laravel::Result<()> {
+    let connected = db::query!("SELECT current_database()::text").scalar::<String>().await?;
+    assert_eq!(connected.as_ref(), Some(&*COMMITTED_DATABASE));
+    app.command("migrate --force").await.assert_successful();
+
     let grace = superuser().await?;
     let accomplice = AdminUser::factory().su().inactive().create().await?;
-    let mut statuses = Vec::new();
     for write in [
         app.put(edit_url(&grace))
             .json(edit_form(&grace, Some(NEW_PASSWORD)).await?),
@@ -254,25 +264,23 @@ async fn writes_overtaken_by_a_password_change(
             Ok(with_token(write, &session).await)
         };
         let ((), response) = tokio::try_join!(change, late)?;
-        statuses.push(response.status().as_u16());
+        response.assert_status(401);
     }
 
-    Ok((
-        statuses,
-        AdminUser::find_or_fail(grace.id).await?,
-        AdminUser::find_or_fail(accomplice.id).await?,
-        AdminUser::query()
-            .filter(AdminUser::email.eq(CREATED_EMAIL))
-            .exists()
-            .await?,
-    ))
+    let grace = AdminUser::find_or_fail(grace.id).await?;
+    assert!(hash::check(PASSWORD, &grace.password).await);
+    assert!(!AdminUser::find_or_fail(accomplice.id).await?.is_active);
+    app.assert_database_missing("admin_users", json!({ "email": CREATED_EMAIL }))
+        .await;
+
+    Ok(())
 }
 
-/// Returns once PostgreSQL reports a connection blocked on the `su` role, or fails after about 10 seconds.
+/// Returns once PostgreSQL reports a connection blocked on the `su` role. The test's time limit ends the wait.
 async fn someone_waits_for_the_role() -> laravel::Result<()> {
     // Inside the transaction `pg_stat_activity` would keep repeating its first answer.
     let observer = db::default_connection()?.outside_transaction();
-    for _ in 0..1000 {
+    loop {
         let waiting = observer
             .query(
                 "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() \
@@ -285,7 +293,6 @@ async fn someone_waits_for_the_role() -> laravel::Result<()> {
         }
         task::sleep(10.milliseconds()).await;
     }
-    Err(laravel::Error::msg("no write waited for the lock on the su role"))
 }
 
 #[laravel::test]
