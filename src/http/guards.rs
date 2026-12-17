@@ -65,6 +65,8 @@ impl AdminSession {
         // of the key because a request that changes the password must not check its new one against the old user.
         let admin_user = laravel::once_for((login.id, login.password_fingerprint.clone()), async |(id, _)| {
             AdminUser::active()
+                // A replica could still hold the old password, or an account since deactivated.
+                .use_write_connection()
                 .with(AdminUser::roles)
                 .filter(AdminUser::id.eq(id))
                 .first()

@@ -6,7 +6,7 @@ use std::sync::{Arc, LazyLock};
 use std::task::Poll;
 
 use app::models::{AdminUser, Role, User};
-use app::testing::{SERVER_CONNECTION, on_committed_database};
+use app::testing::{SERVER_CONNECTION, on_committed_database, on_empty_database};
 use laravel::auth::Auth;
 use laravel::model::{create, update};
 use laravel::routing::Bound;
@@ -15,6 +15,7 @@ use laravel::testing::{TestRequest, TestResponse};
 use laravel::time::ToSpan;
 use laravel::{db, hash, task};
 use serde_json::Value;
+use tempfile::TempDir;
 use tokio::sync::Semaphore;
 
 const CREATE: &str = "/admin-era/create/adminusers";
@@ -198,11 +199,19 @@ async fn a_save_authenticated_before_a_password_change_is_refused(app: Applicati
     Ok(())
 }
 
-static COMMITTED_DATABASE: LazyLock<String> =
-    LazyLock::new(|| format!("eracms_test_{}", laravel::str::uuid().simple()));
+static READ_COMMITTED_DATABASE: LazyLock<String> = LazyLock::new(database_name);
+static REPEATABLE_READ_DATABASE: LazyLock<String> = LazyLock::new(database_name);
 
-fn with_commits() -> Application {
-    on_committed_database(&COMMITTED_DATABASE).create()
+fn database_name() -> String {
+    format!("eracms_test_{}", laravel::str::uuid().simple())
+}
+
+fn with_read_committed() -> Application {
+    on_committed_database(&READ_COMMITTED_DATABASE).create()
+}
+
+fn with_repeatable_read() -> Application {
+    on_committed_database(&REPEATABLE_READ_DATABASE).create()
 }
 
 async fn on_server(statement: String) -> laravel::Result<()> {
@@ -213,15 +222,32 @@ async fn on_server(statement: String) -> laravel::Result<()> {
 
 /// Here the write has authenticated and waits for the lock when the password change commits, so checking the actor
 /// before the lock would let it through.
-#[laravel::test(app = with_commits)]
+#[laravel::test(app = with_read_committed)]
 async fn a_write_waiting_for_the_lock_is_refused_once_the_password_change_commits(
     app: Application,
 ) -> laravel::Result<()> {
-    let name = COMMITTED_DATABASE.as_str();
+    refuse_waiting_writes(&app, &READ_COMMITTED_DATABASE, "read committed", 401).await
+}
+
+/// The waiting transaction still sees the old password, so PostgreSQL has to refuse it instead: hence the 500.
+#[laravel::test(app = with_repeatable_read)]
+async fn a_write_waiting_for_the_lock_under_repeatable_read_fails_once_the_password_change_commits(
+    app: Application,
+) -> laravel::Result<()> {
+    refuse_waiting_writes(&app, &REPEATABLE_READ_DATABASE, "repeatable read", 500).await
+}
+
+async fn refuse_waiting_writes(app: &Application, name: &str, isolation: &str, status: u16) -> laravel::Result<()> {
     // Fails if the database exists, so everything below only touches one this test created.
     on_server(format!("CREATE DATABASE {name}")).await?;
 
-    let mut test = pin!(task::timeout(60.seconds(), writes_overtaken_by_a_password_change(&app)));
+    let mut test = pin!(task::timeout(60.seconds(), async {
+        on_server(format!(
+            "ALTER DATABASE {name} SET default_transaction_isolation TO '{isolation}'"
+        ))
+        .await?;
+        writes_overtaken_by_a_password_change(app, name, status).await
+    }));
     let outcome = poll_fn(|context| {
         // A panic must not skip the cleanup.
         match catch_unwind(AssertUnwindSafe(|| test.as_mut().poll(context))) {
@@ -237,9 +263,9 @@ async fn a_write_waiting_for_the_lock_is_refused_once_the_password_change_commit
     dropped
 }
 
-async fn writes_overtaken_by_a_password_change(app: &Application) -> laravel::Result<()> {
+async fn writes_overtaken_by_a_password_change(app: &Application, name: &str, status: u16) -> laravel::Result<()> {
     let connected = db::query!("SELECT current_database()::text").scalar::<String>().await?;
-    assert_eq!(connected.as_ref(), Some(&*COMMITTED_DATABASE));
+    assert_eq!(connected.as_deref(), Some(name));
     app.command("migrate --force").await.assert_successful();
 
     let grace = superuser().await?;
@@ -264,7 +290,7 @@ async fn writes_overtaken_by_a_password_change(app: &Application) -> laravel::Re
             Ok(with_token(write, &session).await)
         };
         let ((), response) = tokio::try_join!(change, late)?;
-        response.assert_status(401);
+        response.assert_status(status);
     }
 
     let grace = AdminUser::find_or_fail(grace.id).await?;
@@ -293,6 +319,57 @@ async fn someone_waits_for_the_role() -> laravel::Result<()> {
         }
         task::sleep(10.milliseconds()).await;
     }
+}
+
+const REPLICA: &str = "replica.sqlite";
+
+fn with_a_replica() -> Application {
+    let directory = tempfile::tempdir().expect("a temporary directory");
+    let url = |file| {
+        format!(
+            "sqlite://{}?mode=rwc&journal_mode=delete",
+            directory.path().join(file).display()
+        )
+    };
+    let (writer, replica) = (url("writer.sqlite"), url(REPLICA));
+    on_empty_database("testing")
+        .with_envs([("DATABASE_URL", writer), ("DB_READ_HOSTS", replica)])
+        // The application owns the directory, which goes away with it.
+        .with_services(|app| {
+            app.instance(directory);
+        })
+        .create()
+}
+
+#[laravel::test(app = with_a_replica)]
+async fn a_replica_behind_the_password_change_lets_nobody_in_with_the_old_password(
+    app: Application,
+) -> laravel::Result<()> {
+    app.command("migrate --force").await.assert_successful();
+    let mut ada = superuser().await?;
+    let replica = app.resolve::<TempDir>().await.path().join(REPLICA);
+    let replica = replica.display().to_string();
+    db::query!("VACUUM INTO {replica}").statement().await?;
+    let before_the_change = log_in(&app, &ada).await;
+
+    update!(ada { password: NEW_PASSWORD }).await?;
+    // A scope of its own, since this one reads the writer after its writes.
+    let behind = app.scope(async || AdminUser::find_or_fail(ada.id).await).await?;
+    assert!(hash::check(PASSWORD, &behind.password).await);
+
+    assert_logged_out(&app, &before_the_change).await;
+    let login = async |password| {
+        app.post(LOGIN)
+            .from(LOGIN)
+            .form([("email", ada.email.as_str()), ("password", password)])
+            .await
+    };
+    login(PASSWORD).await.assert_redirect_to(LOGIN);
+    let after_the_change = login(NEW_PASSWORD).await;
+    after_the_change.assert_redirect_to(DASHBOARD);
+    assert_logged_in(&app, &after_the_change).await;
+
+    Ok(())
 }
 
 #[laravel::test]

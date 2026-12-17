@@ -252,6 +252,8 @@ impl AdminUser {
     pub async fn find_by_credentials(email: &str, password: &str) -> laravel::Result<Option<AdminUser>> {
         let email = AdminUser::normalize_email(email);
         let admin_user = AdminUser::active()
+            // A replica could still hold the old password, or an account since deactivated.
+            .use_write_connection()
             .filter(db::raw!("lower(trim(email)) = {email}"))
             .first()
             .await?;
