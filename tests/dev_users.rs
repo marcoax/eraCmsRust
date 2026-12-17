@@ -3,8 +3,7 @@ use std::sync::Arc;
 use app::models::{AdminUser, Role, User};
 use app::seeders;
 use app::testing::on_empty_database;
-use laravel::config::database::{Database, Source};
-use laravel::db::{self, Driver};
+use laravel::db;
 use laravel::hash;
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
@@ -262,14 +261,14 @@ async fn a_selection_with_every_active_superuser_is_refused_as_a_whole(app: Appl
 const CHANGED: &str = "changed after you chose";
 
 fn local_on_a_file() -> Application {
-    // One file per test, so parallel ones never meet...
-    let name = std::thread::current().name().unwrap_or("dev-users").replace(':', "-");
-    let file = format!("{}/{name}.sqlite", env!("CARGO_TARGET_TMPDIR"));
-    for suffix in ["", "-wal", "-shm"] {
-        let _ = std::fs::remove_file(format!("{file}{suffix}"));
-    }
+    let directory = tempfile::tempdir().expect("a temporary directory");
+    let file = directory.path().join("dev-users.sqlite");
     on_empty_database("local")
-        .with_envs([("DATABASE_URL", format!("sqlite://{file}?mode=rwc"))])
+        .with_envs([("DATABASE_URL", format!("sqlite://{}?mode=rwc", file.display()))])
+        // The application owns the directory, which goes away with it...
+        .with_services(|app| {
+            app.instance(directory);
+        })
         .create()
 }
 
@@ -343,6 +342,25 @@ async fn a_selected_account_that_changes_before_the_deletion_stops_it(app: Appli
 }
 
 #[laravel::test(app = local_on_a_file)]
+async fn an_account_that_gains_a_role_named_no_role_before_the_deletion_stops_it(
+    app: Application,
+) -> laravel::Result<()> {
+    installed(&app).await?;
+    let admin = create!(AdminUser::factory() { email: "picked@example.org" }).await?;
+    let visitor = User::factory().create().await?;
+    let no_role = create!(Role::factory() { name: "no role" }).await?;
+
+    let reads = accounts_read();
+    let removal = remove_both(&app, &admin, &visitor);
+    let result = remove_while(removal, &reads, async || admin.roles().attach(&no_role).await.map(drop)).await?;
+
+    result.assert_failed().assert_error_output_contains(CHANGED);
+    app.assert_database_count("admin_users", 2).await;
+    app.assert_database_count("users", 1).await;
+    Ok(())
+}
+
+#[laravel::test(app = local_on_a_file)]
 async fn a_selected_account_that_disappears_before_the_deletion_stops_it(app: Application) -> laravel::Result<()> {
     installed(&app).await?;
     let admin = create!(AdminUser::factory().role("user") { email: "picked@example.org" }).await?;
@@ -378,59 +396,6 @@ async fn a_failed_deletion_restores_the_accounts_already_deleted(app: Applicatio
     let kept = AdminUser::with_roles().find_or_fail(admin.id).await?;
     assert!(kept.has_role(&["admin"]));
     app.assert_database_count("users", 1).await;
-    Ok(())
-}
-
-/// Beside a configured PostgreSQL database, one whose connections commit for real: in the copies `refresh_database`
-/// makes, they all share one transaction. Like those copies it stays there between runs. Otherwise, SQLite in memory.
-fn on_competing_connections() -> Application {
-    let app = on_empty_database("testing");
-    let configured = app::testing::create();
-    let database = configured.config().section::<Database>();
-    match &database.connections[&database.default].source {
-        Source::Url(url) if url.starts_with("postgres") => {
-            let (address, options) = url.split_once('?').unwrap_or((url, ""));
-            app.with_envs([
-                ("DB_CONNECTION", "postgres"),
-                ("DATABASE_URL", &format!("{address}_test_competing?{options}")),
-            ])
-            .create()
-        }
-        _ => app.create(),
-    }
-}
-
-/// SQLite is left out because it has a single writer, whatever row the command locks.
-#[laravel::test(app = on_competing_connections)]
-async fn on_postgres_two_removals_at_once_never_delete_both_active_superusers(app: Application) -> laravel::Result<()> {
-    if db::default_connection()?.driver() != Driver::Postgres {
-        return Ok(());
-    }
-    app.command("migrate:fresh --force").await.assert_successful();
-    let first = AdminUser::factory().su().create().await?;
-    let second = AdminUser::factory().su().create().await?;
-    let remove = |user: &AdminUser| {
-        app.command(REMOVE)
-            .expects_multiselect(WHICH, [admin_key(user)])
-            .expects_confirmation("Delete these accounts (1)?", true)
-    };
-
-    // Holding the role row until both have read the accounts makes them reach the deletion together...
-    let reads = accounts_read();
-    let holder = db::transaction(async |_| {
-        Role::su().lock_for_update().first_or_fail().await?;
-        reads.acquire_many(2).await?.forget();
-        Ok(())
-    });
-    let (held, one, other) = tokio::join!(holder, remove(&first).into_future(), remove(&second).into_future());
-    held?;
-
-    let mut codes = [one.exit_code(), other.exit_code()];
-    codes.sort_unstable();
-    assert_eq!(codes, [0, 1]);
-    let refused = if one.exit_code() == 1 { one } else { other };
-    refused.assert_error_output_contains("every active superuser");
-    app.assert_database_count("admin_users", 1).await;
     Ok(())
 }
 

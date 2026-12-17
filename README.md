@@ -20,7 +20,7 @@ If the First Administrator's details are refused, finish with `laravel eracms:cr
 The installer never runs in production, and the seeders refuse it too: prepare the site locally, then deploy it with its database. Elsewhere it refuses a database that holds anything, or that it cannot read.
 
 > [!CAUTION]
-> `laravel eracms:install --force` **deletes every table and view, with all the data,** of the configured database, without confirmation, and installs from scratch. On PostgreSQL it deletes those in the schemas on the connection's search path, and with them whatever depends on them in any other schema, such as a view; the other tables of those schemas stay. Uploaded files under `storage/app/media` stay on disk. Check `DATABASE_URL` before you run it.
+> `laravel eracms:install --force` **deletes every table and view, with all the data,** of the configured database, without confirmation, and installs from scratch. On PostgreSQL it deletes those in the schemas on the connection's search path, and with them whatever depends on them in any other schema, such as a view; the other tables of those schemas stay, and so does what an extension owns. Uploaded files under `storage/app/media` stay on disk. Check `DATABASE_URL` before you run it.
 
 ### Local development
 

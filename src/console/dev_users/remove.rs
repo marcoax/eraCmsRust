@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use laravel::console::{Choice, Console, command};
 use laravel::db::{self, Builder};
 
@@ -7,7 +9,33 @@ use crate::models::{AdminUser, User};
 #[derive(PartialEq)]
 struct Account {
     key: String,
-    label: String,
+    email: String,
+    /// Only for an Admin User.
+    access: Option<Access>,
+}
+
+#[derive(PartialEq)]
+struct Access {
+    is_active: bool,
+    /// Names first, for the order of the label. The ids tell apart what the label cannot, as a role named "no role".
+    roles: BTreeSet<(String, u64)>,
+}
+
+impl Account {
+    fn label(&self) -> String {
+        let Some(access) = &self.access else {
+            return format!("{} | Website user", self.email);
+        };
+        let roles: Vec<_> = access.roles.iter().map(|(name, _)| name.as_str()).collect();
+        let roles = if roles.is_empty() {
+            "no role".to_owned()
+        } else {
+            roles.join(", ")
+        };
+        let state = if access.is_active { "" } else { " | inactive" };
+
+        format!("{} | Admin User | {roles}{state}", self.email)
+    }
 }
 
 /// Choose Admin Users and website users to delete, such as the development accounts before a deployment.
@@ -21,7 +49,7 @@ async fn remove_dev_users(console: &mut Console) -> laravel::Result<u8> {
 
     let choices = accounts
         .iter()
-        .map(|account| Choice::new(account.key.clone(), &account.label));
+        .map(|account| Choice::new(account.key.clone(), account.label()));
     let selected = console
         .multiselect("Which accounts do you want to delete?", choices)
         .await?;
@@ -35,7 +63,7 @@ async fn remove_dev_users(console: &mut Console) -> laravel::Result<u8> {
         .filter(|account| selected.contains(&account.key))
         .collect();
     for account in &chosen {
-        console.line(&account.label);
+        console.line(account.label());
     }
     let confirmed = console
         .confirm(format!("Delete these accounts ({})?", chosen.len()))
@@ -80,26 +108,18 @@ async fn accounts(admin_users: Builder<AdminUser>, website_users: Builder<User>)
         .iter()
         .map(|user| Account {
             key: format!("{ADMIN_USER}{}", user.id),
-            label: admin_user_label(user),
+            email: user.email.clone(),
+            access: Some(Access {
+                is_active: user.is_active,
+                roles: user.roles.iter().map(|role| (role.name.clone(), role.id)).collect(),
+            }),
         })
         .chain(website_users.iter().map(|user| Account {
             key: format!("{WEBSITE_USER}{}", user.id),
-            label: format!("{} | Website user", user.email),
+            email: user.email.clone(),
+            access: None,
         }))
         .collect())
-}
-
-fn admin_user_label(user: &AdminUser) -> String {
-    let mut roles: Vec<_> = user.roles.iter().map(|role| role.name.as_str()).collect();
-    roles.sort_unstable();
-    let roles = if roles.is_empty() {
-        "no role".to_owned()
-    } else {
-        roles.join(", ")
-    };
-    let state = if user.is_active { "" } else { " | inactive" };
-
-    format!("{} | Admin User | {roles}{state}", user.email)
 }
 
 fn ids(accounts: &[Account], kind: &str) -> Vec<u64> {

@@ -10,6 +10,7 @@ use laravel::db::{self, Driver};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestCommand, TestRequest, TestResponse};
+use tempfile::TempDir;
 
 const INSTALL: &str = "eracms:install";
 const LOGIN: &str = "/admin-era/login";
@@ -369,40 +370,47 @@ async fn on_postgres_force_also_drops_the_views_of_other_schemas_that_depend_on_
     Ok(())
 }
 
-fn database_file(name: &str) -> String {
-    format!("{}/{name}", env!("CARGO_TARGET_TMPDIR"))
-}
+const EMPTY: &str = "empty.sqlite";
+const POPULATED: &str = "populated.sqlite";
 
-fn local_on_file(name: &str) -> Application {
-    let file = database_file(name);
-    let _ = fs::remove_file(&file);
-    on_empty_database("local")
-        .with_envs([("DATABASE_URL", format!("sqlite://{file}?mode=rwc&journal_mode=delete"))])
-        .create()
+fn database_url(directory: &TempDir, file: &str) -> String {
+    let file = directory.path().join(file);
+    format!("sqlite://{}?mode=rwc&journal_mode=delete", file.display())
 }
 
 fn local_on_a_file() -> Application {
-    local_on_file("install-during-prompt.sqlite")
+    let directory = tempfile::tempdir().expect("a temporary directory");
+    on_empty_database("local")
+        .with_envs([("DATABASE_URL", database_url(&directory, EMPTY))])
+        // The application owns the directory, which goes away with it...
+        .with_services(|app| {
+            app.instance(directory);
+        })
+        .create()
+}
+
+async fn populate(directory: &TempDir) -> laravel::Result<()> {
+    let app = on_empty_database("local")
+        .with_envs([("DATABASE_URL", database_url(directory, POPULATED))])
+        .create();
+    app.command("migrate").await.assert_successful();
+    app.scope(async || create!(Role::factory() { name: "sentinel" }).await)
+        .await?;
+    Ok(())
 }
 
 #[laravel::test(app = local_on_a_file)]
 async fn a_database_populated_while_the_profile_prompt_is_open_is_refused(app: Application) -> laravel::Result<()> {
-    let other = local_on_file("install-during-prompt-other.sqlite");
-    other.command("migrate").await.assert_successful();
-    other
-        .scope(async || create!(Role::factory() { name: "sentinel" }).await)
-        .await?;
+    let directory = app.resolve::<TempDir>().await;
+    populate(&directory).await?;
+    let [populated, empty] = [POPULATED, EMPTY].map(|file| directory.path().join(file));
 
     // A listener runs between two statements of the command: after the first one, which finds no table, the other
     // installation's file takes the place of the empty one...
-    let populated = AtomicBool::new(false);
+    let swapped = AtomicBool::new(false);
     db::listen(move |_| {
-        if !populated.swap(true, Ordering::SeqCst) {
-            fs::copy(
-                database_file("install-during-prompt-other.sqlite"),
-                database_file("install-during-prompt.sqlite"),
-            )
-            .expect("the other database is copied");
+        if !swapped.swap(true, Ordering::SeqCst) {
+            fs::copy(&populated, &empty).expect("the other database is copied");
         }
     });
 
@@ -448,5 +456,6 @@ async fn the_command_help_states_that_force_deletes_the_data(app: Application) {
         .await
         .assert_successful()
         .assert_output_contains("DELETE every table")
-        .assert_output_contains("search path");
+        .assert_output_contains("search path")
+        .assert_output_contains("extension");
 }

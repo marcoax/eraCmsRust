@@ -17,6 +17,7 @@ const ADMINISTRATOR_MISSING: &str = "The installation is not finished: there is 
 async fn install(
     /// DELETE every table and view of the configured database, with all the data and without confirmation, then
     /// install. On PostgreSQL: those on the connection's search path, and what depends on them in any other schema.
+    /// What an extension owns stays.
     #[arg(long)]
     force: bool,
     console: &mut Console,
@@ -85,6 +86,8 @@ async fn verify_empty(console: &mut Console) -> bool {
 /// On PostgreSQL, counts every schema: the connection's own search path would hide the tables outside it.
 async fn database_is_empty() -> laravel::Result<bool> {
     let connection = db::default_connection()?;
+    // A read replica may lag behind and still look empty...
+    connection.use_write_connection_when_reading(true);
     if connection.driver() != Driver::Postgres {
         return Ok(connection.schema().tables().await?.is_empty() && connection.schema().views().await?.is_empty());
     }
