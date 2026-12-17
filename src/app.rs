@@ -1,10 +1,13 @@
 use laravel::foundation::ApplicationBuilder;
 use laravel::head::Head;
+use laravel::http::redirect;
 use laravel::{Application, inertia, model};
 
 use crate::config::admin_path::AdminPath;
 use crate::config::password_policy::PasswordPolicy;
 use crate::config::website_locales::WebsiteLocales;
+use crate::http::guards::AdminSessionEnded;
+use crate::http::handlers::admin::sessions;
 use crate::http::middleware::{HandleInertiaRequests, example_middleware};
 use crate::listeners::delete_attached_media;
 use crate::models::{Article, Example, User};
@@ -46,6 +49,12 @@ pub(crate) fn configure_sections(sections: crate::admin_list::Sections) -> Appli
         // Let the localized Inertia error page supply its title in SSR and on the client.
         .with_head(|head, _| {
             head.errors(Head::new().exact_title(""));
+        })
+        // The same answer `authenticate_admin` gives a guest.
+        .with_errors(|errors, _| {
+            errors.render(|_: &AdminSessionEnded, request, _| {
+                (!request.expects_json()).then(|| redirect!(sessions::create))
+            });
         })
         .with_middleware(|middleware, _| {
             middleware.web(|web| {

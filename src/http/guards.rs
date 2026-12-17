@@ -1,6 +1,7 @@
 use hmac::{Hmac, KeyInit, Mac};
 use laravel::auth::RequestGuard;
 use laravel::container::singleton;
+use laravel::errors::Status;
 use laravel::prelude::*;
 use serde::{Deserialize, Serialize};
 use sha2::Sha256;
@@ -17,6 +18,12 @@ struct LoggedInAdmin {
     /// The password hash signed with the application's key, as the framework's own session guard keeps it.
     password_fingerprint: String,
 }
+
+/// A request whose admin session ended after it was authenticated. `src/app.rs` sends a browser to the admin login.
+#[derive(Debug, thiserror::Error, Status)]
+#[error("The admin session has ended.")]
+#[status(401)]
+pub struct AdminSessionEnded;
 
 /// Resolves the Admin User from its own session key, since the framework allows one session guard (#2).
 ///

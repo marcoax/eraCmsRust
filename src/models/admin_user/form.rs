@@ -7,7 +7,7 @@ use serde_json::{Map, Value, json};
 use super::{ADMIN_LOCALES, AdminUser, AdminUserInput, FIRST_NAME, LAST_NAME, reject_taken_email};
 use crate::admin_form::{AdminForm, AdminSection, FieldKind, FormField, RelationOption};
 use crate::config::password_policy::PasswordPolicy;
-use crate::http::guards::AdminSession;
+use crate::http::guards::{AdminSession, AdminSessionEnded};
 use crate::models::{Role, RoleBuilder};
 
 impl AdminForm for AdminUser {
@@ -83,7 +83,7 @@ impl AdminForm for AdminUser {
         self.save_form(input, actor).await.map(drop)
     }
 
-    /// A new password ends every session of the account, so whoever changes their own is logged in again here.
+    /// A new password ends the sessions opened with the old one, so whoever changes their own is logged in again here.
     async fn update_from_request(
         self,
         input: AdminUserInput,
@@ -105,6 +105,7 @@ impl AdminUser {
         db::transaction(async |_| {
             // Recheck the target after acquiring the same lock as deactivation and deletion.
             let su = Role::su().lock_for_update().first_or_fail().await?;
+            actor.ensure_still_logged_in().await?;
             Self::authorize_targets(actor, &[self.id]).await?;
             if !input.is_active || !input.role.contains(&su.id) {
                 self.ensure_other_su(su.id).await?;
@@ -129,5 +130,15 @@ impl AdminUser {
         .await
         .map_err(reject_taken_email)?;
         Ok(self)
+    }
+
+    /// Refuses an actor deactivated, deleted or given another password since the request was authenticated. Without
+    /// this, a save that waited for the lock could undo the password change that ended their session.
+    async fn ensure_still_logged_in(&self) -> laravel::Result<()> {
+        let stored = Self::active().filter(Self::id.eq(self.id)).first().await?;
+        if stored.is_none_or(|stored| stored.password != self.password) {
+            return Err(AdminSessionEnded.into());
+        }
+        Ok(())
     }
 }

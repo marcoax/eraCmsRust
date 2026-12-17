@@ -2,7 +2,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use app::models::{AdminUser, Role, User};
+use laravel::auth::Auth;
 use laravel::model::{create, update};
+use laravel::routing::Bound;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
 use laravel::{db, hash};
@@ -14,7 +16,6 @@ const LOGOUT: &str = "/admin-era/logout";
 const PASSWORD: &str = "Str0ng!Passw0rd";
 const NEW_PASSWORD: &str = "An0ther!Passw0rd";
 const ADMIN_SESSION: &str = "_auth.admin";
-const WEBSITE_SESSION: &str = "_auth.web";
 
 async fn superuser() -> laravel::Result<AdminUser> {
     create!(AdminUser::factory().su() { password: PASSWORD }).await
@@ -116,6 +117,43 @@ async fn changing_the_password_of_another_admin_user_ends_only_their_sessions(ap
         .assert_inertia()
         .equals("adminUser.fullName", ada.full_name());
     assert_logged_out(&app, &grace_session).await;
+
+    Ok(())
+}
+
+/// The save authenticates before it waits for its turn: acting as the Admin User read earlier stands for that wait.
+#[laravel::test]
+async fn a_save_authenticated_before_a_password_change_is_refused(app: Application) -> laravel::Result<()> {
+    let (ada, grace) = (superuser().await?, superuser().await?);
+    let before_the_change = AdminUser::with_roles()
+        .filter(AdminUser::id.eq(ada.id))
+        .first_or_fail()
+        .await?;
+    let login = log_in(&app, &ada).await;
+    let changed = save(&app, &login, &ada, Some(NEW_PASSWORD)).await?;
+    changed.assert_redirect_to(edit_url(&ada));
+
+    for target in [&ada, &grace] {
+        let stored = AdminUser::find_or_fail(target.id).await?;
+        let form = edit_form(target, Some("Th1rd!Passw0rd")).await?;
+        let late = |accept| {
+            with_token(app.put(edit_url(target)), &changed)
+                .acting_as(&before_the_change)
+                .json(&form)
+                .header("accept", accept)
+                .header("x-inertia", "true")
+        };
+
+        let page = late("text/html, application/xhtml+xml").await;
+        // A browser would repeat the PUT on the login after a 302.
+        page.assert_status(303).assert_redirect_to(LOGIN);
+        assert_eq!(page.session(ADMIN_SESSION), changed.session(ADMIN_SESSION));
+        late("application/json").await.assert_status(401);
+
+        let kept = AdminUser::find_or_fail(target.id).await?;
+        assert!(kept.password == stored.password);
+        assert_eq!(kept.first_name, stored.first_name);
+    }
 
     Ok(())
 }
@@ -238,34 +276,60 @@ async fn a_session_whose_id_now_belongs_to_another_admin_user_is_refused(app: Ap
     Ok(())
 }
 
-#[laravel::test]
+/// The website has no login page yet, so these routes log a User in and name them through the framework's guard.
+fn with_website_login() -> Application {
+    app::testing::configure()
+        .with_routing(|routing, _| {
+            routing.web(|route| {
+                route.get(
+                    "/website-login/{user}",
+                    async |auth: Auth<User>, Bound(user): Bound<User>| auth.login(&user).await,
+                );
+                route.get("/website-user", async |auth: Auth<User>| -> laravel::Result<String> {
+                    let user = auth.user().await?;
+                    Ok(user.map_or_else(|| "guest".to_owned(), |user| user.email))
+                });
+            });
+        })
+        .create()
+}
+
+#[laravel::test(app = with_website_login)]
 async fn ending_an_admin_session_leaves_the_website_login_untouched(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
-    let website_login = json!({ "id": user.id, "fingerprint": "of the website user" });
     let ada = superuser().await?;
-    let login = log_in(&app, &ada).await;
-    let with_website_login = |request: TestRequest| request.with_session(json!({ WEBSITE_SESSION: website_login }));
-    let assert_website_login = |response: &TestResponse| {
-        response.assert_authenticated_as(&user);
-        assert_eq!(response.session(WEBSITE_SESSION), Some(&website_login));
+    let website_user = async |session: &TestResponse| {
+        let response = app.get("/website-user").with_cookies_from(session).await;
+        response.assert_ok();
+        response.text()
     };
 
-    let kept = with_website_login(app.get(DASHBOARD).with_cookies_from(&login)).await;
-    kept.assert_ok();
-    assert_website_login(&kept);
+    let login = log_in(&app, &ada).await;
+    assert_eq!(website_user(&login).await, "guest");
+    let both = app
+        .get(format!("/website-login/{}", user.id))
+        .with_cookies_from(&login)
+        .await;
+    both.assert_successful();
+    assert_logged_in(&app, &both).await;
+    assert_eq!(website_user(&both).await, user.email);
 
     let mut changed = AdminUser::find_or_fail(ada.id).await?;
     update!(changed { password: NEW_PASSWORD }).await?;
-    let ended = app.get(DASHBOARD).with_cookies_from(&kept).await;
+    let ended = app.get(DASHBOARD).with_cookies_from(&both).await;
     ended.assert_redirect_to(LOGIN);
-    assert_website_login(&ended);
+    assert_eq!(website_user(&ended).await, user.email);
 
-    update!(changed { password: PASSWORD }).await?;
-    let login = log_in(&app, &ada).await;
-    let logout = with_website_login(with_token(app.post(LOGOUT), &login)).await;
+    let login = app
+        .post(LOGIN)
+        .with_cookies_from(&ended)
+        .form([("email", ada.email.as_str()), ("password", NEW_PASSWORD)])
+        .await;
+    login.assert_redirect_to(DASHBOARD);
+    let logout = with_token(app.post(LOGOUT), &login).await;
     logout.assert_redirect_to(LOGIN);
-    assert_website_login(&logout);
     assert_eq!(logout.session(ADMIN_SESSION), None::<&Value>);
+    assert_eq!(website_user(&logout).await, user.email);
 
     Ok(())
 }

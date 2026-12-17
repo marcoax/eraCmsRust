@@ -482,8 +482,11 @@ flowchart LR
   FV --> E["Edit.tsx + AdminForm.tsx"]
   FI --> E
   E -->|POST / PUT| V["S::Input<br/>validazione"]
-  V --> S["create_record / update_record<br/>del modello, con l’Admin User che agisce"]
-  S --> T["Transazione:<br/>record, traduzioni, relazioni, media"]
+  V -->|POST| C["create_record<br/>del modello, con l’Admin User che agisce"]
+  V -->|PUT| U["update_from_request<br/>di norma chiama update_record"]
+  C --> T["Transazione:<br/>record, traduzioni, relazioni, media"]
+  U --> T
+  T -->|"Admin User: cambio della propria password"| L["AdminSession::log_in<br/>dopo il commit"]
   classDef deep fill:#0f172a,color:#ffffff,stroke:#0f172a,stroke-width:3px
   class FP deep
 </pre>
@@ -1328,6 +1331,8 @@ flowchart LR
                                 <td class="px-3 py-2">
                                     Divergenza voluta: in PHP nessuna rotta usa <code>auth.session</code> e le sessioni
                                     restano valide. Il form lo dichiara in <code>AdminUser::update_from_request</code>.
+                                    Un salvataggio di Admin User autenticato prima del cambio e arrivato dopo è rifiutato
+                                    e porta al login.
                                 </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
