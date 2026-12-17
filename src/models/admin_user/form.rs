@@ -36,7 +36,7 @@ impl AdminForm for AdminUser {
             if record.is_none() { field.required() } else { field }
         };
         let min_length = laravel::config().section::<PasswordPolicy>().required_length();
-        Ok(vec![
+        let mut fields = vec![
             FormField::text("first_name", "column.firstName", FieldKind::Input, &FIRST_NAME).start_row(),
             FormField::text("last_name", "column.lastName", FieldKind::Input, &LAST_NAME).stop_row(),
             FormField::new("role", "field.role", FieldKind::MultipleSelect { options: roles }).required(),
@@ -45,7 +45,11 @@ impl AdminForm for AdminUser {
             password("password", "field.password", Some(min_length)),
             password("password_confirmation", "field.passwordConfirmation", None),
             FormField::new("is_active", "field.isActive", FieldKind::Checkbox),
-        ])
+        ];
+        if !actor.can_assign_roles() {
+            fields.retain(|field| field.key != "role");
+        }
+        Ok(fields)
     }
 
     async fn extra_values(record: Option<&Self>) -> laravel::Result<Map<String, Value>> {
@@ -124,7 +128,9 @@ impl AdminUser {
                 })
                 .await?;
             }
-            self.roles().sync(&input.role).await?;
+            if actor.can_assign_roles() {
+                self.roles().sync(&input.role).await?;
+            }
             Ok(())
         })
         .await

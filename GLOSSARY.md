@@ -22,6 +22,10 @@ _Avoid_: Demo, sample site, test data
 An operator of the administration interface, an identity separate from any website user, with its own credentials and its own session.
 _Avoid_: Admin, backend user, User (alone)
 
+**Profile**:
+An Admin User's own record, opened by that same Admin User. Everyone may edit their own, whatever their role, but only who manages the Admin Users may change its roles.
+_Avoid_: Account, personal data, my account
+
 **First Administrator**:
 The initial Admin User of a new installation, created explicitly by whoever installs it, with the `su` role and credentials chosen at that moment. It exists only while no other Admin User does.
 _Avoid_: Default administrator, seeded administrator

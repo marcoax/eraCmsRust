@@ -50,7 +50,8 @@
                 <p class="text-sm text-slate-600">
                     16 dicembre 2026 · Rust <code>d1b5800</code> più le correzioni della review della PR
                     <a href="https://github.com/marcoax/eraCmsRust/pull/170">#170</a> · PHP <code>d14dcde</code> ·
-                    <code>cargo test</code>: 424 superati · <code>npm test</code>: 85 superati
+                    <code>cargo test</code>: 424 superati · <code>npm test</code>: 85 superati. Profile aggiunto il 17
+                    dicembre 2026 (<a href="https://github.com/marcoax/eraCmsRust/issues/194">#194</a>).
                 </p>
                 <div class="flex flex-wrap gap-5 text-xs text-slate-600">
                     <span class="flex items-center gap-2"
@@ -328,7 +329,8 @@ flowchart LR
                         </div>
                         <div class="border-l-4 border-emerald-600 bg-emerald-50 px-4 py-2">
                             <strong>Sezione e azione</strong> · <code>require_section_role</code>: pagina rifiutata,
-                            dashboard; scrittura dalla lista rifiutata, 403.
+                            dashboard; scrittura dalla lista rifiutata, 403. Il form accetta anche il proprio record
+                            (<code>is_own_record</code>), senza ruolo di sezione: è il Profile, aperto dal menu utente.
                         </div>
                         <div class="border-l-4 border-emerald-600 bg-emerald-50 px-4 py-2">
                             <strong>Colonna</strong> · <code>is_editable</code>: editabile e visibile al ruolo,
@@ -363,7 +365,9 @@ flowchart LR
                     <strong>Record vietati anche nel form.</strong> Un <code>admin</code> non apre né aggiorna un
                     <code>su</code> nemmeno conoscendone l’ID, come in PHP
                     <code>AdminRole::<wbr />canReachTarget</code>. Il salvataggio di Admin User ripete il controllo
-                    nella transazione, dopo il blocco della riga del ruolo <code>su</code>.
+                    nella transazione, dopo il blocco della riga del ruolo <code>su</code>. Chi non è
+                    <code>su</code> né <code>admin</code> salva solo il proprio record, senza il campo ruolo: un ruolo
+                    inviato comunque è ignorato (<a href="https://github.com/marcoax/eraCmsRust/issues/194">#194</a>).
                 </div>
                 <h3 class="font-serif text-xl pt-4">Lista</h3>
                 <p class="font-mono text-sm text-slate-600">

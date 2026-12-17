@@ -77,13 +77,19 @@ impl ListSection {
         self.routes
             .form
             .as_ref()
-            .filter(|_| self.can_edit(user))
+            .filter(|_| self.can_edit_record(user, id))
             .map(|form| (form.edit)(id))
             .transpose()
     }
 
     pub fn can_edit(&self, user: &AdminUser) -> bool {
         self.is_editable_by(user) && self.actions.edit.allows(user)
+    }
+
+    /// Whether the Admin User may open and save the record `id` in the form: their own needs no section role. Inline
+    /// edits ask `can_edit` instead.
+    pub fn can_edit_record(&self, user: &AdminUser, id: u64) -> bool {
+        self.can_edit(user) || ((self.routes.is_own_record)(user, id) && self.actions.edit.allows(user))
     }
 
     pub fn can_delete(&self, user: &AdminUser) -> bool {

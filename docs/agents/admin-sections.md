@@ -62,7 +62,7 @@ Paths below are relative to the configured Admin Path. Substitute the section ke
 | DELETE `/list/{section}/{record}` | Every list | `delete` |
 | DELETE `/list/{section}` | Every list | Both `delete` and `selectable` |
 | GET and POST `/create/{section}` | Enabled form | `create` for opening and storing |
-| GET and PUT `/edit/{section}/{record}` | Enabled form | `edit` for opening and updating |
+| GET and PUT `/edit/{section}/{record}` | Enabled form | `edit` for opening and updating. `AdminSection::is_own_record` replaces the section role: Admin User uses it for the Profile |
 
 ### Classify the initial records
 

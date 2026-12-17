@@ -12,7 +12,13 @@ import { ThemeIcons, toggleTheme } from './theme';
 export default function AdminNavbar() {
     const { t } = useTranslation('admin');
     const { props } = usePage<
-        AdminNavigationProps & { adminUser: AdminUser; adminDashboardUrl: string; adminLogoutUrl: string }
+        AdminNavigationProps & {
+            adminUser: AdminUser;
+            adminDashboardUrl: string;
+            /** `null` when the Admin Users section has no form. */
+            adminProfileUrl: string | null;
+            adminLogoutUrl: string;
+        }
     >();
     const tools = toolSections(props.sections ?? []);
 
@@ -36,7 +42,12 @@ export default function AdminNavbar() {
                     <ThemeIcons />
                 </button>
 
-                <AdminUserMenu adminUser={props.adminUser} logoutUrl={props.adminLogoutUrl} tools={tools} />
+                <AdminUserMenu
+                    adminUser={props.adminUser}
+                    profileUrl={props.adminProfileUrl}
+                    logoutUrl={props.adminLogoutUrl}
+                    tools={tools}
+                />
             </div>
         </header>
     );

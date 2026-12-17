@@ -52,6 +52,12 @@ pub trait AdminSection: Model + RouteModel {
     fn authorize_targets(_user: &AdminUser, _ids: &[u64]) -> impl Future<Output = laravel::Result<()>> + Send {
         async { Ok(()) }
     }
+
+    /// Whether the record `id` is the Admin User's own, which they may open and save in the form without the section's
+    /// roles.
+    fn is_own_record(_user: &AdminUser, _id: u64) -> bool {
+        false
+    }
 }
 
 /// What an Admin Section with a form supplies to the one Create and Edit flow of `handlers::admin::sections`, as an

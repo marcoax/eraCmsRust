@@ -21,7 +21,8 @@ type Props = {
     method: 'post' | 'put';
     /** Where the form saves: this page's address, carrying the list's query string. */
     action: string;
-    listUrl: string;
+    /** `null` when the Admin User may not open the list, as on their own Profile. */
+    listUrl: string | null;
     createUrl: string | null;
     /** The record's website page; `null` while creating. */
     pageUrl: string | null;
@@ -138,16 +139,22 @@ function EditForm({
     return (
         <>
             <div className="action-bar flex items-center gap-3 px-page py-4 lg:py-6">
-                <Link href={listUrl} className={SQUARE_BUTTON} aria-label={t('form.backToList')}>
-                    <i className="fa-solid fa-reply" aria-hidden="true" />
-                </Link>
+                {listUrl && (
+                    <Link href={listUrl} className={SQUARE_BUTTON} aria-label={t('form.backToList')}>
+                        <i className="fa-solid fa-reply" aria-hidden="true" />
+                    </Link>
+                )}
                 <div className="min-w-0 flex-1">
                     <nav aria-label={t('form.breadcrumb')}>
                         <ol className="flex min-w-0 items-center gap-1.5 text-[13px] text-muted-foreground">
                             <li className="min-w-0">
-                                <Link href={listUrl} className="block truncate hover:text-foreground">
-                                    {t(`section.${section}`)}
-                                </Link>
+                                {listUrl ? (
+                                    <Link href={listUrl} className="block truncate hover:text-foreground">
+                                        {t(`section.${section}`)}
+                                    </Link>
+                                ) : (
+                                    <span className="block truncate">{t(`section.${section}`)}</span>
+                                )}
                             </li>
                             <li aria-hidden="true" className="shrink-0 max-md:hidden">
                                 {BREADCRUMB_SEPARATOR}
@@ -257,32 +264,36 @@ function EditForm({
                             </form>
                         </div>
                         <div id="right-sidebar" className="flex min-w-0 flex-col gap-4">
-                            <div id="edit-sidebar" className="card">
-                                <div className="side-bar-card-title flex items-center justify-between gap-2">
-                                    <h2 className="m-0 text-[15px] font-semibold text-foreground">
-                                        {t('form.actions')}
-                                    </h2>
+                            {(createUrl || listUrl || pageUrl) && (
+                                <div id="edit-sidebar" className="card">
+                                    <div className="side-bar-card-title flex items-center justify-between gap-2">
+                                        <h2 className="m-0 text-[15px] font-semibold text-foreground">
+                                            {t('form.actions')}
+                                        </h2>
+                                    </div>
+                                    <hr />
+                                    <ul>
+                                        {createUrl && (
+                                            <SideBarLink href={createUrl} icon="plus">
+                                                {t('form.addNewItem')}
+                                            </SideBarLink>
+                                        )}
+                                        {listUrl && (
+                                            <SideBarLink href={listUrl} icon="reply">
+                                                {t('form.backToList')}
+                                            </SideBarLink>
+                                        )}
+                                        {pageUrl && (
+                                            <li>
+                                                <a href={pageUrl} target="_new" className={SIDE_BAR_LINK}>
+                                                    <SideBarIcon name="eye" />
+                                                    {t('form.viewPage')}
+                                                </a>
+                                            </li>
+                                        )}
+                                    </ul>
                                 </div>
-                                <hr />
-                                <ul>
-                                    {createUrl && (
-                                        <SideBarLink href={createUrl} icon="plus">
-                                            {t('form.addNewItem')}
-                                        </SideBarLink>
-                                    )}
-                                    <SideBarLink href={listUrl} icon="reply">
-                                        {t('form.backToList')}
-                                    </SideBarLink>
-                                    {pageUrl && (
-                                        <li>
-                                            <a href={pageUrl} target="_new" className={SIDE_BAR_LINK}>
-                                                <SideBarIcon name="eye" />
-                                                {t('form.viewPage')}
-                                            </a>
-                                        </li>
-                                    )}
-                                </ul>
-                            </div>
+                            )}
                         </div>
                     </div>
                 </div>

@@ -3,6 +3,7 @@
     "footer": "© {{year}} Era Cms",
     "label": {
         "logout": "Logout",
+        "profile": "Profilo",
         "goToSite": "Vai al sito",
         "dashboard": "Dashboard",
         "toggleTheme": "Tema chiaro o scuro",
