@@ -15,12 +15,12 @@ The installer asks for a profile, runs the migrations, seeds the profile and ask
 | Skeleton (default) | The built-in roles and an unpublished Home Article. Visitors see a "coming soon" notice until you publish it in the admin. |
 | Dummy | The same, with the Home filled in and published, plus connected sample pages, images, documents and an Example, for trying the features out. |
 
-If the First Administrator's details are refused, finish with `laravel eracms:create-admin`.
+If the First Administrator's details are refused, finish with `laravel eracms:create-admin`. The command needs an installed database: on one that was only migrated, it stops because the built-in roles are missing.
 
 The installer never runs in production, and the seeders refuse it too: prepare the site locally, then deploy it with its database. Elsewhere it refuses a database that holds anything, or that it cannot read.
 
 > [!CAUTION]
-> `laravel eracms:install --force` **deletes every table and all the data** of the configured database, without confirmation, and installs from scratch. On PostgreSQL it covers the schemas on the connection's search path. Uploaded files under `storage/app/media` stay on disk. Check `DATABASE_URL` before you run it.
+> `laravel eracms:install --force` **deletes every table and view, with all the data,** of the configured database, without confirmation, and installs from scratch. On PostgreSQL it deletes those in the schemas on the connection's search path, and with them whatever depends on them in any other schema, such as a view; the other tables of those schemas stay. Uploaded files under `storage/app/media` stay on disk. Check `DATABASE_URL` before you run it.
 
 ### Local development
 

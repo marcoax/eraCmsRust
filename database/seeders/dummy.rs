@@ -2,11 +2,14 @@
 //! No Setting or Domain Value is here, because no feature reads one yet.
 
 use laravel::db::seeder;
+use serde::Serialize;
+use serde_json::{Value, json};
 
 use super::{HOME_TITLE, refuse_production, skeleton};
 use crate::config::website_locales::WebsiteLocales;
 use crate::models::{
-    Article, ArticleInput, ArticleTextInput, Example, ExampleInput, ExampleTextInput, HOME_SLUG, Media, UploadField,
+    Article, ArticleInput, ArticleTextInput, ArticleTranslation, Example, ExampleInput, ExampleTextInput, HOME_SLUG,
+    Media, UploadField,
 };
 
 struct Page {
@@ -174,17 +177,17 @@ pub async fn dummy() -> laravel::Result<()> {
     sample_example(&about, &getting_started, &[&with_image, &with_document]).await
 }
 
-/// Dummy overwrites the Home text, so run by name it must not meet content an operator wrote.
+/// Dummy overwrites the Home, so run by name it must not meet content an operator wrote.
 async fn untouched_home() -> laravel::Result<Article> {
-    let mut articles = Article::query().with(Article::translations).get().await?;
-    let untouched = articles.len() == 1
-        && !articles[0].is_active
-        && articles[0]
-            .translations
-            .iter()
-            .all(|text| text.title == HOME_TITLE && text.description.is_none())
+    let mut articles = Article::query().get().await?;
+    let texts = ArticleTranslation::query().get().await?;
+    let mut untouched = articles.len() == 1
+        && holds_only(&articles[0], json!({ "sort": 0, "top_menu": true }))?
         && !Example::query().exists().await?
         && !Media::query().exists().await?;
+    for text in &texts {
+        untouched &= holds_only(text, json!({ "title": HOME_TITLE, "slug": HOME_SLUG }))?;
+    }
     if !untouched {
         return Err(laravel::Error::msg(
             "the Dummy profile only extends an untouched Skeleton; reinstall with `eracms:install --force`, \
@@ -193,6 +196,20 @@ async fn untouched_home() -> laravel::Result<Article> {
     }
 
     Ok(articles.remove(0))
+}
+
+/// Whether `content` are the only values of `record`, every other field being null or `false`. Reading all its fields
+/// covers the ones added later too.
+fn holds_only(record: &impl Serialize, content: Value) -> laravel::Result<bool> {
+    let mut values = serde_json::to_value(record)?;
+    if let Some(values) = values.as_object_mut() {
+        values.retain(|field, value| {
+            !["id", "article_id", "locale", "created_at", "updated_at"].contains(&field.as_str())
+                && !matches!(value, Value::Null | Value::Bool(false))
+        });
+    }
+
+    Ok(values == content)
 }
 
 async fn sample_page(page: &Page, sort: i32, change: impl FnOnce(&mut ArticleInput)) -> laravel::Result<Article> {

@@ -85,9 +85,17 @@ async fn rejects_invalid_answers_without_creating_an_admin_user(app: Application
     Ok(())
 }
 
-#[laravel::test]
-async fn fails_without_the_su_role_and_creates_no_account(app: Application) {
-    create_admin(&app, VALID).await.assert_failed();
+#[laravel::test(app = production)]
+async fn a_migrated_production_database_without_the_su_role_is_refused_before_any_prompt(app: Application) {
+    app.command("migrate --force").await.assert_successful();
+
+    let result = app.command(COMMAND).await;
+
+    result
+        .assert_failed()
+        .assert_error_output_contains("`su` role")
+        .assert_error_output_contains("eracms:install");
+    assert!(result.questions().is_empty());
     app.assert_database_empty("admin_users").await;
     app.assert_database_empty("roles").await;
 }

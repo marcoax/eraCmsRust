@@ -1,5 +1,8 @@
 //! Every database here is disposable: an empty in-memory one, or the test copy whose transaction is never committed.
 
+use std::fs;
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use app::models::{AdminUser, Article, ArticleTranslation, Role};
 use app::seeders;
 use app::testing::on_empty_database;
@@ -290,6 +293,21 @@ async fn force_replaces_a_populated_database(app: Application) -> laravel::Resul
     Ok(())
 }
 
+#[laravel::test(app = local)]
+async fn on_sqlite_force_drops_a_table_with_a_dot_in_its_name(app: Application) -> laravel::Result<()> {
+    db::query!("CREATE TABLE \"legacy.notes\" (id INTEGER)")
+        .statement()
+        .await?;
+
+    answered(app.command("eracms:install --force"), PASSWORD)
+        .await
+        .assert_successful();
+
+    let tables = db::default_connection()?.schema().tables().await?;
+    assert!(tables.iter().all(|table| table.name != "legacy.notes"));
+    assert_skeleton(&app).await
+}
+
 #[laravel::test(app = unreachable)]
 async fn a_database_that_cannot_be_read_is_refused(app: Application) {
     let result = app.command(INSTALL).await;
@@ -323,6 +341,83 @@ async fn on_postgres_a_table_outside_the_search_path_counts_as_content(app: Appl
 }
 
 #[laravel::test]
+async fn on_postgres_force_also_drops_the_views_of_other_schemas_that_depend_on_a_dropped_table(
+    app: Application,
+) -> laravel::Result<()> {
+    if db::default_connection()?.driver() != Driver::Postgres {
+        return Ok(());
+    }
+    db::query!("CREATE SCHEMA elsewhere").statement().await?;
+    db::query!("CREATE TABLE elsewhere.unrelated (id INTEGER)")
+        .statement()
+        .await?;
+    db::query!("CREATE MATERIALIZED VIEW elsewhere.role_names AS SELECT name FROM roles")
+        .statement()
+        .await?;
+
+    answered(app.command("eracms:install --force"), PASSWORD)
+        .await
+        .assert_successful();
+
+    let left: Option<String> = db::query!(
+        "SELECT string_agg(relname::text, ',') FROM pg_class
+         WHERE relnamespace = 'elsewhere'::regnamespace AND relkind IN ('r', 'm')"
+    )
+    .scalar()
+    .await?;
+    assert_eq!(left.as_deref(), Some("unrelated"));
+    Ok(())
+}
+
+fn database_file(name: &str) -> String {
+    format!("{}/{name}", env!("CARGO_TARGET_TMPDIR"))
+}
+
+fn local_on_file(name: &str) -> Application {
+    let file = database_file(name);
+    let _ = fs::remove_file(&file);
+    on_empty_database("local")
+        .with_envs([("DATABASE_URL", format!("sqlite://{file}?mode=rwc&journal_mode=delete"))])
+        .create()
+}
+
+fn local_on_a_file() -> Application {
+    local_on_file("install-during-prompt.sqlite")
+}
+
+#[laravel::test(app = local_on_a_file)]
+async fn a_database_populated_while_the_profile_prompt_is_open_is_refused(app: Application) -> laravel::Result<()> {
+    let other = local_on_file("install-during-prompt-other.sqlite");
+    other.command("migrate").await.assert_successful();
+    other
+        .scope(async || create!(Role::factory() { name: "sentinel" }).await)
+        .await?;
+
+    // A listener runs between two statements of the command: after the first one, which finds no table, the other
+    // installation's file takes the place of the empty one...
+    let populated = AtomicBool::new(false);
+    db::listen(move |_| {
+        if !populated.swap(true, Ordering::SeqCst) {
+            fs::copy(
+                database_file("install-during-prompt-other.sqlite"),
+                database_file("install-during-prompt.sqlite"),
+            )
+            .expect("the other database is copied");
+        }
+    });
+
+    app.command(INSTALL)
+        .expects_choice("Which profile do you want to install?", "Skeleton")
+        .await
+        .assert_failed()
+        .assert_error_output_contains("not empty");
+
+    assert_eq!(Role::query().sole().await?.name, "sentinel");
+    app.assert_database_empty("articles").await;
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_seeded_user_role_opens_pages_and_guest_does_not(app: Application) -> laravel::Result<()> {
     app.seed(seeders::skeleton).await;
 
@@ -352,5 +447,6 @@ async fn the_command_help_states_that_force_deletes_the_data(app: Application) {
     app.command("eracms:install --help")
         .await
         .assert_successful()
-        .assert_output_contains("DELETE every table");
+        .assert_output_contains("DELETE every table")
+        .assert_output_contains("search path");
 }

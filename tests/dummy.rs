@@ -5,10 +5,12 @@ use std::collections::HashSet;
 use app::config::media::{ADMIN, MEDIUM};
 use app::models::{AdminUser, Article, ArticleTranslation, Example, ExampleTranslation, Media, Role};
 use app::seeders;
-use laravel::model::{create, update};
+use laravel::db::{self, AssertSqlSafe};
+use laravel::model::create;
 use laravel::storage;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestCommand, TestResponse};
+use serde_json::Value;
 
 const LOGIN: &str = "/admin-era/login";
 const PASSWORD: &str = "Lovelace!2026";
@@ -129,7 +131,12 @@ async fn the_sample_content_is_connected_on_the_website_and_in_the_admin(app: Ap
             .component("Admin/Edit");
     }
 
+    let getting_started = ArticleTranslation::query()
+        .filter(ArticleTranslation::slug.eq("getting-started"))
+        .sole()
+        .await?;
     let example = Example::query().sole().await?;
+    assert_eq!(example.article_2_id, Some(getting_started.article_id));
     assert_eq!(ExampleTranslation::query().count().await?, 2);
     let related: HashSet<u64> = example
         .articles()
@@ -218,18 +225,102 @@ async fn sample_media_are_served_and_owned_by_one_content_each(app: Application)
 }
 
 #[laravel::test]
-async fn run_by_name_the_dummy_seeder_never_overwrites_an_edited_site(_app: Application) -> laravel::Result<()> {
+async fn dummy_fills_in_the_home_that_skeleton_made(app: Application) -> laravel::Result<()> {
     let _disk = storage::fake("media")?;
-    seeders::skeleton().await?;
-    let mut home = ArticleTranslation::query()
-        .filter(ArticleTranslation::locale.eq("en"))
-        .sole()
+    app.seed(seeders::skeleton).await;
+    let skeleton_home = Article::query().sole().await?;
+
+    app.command("db:seed dummy").await.assert_successful();
+
+    let homes = ArticleTranslation::query()
+        .filter(ArticleTranslation::slug.eq("home"))
+        .order_by(ArticleTranslation::locale)
+        .get()
         .await?;
-    update!(home { title: "Our site" }).await?;
+    assert_eq!(
+        homes
+            .iter()
+            .map(|text| (text.locale.as_str(), text.title.as_str(), text.article_id))
+            .collect::<Vec<_>>(),
+        [
+            ("en", "Welcome to eraCms", skeleton_home.id),
+            ("it", "Benvenuti in eraCms", skeleton_home.id),
+        ]
+    );
+    Ok(())
+}
 
-    assert!(seeders::dummy().await.is_err());
+async fn assert_dummy_refused(app: &Application) {
+    app.command("db:seed dummy")
+        .await
+        .assert_failed()
+        .assert_error_output_contains("untouched Skeleton");
+    for table in ["examples", "media"] {
+        app.assert_database_empty(table).await;
+    }
+}
 
-    assert_eq!(Article::query().count().await?, 1);
-    assert_eq!(ArticleTranslation::find_or_fail(home.id).await?.title, "Our site");
+async fn stored_home() -> laravel::Result<(Value, Value)> {
+    let article = Article::query().sole().await?;
+    let texts = ArticleTranslation::query()
+        .order_by(ArticleTranslation::id)
+        .get()
+        .await?;
+    Ok((serde_json::to_value(article)?, serde_json::to_value(texts)?))
+}
+
+#[laravel::test]
+async fn run_by_name_dummy_keeps_a_home_edited_in_any_field(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("media")?;
+    let article_edits = [
+        "color = '#3b486c'",
+        "link = 'https://example.org'",
+        "video = 'https://example.org/video'",
+        "template_id = 1",
+        "is_active = true",
+    ]
+    .map(|edit| format!("UPDATE articles SET {edit}"));
+    let text_edits = [
+        "title = 'Our site'",
+        "slug = 'our-site'",
+        "menu_title = 'Start'",
+        "subtitle = 'Since 1843'",
+        "abstract = '<p>Ours</p>'",
+        "description = '<p>Ours</p>'",
+        "seo_title = 'Our site'",
+        "seo_description = 'All about us'",
+        "seo_no_index = true",
+    ]
+    .iter()
+    .flat_map(|edit| {
+        ["en", "it"].map(|locale| format!("UPDATE article_translations SET {edit} WHERE locale = '{locale}'"))
+    });
+
+    for edit in article_edits.into_iter().chain(text_edits) {
+        seeders::home_article().await?;
+        db::default_connection()?
+            .query(AssertSqlSafe(edit.clone()))
+            .update()
+            .await?;
+        let edited = stored_home().await?;
+
+        assert_dummy_refused(&app).await;
+
+        assert_eq!(stored_home().await?, edited, "{edit}");
+        Article::query().delete().await?;
+    }
+    Ok(())
+}
+
+#[laravel::test]
+async fn run_by_name_a_refused_dummy_writes_no_skeleton_record(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("media")?;
+    let page = Article::factory().create().await?;
+
+    assert_dummy_refused(&app).await;
+
+    app.assert_database_empty("roles").await;
+    assert_eq!(Article::query().sole().await?.id, page.id);
+    app.assert_database_count("article_translations", 1).await;
     Ok(())
 }

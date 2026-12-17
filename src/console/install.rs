@@ -8,14 +8,15 @@ const SKELETON: &str = "Skeleton";
 const DUMMY: &str = "Dummy";
 
 const POPULATED: &str = "The database is not empty, so nothing was changed. \
-     Install on an empty database, or pass --force to DELETE everything in it and reinstall.";
+     Install on an empty database, or pass --force to DELETE its tables, views and data and reinstall.";
 const ADMINISTRATOR_MISSING: &str = "The installation is not finished: there is no First Administrator. \
      Run `laravel eracms:create-admin` to finish it.";
 
-/// Install eraCms on an empty database. With --force, DELETE everything in the database first.
+/// Install eraCms on an empty database. With --force, DELETE its tables, views and data first.
 #[command("eracms:install")]
 async fn install(
-    /// DELETE every table of the configured database, with all its data and without confirmation, then install.
+    /// DELETE every table and view of the configured database, with all the data and without confirmation, then
+    /// install. On PostgreSQL: those on the connection's search path, and what depends on them in any other schema.
     #[arg(long)]
     force: bool,
     console: &mut Console,
@@ -25,20 +26,8 @@ async fn install(
         return Ok(1);
     }
 
-    if !force {
-        match database_is_empty().await {
-            Ok(true) => {}
-            Ok(false) => {
-                console.error(POPULATED);
-                return Ok(1);
-            }
-            Err(error) => {
-                console.error(format!(
-                    "Cannot verify that the database is empty, so nothing was changed: {error:#}"
-                ));
-                return Ok(1);
-            }
-        }
+    if !force && !verify_empty(console).await {
+        return Ok(1);
     }
 
     let profile = console
@@ -47,8 +36,11 @@ async fn install(
         .await?;
 
     if force {
-        console.step("Deleting the database contents...");
+        console.step("Deleting the tables and views...");
         drop_tables_and_views().await?;
+    } else if !verify_empty(console).await {
+        // The prompt may have stayed open while something else filled the database...
+        return Ok(1);
     }
     console.step("Running the migrations...");
     db::migrate().await?;
@@ -73,6 +65,23 @@ async fn install(
     Ok(0)
 }
 
+/// Reports why the installation cannot go on when the database is not empty, or cannot be read.
+async fn verify_empty(console: &mut Console) -> bool {
+    match database_is_empty().await {
+        Ok(true) => true,
+        Ok(false) => {
+            console.error(POPULATED);
+            false
+        }
+        Err(error) => {
+            console.error(format!(
+                "Cannot verify that the database is empty, so nothing was changed: {error:#}"
+            ));
+            false
+        }
+    }
+}
+
 /// On PostgreSQL, counts every schema: the connection's own search path would hide the tables outside it.
 async fn database_is_empty() -> laravel::Result<bool> {
     let connection = db::default_connection()?;
@@ -90,8 +99,10 @@ async fn database_is_empty() -> laravel::Result<bool> {
     Ok(found.is_empty())
 }
 
-/// Drops what `migrate:fresh` does among tables and views: the framework has no public call for it. On PostgreSQL it
-/// stays within the search path and leaves what an extension owns.
+/// Drops what `migrate:fresh` does among tables and views: the framework has no public call for it.
+///
+/// On PostgreSQL it picks the tables and views on the search path, except those an extension owns. `CASCADE` then takes
+/// whatever depends on them in any schema too, such as a view elsewhere: it cannot outlive its table.
 async fn drop_tables_and_views() -> laravel::Result<()> {
     let connection = db::default_connection()?;
     if connection.driver() == Driver::Postgres {
@@ -120,15 +131,18 @@ async fn drop_tables_and_views() -> laravel::Result<()> {
     connection
         .schema()
         .without_foreign_key_constraints(async |_| {
-            for view in connection.schema().views().await? {
-                let name = view.name.replace('"', "\"\"");
+            let views = connection.schema().views().await?.into_iter();
+            let tables = connection.schema().tables().await?.into_iter();
+            let drops = views
+                .map(|view| ("VIEW", view.name))
+                .chain(tables.map(|table| ("TABLE", table.name)));
+            for (kind, name) in drops {
+                // Quoted here because `schema().drop` would read a dot in the name as a schema separator...
+                let name = name.replace('"', "\"\"");
                 connection
-                    .query(AssertSqlSafe(format!("DROP VIEW \"{name}\"")))
+                    .query(AssertSqlSafe(format!("DROP {kind} \"{name}\"")))
                     .statement()
                     .await?;
-            }
-            for table in connection.schema().tables().await? {
-                connection.schema().drop(table.name).await?;
             }
             Ok(())
         })
