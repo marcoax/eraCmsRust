@@ -15,8 +15,8 @@ The implementer was also the author of the skill, and the plan was approved for 
 
 | # | Error | Found by | Cause | Action |
 | --- | --- | --- | --- | --- |
-| 1 | The table said Social is outside the sidebar. PHP nests it under Pages, through `submodel` in the `articles` entry | Reviewer | Skill instruction missing: only the section's own entry is named as a source | Change proposed in the PR of #155 |
-| 2 | No row for the hidden primary key | Reviewer | Skill instruction ambiguous: what does not count as a function | Change proposed in the PR of #155 |
+| 1 | The table said Social is outside the sidebar. PHP nests it under Pages, through `submodel` in the `articles` entry (#227) | Reviewer | Skill instruction missing: only the section's own entry is named as a source | Change approved and applied to `php-port.md` |
+| 2 | No row for the hidden primary key | Reviewer | Skill instruction ambiguous: what does not count as a function | Change approved and applied to `php-port.md` |
 | 3 | No row for the absence of casts, mutators and translations | Reviewer | Same as 2 | Same as 2 |
 | 4 | No row for the `Mediable` relations, which neither form nor list uses | Reviewer | Same as 2 | Same as 2 |
 | 5 | Two suites failed after the build: a section on the home dashboard also changes the `sectionCounts` that `admin_lists` and `admin_roles` assert | Test suite | Instruction present (other suites count sections), run after the build as asked | Record |
