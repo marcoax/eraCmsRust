@@ -6,6 +6,7 @@ use crate::models::{AdminUser, Article, ArticleInput, ArticleTextInput, ArticleT
 
 #[seeder(default, without_events)]
 pub async fn database() -> laravel::Result<()> {
+    refuse_production()?;
     roles().await?;
 
     // User::factory().count(10).create().await?;
@@ -20,6 +21,25 @@ pub async fn database() -> laravel::Result<()> {
     .await?;
 
     admin_user().await?;
+    sample_home_article().await?;
+
+    Ok(())
+}
+
+/// Profile data never enters production, not even through `db:seed --force`: every seeder calls this first.
+fn refuse_production() -> laravel::Result<()> {
+    if laravel::config().app.env.is_production() {
+        return Err(laravel::Error::msg("seeders cannot run in production"));
+    }
+
+    Ok(())
+}
+
+/// The Skeleton profile: the built-in roles and an unpublished Home Article to edit.
+#[seeder(without_events)]
+pub async fn skeleton() -> laravel::Result<()> {
+    refuse_production()?;
+    roles().await?;
     home_article().await?;
 
     Ok(())
@@ -28,6 +48,7 @@ pub async fn database() -> laravel::Result<()> {
 /// The built-in roles of the eraCms PHP `db/era_install.sql`, whose `admin` description is misspelled there.
 #[seeder]
 pub async fn roles() -> laravel::Result<()> {
+    refuse_production()?;
     for (name, display_name, description, level) in [
         (Role::SU, "super user", "can do all", 10),
         (Role::ADMIN, "admin", "admin user", 8),
@@ -53,6 +74,7 @@ pub async fn roles() -> laravel::Result<()> {
 /// a local environment gets them.
 #[seeder]
 pub async fn admin_user() -> laravel::Result<()> {
+    refuse_production()?;
     if !laravel::config().app.env.is_local() {
         return Ok(());
     }
@@ -86,19 +108,30 @@ pub async fn admin_user() -> laravel::Result<()> {
 
 #[seeder(without_events)]
 pub async fn home_article() -> laravel::Result<()> {
+    refuse_production()?;
+    compose_home(false, home_text).await
+}
+
+#[seeder(without_events)]
+pub async fn sample_home_article() -> laravel::Result<()> {
+    refuse_production()?;
+    compose_home(true, sample_home_text).await
+}
+
+async fn compose_home(is_active: bool, text: fn(&str) -> ArticleTextInput) -> laravel::Result<()> {
     let config = laravel::config();
     let locales = config.section::<WebsiteLocales>();
     if home_text_exists(&locales.primary).await? {
         return Ok(());
     }
     let secondary = match locales.secondary() {
-        Some(locale) if !home_text_exists(locale).await? => Some(sample_home_text(locale)),
+        Some(locale) if !home_text_exists(locale).await? => Some(text(locale)),
         _ => None,
     };
-    let primary = sample_home_text(&locales.primary);
+    let primary = text(&locales.primary);
 
     Article::compose(ArticleInput {
-        is_active: true,
+        is_active,
         slug: primary.slug,
         title: primary.title.unwrap_or_default(),
         subtitle: primary.subtitle,
@@ -116,6 +149,15 @@ async fn home_text_exists(locale: &str) -> laravel::Result<bool> {
         .filter(ArticleTranslation::locale.eq(locale) & ArticleTranslation::slug.eq(HOME_SLUG))
         .exists()
         .await
+}
+
+/// "Home" in every Website Locale, as in eraCms PHP.
+fn home_text(_locale: &str) -> ArticleTextInput {
+    ArticleTextInput {
+        slug: Some(HOME_SLUG.into()),
+        title: Some("Home".into()),
+        ..Default::default()
+    }
 }
 
 fn sample_home_text(locale: &str) -> ArticleTextInput {

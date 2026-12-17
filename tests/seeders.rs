@@ -93,7 +93,7 @@ fn italian_only() -> Application {
 
 #[laravel::test(app = italian_only)]
 async fn the_development_seeder_uses_the_only_configured_website_locale(app: Application) -> laravel::Result<()> {
-    app.seed(seeders::home_article).await;
+    app.seed(seeders::sample_home_article).await;
     let text = ArticleTranslation::query().first_or_fail().await?;
     assert_eq!(text.locale, "it");
     app.assert_database_count("article_translations", 1).await;
@@ -158,16 +158,4 @@ async fn in_a_local_environment_the_development_seeder_gives_an_su_admin_login(
     app.assert_database_count("admin_users", 2).await;
 
     Ok(())
-}
-
-fn production() -> Application {
-    in_environment("production")
-}
-
-#[laravel::test(app = production)]
-async fn outside_a_local_environment_the_development_seeder_creates_no_admin_user(app: Application) {
-    app.command("migrate --force").await.assert_successful();
-    seeders::database().await.unwrap();
-
-    app.assert_database_count("admin_users", 0).await;
 }

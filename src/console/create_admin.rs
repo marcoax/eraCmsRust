@@ -24,6 +24,10 @@ const ALREADY_EXISTS: &str = "An Admin User already exists.";
 /// Create the First Administrator of this installation.
 #[command("eracms:create-admin")]
 async fn create_admin(console: &mut Console) -> laravel::Result<u8> {
+    create_first_administrator(console).await
+}
+
+pub(super) async fn create_first_administrator(console: &mut Console) -> laravel::Result<u8> {
     if AdminUser::query().exists().await? {
         console.error(ALREADY_EXISTS);
         return Ok(1);
