@@ -73,6 +73,9 @@ pub fn on_empty_database(environment: &str) -> ApplicationBuilder {
             ("CACHE_STORE", "memory"),
             ("DATABASE_URL", "sqlite::memory:"),
             ("DB_CONNECTION", "sqlite"),
+            // Blank counts as unset: inherited, these would send the test's queries to another database.
+            ("DB_READ_HOSTS", ""),
+            ("DB_WRITE_URL", ""),
             ("ERACMS_PASSWORD_MIN_LENGTH", "10"),
             ("INERTIA_SSR", "false"),
             ("SESSION_DRIVER", "memory"),

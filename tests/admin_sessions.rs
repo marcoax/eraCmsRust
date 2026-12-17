@@ -8,6 +8,7 @@ use std::task::Poll;
 use app::models::{AdminUser, Role, User};
 use app::testing::{SERVER_CONNECTION, on_committed_database, on_empty_database};
 use laravel::auth::Auth;
+use laravel::db::DatabaseError;
 use laravel::model::{create, update};
 use laravel::routing::Bound;
 use laravel::testing::prelude::*;
@@ -226,18 +227,33 @@ async fn on_server(statement: String) -> laravel::Result<()> {
 async fn a_write_waiting_for_the_lock_is_refused_once_the_password_change_commits(
     app: Application,
 ) -> laravel::Result<()> {
-    refuse_waiting_writes(&app, &READ_COMMITTED_DATABASE, "read committed", 401).await
+    refuse_waiting_writes(&app, &READ_COMMITTED_DATABASE, "read committed", |response| {
+        response.assert_status(401);
+    })
+    .await
 }
 
-/// The waiting transaction still sees the old password, so PostgreSQL has to refuse it instead: hence the 500.
+/// The waiting transaction still sees the old password, so PostgreSQL has to refuse it instead, with SQLSTATE 40001.
 #[laravel::test(app = with_repeatable_read)]
 async fn a_write_waiting_for_the_lock_under_repeatable_read_fails_once_the_password_change_commits(
     app: Application,
 ) -> laravel::Result<()> {
-    refuse_waiting_writes(&app, &REPEATABLE_READ_DATABASE, "repeatable read", 500).await
+    refuse_waiting_writes(&app, &REPEATABLE_READ_DATABASE, "repeatable read", |response| {
+        response
+            .assert_status(500)
+            .assert_error_where(|error: &DatabaseError| {
+                matches!(error, DatabaseError::Database(server) if server.code.as_deref() == Some("40001"))
+            });
+    })
+    .await
 }
 
-async fn refuse_waiting_writes(app: &Application, name: &str, isolation: &str, status: u16) -> laravel::Result<()> {
+async fn refuse_waiting_writes(
+    app: &Application,
+    name: &str,
+    isolation: &str,
+    assert_refused: fn(&TestResponse),
+) -> laravel::Result<()> {
     // Fails if the database exists, so everything below only touches one this test created.
     on_server(format!("CREATE DATABASE {name}")).await?;
 
@@ -246,7 +262,7 @@ async fn refuse_waiting_writes(app: &Application, name: &str, isolation: &str, s
             "ALTER DATABASE {name} SET default_transaction_isolation TO '{isolation}'"
         ))
         .await?;
-        writes_overtaken_by_a_password_change(app, name, status).await
+        writes_overtaken_by_a_password_change(app, name, assert_refused).await
     }));
     let outcome = poll_fn(|context| {
         // A panic must not skip the cleanup.
@@ -263,7 +279,11 @@ async fn refuse_waiting_writes(app: &Application, name: &str, isolation: &str, s
     dropped
 }
 
-async fn writes_overtaken_by_a_password_change(app: &Application, name: &str, status: u16) -> laravel::Result<()> {
+async fn writes_overtaken_by_a_password_change(
+    app: &Application,
+    name: &str,
+    assert_refused: fn(&TestResponse),
+) -> laravel::Result<()> {
     let connected = db::query!("SELECT current_database()::text").scalar::<String>().await?;
     assert_eq!(connected.as_deref(), Some(name));
     app.command("migrate --force").await.assert_successful();
@@ -290,7 +310,7 @@ async fn writes_overtaken_by_a_password_change(app: &Application, name: &str, st
             Ok(with_token(write, &session).await)
         };
         let ((), response) = tokio::try_join!(change, late)?;
-        response.assert_status(status);
+        assert_refused(&response);
     }
 
     let grace = AdminUser::find_or_fail(grace.id).await?;
