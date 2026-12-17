@@ -23,7 +23,7 @@ Stop the server by its task or process id when done.
 
 ## Prepare the database
 
-On an empty database, install the site and choose the First Administrator's login (the command asks for it, so it needs a terminal):
+On an empty database, install the site, choosing Skeleton or Dummy and the First Administrator's login (the command asks, so it needs a terminal):
 
 ```shell
 cargo run -- eracms:install
@@ -31,7 +31,7 @@ cargo run -- eracms:install
 
 `eracms:install --force` **deletes everything** in the configured database first: never run it on a database whose data matters.
 
-Without a terminal, `cargo run -- migrate` and `APP_ENV=local cargo run -- db:seed` prepare an empty database with known logins. The default seeder is safe to run again. It creates the built-in roles, the sample Home Article and, only when `APP_ENV` is `local`, the development `su` and `admin` Admin Users.
+Without a terminal, `cargo run -- migrate` and `APP_ENV=local cargo run -- db:seed` prepare an empty database with known logins. The default seeder is safe to run again. It creates the built-in roles, the unpublished Home Article and, only when `APP_ENV` is `local`, the development `su` and `admin` Admin Users.
 
 ## Log in to the admin
 

@@ -38,6 +38,8 @@ A new Field Kind or Column Kind extends shared infrastructure once. Its second u
 3. Add the declaration once to `SECTIONS`. Check the generated list links and direct requests, including when the menu entry is hidden. No per-model registration belongs in `src/routes/admin.rs`.
 4. To add the form later, follow [the form steps](#opting-a-section-into-the-form-flow) and opt in on the same typed declaration. Require `AdminForm` at compile time. Keep list-only sections usable without that trait.
 
+5. Classify the section's initial records, as below.
+
 No current section is list-only: `tests/admin_registry.rs` exercises one. For a section whose records and choices depend on who is logged in see `ADMIN_USERS`, `src/models/admin_user/`, the two admin translation files and `tests/admin_user_section.rs`. Its first position in Tools is visible to `su` and `admin`. The latter cannot see, open, change or assign superusers. A missing form leaves inline editing available where authorized.
 
 For inline writes, follow [ADR 0003](../adr/0003-admin-inline-edits.md). Declare columns once with `list_columns!` in `src/config/admin_list.rs`. Use `.read_only()` or `.writable(&cell_writer!(Setting, domain, setting::DOMAIN))`. Reuse the form field definition. A custom `CellWriter` is for domain-specific writes such as `AdminUser::save_active`, not for bypassing validation.
@@ -61,6 +63,17 @@ Paths below are relative to the configured Admin Path. Substitute the section ke
 | DELETE `/list/{section}` | Every list | Both `delete` and `selectable` |
 | GET and POST `/create/{section}` | Enabled form | `create` for opening and storing |
 | GET and PUT `/edit/{section}/{record}` | Enabled form | `edit` for opening and updating |
+
+### Classify the initial records
+
+For every new section, read its tables in the PHP dump, `db/era_install.sql`, and assess two sets separately. Either may be empty: say so in the handoff.
+
+| Set | Question | Where it goes |
+| --- | --- | --- |
+| Essential | Does the site or the admin fail, or lose a feature, without this record? | The Skeleton profile: a seeder in `database/seeders/`, called by `skeleton` |
+| Sample | Does it only help someone try the feature? | The Dummy profile: `database/seeders/dummy.rs` |
+
+Include a Setting or Domain Value only when a feature of this port reads it. Sample text follows the configured Website Locales, and each sample file is a small one we may ship, in `database/seeders/media/`, stored once per content with `Media::store_bytes`. Every function marked `#[seeder]` calls `refuse_production` first, because `db:seed` can run it by name: `tests/install.rs` checks them all. Never put a record in a migration.
 
 ### Apply shared defaults
 

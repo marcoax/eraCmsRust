@@ -8,12 +8,19 @@ Create an empty database, set `DATABASE_URL` and `APP_ENV=local` in `.env`, then
 laravel eracms:install
 ```
 
-The installer runs the migrations, seeds the Skeleton profile (the built-in roles and an unpublished Home Article) and asks for the details of the First Administrator. Visitors see a "coming soon" notice until you publish the Home in the admin. If the First Administrator's details are refused, finish with `laravel eracms:create-admin`.
+The installer asks for a profile, runs the migrations, seeds the profile and asks for the details of the First Administrator.
+
+| Profile | Content |
+| --- | --- |
+| Skeleton (default) | The built-in roles and an unpublished Home Article. Visitors see a "coming soon" notice until you publish it in the admin. |
+| Dummy | The same, with the Home filled in and published, plus connected sample pages, images, documents and an Example, for trying the features out. |
+
+If the First Administrator's details are refused, finish with `laravel eracms:create-admin`.
 
 The installer never runs in production, and the seeders refuse it too: prepare the site locally, then deploy it with its database. Elsewhere it refuses a database that holds anything, or that it cannot read.
 
 > [!CAUTION]
-> `laravel eracms:install --force` **deletes every table and all the data** of the configured database, without confirmation, and installs from scratch. On PostgreSQL it deletes the schemas on the connection's search path. Uploaded files under `storage/app/media` stay on disk. Check `DATABASE_URL` before you run it.
+> `laravel eracms:install --force` **deletes every table and all the data** of the configured database, without confirmation, and installs from scratch. On PostgreSQL it covers the schemas on the connection's search path. Uploaded files under `storage/app/media` stay on disk. Check `DATABASE_URL` before you run it.
 
 ## About Laravel
 

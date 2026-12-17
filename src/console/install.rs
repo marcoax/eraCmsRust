@@ -4,6 +4,9 @@ use laravel::db::{self, AssertSqlSafe, Driver};
 use super::create_admin::create_first_administrator;
 use crate::seeders;
 
+const SKELETON: &str = "Skeleton";
+const DUMMY: &str = "Dummy";
+
 const POPULATED: &str = "The database is not empty, so nothing was changed. \
      Install on an empty database, or pass --force to DELETE everything in it and reinstall.";
 const ADMINISTRATOR_MISSING: &str = "The installation is not finished: there is no First Administrator. \
@@ -38,14 +41,26 @@ async fn install(
         }
     }
 
+    let profile = console
+        .choice("Which profile do you want to install?", [SKELETON, DUMMY])
+        .default(SKELETON)
+        .await?;
+
     if force {
         console.step("Deleting the database contents...");
         drop_tables_and_views().await?;
     }
     console.step("Running the migrations...");
     db::migrate().await?;
-    console.step("Seeding the Skeleton profile...");
-    db::transaction(async |_| seeders::skeleton().await).await?;
+    console.step(format!("Seeding the {profile} profile..."));
+    db::transaction(async |_| {
+        if profile == DUMMY {
+            seeders::dummy().await
+        } else {
+            seeders::skeleton().await
+        }
+    })
+    .await?;
 
     console.step("Creating the First Administrator...");
     let administrator = create_first_administrator(console).await;

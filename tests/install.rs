@@ -51,6 +51,13 @@ fn unreachable() -> Application {
 }
 
 fn answered(command: TestCommand, password: &str) -> TestCommand {
+    administrator_details(
+        command.expects_choice("Which profile do you want to install?", "Skeleton"),
+        password,
+    )
+}
+
+fn administrator_details(command: TestCommand, password: &str) -> TestCommand {
     command
         .expects_question("First name", "Ada")
         .expects_question("Last name", "Lovelace")
@@ -178,18 +185,23 @@ async fn invalid_administrator_answers_leave_the_installation_unfinished(app: Ap
         .assert_error_output_missing("eraCms installed");
     app.assert_database_empty("admin_users").await;
 
-    answered(app.command("eracms:create-admin"), PASSWORD)
+    administrator_details(app.command("eracms:create-admin"), PASSWORD)
         .await
         .assert_successful();
 }
 
 #[laravel::test(app = local)]
-async fn without_anyone_to_answer_the_installation_is_unfinished(app: Application) {
+async fn the_default_answers_install_skeleton_and_wait_for_an_administrator(app: Application) -> laravel::Result<()> {
     app.command(INSTALL)
         .await
         .assert_failed()
         .assert_error_output_contains("eracms:create-admin");
-    app.assert_database_empty("admin_users").await;
+
+    assert!(!Article::query().sole().await?.is_active);
+    for table in ["admin_users", "examples", "media"] {
+        app.assert_database_empty(table).await;
+    }
+    Ok(())
 }
 
 #[laravel::test(app = production)]
@@ -229,7 +241,12 @@ async fn seeder_names(app: &Application) -> Vec<String> {
         .step_by(2)
         .map(str::to_owned)
         .collect();
-    assert!(names.iter().any(|name| name == "skeleton"), "{names:?}");
+    assert!(
+        ["skeleton", "dummy"]
+            .iter()
+            .all(|known| names.iter().any(|name| name == known)),
+        "{names:?}"
+    );
     names
 }
 

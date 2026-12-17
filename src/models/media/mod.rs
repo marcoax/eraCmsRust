@@ -1,3 +1,4 @@
+use std::io::Cursor;
 use std::path::Path;
 
 use image::ImageReader;
@@ -113,6 +114,33 @@ impl Media {
             collection: CROPPED_IMAGES,
             ..UploadField::image(folder)
         };
+        Self::store(incoming, field).await
+    }
+
+    /// Stores a file the application ships, such as sample content, as an upload to `field` would be.
+    pub(crate) async fn store_bytes(
+        name: &str,
+        bytes: &'static [u8],
+        mime_type: &str,
+        field: UploadField,
+    ) -> laravel::Result<Media> {
+        let dimensions = match field.limits.max_dimension {
+            Some(_) => Some(
+                ImageReader::new(Cursor::new(bytes))
+                    .with_guessed_format()?
+                    .into_dimensions()?,
+            ),
+            None => None,
+        };
+        let incoming = Incoming {
+            client_name: name,
+            extension: name.rsplit('.').next().unwrap_or_default(),
+            size: bytes.len() as u64,
+            mime_type: Some(mime_type),
+            dimensions,
+            content: Content::Bytes(bytes),
+        };
+
         Self::store(incoming, field).await
     }
 
