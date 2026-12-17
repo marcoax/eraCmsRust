@@ -6,6 +6,8 @@ use crate::models::{AdminUser, Article, ArticleInput, ArticleTextInput, ArticleT
 
 #[seeder(default, without_events)]
 pub async fn database() -> laravel::Result<()> {
+    roles().await?;
+
     // User::factory().count(10).create().await?;
 
     User::first_or_create(
@@ -19,6 +21,30 @@ pub async fn database() -> laravel::Result<()> {
 
     admin_user().await?;
     home_article().await?;
+
+    Ok(())
+}
+
+/// The built-in roles of the eraCms PHP `db/era_install.sql`, whose `admin` description is misspelled there.
+#[seeder]
+pub async fn roles() -> laravel::Result<()> {
+    for (name, display_name, description, level) in [
+        (Role::SU, "super user", "can do all", 10),
+        (Role::ADMIN, "admin", "admin user", 8),
+        (Role::USER, "user", "user role", 2),
+        (Role::GUEST, "guest", "guest user", 1),
+    ] {
+        Role::first_or_create(
+            Role::name.eq(name),
+            create!(Role {
+                name,
+                display_name: display_name,
+                description: description,
+                level: level,
+            }),
+        )
+        .await?;
+    }
 
     Ok(())
 }

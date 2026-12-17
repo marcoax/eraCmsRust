@@ -1,6 +1,44 @@
-use app::models::{AdminUser, Article, ArticleTranslation};
+use app::models::{AdminUser, Article, ArticleTranslation, Role};
 use app::seeders;
+use laravel::model::{create, update};
 use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn the_role_seeder_creates_the_four_built_in_roles(_app: Application) -> laravel::Result<()> {
+    seeders::roles().await?;
+
+    let roles = Role::query().order_by(Role::level.desc()).get().await?;
+    let held: Vec<_> = roles.iter().map(|role| (role.name.as_str(), role.level)).collect();
+    assert_eq!(
+        held,
+        [
+            ("su", Some(10)),
+            ("admin", Some(8)),
+            ("user", Some(2)),
+            ("Guest", Some(1))
+        ]
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn seeding_the_roles_again_keeps_what_an_operator_changed(_app: Application) -> laravel::Result<()> {
+    let mut admin = create!(Role::factory() { name: Role::ADMIN, level: 4 }).await?;
+    update!(admin {
+        display_name: "Operator",
+        description: None
+    })
+    .await?;
+
+    seeders::roles().await?;
+    seeders::roles().await?;
+
+    assert_eq!(Role::query().count().await?, 4);
+    let admin = Role::find_or_fail(admin.id).await?;
+    assert_eq!(admin.display_name.as_deref(), Some("Operator"));
+    assert_eq!((admin.description, admin.level), (None, Some(4)));
+    Ok(())
+}
 
 #[laravel::test]
 async fn the_development_seeder_makes_both_website_locale_homes_visible(app: Application) {

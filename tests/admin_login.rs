@@ -448,6 +448,7 @@ async fn admin_errors_use_the_admin_locale_even_for_an_unknown_route(app: Applic
 
 #[laravel::test]
 async fn admin_tab_titles_use_admin_labels(app: Application) -> laravel::Result<()> {
+    app.seed(app::seeders::roles).await;
     let mut admin_user = ada().await?;
     update!(admin_user { locale: "it" }).await?;
     let su = Role::su().first_or_fail().await?;

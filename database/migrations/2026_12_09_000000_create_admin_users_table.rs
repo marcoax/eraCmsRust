@@ -1,4 +1,4 @@
-use laravel::db::{self, Transaction};
+use laravel::db::Transaction;
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
@@ -32,14 +32,5 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
 
             table.primary(["admin_user_id", "role_id"]);
         })
-        .await?;
-
-    let now = laravel::now();
-    db::query!(
-        "INSERT INTO roles (name, display_name, created_at, updated_at) VALUES ('su', 'Su', {now}, {now})"
-    )
-    .insert()
-    .await?;
-
-    Ok(())
+        .await
 }

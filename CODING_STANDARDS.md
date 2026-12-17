@@ -28,3 +28,11 @@ Why: in #68 each of these surfaced in a separate review round; covering them up 
 Admin look and layout copy eraCms PHP, and PHP decides behaviour in doubt, as `docs/agents/php-parity.md` states. A departure from PHP needs a stated reason in the issue or PR.
 
 Why: parity gaps (Article layout, editor toolbar, unsaved-changes warning) were found only at review, after the work was done.
+
+## Migrations define the schema only
+
+A migration creates or changes tables, columns, indexes, defaults and foreign key actions. Built-in roles, initial settings and backfills are data and belong in `database/seeders/`, even when a statement would match no rows.
+
+`scripts/check-migrations.mjs` refuses the known forms. In review, follow what the check cannot judge: a helper, a model, a macro or raw SQL through which a migration would reach rows, and any change that widens what the check allows.
+
+Why: a later schema change must never alter a site's records silently, and whoever sets up a site decides when data enters it (#169).

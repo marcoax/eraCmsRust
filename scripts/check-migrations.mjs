@@ -3,9 +3,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-// These inserted the built-in roles before the rule. #169 removes both, then this list.
-const EXEMPT = ['2026_12_09_000000_create_admin_users_table.rs', '2026_12_16_090000_add_admin_role.rs'];
-
 const IMPORTS = new Set([
     'laravel',
     'db',
@@ -57,13 +54,8 @@ export function violations(source) {
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     const directory = new URL('../database/migrations/', import.meta.url);
     const files = readdirSync(directory).filter((file) => file.endsWith('.rs'));
-    const problems = files.flatMap((file) => {
-        const found = violations(readFileSync(new URL(file, directory), 'utf8'));
-        if (EXEMPT.includes(file)) return found.length > 0 ? [] : [`${file}: clean now, remove it from EXEMPT`];
-        return found.map((violation) => `${file}: ${violation}`);
-    });
-    problems.push(
-        ...EXEMPT.filter((file) => !files.includes(file)).map((file) => `${file}: gone, remove it from EXEMPT`),
+    const problems = files.flatMap((file) =>
+        violations(readFileSync(new URL(file, directory), 'utf8')).map((violation) => `${file}: ${violation}`),
     );
 
     if (problems.length > 0) {

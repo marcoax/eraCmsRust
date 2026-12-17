@@ -14,11 +14,6 @@ async fn admin_user_with_email(email: &str) -> laravel::Result<AdminUser> {
 }
 
 #[laravel::test]
-async fn the_su_role_exists_after_the_migrations_without_a_seeder(app: Application) {
-    app.assert_database_has("roles", json!({ "name": "su" })).await;
-}
-
-#[laravel::test]
 async fn an_admin_user_created_with_only_the_required_fields_is_active_and_english(
     _app: Application,
 ) -> laravel::Result<()> {
