@@ -4,10 +4,6 @@ import { createRoot } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
 import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
 import { createAdminI18n } from '../../i18n/admin';
-import MediaUploadField from './form/MediaUploadField';
-import { useUnsavedChangesWarning } from './form/useUnsavedChangesWarning';
-import { leaveIfSessionEnded } from './leaveIfSessionEnded';
-import SearchableSelect from './SearchableSelect';
 
 type Upload = (...args: unknown[]) => unknown;
 const pond = vi.hoisted(() => ({ process: undefined as Upload | undefined }));
@@ -24,6 +20,8 @@ const reload = vi.fn();
 let unmount = () => {};
 
 beforeEach(() => {
+    // Each test imports the modules afresh, as a page load does: the ended session is module state.
+    vi.resetModules();
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     vi.stubGlobal('location', { reload });
 });
@@ -33,6 +31,7 @@ afterEach(() => {
     unmount = () => {};
     reload.mockClear();
     vi.useRealTimers();
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
 });
 
@@ -52,7 +51,18 @@ function asksBeforeLeaving(): boolean {
     return !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
 }
 
-it('leaves without asking about the unsaved edits, on a 401 only', () => {
+/** Chrome calls the window's `beforeunload` listeners in registration order; jsdom would call capturing ones first. */
+function callListenersInRegistrationOrder() {
+    const addEventListener = window.addEventListener.bind(window);
+    vi.spyOn(window, 'addEventListener').mockImplementation(
+        (type: string, listener: EventListenerOrEventListenerObject) => addEventListener(type, listener),
+    );
+}
+
+it('leaves without asking about the unsaved edits, on a 401 only', async () => {
+    const { useUnsavedChangesWarning } = await import('./form/useUnsavedChangesWarning');
+    const { leaveIfSessionEnded } = await import('./leaveIfSessionEnded');
+    callListenersInRegistrationOrder();
     function DirtyForm() {
         useUnsavedChangesWarning(true, 'Leave?');
         return null;
@@ -71,7 +81,8 @@ it('leaves without asking about the unsaved edits, on a 401 only', () => {
 it.each([
     { status: 401, reloads: 1, message: '' },
     { status: 403, reloads: 0, message: i18n.t('admin:media.error') },
-])('an upload answered $status reloads $reloads times', ({ status, reloads, message }) => {
+])('an upload answered $status reloads $reloads times', async ({ status, reloads, message }) => {
+    const { default: MediaUploadField } = await import('./form/MediaUploadField');
     const request = {
         open: vi.fn(),
         setRequestHeader: vi.fn(),
@@ -125,6 +136,7 @@ it.each([
     { status: 401, reloads: 1, message: i18n.t('admin:list.loading') },
     { status: 403, reloads: 0, message: i18n.t('admin:list.suggestError') },
 ])('suggestions answered $status reload $reloads times', async ({ status, reloads, message }) => {
+    const { default: SearchableSelect } = await import('./SearchableSelect');
     vi.useFakeTimers();
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({}, { status })));
     const container = render(
