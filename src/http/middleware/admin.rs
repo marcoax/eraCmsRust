@@ -1,4 +1,4 @@
-use laravel::auth::{Authenticated, RequestGuard};
+use laravel::auth::Authenticated;
 use laravel::http::middleware::PreventRequestForgery;
 use laravel::http::{Next, Response, middleware};
 use laravel::inertia::{self, props};
@@ -64,7 +64,7 @@ pub async fn authenticate_admin(
     request: Request,
     next: Next,
 ) -> laravel::Result<Response> {
-    let Some(admin_user) = admin_session.user(&request).await? else {
+    let Some(admin_user) = admin_session.admin_user(&request).await? else {
         if request.expects_json() {
             laravel::abort!(401);
         }
@@ -163,7 +163,7 @@ pub async fn redirect_authenticated_admin(
     request: Request,
     next: Next,
 ) -> laravel::Result<Response> {
-    if admin_session.user(&request).await?.is_some() {
+    if admin_session.admin_user(&request).await?.is_some() {
         return Ok(redirect!(dashboard::show).into_response());
     }
 
