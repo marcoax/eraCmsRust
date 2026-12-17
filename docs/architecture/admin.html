@@ -80,7 +80,7 @@
             <section id="architettura" class="space-y-5">
                 <h2 class="font-serif text-3xl"><span class="text-emerald-700">1.</span> Architettura Rust attuale</h2>
                 <p>
-                    Un registro tipizzato, <code>SECTIONS</code>, dichiara le sei Admin Section. Da lì nascono route,
+                    Un registro tipizzato, <code>SECTIONS</code>, dichiara le sette Admin Section. Da lì nascono route,
                     menu, permessi e URL. Handler generici eseguono lista e form; ogni modello fornisce query, celle,
                     campi e scrittura. React disegna una sola pagina lista e una sola pagina form.
                 </p>
@@ -125,9 +125,9 @@ flowchart LR
                                     <code>src/<wbr />config/<wbr />admin_list.rs</code>
                                 </td>
                                 <td class="px-3 py-2">
-                                    Le sei sezioni: ruoli, menu, colonne, filtri, azioni, ordinamento, route.
+                                    Il registro definisce ruoli, menu, colonne, filtri, azioni, ordinamento e route.
                                 </td>
-                                <td class="px-3 py-2">Unico elenco delle sezioni (riga 21).</td>
+                                <td class="px-3 py-2">Unico elenco delle sezioni.</td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
                                 <td class="px-3 py-2">
@@ -499,7 +499,7 @@ flowchart LR
                 </figure>
                 <ul class="list-disc space-y-1 pl-5">
                     <li>
-                        Le sei sezioni passano dallo stesso flusso. <code>create!</code> e <code>update!</code> restano
+                        Le sette sezioni passano dallo stesso flusso. <code>create!</code> e <code>update!</code> restano
                         nel modello, così il compilatore controlla le colonne.
                     </li>
                     <li>
@@ -1127,17 +1127,16 @@ flowchart LR
                                 <td class="px-3 py-2">Country (<code>countries</code>)</td>
                                 <td class="px-3 py-2">
                                     <span
-                                        class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900"
-                                        >mancante</span
+                                        class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-amber-100 text-amber-900"
+                                        >parziale</span
                                     >
                                 </td>
-                                <td class="px-3 py-2">nessun file</td>
+                                <td class="px-3 py-2"><code>src/<wbr />models/<wbr />country/</code></td>
                                 <td class="px-3 py-2">
                                     <code>app/<wbr />Models/<wbr />Country.php</code>
                                 </td>
                                 <td class="px-3 py-2">
-                                    <a href="https://github.com/marcoax/eraCmsRust/issues/143">#143</a>, prova isolata
-                                    in <a href="https://github.com/marcoax/eraCmsRust/issues/154">#154</a>
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/143">#143</a>. Lista con filtri e modifiche inline, e form, solo per <code>su</code>. Da decidere il caricamento delle righe iniziali.
                                 </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">

@@ -21,6 +21,8 @@ export type FormField = {
     options?: RelationOption<number | string>[];
     min?: number | null;
     max?: number | null;
+    /** A `decimal` field's smallest difference between two values, such as `0.1`. */
+    step?: string;
     /** A `countedText` field's length past which the counter warns. */
     recommendedLength?: number;
     /** A `countedText` field's rows: `null` is a one-line input. */
@@ -79,6 +81,7 @@ export type FieldKind =
     | 'colour'
     | 'link'
     | 'integer'
+    | 'decimal'
     | 'checkbox'
     | 'select'
     | 'searchableSelect'

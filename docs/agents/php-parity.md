@@ -39,6 +39,7 @@ Sort is hidden in mobile cards in both sections (#113). The Articles list uses a
 | Admin Path (`ERACMS_ADMIN_PATH`, `src/config/`) | `config/eraCms/admin/path.php`, `config/eraCms/admin/path_shared.php` |
 | Admin routes (`src/routes/admin.rs`) | `routes/admin/index.php` |
 | Articles (`src/models/article/`, `src/models/article/list.rs`) | `app/Models/Article.php`, `app/Models/ArticleTranslation.php`, `app/eraCms/Domain/Article/` |
+| Countries (`src/models/country/`) | `app/Models/Country.php`, `countries` in `config/eraCms/admin/list.php`, `database/migrations/2017_01_20_091159_create_countries_table.php`. In #143 the VAT rate is required in the database as well as the form. Both flags are non-nullable. EU membership defaults to false and active status to true. |
 | Domain Values (`src/models/domain/`) | `app/Models/Domain.php`, `app/Models/DomainTranslation.php` |
 | Admin Users (`src/models/admin_user/list.rs`, `src/models/admin_user/form.rs`) | `app/Models/AdminUser.php`, `app/eraCms/Builders/AdminUserBuilder.php`, `app/eraCms/Admin/Middleware/AdminRole.php`, `AdminEditRole.php` (own record), `adminusers` in `config/eraCms/admin/list.php`. Departure decided in #194: the own record is open in the form, not to inline edits |
 | Settings (`src/models/setting/`) | `app/Models/Setting.php` |
