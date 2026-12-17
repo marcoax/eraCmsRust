@@ -1,0 +1,56 @@
+# Porting a section from eraCms PHP
+
+Read with [SKILL.md](../SKILL.md) when PHP has the entity.
+
+## Parity table
+
+Before the plan, read the whole PHP section:
+
+- every mention of the section key in `config/eraCms/admin/list.php`: its own entry and others' (`submodel`);
+- the model: `getFieldSpec()`, `addValidation()`, `$fillable`, casts, mutators, traits, relations;
+- its table **and rows** in `db/era_install.sql`;
+- any builder, observer, presenter, policy, form or list template, factory, and the tests that name it;
+- the labels it uses in `resources/lang/it/admin.php` and `resources/lang/en/admin.php`;
+- the shared defaults behind whatever the entry leaves out (`DataTypeFactory`, the `*Object` class of each field, the list and action classes).
+
+List every **function** of the section, one row each: every column (with kind, order and inline edit), every filter, the default order, every action, the roles, the menu placement, every form field (with kind, required, rules, default, visibility), every relation, every translated field, every media field, every save or delete side effect, and the initial records. One row per item, with its labels, rules and limits in that row. A hidden primary key, the absence of something, and trait relations that neither list nor form uses are not functions. A setting that PHP turns off is a row only when Rust would turn it on. Code outside the admin section (website widgets, presenters) is named once under the table as out of scope.
+
+| # | Function | PHP source | Rust | Outcome | Evidence |
+| --- | --- | --- | --- | --- | --- |
+
+The plan shows the first three columns with the intended outcome. Where PHP contradicts itself (fieldspec against table, for example), ask.
+
+Before review, give each row one outcome:
+
+| Outcome | Evidence |
+| --- | --- |
+| Ported | A passing test or HTTP check, plus the Rust file and symbol |
+| Approved departure | Where it was approved: plan, issue or ADR |
+| Not supported | The issue covering the missing capability |
+| Missing | None: the work is not finished |
+
+Check the table against [lessons.md](lessons.md): for each recorded error that could apply here, confirm it did not recur.
+
+## Separate review
+
+A reviewer with a clean context, neither this session nor a fork of it, works in two dispatches. The order matters: the list must be independent of the table.
+
+1. **Rebuild.** Give it the entity, the PHP checkout path and the two lists above (what to read, what counts as a function). Say nothing of the table, the Rust code or what was left out. It returns its own numbered list with file and line.
+2. **Compare.** Give it its own list, the table, the Rust checkout and the base commit. For each function on either list it reports *confirmed*, *wrong* or *missing*, opening the Rust code and the named test. It edits nothing.
+
+Add every function it found that the table lacked as a Missing row. One Missing or wrong row makes the status `needs_work`; fix it, then have the corrected rows compared again.
+
+## Score and lessons
+
+The score is fixed at the first comparison, before any correction: `correct/total (missing, wrong)`, for example 21/24 (2 missing, 1 wrong). Total is every function on the merged list. A row is correct when the reviewer confirmed its outcome, so an honest *Not supported* counts; report how many those are beside the score.
+
+Append the run to [lessons.md](lessons.md), with every error, including those found later by the reviewer, the maintainer or after the merge. Give each one cause:
+
+| Cause | Action |
+| --- | --- |
+| Skill instruction missing or ambiguous | Propose a change to the skill |
+| Gap in `docs/agents/admin-sections.md` | Propose a change to the guide |
+| Instruction present but not followed | Record; when it recurs, propose an automated check, or a rewording |
+| Specific to that section | Record |
+
+A proposal is a diff shown to the maintainer. It reaches the skill or the guide only after approval, in its own commit. When a recorded error recurs, propose a rewrite of its rule rather than a second rule.

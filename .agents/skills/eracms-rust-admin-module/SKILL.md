@@ -1,0 +1,95 @@
+---
+name: eracms-rust-admin-module
+description: Add a new Admin Section to eraCmsRust, for a new entity, an entity ported from eraCms PHP, or an existing model that has no section yet. Field changes to an existing section follow docs/agents/admin-sections.md instead.
+---
+
+# New Admin Section
+
+Answer in the language of the request. [Extending Admin Sections](../../../docs/agents/admin-sections.md) is the **guide**: it owns the registration steps, action defaults, access rules, form flow and evidence. Read it in full first; this skill adds the order of work, the plan and the parity check.
+
+## 1. Find what exists
+
+Search `SECTIONS` in `src/config/admin_list.rs`, `src/models/`, `database/migrations/`, `database/seeders/`, both `resources/js/i18n/*/admin.json` and, by glossary name, the PHP checkout (`docs/agents/php-parity.md` says where it is).
+
+- The section is already registered: stop here, the guide covers the change.
+- eraCms PHP has the entity: this is a **port**. Read [references/php-port.md](references/php-port.md) now; it applies from here to the handoff.
+- The model or table exists in Rust: reuse it. Compare its columns with what the section needs and list only the differences.
+
+Done when the schema, model, input, factory, list, form, registration, labels, seed records and tests are each marked *exists* (with path) or *missing*.
+
+## 2. Settle the inputs
+
+Take each answer from the request, then from PHP, then from the defaults below. Ask, one question at a time, only what stays open or contradictory:
+
+- fields with database type, nullability, uniqueness and limits; relations;
+- which fields are translated, and the Website Locales involved;
+- **roles**: for an entity PHP does not have, always ask, even when one choice looks obvious.
+
+| Input | Default |
+| --- | --- |
+| Actions | `Actions::DEFAULT`, with only the exceptions overridden |
+| Menu | `SectionMenu::new` in `group.cms`, with `home: true` to show it on the dashboard |
+| List | `id` descending, the page sizes the other sections share, `id` and `updated_at` as read-only columns |
+| Inline edits | none: each writable column is an explicit choice |
+| Booleans | non-nullable, with the default set in the database and shown by Create |
+
+Then check every field, column, filter and action against what the code has: `FieldKind`, `ColumnKind`, `FilterKind`, `Actions`, and the field definitions in `src/admin_fields.rs`. Follow each one to a handler that serves any registered section: a kind can exist and still work for named sections only. Whatever fails this check is an **unsupported option**.
+
+Done when every input has a value and a source (request, PHP file and line, or default), and every option is supported or listed as unsupported.
+
+## 3. Show the plan
+
+The plan is a preview: the working tree stays exactly as it was (`git status --short` before and after are equal). Show:
+
+1. inputs and defaults, each with its source;
+2. columns, filters, order, actions, roles and menu; form fields in order with kind, required and rules;
+3. files to create and to change, marking what is reused. The second use stays local: a shared file outside the registry, `src/models/mod.rs`, labels, seeders, docs and section-count assertions signals a missing shared capability;
+4. initial records, Essential and Sample, as the guide classifies them;
+5. unsupported options: each with the functions that depend on it and the open issue that covers it, or a draft issue. The maintainer chooses to wait or to go on without it. When the record cannot be saved without the field, waiting is the only choice;
+6. the checks of step 5 that apply.
+
+Then wait for explicit approval, also when the request says to skip the plan. A changed plan is shown and approved again.
+
+## 4. Build
+
+Create only what step 1 marked missing. Generate the migration with `make:migration`, the one generator the app has; write the rest by hand from the closest example:
+
+| Need | Follow |
+| --- | --- |
+| Base: text, decimal, unique, booleans, inline edits, filters | `src/models/country/`, `COUNTRIES` in `src/config/admin_list.rs`, `tests/countries.rs` |
+| Translated titles, sort | `src/models/domain/` |
+| Translated text, media, relations | `src/models/article/`, `src/models/example/` |
+
+Use `database-and-models`, `validation-and-input` and `testing-laravel-rust-apps` for framework APIs. Each rule has one definition, used by the form and the inline writer. Every label and validation message key goes in both the Italian and the English `admin.json`.
+
+When a shared capability turns out to be missing here, stop and return to the plan with it. Extending shared code or working around it locally is a separate ticket, opened only when authorized.
+
+Done when every item of the approved plan exists in the diff and the diff holds nothing else.
+
+## 5. Verify
+
+A list-only section skips the create, store, edit and update checks; a disabled action is checked as refused.
+
+- **Roles**: anonymous, an allowed role and a refused role, on the list, create, store, edit, update, inline edit, and both deletions.
+- **Values**: create, reopen, edit, refused submission with the record unchanged, optional field omitted and cleared, inline edit of each writable column leaving the others unchanged.
+- **Routes**: `route:list` shows the standard routes, and `src/routes/admin.rs` is unchanged.
+- **Schema**: one `create("<table>"` across `database/migrations/`, and the migrations run on an empty database.
+- **Labels**: every `section.`, `column.`, `field.` and `list.` key the section uses is in both catalogs.
+- **Running app**: with `running-the-app`, on a disposable database, request the list and, when the section has one, the form; for a list-only section, check that the form routes answer 404.
+- The checks of `.vite-hooks/pre-commit`, then the whole test suite: other suites count sections.
+
+Update the documents the guide and `docs/agents/php-parity.md` ask for. Done when every check has a result. For a port, go to its review now.
+
+## 6. Hand off
+
+Status is `ready_for_review` when everything above passes, `needs_work` when a check fails or a port has an open row, `blocked` when a prerequisite is missing. A port whose separate review could not run is `needs_work` with the review reported as pending.
+
+Report the files changed, what a second section with the same capabilities would touch, approved departures, unsupported options and test results. Put these lines in the PR description and in the issue update, with one `review` line per review and `unknown` for a value you cannot read:
+
+```text
+Implementation skill: eracms-rust-admin-module
+Agent: implement | <harness> | <model ID> | effort <level>
+Agent: review | <harness> | <model ID> | effort <level>
+```
+
+Commit, push, comment and open a PR or issue only when the caller authorized it. Without that, return the text to publish.
