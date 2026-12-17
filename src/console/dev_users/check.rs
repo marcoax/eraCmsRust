@@ -1,7 +1,7 @@
 use std::thread::available_parallelism;
 
 use laravel::console::{Console, command};
-use laravel::{hash, task};
+use laravel::{db, hash, task};
 
 use super::{DEV_ADMIN_USERS, DEV_WEBSITE_USER, PUBLIC_PASSWORD};
 use crate::models::{AdminUser, User};
@@ -49,6 +49,8 @@ async fn check_dev_users(console: &mut Console) -> laravel::Result<u8> {
 }
 
 async fn accounts() -> laravel::Result<Vec<Account>> {
+    // A read replica may lag behind and miss an account just created...
+    db::default_connection()?.use_write_connection_when_reading(true);
     let admin_users = AdminUser::query().order_by(AdminUser::email).get().await?;
     let website_users = User::query().order_by(User::email).get().await?;
 
