@@ -1,10 +1,16 @@
+use std::sync::Arc;
+
 use app::models::{AdminUser, Role, User};
 use app::seeders;
 use app::testing::on_empty_database;
+use laravel::config::database::{Database, Source};
+use laravel::db::{self, Driver};
 use laravel::hash;
-use laravel::model::create;
+use laravel::model::{create, update};
 use laravel::testing::prelude::*;
-use laravel::time::Timestamp;
+use laravel::testing::{TestCommand, TestCommandResult};
+use serde_json::Value;
+use tokio::sync::Semaphore;
 
 const CREATE: &str = "eracms:create-dev-users";
 const ADMIN_USERS: [(&str, &str); 4] = [
@@ -253,21 +259,193 @@ async fn a_selection_with_every_active_superuser_is_refused_as_a_whole(app: Appl
     Ok(())
 }
 
+const CHANGED: &str = "changed after you chose";
+
+fn local_on_a_file() -> Application {
+    // One file per test, so parallel ones never meet...
+    let name = std::thread::current().name().unwrap_or("dev-users").replace(':', "-");
+    let file = format!("{}/{name}.sqlite", env!("CARGO_TARGET_TMPDIR"));
+    for suffix in ["", "-wal", "-shm"] {
+        let _ = std::fs::remove_file(format!("{file}{suffix}"));
+    }
+    on_empty_database("local")
+        .with_envs([("DATABASE_URL", format!("sqlite://{file}?mode=rwc"))])
+        .create()
+}
+
+/// Gets a permit each time a command has read the accounts it offers.
+fn accounts_read() -> Arc<Semaphore> {
+    let reads = Arc::new(Semaphore::new(0));
+    let permits = Arc::clone(&reads);
+    db::listen(move |query| {
+        if query.sql.replace('`', "\"").contains("from \"users\"") {
+            permits.add_permits(1);
+        }
+    });
+    reads
+}
+
+/// Runs `removal` while another connection holds the write lock with `change` pending, and commits that change once
+/// the command has read the accounts: its own transaction can only begin after the change.
+async fn remove_while(
+    removal: TestCommand,
+    reads: &Semaphore,
+    change: impl AsyncFnOnce() -> laravel::Result<()>,
+) -> laravel::Result<TestCommandResult> {
+    let locked = Semaphore::new(0);
+    let other = db::transaction(async |_| {
+        change().await?;
+        reads.forget_permits(reads.available_permits());
+        locked.add_permits(1);
+        reads.acquire().await?.forget();
+        Ok(())
+    });
+    let command = async {
+        locked.acquire().await?.forget();
+        Ok(removal.await)
+    };
+
+    tokio::try_join!(other, command).map(|(_, result)| result)
+}
+
+fn remove_both(app: &Application, admin: &AdminUser, visitor: &User) -> TestCommand {
+    app.command(REMOVE)
+        .expects_multiselect(WHICH, [admin_key(admin), website_key(visitor)])
+        .expects_confirmation("Delete these accounts (2)?", true)
+}
+
+#[laravel::test(app = local_on_a_file)]
+async fn a_selected_account_that_changes_before_the_deletion_stops_it(app: Application) -> laravel::Result<()> {
+    installed(&app).await?;
+    let mut admin = create!(AdminUser::factory().role("user") { email: "picked@example.org" }).await?;
+    let visitor = User::factory().create().await?;
+    let admin_role = Role::query().filter(Role::name.eq("admin")).sole().await?;
+
+    let reads = accounts_read();
+    for change in ["email", "role", "state"] {
+        let result = remove_while(remove_both(&app, &admin, &visitor), &reads, async || match change {
+            "email" => {
+                update!(admin {
+                    email: "renamed@example.org"
+                })
+                .await
+            }
+            "role" => admin.roles().attach(&admin_role).await.map(drop),
+            _ => update!(admin { is_active: false }).await,
+        })
+        .await?;
+
+        result.assert_failed().assert_error_output_contains(CHANGED);
+        app.assert_database_count("admin_users", 2).await;
+        app.assert_database_count("users", 1).await;
+    }
+    Ok(())
+}
+
+#[laravel::test(app = local_on_a_file)]
+async fn a_selected_account_that_disappears_before_the_deletion_stops_it(app: Application) -> laravel::Result<()> {
+    installed(&app).await?;
+    let admin = create!(AdminUser::factory().role("user") { email: "picked@example.org" }).await?;
+    let visitor = User::factory().create().await?;
+
+    let reads = accounts_read();
+    let removal = remove_both(&app, &admin, &visitor);
+    let result = remove_while(removal, &reads, async || {
+        User::query().filter(User::id.eq(visitor.id)).delete().await.map(drop)
+    })
+    .await?;
+
+    result.assert_failed().assert_error_output_contains(CHANGED);
+    app.assert_database_count("admin_users", 2).await;
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_failed_deletion_restores_the_accounts_already_deleted(app: Application) -> laravel::Result<()> {
+    create!(AdminUser::factory().su() { email: "ada@example.org" }).await?;
+    let admin = AdminUser::factory().role("admin").create().await?;
+    let visitor = User::factory().create().await?;
+    db::query!("CREATE TABLE orders_for_test (user_id BIGINT NOT NULL REFERENCES users (id))")
+        .statement()
+        .await?;
+    let visitor_id = visitor.id;
+    db::query!("INSERT INTO orders_for_test (user_id) VALUES ({visitor_id})")
+        .insert()
+        .await?;
+
+    remove_both(&app, &admin, &visitor).await.assert_failed();
+
+    let kept = AdminUser::with_roles().find_or_fail(admin.id).await?;
+    assert!(kept.has_role(&["admin"]));
+    app.assert_database_count("users", 1).await;
+    Ok(())
+}
+
+/// Beside a configured PostgreSQL database, one whose connections commit for real: in the copies `refresh_database`
+/// makes, they all share one transaction. Like those copies it stays there between runs. Otherwise, SQLite in memory.
+fn on_competing_connections() -> Application {
+    let app = on_empty_database("testing");
+    let configured = app::testing::create();
+    let database = configured.config().section::<Database>();
+    match &database.connections[&database.default].source {
+        Source::Url(url) if url.starts_with("postgres") => {
+            let (address, options) = url.split_once('?').unwrap_or((url, ""));
+            app.with_envs([
+                ("DB_CONNECTION", "postgres"),
+                ("DATABASE_URL", &format!("{address}_test_competing?{options}")),
+            ])
+            .create()
+        }
+        _ => app.create(),
+    }
+}
+
+/// SQLite is left out because it has a single writer, whatever row the command locks.
+#[laravel::test(app = on_competing_connections)]
+async fn on_postgres_two_removals_at_once_never_delete_both_active_superusers(app: Application) -> laravel::Result<()> {
+    if db::default_connection()?.driver() != Driver::Postgres {
+        return Ok(());
+    }
+    app.command("migrate:fresh --force").await.assert_successful();
+    let first = AdminUser::factory().su().create().await?;
+    let second = AdminUser::factory().su().create().await?;
+    let remove = |user: &AdminUser| {
+        app.command(REMOVE)
+            .expects_multiselect(WHICH, [admin_key(user)])
+            .expects_confirmation("Delete these accounts (1)?", true)
+    };
+
+    // Holding the role row until both have read the accounts makes them reach the deletion together...
+    let reads = accounts_read();
+    let holder = db::transaction(async |_| {
+        Role::su().lock_for_update().first_or_fail().await?;
+        reads.acquire_many(2).await?.forget();
+        Ok(())
+    });
+    let (held, one, other) = tokio::join!(holder, remove(&first).into_future(), remove(&second).into_future());
+    held?;
+
+    let mut codes = [one.exit_code(), other.exit_code()];
+    codes.sort_unstable();
+    assert_eq!(codes, [0, 1]);
+    let refused = if one.exit_code() == 1 { one } else { other };
+    refused.assert_error_output_contains("every active superuser");
+    app.assert_database_count("admin_users", 1).await;
+    Ok(())
+}
+
 const CHECK: &str = "eracms:check-dev-users";
 
-/// Every column that a check could change, the hash included.
-async fn stored_accounts() -> laravel::Result<Vec<(u64, String, String, Timestamp)>> {
-    let admin_users = AdminUser::query().order_by(AdminUser::id).get().await?;
-    let website_users = User::query().order_by(User::id).get().await?;
-    Ok(admin_users
-        .into_iter()
-        .map(|user| (user.id, user.email, user.password.as_str().to_owned(), user.updated_at))
-        .chain(
-            website_users
-                .into_iter()
-                .map(|user| (user.id, user.email, user.password.as_str().to_owned(), user.updated_at)),
-        )
-        .collect())
+/// Every account with its password hash and its roles. Only the remember token is left out: models never serialize it.
+async fn stored_accounts() -> laravel::Result<Vec<(Value, String)>> {
+    let mut stored = Vec::new();
+    for user in AdminUser::with_roles().order_by(AdminUser::id).get().await? {
+        stored.push((serde_json::to_value(&user)?, user.password.as_str().to_owned()));
+    }
+    for user in User::query().order_by(User::id).get().await? {
+        stored.push((serde_json::to_value(&user)?, user.password.as_str().to_owned()));
+    }
+    Ok(stored)
 }
 
 #[laravel::test]
@@ -293,7 +471,7 @@ async fn the_diagnostic_passes_unrelated_accounts_and_warns_on_addresses(app: Ap
 
 #[laravel::test]
 async fn the_diagnostic_fails_on_the_public_password_and_changes_nothing(app: Application) -> laravel::Result<()> {
-    let renamed = create!(AdminUser::factory().inactive() { email: "renamed@example.org" }).await?;
+    let renamed = create!(AdminUser::factory().role("user").inactive() { email: "renamed@example.org" }).await?;
     create!(AdminUser::factory() { email: "admin@example.com" }).await?;
     create!(User::factory() { email: "visitor@example.org" }).await?;
     create!(User::factory() { email: "test@example.com" }).await?;
