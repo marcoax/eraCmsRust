@@ -145,6 +145,21 @@ impl Field for RequiredTextField {
     }
 }
 
+/// A text field saved in upper case from an inline edit, as `#[transform(uppercase)]` does for the form.
+pub struct UpperCase<F>(pub F);
+
+impl<F: Field + Sync> Field for UpperCase<F> {
+    type Output = F::Output;
+
+    async fn parse(&self, field: &str, value: Value, current_id: u64) -> laravel::Result<F::Output> {
+        let value = match value {
+            Value::String(text) => Value::String(text.to_uppercase()),
+            other => other,
+        };
+        self.0.parse(field, value, current_id).await
+    }
+}
+
 pub struct DecimalField {
     pub required: bool,
     pub precision: usize,
@@ -154,8 +169,23 @@ pub struct DecimalField {
 }
 
 impl DecimalField {
-    pub fn require(&self, field: &str, value: Option<Decimal>) -> laravel::Result<Decimal> {
-        value.ok_or_else(|| InvalidInput::new().with(field, self.invalid_message).into())
+    /// A form input keeps the value as typed, so that text that is not a number reaches `rules` and gets their message.
+    pub fn require(&self, field: &str, value: Option<Value>) -> laravel::Result<Decimal> {
+        self.text(field, value.unwrap_or_default())?
+            .parse()
+            .map_err(|_| self.invalid(field))
+    }
+
+    fn text(&self, field: &str, value: Value) -> laravel::Result<String> {
+        match value {
+            Value::String(text) => Ok(text),
+            Value::Number(number) => Ok(number.to_string()),
+            _ => Err(self.invalid(field)),
+        }
+    }
+
+    fn invalid(&self, field: &str) -> laravel::Error {
+        InvalidInput::new().with(field, self.invalid_message).into()
     }
 
     /// The smallest difference between two values, as the `step` of a number input: `0.1` for one decimal place.
@@ -214,14 +244,9 @@ impl Field for DecimalField {
     type Output = Decimal;
 
     async fn parse(&self, field: &str, value: Value, _: u64) -> laravel::Result<Decimal> {
-        let invalid = || InvalidInput::new().with(field, self.invalid_message);
-        let text = match value {
-            Value::String(text) => text,
-            Value::Number(number) => number.to_string(),
-            _ => return Err(invalid().into()),
-        };
+        let text = self.text(field, value)?;
         validate_field(field, text.as_str().into(), true, self.rules()).await?;
-        text.parse().map_err(|_| invalid().into())
+        text.parse().map_err(|_| self.invalid(field))
     }
 }
 

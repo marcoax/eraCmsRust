@@ -5,6 +5,7 @@ use laravel::prelude::Request;
 use laravel::time::Timestamp;
 use laravel::validation::{DatabaseRules, Rule, Rules, ValidatesRequest};
 use serde::Serialize;
+use serde_json::{Value, json};
 mod form;
 mod list;
 
@@ -55,9 +56,10 @@ pub struct CountryInput {
     pub name: Option<String>,
     #[fill(skip)]
     #[serde(serialize_with = "RequiredTextField::serialize")]
+    #[transform(uppercase)]
     pub iso_code: Option<String>,
     #[fill(skip)]
-    pub vat: Option<Decimal>,
+    pub vat: Option<Value>,
     pub eu: bool,
     pub is_active: bool,
 }
@@ -93,7 +95,7 @@ impl From<&Country> for CountryInput {
         Self {
             name: Some(country.name.clone()),
             iso_code: Some(country.iso_code.clone()),
-            vat: Some(country.vat.clone()),
+            vat: Some(json!(country.vat)),
             eu: country.eu,
             is_active: country.is_active,
         }

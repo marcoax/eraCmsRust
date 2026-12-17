@@ -6,9 +6,9 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.id();
             table.string("name");
             table.string("iso_code").length(3).unique();
-            table.boolean("eu").nullable();
+            table.boolean("eu").default(false);
             table.decimal("vat", 4, 1);
-            table.boolean("is_active").nullable().default(true);
+            table.boolean("is_active").default(true);
             table.timestamps();
         })
         .await

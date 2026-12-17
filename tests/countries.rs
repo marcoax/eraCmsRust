@@ -28,6 +28,12 @@ async fn a_country_is_active_by_default_and_requires_vat_even_when_zero(_app: Ap
         .statement()
         .await;
     assert!(missing.is_err(), "a missing VAT rate must be rejected");
+    for flag in [
+        db::query!("UPDATE countries SET eu = NULL WHERE iso_code = 'AD'"),
+        db::query!("UPDATE countries SET is_active = NULL WHERE iso_code = 'AD'"),
+    ] {
+        assert!(flag.statement().await.is_err(), "a missing flag must be rejected");
+    }
     Ok(())
 }
 
@@ -148,10 +154,59 @@ async fn the_form_and_list_refuse_invalid_country_values(app: Application) -> la
             .assert_invalid(&[field]);
     }
 
+    for (field, value, message) in [
+        ("iso_code", "fr", "list.isoCodeTaken"),
+        ("vat", "abc", "list.vatInvalid"),
+        ("vat", "22,5", "list.vatInvalid"),
+    ] {
+        let mut body = country("Italia", "ITA", "4");
+        body[field] = json!(value);
+        for request in [app.post(CREATE).from(CREATE), app.put(&edit).from(&edit)] {
+            authenticated(request, &login)
+                .json(body.clone())
+                .await
+                .assert_invalid_messages(&[(field, message)]);
+        }
+        authenticated(app.patch(&row).from(LIST), &login)
+            .json(json!({"field": field, "value": value}))
+            .await
+            .assert_invalid_messages(&[(field, message)]);
+    }
+
     assert_eq!(Country::query().count().await?, 2);
     let saved = Country::find_or_fail(italy.id).await?;
     assert_eq!((saved.name.as_str(), saved.iso_code.as_str()), ("Italy", "IT"));
     assert_eq!(saved.vat.to_string(), vat);
+    Ok(())
+}
+
+#[laravel::test]
+async fn iso_codes_are_saved_in_upper_case(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+    authenticated(app.post(CREATE), &login)
+        .json(country("Italy", "it", "22"))
+        .await
+        .assert_redirect();
+    let italy = Country::query().first_or_fail().await?;
+    assert_eq!(italy.iso_code, "IT");
+    let edit = format!("/admin-era/edit/countries/{}", italy.id);
+    let row = format!("{LIST}/{}", italy.id);
+
+    // "it" keeps the country's own code, "ita" changes it.
+    for (typed, saved) in [("it", "IT"), ("ita", "ITA")] {
+        authenticated(app.put(&edit), &login)
+            .json(country("Italy", typed, "22"))
+            .await
+            .assert_redirect_to(&edit);
+        assert_eq!(Country::find_or_fail(italy.id).await?.iso_code, saved);
+    }
+    for (typed, saved) in [("ita", "ITA"), ("it", "IT")] {
+        authenticated(app.patch(&row).from(LIST), &login)
+            .json(json!({"field": "iso_code", "value": typed}))
+            .await
+            .assert_redirect_to(LIST);
+        assert_eq!(Country::find_or_fail(italy.id).await?.iso_code, saved);
+    }
     Ok(())
 }
 

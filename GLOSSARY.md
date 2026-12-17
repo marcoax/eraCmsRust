@@ -48,6 +48,10 @@ _Avoid_: Page, post
 The state of an Article an operator has made active, and so visible on the website. There is no publication date: an Article is Published or not.
 _Avoid_: Active, online, visible
 
+**Copy**:
+A new record made from an existing one, with the same values and the same text in every Website Locale, and from then on independent of it. It starts without a slug and without Attached Media, and never takes the original's children. The copy of a Published Article is Published too, but has no address on the website until it gets a slug.
+_Avoid_: Duplicate, clone, replica
+
 ## Media
 
 **Attached Media**:
