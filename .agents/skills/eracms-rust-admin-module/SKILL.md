@@ -75,16 +75,16 @@ A list-only section skips the create, store, edit and update checks; a disabled 
 - **Routes**: `route:list` shows the standard routes, and `src/routes/admin.rs` is unchanged.
 - **Schema**: one `create("<table>"` across `database/migrations/`, and the migrations run on an empty database.
 - **Labels**: every `section.`, `column.`, `field.` and `list.` key the section uses is in both catalogs.
-- **Running app**: with `running-the-app`, on a disposable database, request the list and, when the section has one, the form; for a list-only section, check that the form routes answer 404.
+- **Browser review**, required for every section: with `running-the-app`, on a disposable database, drive the running app in the browser as the allowed role. Open the section from its menu, then the list, each sort, each inline edit, create, reopen, edit, a refused submission, single and bulk delete; open it as a refused role too. For a list-only section, the form routes answer 404. Record each action with what the page showed.
 - The checks of `.vite-hooks/pre-commit`, then the whole test suite: other suites count sections.
 
 Update the documents the guide and `docs/agents/php-parity.md` ask for. Done when every check has a result. For a port, go to its review now.
 
 ## 6. Hand off
 
-Status is `ready_for_review` when everything above passes, `needs_work` when a check fails or a port has an open row, `blocked` when a prerequisite is missing. A port whose separate review could not run is `needs_work` with the review reported as pending.
+Status is `ready_for_review` when everything above passes, the browser review included; `needs_work` when a check fails or a port has an open row, `blocked` when a prerequisite is missing. A browser review, or a port's separate review, that could not run makes the status `needs_work`, with that review reported as pending.
 
-Report the files changed, what a second section with the same capabilities would touch, approved departures, unsupported options and test results. Put these lines in the PR description and in the issue update, with one `review` line per review and `unknown` for a value you cannot read:
+Report the browser review action by action, the files changed, what a second section with the same capabilities would touch, approved departures, unsupported options and test results. Put these lines in the PR description and in the issue update, with one `review` line per review and `unknown` for a value you cannot read:
 
 ```text
 Implementation skill: eracms-rust-admin-module

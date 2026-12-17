@@ -9,13 +9,19 @@ Score: 21/26 (0 missing, 5 wrong, 0 Not supported). Excludes two approved deferr
 Implementation skill: eracms-rust-admin-module
 Agent: implement | Pi | gpt-6.3-astra | effort unknown
 Agent: review | Pi | gpt-6.3-astra | effort unknown
+Agent: review | Claude Code | claude-opus-5-5 | effort unknown
 ```
 
-| PHP inventory row | Difference | Cause | Action |
-| --- | --- | --- | --- |
-| 11 | PHP stops at three sort keys; the shared Rust list accepts more. | Instruction present but not followed: shared ordering defaults not compared | Keep shared behaviour pending a cross-section decision. |
-| 13, 18, 26 | Shared delete notice, Italian select-all wording and translated save notice differ. | Instruction present but not followed: shared messages not compared | Record, no section-specific overrides. |
-| 19 | The Country selector shows Country/Nazione rather than the effective PHP `country_id`. | Specific to this section: the relation declares a translated label but PHP overrides it | Maintainer approved the translated label after review. |
+The Opus review, after the score, found rows 4 to 6. The menu row was counted correct, so the score is 20/26 with it.
+
+| # | PHP inventory row | Difference | Found by | Cause | Action |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 11 | PHP stops at three sort keys; the shared Rust list accepts more. | Not recorded | Instruction present but not followed: `php-port.md` asks to read "the shared defaults behind whatever the entry leaves out" | Record; the cross-section decision is open |
+| 2 | 13, 18, 26 | Shared delete notice, Italian select-all wording and translated save notice differ. | Not recorded | Same as 1 | Record, no section-specific overrides |
+| 3 | 19 | The Country selector shows Country/Nazione rather than the effective PHP `country_id`. | Not recorded | Specific to this section: the relation declares a translated label but PHP overrides it | Record: maintainer approved the translated label |
+| 4 | Menu | PHP shows `states` in no menu (`home` false, `top-bar.show` false, no `tool`); Rust puts it in Tools at order 6, a PHP slot taken by another section. The issue asks for menu access without naming one. | Opus review | Instruction present but not followed: a departure needs the issue or the maintainer to state it (`php-parity.md` rule 2) | Record: maintainer approved Tools after review |
+| 5 | Schema | `country_id` became a foreign key with `restrict`; PHP has only an index. Not listed as a departure. | Opus review | Same as 4 | Record: departure added to `php-parity.md` |
+| 6 | Form | The required-Country message is defined twice, in `rules()` and in `StateInput::country_id()`: no shared required relation field exists. | Opus review | Instruction present but not followed: SKILL.md step 4, "stop and return to the plan" when a shared capability is missing | Record; issue for the shared field |
 
 ## 2026-12-17: Social (rehearsal for #155, code discarded)
 
