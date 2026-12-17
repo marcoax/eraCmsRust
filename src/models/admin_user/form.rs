@@ -57,8 +57,9 @@ impl AdminForm for AdminUser {
         Ok(values)
     }
 
-    async fn create_record(input: AdminUserInput, _: &AdminUser) -> laravel::Result<Self> {
+    async fn create_record(input: AdminUserInput, actor: &AdminUser) -> laravel::Result<Self> {
         db::transaction(async |_| {
+            actor.lock_su_while_logged_in().await?;
             let password = input
                 .password
                 .as_ref()
@@ -104,8 +105,7 @@ impl AdminUser {
     async fn save_form(mut self, input: AdminUserInput, actor: &AdminUser) -> laravel::Result<Self> {
         db::transaction(async |_| {
             // Recheck the target after acquiring the same lock as deactivation and deletion.
-            let su = Role::su().lock_for_update().first_or_fail().await?;
-            actor.ensure_still_logged_in().await?;
+            let su = actor.lock_su_while_logged_in().await?;
             Self::authorize_targets(actor, &[self.id]).await?;
             if !input.is_active || !input.role.contains(&su.id) {
                 self.ensure_other_su(su.id).await?;
@@ -132,13 +132,15 @@ impl AdminUser {
         Ok(self)
     }
 
-    /// Refuses an actor deactivated, deleted or given another password since the request was authenticated. Without
-    /// this, a save that waited for the lock could undo the password change that ended their session.
-    async fn ensure_still_logged_in(&self) -> laravel::Result<()> {
+    /// Locks the `su` role for a save that can give someone access to the admin, then refuses an actor deactivated,
+    /// deleted or given another password since the request was authenticated. Checked before the lock, a save that
+    /// waited for it could still undo the password change that ended their session.
+    pub(super) async fn lock_su_while_logged_in(&self) -> laravel::Result<Role> {
+        let su = Role::su().lock_for_update().first_or_fail().await?;
         let stored = Self::active().filter(Self::id.eq(self.id)).first().await?;
         if stored.is_none_or(|stored| stored.password != self.password) {
             return Err(AdminSessionEnded.into());
         }
-        Ok(())
+        Ok(su)
     }
 }

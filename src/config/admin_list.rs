@@ -27,7 +27,7 @@ macro_rules! cell_writer {
         CellWriter {
             target: stringify!($column),
             field: $field,
-            save: |mut record: $model, value| {
+            save: |mut record: $model, value, _| {
                 Box::pin(async move {
                     update!(record { $column: value }).await?;
                     Ok(())

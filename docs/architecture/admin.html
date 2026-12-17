@@ -1332,8 +1332,8 @@ flowchart LR
                                 <td class="px-3 py-2">
                                     Divergenza voluta: in PHP nessuna rotta usa <code>auth.session</code> e le sessioni
                                     restano valide. Il form lo dichiara in <code>AdminUser::update_from_request</code>.
-                                    Un salvataggio di Admin User autenticato prima del cambio e arrivato dopo è rifiutato
-                                    e porta al login.
+                                    Creare, salvare, attivare o disattivare un Admin User con una richiesta autenticata
+                                    prima del cambio e arrivata dopo è rifiutato e porta al login.
                                 </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">

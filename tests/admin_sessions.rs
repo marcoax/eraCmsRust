@@ -2,14 +2,19 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use app::models::{AdminUser, Role, User};
+use app::testing::{SERVER_CONNECTION, on_committed_database};
 use laravel::auth::Auth;
 use laravel::model::{create, update};
 use laravel::routing::Bound;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
-use laravel::{db, hash};
+use laravel::time::ToSpan;
+use laravel::{db, hash, task};
 use serde_json::Value;
+use tokio::sync::Semaphore;
 
+const CREATE: &str = "/admin-era/create/adminusers";
+const CREATED_EMAIL: &str = "created@example.org";
 const DASHBOARD: &str = "/admin-era";
 const LOGIN: &str = "/admin-era/login";
 const LOGOUT: &str = "/admin-era/logout";
@@ -53,6 +58,23 @@ async fn edit_form(admin_user: &AdminUser, password: Option<&str>) -> laravel::R
         "password": password,
         "password_confirmation": password,
     }))
+}
+
+async fn creation_form() -> laravel::Result<Value> {
+    Ok(json!({
+        "first_name": "Created",
+        "last_name": "Late",
+        "email": CREATED_EMAIL,
+        "locale": "en",
+        "role": [Role::su().first_or_fail().await?.id],
+        "is_active": true,
+        "password": PASSWORD,
+        "password_confirmation": PASSWORD,
+    }))
+}
+
+fn row_url(admin_user: &AdminUser) -> String {
+    format!("/admin-era/list/adminusers/{}", admin_user.id)
 }
 
 async fn save(
@@ -155,7 +177,115 @@ async fn a_save_authenticated_before_a_password_change_is_refused(app: Applicati
         assert_eq!(kept.first_name, stored.first_name);
     }
 
+    let accomplice = AdminUser::factory().su().inactive().create().await?;
+    for late in [
+        app.post(CREATE).json(creation_form().await?),
+        app.patch(row_url(&accomplice)).json(json!({ "is_active": true })),
+    ] {
+        with_token(late, &changed)
+            .acting_as(&before_the_change)
+            .await
+            .assert_status(401);
+    }
+    app.assert_database_missing("admin_users", json!({ "email": CREATED_EMAIL }))
+        .await;
+    assert!(!AdminUser::find_or_fail(accomplice.id).await?.is_active);
+
     Ok(())
+}
+
+fn committed_database() -> String {
+    format!("eracms_test_commits_{}", std::process::id())
+}
+
+fn with_commits() -> Application {
+    on_committed_database(committed_database()).create()
+}
+
+/// Here the write has authenticated and waits for the lock when the password change commits, so checking the actor
+/// before the lock would let it through.
+#[laravel::test(app = with_commits)]
+async fn a_write_waiting_for_the_lock_is_refused_once_the_password_change_commits(
+    app: Application,
+) -> laravel::Result<()> {
+    app.command("migrate --force").await.assert_successful();
+
+    let outcome = writes_overtaken_by_a_password_change(&app).await;
+
+    // Dropped before any assertion, so a failure leaves no database behind.
+    db::default_connection()?.close().await;
+    db::connection(SERVER_CONNECTION)?
+        .query(db::AssertSqlSafe(format!("DROP DATABASE {}", committed_database())))
+        .statement()
+        .await?;
+    let (statuses, grace, accomplice, created) = outcome?;
+    assert_eq!(statuses, [401, 401, 401]);
+    assert!(hash::check(PASSWORD, &grace.password).await);
+    assert!(!accomplice.is_active);
+    assert!(!created);
+
+    Ok(())
+}
+
+/// The statuses of an edit, a creation and a reactivation, then what they left stored.
+async fn writes_overtaken_by_a_password_change(
+    app: &Application,
+) -> laravel::Result<(Vec<u16>, AdminUser, AdminUser, bool)> {
+    let grace = superuser().await?;
+    let accomplice = AdminUser::factory().su().inactive().create().await?;
+    let mut statuses = Vec::new();
+    for write in [
+        app.put(edit_url(&grace))
+            .json(edit_form(&grace, Some(NEW_PASSWORD)).await?),
+        app.post(CREATE).json(creation_form().await?),
+        app.patch(row_url(&accomplice)).json(json!({ "is_active": true })),
+    ] {
+        let mut ada = superuser().await?;
+        let session = log_in(app, &ada).await;
+        let locked = Semaphore::new(0);
+        let change = db::transaction(async |_| {
+            Role::su().lock_for_update().first_or_fail().await?;
+            update!(ada { password: NEW_PASSWORD }).await?;
+            locked.add_permits(1);
+            someone_waits_for_the_role().await
+        });
+        let late = async {
+            locked.acquire().await?.forget();
+            Ok(with_token(write, &session).await)
+        };
+        let ((), response) = tokio::try_join!(change, late)?;
+        statuses.push(response.status().as_u16());
+    }
+
+    Ok((
+        statuses,
+        AdminUser::find_or_fail(grace.id).await?,
+        AdminUser::find_or_fail(accomplice.id).await?,
+        AdminUser::query()
+            .filter(AdminUser::email.eq(CREATED_EMAIL))
+            .exists()
+            .await?,
+    ))
+}
+
+/// Returns once PostgreSQL reports a connection blocked on the `su` role, or fails after about 10 seconds.
+async fn someone_waits_for_the_role() -> laravel::Result<()> {
+    // Inside the transaction `pg_stat_activity` would keep repeating its first answer.
+    let observer = db::default_connection()?.outside_transaction();
+    for _ in 0..1000 {
+        let waiting = observer
+            .query(
+                "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() \
+                 AND wait_event_type = 'Lock' AND query ILIKE '%from \"roles\"%for update%'",
+            )
+            .scalar::<i64>()
+            .await?;
+        if waiting == Some(1) {
+            return Ok(());
+        }
+        task::sleep(10.milliseconds()).await;
+    }
+    Err(laravel::Error::msg("no write waited for the lock on the su role"))
 }
 
 #[laravel::test]
@@ -225,7 +355,7 @@ async fn a_missing_or_wrong_fingerprint_is_sent_to_the_login_for_pages_and_write
     let session = log_in(&app, &ada).await;
     let grace_session = log_in(&app, &grace).await;
     let of_grace = &grace_session.session(ADMIN_SESSION).unwrap()["password_fingerprint"];
-    let row = format!("/admin-era/list/adminusers/{}", grace.id);
+    let row = row_url(&grace);
     let write = |name| with_token(app.patch(&row), &session).form([("first_name", name)]);
     // The same write succeeds with the fingerprint left alone.
     write("Allowed").await;

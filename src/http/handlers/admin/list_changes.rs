@@ -36,7 +36,7 @@ pub async fn update<S: AdminList>(
     }
     S::authorize_targets(&admin_user, &[record.id()]).await?;
     let column = S::BINDINGS.iter().find(|column| column.key() == key).or_abort(403)?;
-    column.save(record, value).await?;
+    column.save(record, value, admin_user).await?;
     Notice::success("message.dataUpdated").flash()?;
     Ok(Redirect::back())
 }

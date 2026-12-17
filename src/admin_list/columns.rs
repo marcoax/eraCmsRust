@@ -42,19 +42,20 @@ pub struct Column {
 pub struct CellWriter<S, F: Field> {
     pub target: &'static str,
     pub field: F,
-    pub save: fn(S, F::Output) -> CellSave,
+    /// Given the record, the value and the Admin User who saves.
+    pub save: fn(S, F::Output, AdminUser) -> CellSave,
 }
 
 // Columns share a record type, but each writer keeps its own field's output type.
 trait SaveCell<S>: Sync {
-    fn save(&'static self, record: S, key: &'static str, value: Value) -> CellSave;
+    fn save(&'static self, record: S, key: &'static str, value: Value, actor: AdminUser) -> CellSave;
 }
 
 impl<S: AdminSection, F: Field + Sync> SaveCell<S> for CellWriter<S, F> {
-    fn save(&'static self, record: S, key: &'static str, value: Value) -> CellSave {
+    fn save(&'static self, record: S, key: &'static str, value: Value, actor: AdminUser) -> CellSave {
         Box::pin(async move {
             let parsed = self.field.parse(key, value, record.id()).await?;
-            (self.save)(record, parsed).await
+            (self.save)(record, parsed, actor).await
         })
     }
 }
@@ -76,11 +77,11 @@ impl<S> ColumnBinding<S> {
         self.column.key
     }
 
-    pub async fn save(&self, record: S, value: Value) -> laravel::Result<()> {
+    pub async fn save(&self, record: S, value: Value, actor: AdminUser) -> laravel::Result<()> {
         let Some(writer) = self.writer else {
             laravel::abort!(403);
         };
-        writer.save(record, self.column.key, value).await
+        writer.save(record, self.column.key, value, actor).await
     }
 }
 
