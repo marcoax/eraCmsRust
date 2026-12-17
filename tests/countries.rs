@@ -48,8 +48,8 @@ const LIST: &str = "/admin-era/list/countries";
 const CREATE: &str = "/admin-era/create/countries";
 const PASSWORD: &str = "Str0ng!Passw0rd";
 
-async fn su_login(app: &Application) -> laravel::Result<TestResponse> {
-    let user = create!(AdminUser::factory().su() { password: PASSWORD }).await?;
+async fn logged_in_as(app: &Application, role: &'static str) -> laravel::Result<TestResponse> {
+    let user = create!(AdminUser::factory().role(role) { password: PASSWORD }).await?;
     Ok(app
         .post("/admin-era/login")
         .form([("email", user.email.as_str()), ("password", PASSWORD)])
@@ -68,7 +68,7 @@ fn country(name: &str, iso_code: &str, vat: &str) -> Value {
 
 #[laravel::test]
 async fn a_country_is_created_reopened_and_edited_in_the_form(app: Application) -> laravel::Result<()> {
-    let login = su_login(&app).await?;
+    let login = logged_in_as(&app, "su").await?;
     app.get(CREATE)
         .with_cookies_from(&login)
         .await
@@ -114,7 +114,7 @@ async fn a_country_is_created_reopened_and_edited_in_the_form(app: Application) 
 
 #[laravel::test]
 async fn the_form_and_list_refuse_invalid_country_values(app: Application) -> laravel::Result<()> {
-    let login = su_login(&app).await?;
+    let login = logged_in_as(&app, "su").await?;
     create!(Country::factory() { iso_code: "FR" }).await?;
     let italy = create!(Country::factory() { name: "Italy", iso_code: "IT" }).await?;
     let vat = italy.vat.to_string();
@@ -152,5 +152,151 @@ async fn the_form_and_list_refuse_invalid_country_values(app: Application) -> la
     let saved = Country::find_or_fail(italy.id).await?;
     assert_eq!((saved.name.as_str(), saved.iso_code.as_str()), ("Italy", "IT"));
     assert_eq!(saved.vat.to_string(), vat);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_factory_creates_countries_with_distinct_iso_codes(_app: Application) -> laravel::Result<()> {
+    let first = Country::factory().create().await?;
+    let second = Country::factory().create().await?;
+    assert_ne!(first.iso_code, second.iso_code);
+    for code in [first.iso_code, second.iso_code] {
+        assert!((1..=3).contains(&code.len()));
+    }
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_su_can_open_or_change_countries(app: Application) -> laravel::Result<()> {
+    let italy = create!(Country::factory() { name: "Italy", iso_code: "IT" }).await?;
+    let edit = format!("/admin-era/edit/countries/{}", italy.id);
+    let row = format!("{LIST}/{}", italy.id);
+    app.get(LIST).await.assert_redirect_to("/admin-era/login");
+
+    for role in ["admin", "editor"] {
+        let login = logged_in_as(&app, role).await?;
+        app.get("/admin-era")
+            .with_cookies_from(&login)
+            .await
+            .assert_inertia()
+            .satisfies("sections", |sections: Vec<Value>| {
+                sections.iter().all(|section| section["key"] != "countries")
+            });
+        for page in [LIST, CREATE, &edit] {
+            app.get(page)
+                .with_cookies_from(&login)
+                .await
+                .assert_redirect_to("/admin-era");
+        }
+        for request in [app.post(CREATE), app.put(&edit)] {
+            authenticated(request, &login)
+                .json(country("France", "FR", "20"))
+                .await
+                .assert_redirect_to("/admin-era");
+        }
+        authenticated(app.patch(&row), &login)
+            .json(json!({"field": "name", "value": "Italia"}))
+            .await
+            .assert_forbidden();
+    }
+    assert_eq!(Country::query().count().await?, 1);
+    assert_eq!(Country::find_or_fail(italy.id).await?.name, "Italy");
+    Ok(())
+}
+
+#[laravel::test]
+async fn su_sees_countries_by_name_and_can_filter_by_name_or_iso_code(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+    let italy = create!(Country::factory() { name: "Italy", iso_code: "IT" }).await?;
+    let swiss = create!(Country::factory() { name: "Switzerland", iso_code: "CH" }).await?;
+    let france = create!(Country::factory() { name: "France", iso_code: "FR" }).await?;
+
+    app.get(LIST)
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .component("Admin/List")
+        .satisfies("columns", |columns: Vec<Value>| {
+            let keys: Vec<_> = columns.iter().map(|column| column["key"].clone()).collect();
+            keys == ["id", "name", "iso_code", "vat", "eu", "is_active", "updated_at"]
+                && columns.iter().all(|column| column["orderable"] == true)
+        })
+        .equals("columns.0.type", "text")
+        .equals("columns.1.type", "editable")
+        .equals("columns.2.type", "editable")
+        .equals("columns.3.type", "editable")
+        .equals("columns.4.type", "boolean")
+        .equals("columns.5.type", "boolean")
+        .equals("columns.6.type", "date")
+        .equals("rows.0.id", france.id)
+        .equals("rows.1.id", italy.id)
+        .equals("rows.2.id", swiss.id)
+        .satisfies("rows.0.cells", |cells: Vec<Value>| {
+            let fields: Vec<_> = cells.iter().filter_map(|cell| cell["edit"]["field"].as_str()).collect();
+            fields == ["name", "iso_code", "vat", "eu", "is_active"]
+        })
+        .has_count("actions", 1)
+        .equals("actions.0.key", "create")
+        .has_count("rows.0.actions", 1)
+        .equals("rows.0.actions.0.key", "edit")
+        .equals("selectable", false)
+        .has_count("search.fields", 2)
+        .equals("search.fields.0.key", "name")
+        .equals("search.fields.0.type", "text")
+        .equals("search.fields.1.key", "iso_code")
+        .equals("search.fields.1.type", "text");
+
+    for (filter, id) in [("name=tal", italy.id), ("iso_code=FR", france.id)] {
+        app.get(format!("{LIST}?{filter}"))
+            .with_cookies_from(&login)
+            .await
+            .assert_inertia()
+            .has_count("rows", 1)
+            .equals("rows.0.id", id);
+    }
+    Ok(())
+}
+
+#[laravel::test]
+async fn even_su_cannot_delete_countries(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+    let country = Country::factory().create().await?;
+    authenticated(app.delete(format!("{LIST}/{}", country.id)), &login)
+        .await
+        .assert_forbidden();
+    authenticated(app.delete(LIST), &login)
+        .form([("ids[]", country.id.to_string())])
+        .await
+        .assert_forbidden();
+    Country::find_or_fail(country.id).await?;
+    Ok(())
+}
+
+#[laravel::test]
+async fn inline_edits_change_only_the_selected_country_field(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+    let vat = "22.0".parse::<laravel::numeric::Decimal>()?;
+    let italy = create!(Country::factory() { name: "Italy", iso_code: "IT", vat: vat }).await?;
+    let row = format!("{LIST}/{}", italy.id);
+    let mut expected = json!({"name": "Italy", "iso_code": "IT", "vat": "22.0", "eu": false, "is_active": true});
+    for (field, value) in [
+        ("name", json!("Italia")),
+        ("iso_code", json!("ITA")),
+        ("vat", json!("999.9")),
+        ("eu", json!(true)),
+        ("is_active", json!(false)),
+    ] {
+        authenticated(app.patch(&row).from(LIST), &login)
+            .json(json!({"field": field, "value": value}))
+            .await
+            .assert_redirect_to(LIST);
+        expected[field] = value;
+        let saved = Country::find_or_fail(italy.id).await?;
+        assert_eq!(saved.name, expected["name"]);
+        assert_eq!(saved.iso_code, expected["iso_code"]);
+        assert_eq!(saved.vat.to_string(), expected["vat"]);
+        assert_eq!(saved.eu, expected["eu"]);
+        assert_eq!(saved.is_active, expected["is_active"]);
+    }
     Ok(())
 }

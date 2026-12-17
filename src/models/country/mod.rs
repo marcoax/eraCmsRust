@@ -107,7 +107,7 @@ impl CountryFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<Country> {
         create!(Country {
             name: fake.word(),
-            iso_code: fake.unique().slug(),
+            iso_code: fake.unique().alphanumeric(3),
             vat: fake.decimal(0..=25, 1),
             eu: false,
             is_active: true,
