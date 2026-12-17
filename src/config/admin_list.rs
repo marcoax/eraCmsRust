@@ -8,9 +8,9 @@ use crate::admin_list::{
 };
 use crate::models::{
     AdminUser, Article, ArticleTranslation, Country, Domain, DomainTranslation, Example, ExampleTranslation, Role,
-    Setting,
+    Setting, State,
 };
-use crate::models::{admin_user, country, domain, role, setting};
+use crate::models::{admin_user, country, domain, role, setting, state};
 use laravel::model::update;
 
 // The registry sees column metadata; the PATCH handler keeps the model-specific writers.
@@ -55,6 +55,7 @@ pub const SECTIONS: &[&ListSection] = &[
     &ROLES,
     &ADMIN_USERS,
     &COUNTRIES,
+    &STATES,
 ];
 
 list_columns!(
@@ -492,6 +493,41 @@ pub const COUNTRIES: ListSection = ListSection {
         ..Actions::DEFAULT
     },
     default_order: &[("name", Direction::Asc)],
+    page_sizes: PAGE_SIZES,
+    default_page_size: DEFAULT_PAGE_SIZE,
+    roles: &["su"],
+};
+
+list_columns!(
+    State,
+    Column::new("id", "column.id", ColumnKind::Text)
+        .orderable(|direction| direction.of(State::id))
+        .read_only(),
+    Column::new("country", "column.country", ColumnKind::Relation).read_only(),
+    Column::new("title", "column.title", ColumnKind::Editable)
+        .orderable(|direction| direction.of(State::title))
+        .writable(&cell_writer!(State, title, state::TITLE)),
+    Column::new("is_active", "column.isActive", ColumnKind::Boolean)
+        .orderable(|direction| direction.of(State::is_active))
+        .writable(&cell_writer!(State, is_active, BooleanField)),
+    Column::new("created_at", "column.createdAt", ColumnKind::Date)
+        .orderable(|direction| direction.of(State::created_at))
+        .read_only(),
+    Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
+        .orderable(|direction| direction.of(State::updated_at))
+        .read_only(),
+);
+
+pub const STATES: ListSection = ListSection {
+    routes: SectionRoutes::with_form::<State>(),
+    menu: SectionMenu {
+        tool: Some(6),
+        ..SectionMenu::new("section.states", "fas fa-flag", "group.admincms")
+    },
+    columns: State::COLUMNS,
+    search: &[],
+    actions: Actions::DEFAULT,
+    default_order: &[("title", Direction::Asc)],
     page_sizes: PAGE_SIZES,
     default_page_size: DEFAULT_PAGE_SIZE,
     roles: &["su"],

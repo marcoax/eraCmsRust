@@ -19,3 +19,5 @@
 
 # Claude Code
 /.claude/worktrees/
+storage/.DS_Store
+.DS_Store
