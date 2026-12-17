@@ -42,6 +42,15 @@ Their password is `password`, which is public. Running the command again creates
 
 A schema change made to an existing migration, or a switch between profiles, needs a fresh database: `laravel eracms:install --force`, which deletes the data, then `laravel eracms:create-dev-users`. `laravel db:seed` adds the missing Skeleton records to a migrated database, and no account.
 
+### Before deploying
+
+The site is prepared locally and transferred with its database, so its accounts go with it. In this order:
+
+1. Prepare the site locally: content, Admin Users, passwords.
+2. Delete the development accounts: `laravel eracms:remove-dev-users` lists every Admin User and website user. Select the ones to delete, then confirm. At least one active superuser must remain.
+3. Run the diagnostic: `laravel eracms:check-dev-users`. It exits with an error while any account, whatever its email, still uses the public development password. A development address alone is only a warning. It changes nothing.
+4. When it passes, transfer the site with its database and `storage/app/media`.
+
 ## About Laravel
 
 Laravel for Rust is a full-stack web framework built for ambitious applications. We believe building software should be a productive, rewarding experience from day one. Laravel gives you everything you need out of the box by handling the foundational pieces of modern web development, such as:

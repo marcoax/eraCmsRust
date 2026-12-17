@@ -51,5 +51,6 @@ Sort is hidden in mobile cards in both sections (#113). The Articles list uses a
 | Migrations (`database/migrations/`) | `database/migrations/` |
 | Installer (`src/console/install.rs`) and profile seeders (`database/seeders/`). Departures decided in #169: two Installation Profiles instead of one SQL dump, no confirmation that lets a populated database through, `--force` for that | `app/Console/Commands/EraInstall.php`, `app/Console/Commands/EraDbInstall.php`, `db/era_install.sql` |
 | First Administrator command (`src/console/create_admin.rs`) | `app/Console/Commands/EraCreateAdmin.php` |
+| Development accounts (`src/console/dev_users/`): created locally, deleted and checked before a deployment | None: decided in #169 |
 
 When an area is missing from the table, search the PHP checkout by the glossary term (`GLOSSARY.md` in both repos) and add the row you found to this table.

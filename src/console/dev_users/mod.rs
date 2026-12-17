@@ -1,6 +1,8 @@
 //! The development accounts: created after a local installation, reviewed before deployment.
 
+mod check;
 mod create;
+mod remove;
 
 use crate::models::Role;
 
