@@ -52,7 +52,7 @@ Then wait for explicit approval, also when the request says to skip the plan. A 
 
 ## 4. Build
 
-Create only what step 1 marked missing. Generate the migration with `make:migration`, the one generator the app has; write the rest by hand from the closest example:
+Create only what step 1 marked missing. Generate the migration with `make:migration`, the one generator the app has, and run `migrate` on the development database only once its schema is complete: a recorded migration is never applied again, so a stub that already ran stays a stub. When that happened, drop the table, delete its row from `migrations` and migrate again. Write the rest by hand from the closest example:
 
 | Need | Follow |
 | --- | --- |
