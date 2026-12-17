@@ -28,7 +28,7 @@ Take each answer from the request, then from PHP, then from the defaults below. 
 | Input | Default |
 | --- | --- |
 | Actions | `Actions::DEFAULT`, with only the exceptions overridden |
-| Menu | `SectionMenu::new` in `group.cms`, on the home dashboard |
+| Menu | `SectionMenu::new` in `group.cms`, with `home: true` to show it on the dashboard |
 | List | `id` descending, the page sizes the other sections share, `id` and `updated_at` as read-only columns |
 | Inline edits | none: each writable column is an explicit choice |
 | Booleans | non-nullable, with the default set in the database and shown by Create |
@@ -67,6 +67,8 @@ When a shared capability turns out to be missing here, stop and return to the pl
 Done when every item of the approved plan exists in the diff and the diff holds nothing else.
 
 ## 5. Verify
+
+A list-only section skips the create, store, edit and update checks; a disabled action is checked as refused.
 
 - **Roles**: anonymous, an allowed role and a refused role, on the list, create, store, edit, update, inline edit, and both deletions.
 - **Values**: create, reopen, edit, refused submission with the record unchanged, optional field omitted and cleared, inline edit of each writable column leaving the others unchanged.
