@@ -18,6 +18,7 @@ Record the starting revision, branch, and staged, unstaged, and untracked change
 
 Before planning, follow `docs/agents/domain.md` and check the applicable rules in `CODING_STANDARDS.md`. Use `writing-laravel-rust-apps` for installed framework APIs.
 
+- For a ticket that adds a new Admin Section, or the first one of an existing model, hand it to the `eracms-rust-admin-module` skill and follow that instead of the rest of this one, its handoff lines included.
 - For an Admin Section or any admin route, form, list, field or save, follow `docs/agents/admin-sections.md`. Name the shared owner and the files a second section would change. If reuse requires another shared change, surface the missing capability and its migration phase before expanding scope.
 - For PHP parity, follow `docs/agents/php-parity.md`. Trace the original operation and identify any approved departure.
 
