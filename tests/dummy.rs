@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 
 use app::config::media::{ADMIN, MEDIUM};
-use app::models::{AdminUser, Article, ArticleTranslation, Example, ExampleTranslation, Media, Role};
+use app::models::{AdminUser, Article, ArticleTranslation, Example, ExampleTranslation, Media, Role, Social};
 use app::seeders;
 use laravel::db::{self, AssertSqlSafe};
 use laravel::model::create;
@@ -101,7 +101,7 @@ async fn force_switches_between_the_profiles(app: Application) -> laravel::Resul
         .assert_successful();
 
     assert!(!Article::query().sole().await?.is_active);
-    for table in ["examples", "media"] {
+    for table in ["examples", "media", "socials"] {
         app.assert_database_empty(table).await;
     }
     assert_eq!(AdminUser::query().count().await?, 1);
@@ -158,6 +158,25 @@ async fn the_sample_content_is_connected_on_the_website_and_in_the_admin(app: Ap
         .satisfies("values.example_articles", move |ids: Vec<u64>| {
             ids.into_iter().collect::<HashSet<_>>() == related
         });
+
+    let socials = Social::query().order_by(Social::sort).get().await?;
+    assert_eq!(
+        socials
+            .iter()
+            .map(|social| (social.icon.as_deref(), social.is_active))
+            .collect::<Vec<_>>(),
+        [
+            (Some("facebook"), false),
+            (Some("twitter"), false),
+            (Some("github"), true),
+            (Some("github-alt"), true)
+        ]
+    );
+    app.get("/admin-era/list/socials")
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .has_count("rows", 4);
     Ok(())
 }
 
@@ -255,7 +274,7 @@ async fn assert_dummy_refused(app: &Application) {
         .await
         .assert_failed()
         .assert_error_output_contains("untouched Skeleton");
-    for table in ["examples", "media"] {
+    for table in ["examples", "media", "socials"] {
         app.assert_database_empty(table).await;
     }
 }
