@@ -23,19 +23,19 @@ Stop the server by its task or process id when done.
 
 ## Prepare the database
 
-On a fresh checkout, or a database that has no Admin User yet:
+On an empty database, install the site, then create the development logins. The installer asks for a profile (Skeleton or Dummy, which adds sample content) and for the First Administrator's details, so it needs a terminal:
 
 ```shell
-cargo run -- migrate
-APP_ENV=local cargo run -- db:seed
+cargo run -- eracms:install
+APP_ENV=local cargo run -- eracms:create-dev-users
 ```
 
-The default seeder is safe to run again. It creates the sample Home Article and, only when `APP_ENV` is `local`, the development `su` and `admin` Admin Users.
+`eracms:install --force` **deletes every table and view, with all the data,** of the configured database first, without confirmation (README, "Installing eraCms", gives the exact scope on PostgreSQL): never run it on a database whose data matters. `eracms:create-dev-users` is safe to run again: it creates only the missing accounts.
 
 ## Log in to the admin
 
 - Admin: <http://localhost:8010/admin-era> (the Admin Path is `ERACMS_ADMIN_PATH`, `admin-era` unless `.env` sets another)
-- Email `admin@example.com`, password `password` (from `database/seeders/mod.rs`; seeded only in a local environment)
+- One login per role, all with the password `password`: `admin@example.com` (su), `operator@example.com` (admin), `user@example.com` (user), `guest@example.com` (Guest)
 
 ## Compare with eraCms PHP
 

@@ -1,0 +1,333 @@
+//! The Dummy profile: the pages and the Example of eraCms PHP `db/era_install.sql`, limited to what this port offers.
+//! No Setting or Domain Value is here, because no feature reads one yet.
+
+use laravel::db::seeder;
+use serde::Serialize;
+use serde_json::{Value, json};
+
+use super::{HOME_TITLE, refuse_production, skeleton};
+use crate::config::website_locales::WebsiteLocales;
+use crate::models::{
+    Article, ArticleInput, ArticleTextInput, ArticleTranslation, Example, ExampleInput, ExampleTextInput, HOME_SLUG,
+    Media, UploadField,
+};
+
+struct Page {
+    en: Text,
+    it: Text,
+}
+
+struct Text {
+    slug: &'static str,
+    title: &'static str,
+    subtitle: &'static str,
+    description: &'static str,
+}
+
+const HOME: Page = Page {
+    en: Text {
+        slug: HOME_SLUG,
+        title: "Welcome to eraCms",
+        subtitle: "Multilingual websites, one admin panel",
+        description: "<p>Build multilingual websites and manage pages and media from one admin panel.</p>\
+            <p>This is the sample <strong>Home</strong>: edit it or unpublish it in the admin to see this page \
+            change.</p>",
+    },
+    it: Text {
+        slug: HOME_SLUG,
+        title: "Benvenuti in eraCms",
+        subtitle: "Siti multilingua, un unico pannello",
+        description: "<p>Crea siti multilingua e gestisci pagine e media da un unico pannello di \
+            amministrazione.</p><p>Questa è la <strong>Home</strong> di esempio: modificala o ritira la pubblicazione \
+            nell’amministrazione per vedere cambiare la pagina.</p>",
+    },
+};
+
+const ABOUT: Page = Page {
+    en: Text {
+        slug: "company",
+        title: "About eraCms",
+        subtitle: "The project",
+        description: "<p>eraCms is an open-source foundation for building websites with Laravel. Use the admin panel \
+            to organize pages and subpages and to manage their translations.</p><p>This site shows eraCms in \
+            action.</p>",
+    },
+    it: Text {
+        slug: "azienda",
+        title: "Il progetto",
+        subtitle: "eraCms",
+        description: "<p>eraCms è una base open source per sviluppare siti con Laravel. Dal pannello di \
+            amministrazione puoi organizzare pagine e sottopagine e gestire le traduzioni.</p><p>Questo sito mostra \
+            eraCms in pratica.</p>",
+    },
+};
+
+const GETTING_STARTED: Page = Page {
+    en: Text {
+        slug: "getting-started",
+        title: "Getting started",
+        subtitle: "Install eraCms",
+        description: "<p>Configure an empty database in <code>.env</code>, then run:</p>\
+            <p><code>laravel eracms:install</code></p>\
+            <p>The command creates the tables, the First Administrator and, when you choose the Dummy profile, this \
+            sample content.</p>",
+    },
+    it: Text {
+        slug: "per-iniziare",
+        title: "Per iniziare",
+        subtitle: "Installare eraCms",
+        description: "<p>Configura un database vuoto in <code>.env</code>, poi lancia:</p>\
+            <p><code>laravel eracms:install</code></p>\
+            <p>Il comando crea le tabelle, il primo amministratore e, se scegli il profilo Dummy, questi contenuti di \
+            esempio.</p>",
+    },
+};
+
+const WITH_IMAGE: Page = Page {
+    en: Text {
+        slug: "page-with-image",
+        title: "Page with an image",
+        subtitle: "",
+        description: "<p>An image is attached to this page: open it in the admin to see it or replace it.</p>",
+    },
+    it: Text {
+        slug: "pagina-con-immagine",
+        title: "Pagina con immagine",
+        subtitle: "",
+        description: "<p>A questa pagina è allegata un’immagine: aprila nell’amministrazione per vederla o \
+            sostituirla.</p>",
+    },
+};
+
+const WITH_DOCUMENT: Page = Page {
+    en: Text {
+        slug: "page-with-document",
+        title: "Page with a document",
+        subtitle: "",
+        description: "<p>A document is attached to this page: open it in the admin to download it or replace it.</p>",
+    },
+    it: Text {
+        slug: "pagina-con-documento",
+        title: "Pagina con documento",
+        subtitle: "",
+        description: "<p>A questa pagina è allegato un documento: aprila nell’amministrazione per scaricarlo o \
+            sostituirlo.</p>",
+    },
+};
+
+const PRIVACY: Page = Page {
+    en: Text {
+        slug: "privacy",
+        title: "Privacy Policy",
+        subtitle: "",
+        description: "<p>This is a sample text: replace it with the privacy policy of your site.</p>",
+    },
+    it: Text {
+        slug: "privacy",
+        title: "Informativa sulla privacy",
+        subtitle: "",
+        description: "<p>Questo è un testo di esempio: sostituiscilo con l’informativa del tuo sito.</p>",
+    },
+};
+
+/// The Dummy profile: Skeleton with its Home filled in and Published, and connected sample content.
+#[seeder(without_events)]
+pub async fn dummy() -> laravel::Result<()> {
+    refuse_production()?;
+    skeleton().await?;
+
+    let mut home = untouched_home().await?;
+    let input = ArticleInput {
+        is_active: true,
+        ..HOME.article_input()
+    };
+    home.revise(input).await?;
+
+    let about = sample_page(&ABOUT, 100, |input| input.top_menu = Some(true)).await?;
+    let getting_started = sample_page(&GETTING_STARTED, 110, |input| input.parent_id = Some(about.id)).await?;
+
+    let image = Media::store_bytes(
+        "sample-hills.jpg",
+        include_bytes!("media/sample-hills.jpg"),
+        "image/jpeg",
+        UploadField::image("articles"),
+    )
+    .await?;
+    let with_image = sample_page(&WITH_IMAGE, 120, |input| {
+        input.parent_id = Some(about.id);
+        input.image_media_id = Some(image.id);
+    })
+    .await?;
+
+    let document = Media::store_bytes(
+        "sample-page-document.pdf",
+        include_bytes!("media/sample-page-document.pdf"),
+        "application/pdf",
+        UploadField::document("articles"),
+    )
+    .await?;
+    let with_document = sample_page(&WITH_DOCUMENT, 130, |input| {
+        input.parent_id = Some(about.id);
+        input.doc_media_id = Some(document.id);
+    })
+    .await?;
+
+    sample_page(&PRIVACY, 2200, |input| input.top_menu = Some(false)).await?;
+
+    sample_example(&about, &getting_started, &[&with_image, &with_document]).await
+}
+
+/// Dummy overwrites the Home, so run by name it must not meet content an operator wrote.
+async fn untouched_home() -> laravel::Result<Article> {
+    let mut articles = Article::query().get().await?;
+    let texts = ArticleTranslation::query().get().await?;
+    let mut untouched = articles.len() == 1
+        && holds_only(&articles[0], json!({ "sort": 0, "top_menu": true }))?
+        && !Example::query().exists().await?
+        && !Media::query().exists().await?;
+    for text in &texts {
+        untouched &= holds_only(text, json!({ "title": HOME_TITLE, "slug": HOME_SLUG }))?;
+    }
+    if !untouched {
+        return Err(laravel::Error::msg(
+            "the Dummy profile only extends an untouched Skeleton; reinstall with `eracms:install --force`, \
+             which deletes the data",
+        ));
+    }
+
+    Ok(articles.remove(0))
+}
+
+/// Whether `content` are the only values of `record`, every other field being null or `false`. Reading all its fields
+/// covers the ones added later too.
+fn holds_only(record: &impl Serialize, content: Value) -> laravel::Result<bool> {
+    let mut values = serde_json::to_value(record)?;
+    if let Some(values) = values.as_object_mut() {
+        values.retain(|field, value| {
+            !["id", "article_id", "locale", "created_at", "updated_at"].contains(&field.as_str())
+                && !matches!(value, Value::Null | Value::Bool(false))
+        });
+    }
+
+    Ok(values == content)
+}
+
+async fn sample_page(page: &Page, sort: i32, change: impl FnOnce(&mut ArticleInput)) -> laravel::Result<Article> {
+    let mut input = ArticleInput {
+        is_active: true,
+        sort: Some(sort),
+        ..page.article_input()
+    };
+    change(&mut input);
+
+    Article::compose(input).await
+}
+
+impl Page {
+    fn text(&self, locale: &str) -> &Text {
+        if locale == "it" { &self.it } else { &self.en }
+    }
+
+    fn article_input(&self) -> ArticleInput {
+        let config = laravel::config();
+        let locales = config.section::<WebsiteLocales>();
+        let primary = self.text(&locales.primary).article_text();
+
+        ArticleInput {
+            slug: primary.slug,
+            title: primary.title.unwrap_or_default(),
+            subtitle: primary.subtitle,
+            description: primary.description,
+            secondary: locales.secondary().map(|locale| self.text(locale).article_text()),
+            ..Default::default()
+        }
+    }
+}
+
+impl Text {
+    fn article_text(&self) -> ArticleTextInput {
+        ArticleTextInput {
+            slug: Some(self.slug.into()),
+            title: Some(self.title.into()),
+            subtitle: (!self.subtitle.is_empty()).then(|| self.subtitle.into()),
+            description: Some(self.description.into()),
+            ..Default::default()
+        }
+    }
+}
+
+async fn sample_example(about: &Article, getting_started: &Article, others: &[&Article]) -> laravel::Result<()> {
+    let image = Media::store_bytes(
+        "sample-lake.jpg",
+        include_bytes!("media/sample-lake.jpg"),
+        "image/jpeg",
+        UploadField::image("examples"),
+    )
+    .await?;
+    let document = Media::store_bytes(
+        "sample-example-document.pdf",
+        include_bytes!("media/sample-example-document.pdf"),
+        "application/pdf",
+        UploadField::document("examples"),
+    )
+    .await?;
+    let config = laravel::config();
+    let locales = config.section::<WebsiteLocales>();
+    let primary = example_text(&locales.primary);
+
+    let input = ExampleInput {
+        article_id: Some(about.id),
+        article_2_id: Some(getting_started.id),
+        example_articles: [about, getting_started]
+            .iter()
+            .chain(others)
+            .map(|article| article.id)
+            .collect(),
+        date: Some("03-06-2026".into()),
+        date_start: Some("26-06-2026".into()),
+        date_end: Some("30-06-2026".into()),
+        time: Some("10:30".into()),
+        lat: Some("45.612310".into()),
+        lng: Some("9.694187".into()),
+        color: Some("#3b486c".into()),
+        image_media_id: Some(image.id),
+        doc_media_id: Some(document.id),
+        sort: Some(10),
+        is_active: true,
+        title: primary.title.unwrap_or_default(),
+        slug: primary.slug,
+        description: primary.description,
+        description_2: primary.description_2,
+        secondary: locales.secondary().map(example_text),
+        ..Default::default()
+    };
+    Example::save_form(None, input).await?;
+
+    Ok(())
+}
+
+fn example_text(locale: &str) -> ExampleTextInput {
+    let (slug, title, description, description_2) = if locale == "it" {
+        (
+            "esempio-dei-tipi-di-campo",
+            "Esempio dei tipi di campo",
+            "Un record di esempio che mostra i tipi di campo dell’amministrazione.",
+            "<p>Un secondo campo, di testo formattato.</p>",
+        )
+    } else {
+        (
+            "field-types-example",
+            "Field types example",
+            "An example record that shows the admin field types.",
+            "<p>A second field, of rich text.</p>",
+        )
+    };
+
+    ExampleTextInput {
+        slug: Some(slug.into()),
+        title: Some(title.into()),
+        description: Some(description.into()),
+        description_2: Some(description_2.into()),
+        ..Default::default()
+    }
+}

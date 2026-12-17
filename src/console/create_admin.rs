@@ -20,12 +20,22 @@ struct FirstAdministrator {
 }
 
 const ALREADY_EXISTS: &str = "An Admin User already exists.";
+const SU_ROLE_MISSING: &str = "The database has no `su` role, so nothing was created. \
+     Install the site locally with `laravel eracms:install`, then deploy it with its prepared database.";
 
 /// Create the First Administrator of this installation.
 #[command("eracms:create-admin")]
 async fn create_admin(console: &mut Console) -> laravel::Result<u8> {
+    create_first_administrator(console).await
+}
+
+pub(super) async fn create_first_administrator(console: &mut Console) -> laravel::Result<u8> {
     if AdminUser::query().exists().await? {
         console.error(ALREADY_EXISTS);
+        return Ok(1);
+    }
+    if !Role::su().exists().await? {
+        console.error(SU_ROLE_MISSING);
         return Ok(1);
     }
 

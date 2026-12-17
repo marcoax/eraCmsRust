@@ -107,9 +107,9 @@ async fn other_roles_neither_see_nor_open_roles(app: Application) -> laravel::Re
 #[laravel::test]
 async fn the_list_is_ordered_by_id_with_its_columns_and_actions(app: Application) -> laravel::Result<()> {
     let login = logged_in_as(&app, "su").await?;
-    let editor = create!(Role::factory() { name: "editor", level: 5 }).await?;
     let su = Role::su().first_or_fail().await?;
-    let admin = Role::query().filter(Role::name.eq(Role::ADMIN)).first_or_fail().await?;
+    let admin = create!(Role::factory() { name: Role::ADMIN }).await?;
+    let editor = create!(Role::factory() { name: "editor", level: 5 }).await?;
 
     app.get(LIST)
         .with_cookies_from(&login)
@@ -494,7 +494,7 @@ async fn name_display_name_and_level_are_required_and_level_is_a_number(app: App
         .await
         .assert_redirect_back_with_errors(&["level"]);
 
-    assert_eq!(Role::query().count().await?, 2);
+    assert_eq!(Role::query().count().await?, 1);
     Ok(())
 }
 
@@ -513,7 +513,7 @@ async fn a_name_used_by_another_role_is_refused_on_create_and_edit(app: Applicat
         .await
         .assert_redirect_back_with_errors(&["name"]);
 
-    assert_eq!(Role::query().count().await?, 4);
+    assert_eq!(Role::query().count().await?, 3);
     assert_eq!(Role::find_or_fail(other.id).await?.name, "writer");
     Ok(())
 }

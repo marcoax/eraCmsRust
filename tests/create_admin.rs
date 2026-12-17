@@ -1,4 +1,5 @@
-use app::models::AdminUser;
+use app::models::{AdminUser, Role};
+use laravel::model::create;
 use laravel::testing::{TestCommand, prelude::*};
 use laravel::{db, hash};
 
@@ -15,22 +16,20 @@ fn create_admin(app: &Application, [first, last, email, password, confirmation]:
         .expects_password("Confirm password", confirmation)
 }
 
+/// The only role the command needs: profile data is refused in production.
+async fn create_su_role() -> laravel::Result<()> {
+    create!(Role::factory() { name: Role::SU }).await?;
+    Ok(())
+}
+
 fn production() -> Application {
-    app::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
-        .with_envs([
-            ("APP_ENV", "production"),
-            ("DB_CONNECTION", "sqlite"),
-            ("DATABASE_URL", "sqlite::memory:"),
-            ("BCRYPT_ROUNDS", "4"),
-            ("ERACMS_PASSWORD_MIN_LENGTH", "10"),
-        ])
-        .create()
+    app::testing::on_empty_database("production").create()
 }
 
 #[laravel::test(app = production)]
 async fn creates_the_first_administrator_in_production(app: Application) -> laravel::Result<()> {
     app.command("migrate --force").await.assert_successful();
+    create_su_role().await?;
     create_admin(&app, VALID)
         .await
         .assert_successful()
@@ -63,7 +62,8 @@ async fn refuses_when_even_an_inactive_admin_user_exists(app: Application) -> la
 }
 
 #[laravel::test]
-async fn rejects_invalid_answers_without_creating_an_admin_user(app: Application) {
+async fn rejects_invalid_answers_without_creating_an_admin_user(app: Application) -> laravel::Result<()> {
+    create_su_role().await?;
     for (field, invalid, message) in [
         (0, "", "first name"),
         (1, "   ", "last name"),
@@ -82,10 +82,27 @@ async fn rejects_invalid_answers_without_creating_an_admin_user(app: Application
             .assert_error_output_contains(message);
         app.assert_database_empty("admin_users").await;
     }
+    Ok(())
+}
+
+#[laravel::test(app = production)]
+async fn a_migrated_production_database_without_the_su_role_is_refused_before_any_prompt(app: Application) {
+    app.command("migrate --force").await.assert_successful();
+
+    let result = app.command(COMMAND).await;
+
+    result
+        .assert_failed()
+        .assert_error_output_contains("`su` role")
+        .assert_error_output_contains("eracms:install");
+    assert!(result.questions().is_empty());
+    app.assert_database_empty("admin_users").await;
+    app.assert_database_empty("roles").await;
 }
 
 #[laravel::test]
 async fn rolls_back_the_admin_user_when_role_assignment_fails(app: Application) -> laravel::Result<()> {
+    create_su_role().await?;
     db::query!("ALTER TABLE admin_user_role ADD COLUMN required_for_test INTEGER NOT NULL")
         .statement()
         .await?;

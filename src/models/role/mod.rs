@@ -38,11 +38,17 @@ pub struct Role {
 }
 
 impl Role {
-    /// The role that may do everything. Its row is inserted by the migration that creates `roles`.
+    /// The role that may do everything. The `roles` seeder creates it with the other built-in roles.
     pub const SU: &str = "su";
 
-    /// The standard role of operators without superuser access. Its row is inserted by a migration.
+    /// The standard role of operators without superuser access.
     pub const ADMIN: &str = "admin";
+
+    /// The role of operators who edit the Pages only.
+    pub const USER: &str = "user";
+
+    /// The lowest built-in role, capitalized as in eraCms PHP.
+    pub const GUEST: &str = "Guest";
 
     pub fn su() -> Builder<Role> {
         Role::query().filter(Role::name.eq(Role::SU))

@@ -195,19 +195,25 @@ impl AdminUser {
     }
 
     async fn ensure_removable(&self) -> laravel::Result<()> {
-        // Serialize competing deletions and deactivations on the same role row.
-        let su = Role::su().lock_for_update().first_or_fail().await?;
-        self.ensure_other_su(su.id).await
+        laravel::abort_if(Self::removing_leaves_no_su(&[self.id]).await?, 403)
     }
 
     async fn ensure_other_su(&self, su_id: u64) -> laravel::Result<()> {
+        laravel::abort_if(Self::holds_every_active_su(&[self.id], su_id).await?, 403)
+    }
+
+    /// Whether deleting or deactivating all of `ids` takes the last active superuser away. Ask it in the transaction
+    /// that then changes them.
+    pub(crate) async fn removing_leaves_no_su(ids: &[u64]) -> laravel::Result<bool> {
+        // Serialize competing deletions and deactivations on the same role row.
+        let su = Role::su().lock_for_update().first_or_fail().await?;
+        Self::holds_every_active_su(ids, su.id).await
+    }
+
+    async fn holds_every_active_su(ids: &[u64], su_id: u64) -> laravel::Result<bool> {
         let active = || Self::active().has_where(Self::roles, Role::id.eq(su_id));
-        if active().filter(Self::id.eq(self.id)).exists().await?
-            && !active().filter(Self::id.ne(self.id)).exists().await?
-        {
-            laravel::abort!(403);
-        }
-        Ok(())
+        Ok(active().filter(Self::id.is_in(ids)).exists().await?
+            && !active().filter(Self::id.is_not_in(ids)).exists().await?)
     }
 
     pub fn active() -> Builder<AdminUser> {

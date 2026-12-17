@@ -1,4 +1,5 @@
 use app::models::{AdminUser, Role};
+use app::seeders;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
@@ -263,6 +264,7 @@ fn user_form(role: u64) -> Value {
 #[laravel::test]
 async fn admins_create_reopen_and_edit_users_with_roles(app: Application) -> laravel::Result<()> {
     let (_, session) = login(&app, "admin").await?;
+    create!(Role::factory() { name: Role::SU }).await?;
     let admin = Role::query().filter(Role::name.eq(Role::ADMIN)).first_or_fail().await?;
     let editor = create!(Role::factory(){name:"editor", display_name:Some("Editor")}).await?;
     app.get(CREATE)
@@ -335,6 +337,7 @@ async fn admins_create_reopen_and_edit_users_with_roles(app: Application) -> lar
 
 #[laravel::test]
 async fn forged_user_changes_leave_the_user_and_roles_untouched(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::roles).await;
     let (actor, session) = login(&app, "admin").await?;
     let su = Role::su().first_or_fail().await?;
     let target = AdminUser::factory().role("editor").create().await?;
@@ -378,6 +381,7 @@ async fn forged_user_changes_leave_the_user_and_roles_untouched(app: Application
 
 #[laravel::test]
 async fn the_last_active_su_cannot_be_demoted_or_disabled_by_form(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::roles).await;
     let (actor, session) = login(&app, "su").await?;
     let admin = Role::query().filter(Role::name.eq("admin")).first_or_fail().await?;
     let su = Role::su().first_or_fail().await?;
@@ -398,6 +402,7 @@ async fn the_last_active_su_cannot_be_demoted_or_disabled_by_form(app: Applicati
 
 #[laravel::test]
 async fn password_and_role_rules_apply_before_creating_a_user(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::roles).await;
     let (actor, session) = login(&app, "admin").await?;
     let admin = actor.roles().query().first_or_fail().await?;
     let su = Role::su().first_or_fail().await?;

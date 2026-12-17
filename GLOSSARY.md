@@ -2,6 +2,20 @@
 
 The Rust port of eraCms. Terms are adopted from the PHP eraCms glossary as they enter scope.
 
+## Installation
+
+**Installation Profile**:
+The set of initial records an installation starts with, chosen by whoever installs it: Skeleton or Dummy. No profile holds an account: the First Administrator is always created separately.
+_Avoid_: Preset, starter, demo mode
+
+**Skeleton**:
+The Installation Profile every site starts from: only the records the site cannot work without, which are the built-in roles and one Home Article, not Published.
+_Avoid_: Minimal install, empty install, default data
+
+**Dummy**:
+The Installation Profile that extends Skeleton with connected sample content, for trying the features out. It fills in and publishes that same Home Article.
+_Avoid_: Demo, sample site, test data
+
 ## Access
 
 **Admin User**:
