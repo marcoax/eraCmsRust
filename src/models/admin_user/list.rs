@@ -96,11 +96,12 @@ impl AdminList for AdminUser {
 }
 
 impl AdminUser {
-    pub(crate) fn save_active(mut self, active: bool) -> CellSave {
+    pub(crate) fn save_active(mut self, active: bool, actor: AdminUser) -> CellSave {
         Box::pin(async move {
             db::transaction(async |_| {
+                let su = actor.lock_su_while_logged_in().await?;
                 if !active {
-                    self.ensure_removable().await?;
+                    self.ensure_other_su(su.id).await?;
                 }
                 update!(self { is_active: active }).await?;
                 Ok(())
@@ -109,7 +110,7 @@ impl AdminUser {
         })
     }
 
-    pub(crate) fn save_email(mut self, email: String) -> CellSave {
+    pub(crate) fn save_email(mut self, email: String, _: AdminUser) -> CellSave {
         Box::pin(async move {
             update!(self { email: email }).await.map_err(reject_taken_email)?;
             Ok(())

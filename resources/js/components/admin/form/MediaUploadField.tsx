@@ -12,6 +12,7 @@ import FilePondPluginImagePreview from 'filepond-plugin-image-preview';
 import { type ChangeEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { FilePond, registerPlugin } from 'react-filepond';
 import { useTranslation } from 'react-i18next';
+import { leaveIfSessionEnded } from '../leaveIfSessionEnded';
 import { xsrfToken } from '../xsrfToken';
 import SavedFile, { dropzoneLabel } from './SavedFile';
 import type { FieldProps, StoredFile } from './types';
@@ -73,6 +74,7 @@ export default function MediaUploadField({ field, id, labelId, value, onChange, 
         request.onerror = () => fail(t('media.error'));
         request.ontimeout = () => fail(t('media.error'));
         request.onload = () => {
+            if (leaveIfSessionEnded(request.status)) return;
             let response: { id?: unknown; errors?: Record<string, unknown[]> } | null = null;
             try {
                 response = JSON.parse(request.responseText);

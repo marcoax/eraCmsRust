@@ -1,7 +1,9 @@
 // Port of eraCmsPhp admin/unsaved-changes.ts `protectEditForm`: an Admin User with unsaved edits is asked before leaving the
-// page, through a link of the admin, any other Inertia visit, or closing and reloading the tab. The form's own save is not.
+// page, through a link of the admin, any other Inertia visit, or closing and reloading the tab. The form's own save is not,
+// nor is the reload of a page whose admin session has ended.
 import { router } from '@inertiajs/react';
 import { useEffect, useRef } from 'react';
+import { adminSessionHasEnded } from '../leaveIfSessionEnded';
 import type { AdminFormValues } from './AdminForm';
 
 type Value = AdminFormValues[string] | undefined;
@@ -29,7 +31,7 @@ export function useUnsavedChangesWarning(dirty: boolean, question: string): (sav
     useEffect(() => {
         if (!dirty) return;
         const warnBeforeUnload = (event: BeforeUnloadEvent) => {
-            if (saving.current) return;
+            if (saving.current || adminSessionHasEnded()) return;
             event.preventDefault();
             // Older browsers show the prompt only with returnValue set.
             event.returnValue = '';

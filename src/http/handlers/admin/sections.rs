@@ -59,7 +59,7 @@ pub async fn update<S: AdminForm>(
 ) -> laravel::Result<Redirect> {
     let (input, request) = input.into_parts();
     S::authorize_targets(&user, &[record.id()]).await?;
-    record.update_record(input, &user).await?;
+    record.update_from_request(input, &user, &request).await?;
 
     Notice::success("message.dataUpdated").flash()?;
     Ok(Redirect::to(request.full_url()))

@@ -1,4 +1,5 @@
 use laravel::Application;
+use laravel::config::database::{ConnectionConfig, Database, Source};
 use laravel::foundation::ApplicationBuilder;
 
 /// Create a fresh application for tests, reading `.env.testing` or `.env` with the overrides below.
@@ -11,6 +12,32 @@ pub fn configure() -> ApplicationBuilder {
 }
 
 pub fn with_sections(sections: &'static [&'static crate::admin_list::ListSection]) -> ApplicationBuilder {
+    without_database(sections).refresh_database()
+}
+
+/// The connection to the server's own `postgres` database, to create and drop the one of `on_committed_database` from.
+pub const SERVER_CONNECTION: &str = "server";
+
+/// An application whose transactions really commit, for tests where two connections meet: under `configure` every
+/// connection stays in a transaction the others cannot see into. The test creates `database` on the configured
+/// PostgreSQL server, migrates it and drops it.
+pub fn on_committed_database(database: &'static str) -> ApplicationBuilder {
+    without_database(crate::config::admin_list::SECTIONS).with_config(move |config, _| {
+        let connections = config.section_mut::<Database>();
+        let Some(Source::Url(configured)) = connections.connections.get(&connections.default).map(|c| &c.source) else {
+            panic!("the test database is configured by URL");
+        };
+        // The last `dbname` wins over the path and over any other `dbname` of the configured URL.
+        let separator = if configured.contains('?') { '&' } else { '?' };
+        let on = |name: &str| ConnectionConfig::new(format!("{configured}{separator}dbname={name}"));
+        let (own, maintenance) = (on(database), on("postgres"));
+        connections
+            .add_connection(connections.default.clone(), own)
+            .add_connection(SERVER_CONNECTION, maintenance);
+    })
+}
+
+fn without_database(sections: &'static [&'static crate::admin_list::ListSection]) -> ApplicationBuilder {
     crate::app::configure_sections(crate::admin_list::Sections(sections))
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_envs([
@@ -33,7 +60,6 @@ pub fn with_sections(sections: &'static [&'static crate::admin_list::ListSection
             ("WEBSITE_PRIMARY_LOCALE", "en"),
             ("WORKFLOW_STORE", "memory"),
         ])
-        .refresh_database()
 }
 
 /// An application in `environment` on an empty in-memory database, for commands that depend on either: the database
@@ -47,6 +73,9 @@ pub fn on_empty_database(environment: &str) -> ApplicationBuilder {
             ("CACHE_STORE", "memory"),
             ("DATABASE_URL", "sqlite::memory:"),
             ("DB_CONNECTION", "sqlite"),
+            // Blank counts as unset: inherited, these would send the test's queries to another database.
+            ("DB_READ_HOSTS", ""),
+            ("DB_WRITE_URL", ""),
             ("ERACMS_PASSWORD_MIN_LENGTH", "10"),
             ("INERTIA_SSR", "false"),
             ("SESSION_DRIVER", "memory"),

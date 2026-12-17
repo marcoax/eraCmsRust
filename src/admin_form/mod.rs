@@ -7,6 +7,7 @@ mod fields;
 mod media;
 mod parent_tree;
 
+use laravel::http::Request;
 use laravel::model::Model;
 use laravel::routing::RouteModel;
 use laravel::validation::ValidatesRequest;
@@ -81,6 +82,17 @@ pub trait AdminForm: AdminSection {
 
     /// Saves the record, its dependent writes in the same transaction.
     fn update_record(self, input: Self::Input, actor: &AdminUser) -> impl Future<Output = laravel::Result<()>> + Send;
+
+    /// Saves the record from the edit form that `request` submitted. A section supplies its own only when the save also
+    /// changes the session of the Admin User who saves.
+    fn update_from_request(
+        self,
+        input: Self::Input,
+        actor: &AdminUser,
+        _request: &Request,
+    ) -> impl Future<Output = laravel::Result<()>> + Send {
+        self.update_record(input, actor)
+    }
 }
 
 /// The values the form of a new record, or of the saved `record`, starts from.

@@ -318,8 +318,10 @@ flowchart LR
                     </p>
                     <div class="space-y-1 text-sm">
                         <div class="border-l-4 border-slate-400 bg-slate-50 px-4 py-2">
-                            <strong>Sessione</strong> · <code>AdminSession</code>: solo Admin User attivi. Ospite:
-                            login, oppure 401 se JSON.
+                            <strong>Sessione</strong> · <code>AdminSession</code>: solo Admin User attivi, con
+                            la stessa password del login (impronta dell’hash in sessione). Ospite: login, oppure 401 se
+                            JSON; le richieste dirette della pagina passano da <code>leaveIfSessionEnded</code>, che al
+                            401 la ricarica e arriva al login.
                         </div>
                         <div class="border-l-4 border-slate-400 bg-slate-50 px-4 py-2">
                             <strong>CSRF</strong> · <code>require_csrf_token</code> sulle scritture.
@@ -481,8 +483,11 @@ flowchart LR
   FV --> E["Edit.tsx + AdminForm.tsx"]
   FI --> E
   E -->|POST / PUT| V["S::Input<br/>validazione"]
-  V --> S["create_record / update_record<br/>del modello, con l’Admin User che agisce"]
-  S --> T["Transazione:<br/>record, traduzioni, relazioni, media"]
+  V -->|POST| C["create_record<br/>del modello, con l’Admin User che agisce"]
+  V -->|PUT| U["update_from_request<br/>di norma chiama update_record"]
+  C --> T["Transazione:<br/>record, traduzioni, relazioni, media"]
+  U --> T
+  T -->|"Admin User: cambio della propria password"| L["AdminSession::log_in<br/>dopo il commit"]
   classDef deep fill:#0f172a,color:#ffffff,stroke:#0f172a,stroke-width:3px
   class FP deep
 </pre>
@@ -1310,11 +1315,27 @@ flowchart LR
                         </thead>
                         <tbody>
                             <tr class="border-t border-slate-200 align-top">
-                                <td class="px-3 py-2">Identità admin separata su <code>_auth.admin.id</code></td>
+                                <td class="px-3 py-2">Identità admin separata su <code>_auth.admin</code></td>
                                 <td class="px-3 py-2">
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/2">#2</a>
                                 </td>
                                 <td class="px-3 py-2">Il framework ammette un solo session guard.</td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    Cambiare la password chiude le sessioni admin di quell’Admin User, tranne quella da cui
+                                    cambia la propria
+                                </td>
+                                <td class="px-3 py-2">
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/191">#191</a>
+                                </td>
+                                <td class="px-3 py-2">
+                                    Divergenza voluta: in PHP nessuna rotta usa <code>auth.session</code> e le sessioni
+                                    restano valide. Il form lo dichiara in <code>AdminUser::update_from_request</code>.
+                                    Creare, salvare, attivare o disattivare un Admin User con una richiesta autenticata
+                                    prima del cambio e arrivata dopo è rifiutato: il browser va al login, una richiesta
+                                    JSON riceve 401.
+                                </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
                                 <td class="px-3 py-2">Admin Path configurabile</td>

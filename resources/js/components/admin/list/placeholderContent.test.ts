@@ -32,6 +32,18 @@ test('each item waits for the preceding save and a failure stops the batch at th
     expect(post).toHaveBeenCalledTimes(2);
 });
 
+test('an ended session stops the batch and reloads the page towards the login', async () => {
+    const post = vi.fn().mockResolvedValue(Response.json({}, { status: 401 }));
+    const reload = vi.fn();
+    vi.stubGlobal('fetch', post);
+    vi.stubGlobal('window', { addEventListener: vi.fn(), location: { reload } });
+    const progress = vi.fn();
+    await generateItems('/items', 'medium', 5, progress);
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(progress).not.toHaveBeenCalled();
+});
+
 test('a successful batch reports each completed save and sends the selected size', async () => {
     const post = vi.fn().mockResolvedValue(Response.json(1));
     vi.stubGlobal('fetch', post);

@@ -7,7 +7,7 @@ use laravel::validation::{ValidRequest, invalid};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use crate::http::guards::ADMIN_USER_KEY;
+use crate::http::guards::AdminSession;
 use crate::http::handlers::admin::dashboard;
 use crate::models::AdminUser;
 
@@ -41,16 +41,13 @@ pub async fn store(session: Session, login: ValidRequest<AdminLogin>) -> laravel
         .get(async || authenticate(&key, &login, &session).await)
         .await?;
 
-    session.regenerate()?;
-    session.put(ADMIN_USER_KEY, admin_user.id);
+    AdminSession::log_in(login.request(), &admin_user)?;
 
     Ok(redirect!(dashboard::show))
 }
 
-/// Forgets only the Admin User, so that a website User logged in on the same browser stays logged in.
 pub async fn destroy(session: Session) -> laravel::Result<Redirect> {
-    session.forget(ADMIN_USER_KEY);
-    session.regenerate()?;
+    AdminSession::log_out(&session)?;
 
     Ok(redirect!(create))
 }
