@@ -1,4 +1,4 @@
-// A whole number input with the bounds its field declares, as PHP SortObject and NumberObject draw it.
+// A number input with the bounds and step its field declares, whole numbers by default, as PHP SortObject and NumberObject draw it.
 import { controlAttributes, text, type FieldProps, type FieldValue } from './types';
 
 export default function SortField(props: FieldProps) {
@@ -9,7 +9,7 @@ export default function SortField(props: FieldProps) {
             autoComplete="off"
             min={props.field.min ?? undefined}
             max={props.field.max ?? undefined}
-            step={1}
+            step={props.field.step ?? 1}
             {...controlAttributes(props)}
             value={text(props.value)}
             onChange={(event) => props.onChange(integerValue(event.target.value))}
@@ -17,7 +17,7 @@ export default function SortField(props: FieldProps) {
     );
 }
 
-/** A whole number posts as a number, an empty input as nothing, anything else as typed for the server to refuse. */
+/** A whole number posts as a number, an empty input as nothing, anything else as typed for the server to check. */
 function integerValue(typed: string): FieldValue {
     const value = typed.trim();
     if (value === '') return null;

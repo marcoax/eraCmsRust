@@ -59,6 +59,7 @@ const FIELD_KINDS: Record<FieldKind, KindDrawing> = {
     colour: { component: ColourField, labelFor: true },
     link: { component: LinkField, labelFor: true, hint: 'form.linkHelp' },
     integer: { component: SortField, labelFor: true },
+    decimal: { component: SortField, labelFor: true },
     checkbox: { component: CheckboxField, labelFor: false },
     select: { component: ParentTreeField, labelFor: true },
     searchableSelect: { component: SearchableSelectField, labelFor: true },

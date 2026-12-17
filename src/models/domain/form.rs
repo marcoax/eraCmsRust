@@ -42,10 +42,11 @@ impl AdminForm for Domain {
         let config = laravel::config();
         let texts = input.take_texts(config.section::<WebsiteLocales>())?;
 
+        let value = VALUE.require("value", input.value.take())?;
         db::transaction(async |_| {
             let domain = create!(Domain {
                 domain: input.domain.clone(),
-                value: input.value.clone(),
+                value: value.clone(),
                 sort: input.sort.unwrap_or_default(),
                 is_active: input.is_active,
             })
@@ -62,10 +63,11 @@ impl AdminForm for Domain {
         let texts = input.take_texts(config.section::<WebsiteLocales>())?;
         let sort = input.sort.unwrap_or(self.sort);
 
+        let value = VALUE.require("value", input.value.take())?;
         db::transaction(async |_| {
             update!(self {
                 domain: input.domain.clone(),
-                value: input.value.clone(),
+                value: value.clone(),
                 sort: sort,
                 is_active: input.is_active,
             })

@@ -40,7 +40,7 @@ A new Field Kind or Column Kind extends shared infrastructure once. Its second u
 
 5. Classify the section's initial records, as below.
 
-No current section is list-only: `tests/admin_registry.rs` exercises one. For a section whose records and choices depend on who is logged in see `ADMIN_USERS`, `src/models/admin_user/`, the two admin translation files and `tests/admin_user_section.rs`. Its first position in Tools is visible to `su` and `admin`. The latter cannot see, open, change or assign superusers. A missing form leaves inline editing available where authorized.
+No current section is list-only: `tests/admin_registry.rs` exercises one. Country shows a decimal field shared by the form and inline edits: `VAT`, drawn with `FormField::decimal`. For a section whose records and choices depend on who is logged in see `ADMIN_USERS`, `src/models/admin_user/`, the two admin translation files and `tests/admin_user_section.rs`. Its first position in Tools is visible to `su` and `admin`. The latter cannot see, open, change or assign superusers. A missing form leaves inline editing available where authorized.
 
 For inline writes, follow [ADR 0003](../adr/0003-admin-inline-edits.md). Declare columns once with `list_columns!` in `src/config/admin_list.rs`. Use `.read_only()` or `.writable(&cell_writer!(Setting, domain, setting::DOMAIN))`. Reuse the form field definition. A custom `CellWriter` is for domain-specific writes such as `AdminUser::save_active`, not for bypassing validation.
 
@@ -105,7 +105,9 @@ For Domain Value, disabling `delete` also removes selection. For Example, restri
 Every section with a form implements `AdminForm` (`src/admin_form/mod.rs`). The module re-exports field definitions from `fields.rs`, upload and crop helpers from `media.rs`, and tree helpers from `parent_tree.rs`. Setting and Role fill their own columns only: start from them. Domain adds translated titles; Article and Example add the shared translated text, media and relations.
 
 1. In the model's `mod.rs`, derive `Default` and `Serialize` on the input. `Default` is what Create shows, unless `extra_values` says otherwise.
-2. Declare each optional column on the input as `Sometimes<Option<T>>` with `#[serde(serialize_with = "serialize_optional")]`: a field the request leaves out keeps its value, an empty one clears it. Keep required fields plain, so that a missing one is refused. The model struct keeps `Option<T>`.
+2. Declare each optional column on the input as `Sometimes<Option<T>>` with `#[serde(serialize_with = "serialize_optional")]`: a field the request leaves out keeps its value, an empty one clears it. The corresponding model column keeps `Option<T>`. Keep required inputs plain unless the shared field must report its own validation message.
+   - For `RequiredTextField`, follow `RoleInput.name`. Decode into `Option<String>` so missing and blank values reach the shared required rule. Use `RequiredTextField::serialize` to show an empty string on create. When filling a non-nullable string column, use `#[fill(skip)]` and extract the string with the field’s `require` before the write.
+   - For unique text, declare the typed column in the field’s `unique` function. Use `rules_for(current_id)` in the form and bind the same field to the list writer. Test creation, retaining the current value and rejecting another record’s value.
 3. Implement `From<&Model>` for the input. It is what Edit shows.
 4. In `form.rs`, implement `AdminForm`: `fields`, plus `create_record` and `update_record` with `create!` and `update!`, which keep the columns checked by the compiler. Only a save that also changes the session of the Admin User who saves supplies `update_from_request`, as `src/models/admin_user/form.rs` does.
 5. For translations or relations, mark the Secondary Locale input `#[serde(skip_serializing)]`, return those values from `extra_values`, and save them in the same transaction as the record.

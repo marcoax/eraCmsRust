@@ -2,7 +2,7 @@ use serde::Serialize;
 
 use super::media::{ImageCrop, MediaUpload};
 use super::parent_tree::TreeOption;
-use crate::admin_fields::{IntegerField, TextRules};
+use crate::admin_fields::{DecimalField, IntegerField, TextRules};
 use crate::config::services::GoogleMaps;
 
 /// The width of a row item without its own, as `DataTypeFactory::addStartItem` gives it.
@@ -10,6 +10,8 @@ const ROW_ITEM_WIDTH: &str = "col-span-12 md:col-span-4";
 const ROW_ITEM_MODAL_WIDTH: &str = "col-span-12 md:col-span-6";
 /// eraCms PHP `config/eraCms/admin/option.php` `sort.form-class`.
 const SORT_WIDTH: &str = "col-span-4 sm:col-span-2 lg:col-span-1";
+/// The width eraCms PHP `NumberObject` gives its control.
+const NUMBER_WIDTH: &str = "col-span-12 md:col-span-2";
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -77,6 +79,11 @@ pub enum FieldKind {
     Integer {
         min: Option<i32>,
         max: Option<i32>,
+    },
+    /// A number with decimal places, as eraCms PHP `NumberObject`.
+    Decimal {
+        min: Option<i32>,
+        step: String,
     },
     Checkbox,
     Select {
@@ -156,6 +163,7 @@ impl FormField {
     pub fn new(key: &'static str, label: &'static str, kind: FieldKind) -> Self {
         let width = match kind {
             FieldKind::Integer { .. } => Some(SORT_WIDTH),
+            FieldKind::Decimal { .. } => Some(NUMBER_WIDTH),
             _ => None,
         };
 
@@ -185,6 +193,17 @@ impl FormField {
         let kind = FieldKind::Integer {
             min: field.min,
             max: field.max,
+        };
+        Self {
+            required: field.required,
+            ..Self::new(key, label, kind)
+        }
+    }
+
+    pub fn decimal(key: &'static str, label: &'static str, field: &DecimalField) -> Self {
+        let kind = FieldKind::Decimal {
+            min: field.min,
+            step: field.step(),
         };
         Self {
             required: field.required,

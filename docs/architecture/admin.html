@@ -80,7 +80,7 @@
             <section id="architettura" class="space-y-5">
                 <h2 class="font-serif text-3xl"><span class="text-emerald-700">1.</span> Architettura Rust attuale</h2>
                 <p>
-                    Un registro tipizzato, <code>SECTIONS</code>, dichiara le sei Admin Section. Da lì nascono route,
+                    Un registro tipizzato, <code>SECTIONS</code>, dichiara le sette Admin Section. Da lì nascono route,
                     menu, permessi e URL. Handler generici eseguono lista e form; ogni modello fornisce query, celle,
                     campi e scrittura. React disegna una sola pagina lista e una sola pagina form.
                 </p>
@@ -125,9 +125,9 @@ flowchart LR
                                     <code>src/<wbr />config/<wbr />admin_list.rs</code>
                                 </td>
                                 <td class="px-3 py-2">
-                                    Le sei sezioni: ruoli, menu, colonne, filtri, azioni, ordinamento, route.
+                                    Il registro definisce ruoli, menu, colonne, filtri, azioni, ordinamento e route.
                                 </td>
-                                <td class="px-3 py-2">Unico elenco delle sezioni (riga 21).</td>
+                                <td class="px-3 py-2">Unico elenco delle sezioni.</td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
                                 <td class="px-3 py-2">
@@ -499,7 +499,7 @@ flowchart LR
                 </figure>
                 <ul class="list-disc space-y-1 pl-5">
                     <li>
-                        Le sei sezioni passano dallo stesso flusso. <code>create!</code> e <code>update!</code> restano
+                        Le sette sezioni passano dallo stesso flusso. <code>create!</code> e <code>update!</code> restano
                         nel modello, così il compilatore controlla le colonne.
                     </li>
                     <li>
@@ -791,9 +791,11 @@ flowchart LR
                                     <code>Admin/<wbr />Requests/<wbr />Concerns/<wbr />BuildsFieldSpecRules.php</code>
                                 </td>
                                 <td class="px-3 py-2">
-                                    <a href="https://github.com/marcoax/eraCmsRust/issues/151">#151</a> chiusa;
-                                    <a href="https://github.com/marcoax/eraCmsRust/issues/146">#146</a> per renderle
-                                    obbligatorie.
+                                    Per il nome del ruolo, form e lista usano <code>role::NAME</code>.
+                                    <code>RequiredTextField::rules_for</code> esclude dalla verifica di unicità
+                                    solo il record in modifica. Vedi
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/151">#151</a> e
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/146">#146</a>.
                                 </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
@@ -812,7 +814,8 @@ flowchart LR
                                     <code>Admin/<wbr />Decorators/<wbr />DataTypeFactory.php</code>
                                 </td>
                                 <td class="px-3 py-2">
-                                    Manca il decimale:
+                                    Il tipo <code>Decimal</code> usa <code>DecimalField</code> per i vincoli e
+                                    <code>FormField::decimal</code> per il passo del controllo numerico in
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/143">#143</a>. File manager,
                                     json, hidden: nessuna issue trovata.
                                 </td>
@@ -1125,17 +1128,16 @@ flowchart LR
                                 <td class="px-3 py-2">Country (<code>countries</code>)</td>
                                 <td class="px-3 py-2">
                                     <span
-                                        class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900"
-                                        >mancante</span
+                                        class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-amber-100 text-amber-900"
+                                        >parziale</span
                                     >
                                 </td>
-                                <td class="px-3 py-2">nessun file</td>
+                                <td class="px-3 py-2"><code>src/<wbr />models/<wbr />country/</code></td>
                                 <td class="px-3 py-2">
                                     <code>app/<wbr />Models/<wbr />Country.php</code>
                                 </td>
                                 <td class="px-3 py-2">
-                                    <a href="https://github.com/marcoax/eraCmsRust/issues/143">#143</a>, prova isolata
-                                    in <a href="https://github.com/marcoax/eraCmsRust/issues/154">#154</a>
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/143">#143</a>. Lista con filtri e modifiche inline, e form, solo per <code>su</code>. Da decidere il caricamento delle righe iniziali.
                                 </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
@@ -1569,7 +1571,7 @@ flowchart LR
                 <h3 class="font-serif text-xl pt-4">Lacune</h3>
                 <ul class="list-disc space-y-1 pl-5">
                     <li>
-                        <strong>Con issue:</strong> Country
+                        <strong>Con issue:</strong> dati iniziali di Country
                         <a href="https://github.com/marcoax/eraCmsRust/issues/143">#143</a>, template
                         <a href="https://github.com/marcoax/eraCmsRust/issues/129">#129</a>, modale
                         <a href="https://github.com/marcoax/eraCmsRust/issues/59">#59</a>, copia Article
@@ -1599,7 +1601,7 @@ flowchart LR
 flowchart LR
   A["1 · Inline e regole<br/>#146"] --> C["4 · Prova Country<br/>#154"]
   B["2 · Record autorizzato<br/>anche nel form · fatto"] --> D["3 · Form Admin User<br/>#133 · fatto"]
-  C --> E["5 · Country<br/>#143"]
+  C --> E["5 · Country<br/>#143 · lista e form presenti"]
   C --> F["6 · Skill<br/>#155"]
   G["Upload da dichiarazione<br/>#158 + possesso e listener"] --> H["Altre sezioni<br/>con media"]
   F --> H
@@ -1617,6 +1619,7 @@ flowchart LR
                             <li>Flusso <code>AdminForm</code> e scritture nel modello</li>
                             <li>Una pagina lista, una pagina form, registri per tipo</li>
                             <li>Tabella <code>media</code> e id nei record</li>
+                            <li>Campo decimale condiviso tra form e lista di Country</li>
                         </ul>
                     </div>
                     <div class="rounded-lg border border-slate-200 bg-white p-5">
@@ -1625,13 +1628,12 @@ flowchart LR
                             <li><code>CellInput</code>: da enum globale a modifica decisa dalla sezione</li>
                             <li><code>admin_fields</code>: regole obbligatorie per ogni colonna editabile</li>
                             <li>Media: campi, possesso ed eliminazione dalla sezione</li>
-                            <li><code>FieldKind</code>: decimale</li>
                         </ul>
                     </div>
                     <div class="rounded-lg border border-slate-200 bg-white p-5">
                         <h3 class="font-serif text-xl mb-2">Manca</h3>
                         <ul class="list-disc space-y-1 pl-5">
-                            <li>Sezione Country</li>
+                            <li>Decisione sui dati iniziali di Country</li>
                             <li>Modale, copia, export, vista record</li>
                             <li>Template React per sezione</li>
                             <li>Media Library, galleria, Blocks</li>
@@ -1801,15 +1803,6 @@ flowchart LR
                                 </td>
                                 <td class="px-3 py-2">
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/143">#143</a>
-                                </td>
-                                <td class="px-3 py-2">Country</td>
-                            </tr>
-                            <tr class="border-t border-slate-200 align-top">
-                                <td class="px-3 py-2">
-                                    Come trattare <code>vat</code> con un decimale: Field Kind riutilizzabile o altro?
-                                </td>
-                                <td class="px-3 py-2">
-                                    <a href="https://github.com/marcoax/eraCmsRust/issues/154">#154</a>
                                 </td>
                                 <td class="px-3 py-2">Country</td>
                             </tr>

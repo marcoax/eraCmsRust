@@ -12,6 +12,7 @@ use serde::Serialize;
 pub(crate) const VALUE: RequiredTextField = RequiredTextField {
     max_length: None,
     required_message: "list.valueRequired",
+    unique: None,
 };
 
 #[model]
@@ -66,7 +67,8 @@ pub struct DomainInput {
     pub domain: String,
     #[validate(required, max_length(255))]
     pub title: String,
-    pub value: String,
+    #[serde(serialize_with = "RequiredTextField::serialize")]
+    pub value: Option<String>,
     pub sort: Option<i32>,
     pub is_active: bool,
     /// Shown by the form through `extra_values`, never from the record alone.
@@ -80,7 +82,7 @@ impl From<&Domain> for DomainInput {
         Self {
             domain: domain.domain.clone(),
             title: domain.translation.title.clone(),
-            value: domain.value.clone(),
+            value: Some(domain.value.clone()),
             sort: Some(domain.sort),
             is_active: domain.is_active,
             secondary: None,

@@ -45,6 +45,7 @@
         "adminusers": "Admin",
         "articles": "Pagine",
         "examples": "Esempi",
+        "countries": "Nazioni",
         "domains": "Domini",
         "settings": "Impostazioni",
         "roles": "Ruoli"
@@ -55,6 +56,10 @@
         "admincms": "Amministrazione"
     },
     "column": {
+        "code": "Codice",
+        "isoCode": "ISO CODE 2 digit",
+        "vat": "Vat",
+        "eu": "Eu",
         "roles": "Ruoli",
         "firstName": "Nome",
         "lastName": "Cognome",
@@ -144,7 +149,10 @@
         "domainRequired": "Il campo dominio è richiesto.",
         "nameRequired": "Il campo nome è richiesto.",
         "displayNameRequired": "Il campo etichetta è richiesto.",
+        "vatInvalid": "Inserisci un’aliquota IVA da 0 a 999,9 con al massimo una cifra decimale.",
         "levelInvalid": "Il livello deve essere un numero intero da 1 a 2.147.483.647.",
+        "isoCodeRequired": "Il codice ISO è obbligatorio.",
+        "isoCodeTaken": "Il codice ISO è già in uso.",
         "nameTaken": "Il nome è già in uso.",
         "close": "Chiudi",
         "new": "Nuovo",
@@ -171,6 +179,9 @@
         "itemCreated": "L'elemento \"{{record}}\" è stato creato!"
     },
     "field": {
+        "isoCode": "ISO CODE 2 digit",
+        "vat": "Vat %",
+        "eu": "EU",
         "passwordConfirmation": "Conferma password",
         "role": "Ruolo",
         "code": "Codice",

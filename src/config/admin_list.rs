@@ -7,9 +7,10 @@ use crate::admin_list::{
     ListSection, MobileRole, SearchField, SectionMenu, SectionRoutes, TopBar,
 };
 use crate::models::{
-    AdminUser, Article, ArticleTranslation, Domain, DomainTranslation, Example, ExampleTranslation, Role, Setting,
+    AdminUser, Article, ArticleTranslation, Country, Domain, DomainTranslation, Example, ExampleTranslation, Role,
+    Setting,
 };
-use crate::models::{admin_user, domain, role, setting};
+use crate::models::{admin_user, country, domain, role, setting};
 use laravel::model::update;
 
 // The registry sees column metadata; the PATCH handler keeps the model-specific writers.
@@ -46,7 +47,15 @@ const ACTIVE_OPTIONS: &[(&str, &str)] = &[("0", "list.no"), ("1", "list.yes")];
 
 const SORT: Column = Column::new("sort", "column.sort", ColumnKind::Editable).class(SORT_CLASS);
 
-pub const SECTIONS: &[&ListSection] = &[&ARTICLES, &EXAMPLES, &DOMAINS, &SETTINGS, &ROLES, &ADMIN_USERS];
+pub const SECTIONS: &[&ListSection] = &[
+    &ARTICLES,
+    &EXAMPLES,
+    &DOMAINS,
+    &SETTINGS,
+    &ROLES,
+    &ADMIN_USERS,
+    &COUNTRIES,
+];
 
 list_columns!(
     Article,
@@ -347,7 +356,7 @@ list_columns!(
         .read_only(),
     Column::new("name", "column.name", ColumnKind::Editable)
         .orderable(|direction| direction.of(Role::name))
-        .writable(&cell_writer!(Role, name, role::RoleName)),
+        .writable(&cell_writer!(Role, name, role::NAME)),
     Column::new("display_name", "column.displayName", ColumnKind::Editable)
         .orderable(|direction| direction.of(Role::display_name))
         .writable(&cell_writer!(Role, display_name, role::DISPLAY_NAME)),
@@ -430,4 +439,60 @@ pub const ADMIN_USERS: ListSection = ListSection {
     page_sizes: PAGE_SIZES,
     default_page_size: DEFAULT_PAGE_SIZE,
     roles: &["su", "admin"],
+};
+
+list_columns!(
+    Country,
+    Column::new("id", "column.id", ColumnKind::Text)
+        .orderable(|direction| direction.of(Country::id))
+        .read_only(),
+    Column::new("name", "column.name", ColumnKind::Editable)
+        .orderable(|direction| direction.of(Country::name))
+        .writable(&cell_writer!(Country, name, country::NAME)),
+    Column::new("iso_code", "column.isoCode", ColumnKind::Editable)
+        .orderable(|direction| direction.of(Country::iso_code))
+        .writable(&cell_writer!(Country, iso_code, country::ISO_CODE)),
+    Column::new("vat", "column.vat", ColumnKind::Editable)
+        .orderable(|direction| direction.of(Country::vat))
+        .writable(&cell_writer!(Country, vat, country::VAT)),
+    Column::new("eu", "column.eu", ColumnKind::Boolean)
+        .orderable(|direction| direction.of(Country::eu))
+        .writable(&cell_writer!(Country, eu, BooleanField)),
+    Column::new("is_active", "column.isActive", ColumnKind::Boolean)
+        .orderable(|direction| direction.of(Country::is_active))
+        .writable(&cell_writer!(Country, is_active, BooleanField)),
+    Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
+        .orderable(|direction| direction.of(Country::updated_at))
+        .read_only(),
+);
+
+pub const COUNTRIES: ListSection = ListSection {
+    routes: SectionRoutes::with_form::<Country>(),
+    menu: SectionMenu {
+        tool: Some(4),
+        ..SectionMenu::new("section.countries", "fas fa-folder", "group.admincms")
+    },
+    columns: Country::COLUMNS,
+    search: &[
+        SearchField {
+            key: "name",
+            label: "column.name",
+            kind: FilterKind::Text,
+            roles: &[],
+        },
+        SearchField {
+            key: "iso_code",
+            label: "column.code",
+            kind: FilterKind::Text,
+            roles: &[],
+        },
+    ],
+    actions: Actions {
+        delete: ActionAvailability::Disabled,
+        ..Actions::DEFAULT
+    },
+    default_order: &[("name", Direction::Asc)],
+    page_sizes: PAGE_SIZES,
+    default_page_size: DEFAULT_PAGE_SIZE,
+    roles: &["su"],
 };

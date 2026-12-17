@@ -1,4 +1,5 @@
-use laravel::validation::{InvalidInput, Rule, Rules, Sometimes};
+use laravel::numeric::Decimal;
+use laravel::validation::{Field as ValidationField, InvalidInput, Rule, RuleError, Rules, Sometimes, ValidationRule};
 use serde::{Serialize, Serializer};
 use serde_json::{Map, Value};
 
@@ -46,16 +47,21 @@ pub struct TextField {
 pub struct RequiredTextField {
     pub max_length: Option<usize>,
     pub required_message: &'static str,
+    pub unique: Option<fn(Option<u64>) -> Rule>,
 }
 
 pub trait TextRules: Field {
     const REQUIRED: bool;
     fn max_length(&self) -> Option<usize>;
 
+    fn required_message(&self) -> Option<&'static str> {
+        None
+    }
+
     fn rules(&self) -> Vec<Rule> {
         let mut rules = Vec::new();
-        if Self::REQUIRED {
-            rules.push(Rule::required());
+        if let Some(message) = self.required_message() {
+            rules.push(Rule::required().message(message));
         }
         if let Some(max) = self.max_length() {
             rules.push(Rule::max_length(max));
@@ -77,6 +83,31 @@ impl TextRules for RequiredTextField {
 
     fn max_length(&self) -> Option<usize> {
         self.max_length
+    }
+
+    fn required_message(&self) -> Option<&'static str> {
+        Some(self.required_message)
+    }
+}
+
+impl RequiredTextField {
+    // Decode blanks as None so the field rule can report its message, but keep form values as strings.
+    pub fn serialize<S: Serializer>(value: &Option<String>, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(value.as_deref().unwrap_or_default())
+    }
+
+    pub fn require(&self, field: &str, value: Option<String>) -> laravel::Result<String> {
+        value.ok_or_else(|| InvalidInput::new().with(field, self.required_message).into())
+    }
+
+    pub fn rules_for(&self, current_id: Option<u64>) -> Vec<Rule> {
+        let mut rules = self.rules();
+
+        if let Some(unique) = self.unique {
+            rules.push(unique(current_id));
+        }
+
+        rules
     }
 }
 
@@ -101,10 +132,96 @@ impl Field for TextField {
 impl Field for RequiredTextField {
     type Output = String;
 
-    async fn parse(&self, field: &str, value: Value, _: u64) -> laravel::Result<String> {
-        let value = text_value(field, value)?.ok_or_else(|| InvalidInput::new().with(field, self.required_message))?;
-        validate_field(field, value.as_str().into(), Self::REQUIRED, self.rules()).await?;
+    async fn parse(&self, field: &str, value: Value, current_id: u64) -> laravel::Result<String> {
+        let value = self.require(field, text_value(field, value)?)?;
+        validate_field(
+            field,
+            value.as_str().into(),
+            Self::REQUIRED,
+            self.rules_for(Some(current_id)),
+        )
+        .await?;
         Ok(value)
+    }
+}
+
+pub struct DecimalField {
+    pub required: bool,
+    pub precision: usize,
+    pub scale: usize,
+    pub min: Option<i32>,
+    pub invalid_message: &'static str,
+}
+
+impl DecimalField {
+    pub fn require(&self, field: &str, value: Option<Decimal>) -> laravel::Result<Decimal> {
+        value.ok_or_else(|| InvalidInput::new().with(field, self.invalid_message).into())
+    }
+
+    /// The smallest difference between two values, as the `step` of a number input: `0.1` for one decimal place.
+    pub fn step(&self) -> String {
+        match self.scale {
+            0 => "1".to_owned(),
+            scale => format!("0.{:0>scale$}", 1),
+        }
+    }
+
+    pub fn rules(&self) -> Vec<Rule> {
+        let mut rules = vec![Rule::bail()];
+        if self.required {
+            rules.push(Rule::required().message(self.invalid_message));
+        }
+        rules.push(Rule::decimal_between(0, self.scale).message(self.invalid_message));
+        if let Some(min) = self.min {
+            rules.push(Rule::min_value(min).message(self.invalid_message));
+        }
+        rules.push(Rule::custom(WholeDigits {
+            limit: self.precision - self.scale,
+            message: self.invalid_message,
+        }));
+        rules
+    }
+}
+
+struct WholeDigits {
+    limit: usize,
+    message: &'static str,
+}
+
+impl ValidationRule for WholeDigits {
+    async fn validate(&self, field: &ValidationField<'_>) -> Result<(), RuleError> {
+        let text = field.value.and_then(|value| {
+            value
+                .as_str()
+                .or_else(|| value.as_number().map(|number| number.as_str()))
+        });
+        let Some(text) = text else {
+            return Err(field.reject(self.message));
+        };
+        let whole = text
+            .trim_start_matches(['+', '-'])
+            .split('.')
+            .next()
+            .unwrap_or_default();
+        if whole.trim_start_matches('0').len() > self.limit {
+            return Err(field.reject(self.message));
+        }
+        Ok(())
+    }
+}
+
+impl Field for DecimalField {
+    type Output = Decimal;
+
+    async fn parse(&self, field: &str, value: Value, _: u64) -> laravel::Result<Decimal> {
+        let invalid = || InvalidInput::new().with(field, self.invalid_message);
+        let text = match value {
+            Value::String(text) => text,
+            Value::Number(number) => number.to_string(),
+            _ => return Err(invalid().into()),
+        };
+        validate_field(field, text.as_str().into(), true, self.rules()).await?;
+        text.parse().map_err(|_| invalid().into())
     }
 }
 
@@ -193,4 +310,49 @@ pub fn serialize_optional<T: Serialize, S: Serializer>(
     serializer: S,
 ) -> Result<S::Ok, S::Error> {
     field.present().serialize(serializer)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{DecimalField, Field};
+    use serde_json::json;
+
+    #[test]
+    fn decimal_steps_follow_the_scale() {
+        for (scale, step) in [(0, "1"), (1, "0.1"), (3, "0.001")] {
+            let field = DecimalField {
+                required: true,
+                precision: 6,
+                scale,
+                min: None,
+                invalid_message: "invalidAmount",
+            };
+            assert_eq!(field.step(), step);
+        }
+    }
+
+    #[tokio::test]
+    async fn decimal_edits_respect_both_sides_of_the_decimal_point() {
+        let amount = DecimalField {
+            required: true,
+            precision: 4,
+            scale: 2,
+            min: None,
+            invalid_message: "invalidAmount",
+        };
+        for (input, expected) in [(json!("-99.99"), "-99.99"), (json!("0007.5"), "7.5"), (json!(0), "0")] {
+            let value = amount.parse("amount", input, 1).await.unwrap();
+            assert_eq!(value.to_string(), expected);
+        }
+        for input in [
+            json!("100"),
+            json!("0.001"),
+            json!("1e1"),
+            json!(""),
+            json!(null),
+            json!(false),
+        ] {
+            assert!(amount.parse("amount", input.clone(), 1).await.is_err(), "{input}");
+        }
+    }
 }

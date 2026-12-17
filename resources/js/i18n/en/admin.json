@@ -45,6 +45,7 @@
         "adminusers": "Admins",
         "articles": "Pages",
         "examples": "Examples Model",
+        "countries": "Nations",
         "domains": "Domains",
         "settings": "Settings",
         "roles": "Roles"
@@ -55,6 +56,10 @@
         "admincms": "Administration"
     },
     "column": {
+        "code": "Code",
+        "isoCode": "ISO CODE 2 digit",
+        "vat": "Vat",
+        "eu": "Eu",
         "roles": "Roles",
         "firstName": "Name",
         "lastName": "Surname",
@@ -144,7 +149,10 @@
         "domainRequired": "The domain field is required.",
         "nameRequired": "The name field is required.",
         "displayNameRequired": "The display name field is required.",
+        "vatInvalid": "Enter a VAT rate between 0 and 999.9 with at most one decimal place.",
         "levelInvalid": "The level must be a whole number from 1 to 2,147,483,647.",
+        "isoCodeRequired": "The ISO code is required.",
+        "isoCodeTaken": "The ISO code has already been taken.",
         "nameTaken": "The name has already been taken.",
         "close": "Close",
         "new": "New",
@@ -171,6 +179,9 @@
         "itemCreated": "The item \"{{record}}\" has been created!"
     },
     "field": {
+        "isoCode": "ISO CODE 2 digit",
+        "vat": "Vat %",
+        "eu": "EU",
         "passwordConfirmation": "Confirm Password",
         "role": "Role",
         "code": "Code",

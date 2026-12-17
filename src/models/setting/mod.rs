@@ -13,6 +13,7 @@ pub(crate) const DESCRIPTION: TextField = TextField { max_length: Some(255) };
 pub(crate) const DOMAIN: RequiredTextField = RequiredTextField {
     max_length: Some(255),
     required_message: "list.domainRequired",
+    unique: None,
 };
 
 #[model]
@@ -43,7 +44,9 @@ impl SettingFactory {
 #[laravel::input(fills = Setting)]
 #[derive(Debug, Default, Clone, Serialize)]
 pub struct SettingInput {
-    pub domain: String,
+    #[fill(skip)]
+    #[serde(serialize_with = "RequiredTextField::serialize")]
+    pub domain: Option<String>,
     #[validate(required, max_length(255))]
     pub key: String,
     #[serde(serialize_with = "serialize_optional")]
@@ -73,7 +76,7 @@ impl ValidatesRequest for SettingInput {
 impl From<&Setting> for SettingInput {
     fn from(setting: &Setting) -> Self {
         Self {
-            domain: setting.domain.clone(),
+            domain: Some(setting.domain.clone()),
             key: setting.key.clone(),
             value: Sometimes::Present(setting.value.clone()),
             description: Sometimes::Present(setting.description.clone()),

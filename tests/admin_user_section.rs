@@ -501,7 +501,11 @@ async fn a_refused_save_reports_every_invalid_field_at_once(app: Application) ->
         authenticated(app.post(CREATE), &session)
             .json(form)
             .await
-            .assert_invalid(&fields);
+            .assert_invalid(&fields)
+            .assert_invalid_messages(&[
+                ("first_name", "list.firstNameRequired"),
+                ("last_name", "list.lastNameRequired"),
+            ]);
     }
     assert_eq!(AdminUser::query().count().await?, 1);
     Ok(())
