@@ -167,6 +167,7 @@ impl ValidationRule for AssignableRoles {
 pub(crate) const FIRST_NAME: RequiredTextField = RequiredTextField {
     max_length: Some(255),
     required_message: "list.firstNameRequired",
+    unique: None,
 };
 pub(crate) const LAST_NAME: RequiredTextField = RequiredTextField {
     required_message: "list.lastNameRequired",

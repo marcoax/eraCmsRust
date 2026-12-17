@@ -14,9 +14,21 @@ mod list;
 
 pub use builder::RoleBuilder;
 
+pub(crate) const NAME: RequiredTextField = RequiredTextField {
+    max_length: Some(255),
+    required_message: "list.nameRequired",
+    unique: Some(|current_id| {
+        Rule::unique(Role::name)
+            .ignore(current_id)
+            .message("list.nameTaken")
+            .into()
+    }),
+};
+
 pub(crate) const DISPLAY_NAME: RequiredTextField = RequiredTextField {
     max_length: Some(255),
     required_message: "list.displayNameRequired",
+    unique: None,
 };
 
 pub(crate) const LEVEL: IntegerField = IntegerField {
@@ -98,36 +110,15 @@ impl RoleFactory {
 #[laravel::input(fills = Role)]
 #[derive(Debug, Default, Clone, Serialize)]
 pub struct RoleInput {
-    pub name: String,
-    pub display_name: String,
+    #[fill(skip)]
+    #[serde(serialize_with = "RequiredTextField::serialize")]
+    pub name: Option<String>,
+    #[serde(serialize_with = "RequiredTextField::serialize")]
+    pub display_name: Option<String>,
     #[validate(max_length(255))]
     #[serde(serialize_with = "serialize_optional")]
     pub description: Sometimes<Option<String>>,
     pub level: Option<i32>,
-}
-
-pub(crate) struct RoleName;
-
-impl crate::admin_fields::Field for RoleName {
-    type Output = String;
-
-    async fn parse(&self, field: &str, value: serde_json::Value, id: u64) -> laravel::Result<String> {
-        let name = crate::admin_fields::text_value(field, value)?.unwrap_or_default();
-        let input = serde_json::Map::from_iter([(field.to_owned(), serde_json::json!(name))]);
-        Rules::new().field(field, name_rules(Some(id))).validate(&input).await?;
-        Ok(name)
-    }
-}
-
-fn name_rules(current_id: Option<u64>) -> [Rule; 3] {
-    [
-        Rule::required().message("list.nameRequired"),
-        Rule::max_length(255),
-        Rule::unique(Role::name)
-            .ignore(current_id)
-            .message("list.nameTaken")
-            .into(),
-    ]
 }
 
 impl ValidatesRequest for RoleInput {
@@ -138,7 +129,7 @@ impl ValidatesRequest for RoleInput {
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
         let current_id = request.route("role").and_then(|id| id.parse().ok());
         Ok(rules
-            .field("name", name_rules(current_id))
+            .field("name", NAME.rules_for(current_id))
             .field("display_name", DISPLAY_NAME.rules())
             .field("level", LEVEL.rules()))
     }
@@ -147,8 +138,8 @@ impl ValidatesRequest for RoleInput {
 impl From<&Role> for RoleInput {
     fn from(role: &Role) -> Self {
         Self {
-            name: role.name.clone(),
-            display_name: role.display_name.clone().unwrap_or_default(),
+            name: Some(role.name.clone()),
+            display_name: role.display_name.clone(),
             level: role.level,
             description: Sometimes::Present(role.description.clone()),
         }

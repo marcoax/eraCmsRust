@@ -342,10 +342,11 @@ async fn domain_primary_title_and_value_are_required(app: Application) -> larave
 
     for missing in ["domain", "title", "value"] {
         let form: Vec<_> = filled_in().into_iter().filter(|(key, _)| *key != missing).collect();
-        authenticated(app.post(CREATE).from(CREATE), &login)
-            .form(form)
-            .await
-            .assert_redirect_back_with_errors(&[missing]);
+        let response = authenticated(app.post(CREATE).from(CREATE), &login).form(form).await;
+        response.assert_redirect_back_with_errors(&[missing]);
+        if missing == "value" {
+            response.assert_invalid_messages(&[(missing, "list.valueRequired")]);
+        }
     }
 
     assert_eq!(Domain::query().count().await?, 0);

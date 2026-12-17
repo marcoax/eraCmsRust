@@ -15,12 +15,22 @@ impl AdminForm for Setting {
         ])
     }
 
-    async fn create_record(input: SettingInput, _: &crate::models::AdminUser) -> laravel::Result<Self> {
-        create!(Setting { ..input }).await
+    async fn create_record(mut input: SettingInput, _: &crate::models::AdminUser) -> laravel::Result<Self> {
+        let domain = DOMAIN.require("domain", input.domain.take())?;
+        create!(Setting {
+            domain: domain,
+            ..input
+        })
+        .await
     }
 
-    async fn update_record(mut self, input: SettingInput, _: &crate::models::AdminUser) -> laravel::Result<()> {
-        update!(self { ..input }).await?;
+    async fn update_record(mut self, mut input: SettingInput, _: &crate::models::AdminUser) -> laravel::Result<()> {
+        let domain = DOMAIN.require("domain", input.domain.take())?;
+        update!(self {
+            domain: domain,
+            ..input
+        })
+        .await?;
         Ok(())
     }
 }

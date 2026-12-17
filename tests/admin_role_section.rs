@@ -260,10 +260,13 @@ async fn display_names_are_required_and_limited_to_255_characters_in_the_form_an
             .form([("display_name", refused)])
             .await
             .assert_invalid(&["display_name"]);
-        authenticated(app.put(&url).from(&url), &login)
+        let response = authenticated(app.put(&url).from(&url), &login)
             .form([("name", "writer"), ("display_name", refused), ("level", "6")])
-            .await
-            .assert_invalid(&["display_name"]);
+            .await;
+        response.assert_invalid(&["display_name"]);
+        if refused.is_empty() {
+            response.assert_invalid_messages(&[("display_name", "list.displayNameRequired")]);
+        }
 
         let saved = Role::find_or_fail(role.id).await?;
         assert_eq!(saved.display_name.as_deref(), Some("Editor"));
@@ -474,10 +477,11 @@ async fn name_display_name_and_level_are_required_and_level_is_a_number(app: App
 
     for missing in ["name", "display_name", "level"] {
         let form: Vec<_> = filled_in().into_iter().filter(|(field, _)| *field != missing).collect();
-        authenticated(app.post(CREATE).from(CREATE), &login)
-            .form(form)
-            .await
-            .assert_redirect_back_with_errors(&[missing]);
+        let response = authenticated(app.post(CREATE).from(CREATE), &login).form(form).await;
+        response.assert_redirect_back_with_errors(&[missing]);
+        if missing == "name" {
+            response.assert_invalid_messages(&[(missing, "list.nameRequired")]);
+        }
     }
     let form: Vec<_> = filled_in()
         .into_iter()
@@ -507,11 +511,13 @@ async fn a_name_used_by_another_role_is_refused_on_create_and_edit(app: Applicat
     authenticated(app.post(CREATE).from(CREATE), &login)
         .form(filled_in())
         .await
-        .assert_redirect_back_with_errors(&["name"]);
+        .assert_redirect_back_with_errors(&["name"])
+        .assert_invalid_messages(&[("name", "list.nameTaken")]);
     authenticated(app.put(edit(other.id)).from(&edit(other.id)), &login)
         .form(filled_in())
         .await
-        .assert_redirect_back_with_errors(&["name"]);
+        .assert_redirect_back_with_errors(&["name"])
+        .assert_invalid_messages(&[("name", "list.nameTaken")]);
 
     assert_eq!(Role::query().count().await?, 3);
     assert_eq!(Role::find_or_fail(other.id).await?.name, "writer");

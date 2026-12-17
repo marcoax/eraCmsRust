@@ -347,7 +347,7 @@ list_columns!(
         .read_only(),
     Column::new("name", "column.name", ColumnKind::Editable)
         .orderable(|direction| direction.of(Role::name))
-        .writable(&cell_writer!(Role, name, role::RoleName)),
+        .writable(&cell_writer!(Role, name, role::NAME)),
     Column::new("display_name", "column.displayName", ColumnKind::Editable)
         .orderable(|direction| direction.of(Role::display_name))
         .writable(&cell_writer!(Role, display_name, role::DISPLAY_NAME)),

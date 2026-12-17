@@ -356,10 +356,11 @@ async fn domain_and_key_are_required(app: Application) -> laravel::Result<()> {
 
     for missing in ["domain", "key"] {
         let form: Vec<_> = filled_in().into_iter().filter(|(field, _)| *field != missing).collect();
-        authenticated(app.post(CREATE).from(CREATE), &login)
-            .form(form)
-            .await
-            .assert_redirect_back_with_errors(&[missing]);
+        let response = authenticated(app.post(CREATE).from(CREATE), &login).form(form).await;
+        response.assert_redirect_back_with_errors(&[missing]);
+        if missing == "domain" {
+            response.assert_invalid_messages(&[(missing, "list.domainRequired")]);
+        }
     }
 
     assert_eq!(Setting::query().count().await?, 0);

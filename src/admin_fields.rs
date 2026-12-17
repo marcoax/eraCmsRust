@@ -46,16 +46,21 @@ pub struct TextField {
 pub struct RequiredTextField {
     pub max_length: Option<usize>,
     pub required_message: &'static str,
+    pub unique: Option<fn(Option<u64>) -> Rule>,
 }
 
 pub trait TextRules: Field {
     const REQUIRED: bool;
     fn max_length(&self) -> Option<usize>;
 
+    fn required_message(&self) -> Option<&'static str> {
+        None
+    }
+
     fn rules(&self) -> Vec<Rule> {
         let mut rules = Vec::new();
-        if Self::REQUIRED {
-            rules.push(Rule::required());
+        if let Some(message) = self.required_message() {
+            rules.push(Rule::required().message(message));
         }
         if let Some(max) = self.max_length() {
             rules.push(Rule::max_length(max));
@@ -77,6 +82,31 @@ impl TextRules for RequiredTextField {
 
     fn max_length(&self) -> Option<usize> {
         self.max_length
+    }
+
+    fn required_message(&self) -> Option<&'static str> {
+        Some(self.required_message)
+    }
+}
+
+impl RequiredTextField {
+    // Decode blanks as None so the field rule can report its message, but keep form values as strings.
+    pub fn serialize<S: Serializer>(value: &Option<String>, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(value.as_deref().unwrap_or_default())
+    }
+
+    pub fn require(&self, field: &str, value: Option<String>) -> laravel::Result<String> {
+        value.ok_or_else(|| InvalidInput::new().with(field, self.required_message).into())
+    }
+
+    pub fn rules_for(&self, current_id: Option<u64>) -> Vec<Rule> {
+        let mut rules = self.rules();
+
+        if let Some(unique) = self.unique {
+            rules.push(unique(current_id));
+        }
+
+        rules
     }
 }
 
@@ -101,9 +131,15 @@ impl Field for TextField {
 impl Field for RequiredTextField {
     type Output = String;
 
-    async fn parse(&self, field: &str, value: Value, _: u64) -> laravel::Result<String> {
-        let value = text_value(field, value)?.ok_or_else(|| InvalidInput::new().with(field, self.required_message))?;
-        validate_field(field, value.as_str().into(), Self::REQUIRED, self.rules()).await?;
+    async fn parse(&self, field: &str, value: Value, current_id: u64) -> laravel::Result<String> {
+        let value = self.require(field, text_value(field, value)?)?;
+        validate_field(
+            field,
+            value.as_str().into(),
+            Self::REQUIRED,
+            self.rules_for(Some(current_id)),
+        )
+        .await?;
         Ok(value)
     }
 }
