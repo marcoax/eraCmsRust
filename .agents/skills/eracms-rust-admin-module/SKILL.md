@@ -75,14 +75,16 @@ A list-only section skips the create, store, edit and update checks; a disabled 
 - **Routes**: `route:list` shows the standard routes, and `src/routes/admin.rs` is unchanged.
 - **Schema**: one `create("<table>"` across `database/migrations/`, and the migrations run on an empty database.
 - **Labels**: every `section.`, `column.`, `field.` and `list.` key the section uses is in both catalogs.
-- **Browser review**, required for every section: with `running-the-app`, on a disposable database, drive the running app in the browser as the allowed role. Open the section from its menu, then the list, each sort, each inline edit, create, reopen, edit, a refused submission, single and bulk delete; open it as a refused role too. For a list-only section, the form routes answer 404. Record each action with what the page showed.
+- **Browser review**, required for every section: with `running-the-app`, on a disposable database, drive the running app in the browser as the allowed role. Open the section from its menu, then the list, each sort, each inline edit, create, reopen, edit, a refused submission, single and bulk delete; open it as a refused role too. For a list-only section, the form routes answer 404. Record each action with what the page showed, then read `storage/logs/server.log` for 4xx and 5xx responses and error lines from the walk.
 - The checks of `.vite-hooks/pre-commit`, then the whole test suite: other suites count sections.
 
 Update the documents the guide and `docs/agents/php-parity.md` ask for. Done when every check has a result. For a port, go to its review now.
 
+**Maintainer test.** Leave the app running on the disposable database and ask the user to try the section: give the list and form URLs, a login of an allowed role and of a refused one, and the actions to try (create, edit, a refused submission, inline edits, deletions). Wait for their answer, then read `storage/logs/server.log` for what their test logged: every 4xx, 5xx and error line, each tied to the action that caused it. Report what the user saw and what the log shows; a failure goes back to step 4. Stop the server afterwards. Done when the user has answered and the log is read.
+
 ## 6. Hand off
 
-Status is `ready_for_review` when everything above passes, the browser review included; `needs_work` when a check fails or a port has an open row, `blocked` when a prerequisite is missing. A browser review, or a port's separate review, that could not run makes the status `needs_work`, with that review reported as pending.
+Status is `ready_for_review` when everything above passes, the browser review and the maintainer test included; `needs_work` when a check fails or a port has an open row, `blocked` when a prerequisite is missing. A browser review, a maintainer test, or a port's separate review that could not run makes the status `needs_work`, with that review reported as pending.
 
 Report the browser review action by action, the files changed, what a second section with the same capabilities would touch, approved departures, unsupported options and test results. Put these lines in the PR description and in the issue update, with one `review` line per review and `unknown` for a value you cannot read:
 
