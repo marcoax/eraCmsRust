@@ -75,7 +75,7 @@ A list-only section skips the create, store, edit and update checks; a disabled 
 - **Routes**: `route:list` shows the standard routes, and `src/routes/admin.rs` is unchanged.
 - **Schema**: one `create("<table>"` across `database/migrations/`, and the migrations run on an empty database.
 - **Labels**: every `section.`, `column.`, `field.` and `list.` key the section uses is in both catalogs.
-- **Running app**: with `running-the-app`, on a disposable database, request the list and the form.
+- **Running app**: with `running-the-app`, on a disposable database, request the list and, when the section has one, the form; for a list-only section, check that the form routes answer 404.
 - The checks of `.vite-hooks/pre-commit`, then the whole test suite: other suites count sections.
 
 Update the documents the guide and `docs/agents/php-parity.md` ask for. Done when every check has a result. For a port, go to its review now.
