@@ -20,21 +20,7 @@ fn italian_only() -> Application {
 }
 
 fn local() -> Application {
-    app::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
-        .with_envs([
-            ("APP_ENV", "local"),
-            ("DB_CONNECTION", "sqlite"),
-            ("DATABASE_URL", "sqlite::memory:"),
-            ("BCRYPT_ROUNDS", "4"),
-            ("SESSION_DRIVER", "memory"),
-            ("CACHE_STORE", "memory"),
-            ("INERTIA_SSR", "false"),
-            ("ERACMS_PASSWORD_MIN_LENGTH", "10"),
-            ("WEBSITE_LOCALES", "en,it"),
-            ("WEBSITE_PRIMARY_LOCALE", "en"),
-        ])
-        .create()
+    app::testing::on_empty_database("local").create()
 }
 
 fn install(app: &Application, command: &str, profile: &'static str) -> TestCommand {

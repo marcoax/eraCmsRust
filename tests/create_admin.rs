@@ -23,16 +23,7 @@ async fn create_su_role() -> laravel::Result<()> {
 }
 
 fn production() -> Application {
-    app::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
-        .with_envs([
-            ("APP_ENV", "production"),
-            ("DB_CONNECTION", "sqlite"),
-            ("DATABASE_URL", "sqlite::memory:"),
-            ("BCRYPT_ROUNDS", "4"),
-            ("ERACMS_PASSWORD_MIN_LENGTH", "10"),
-        ])
-        .create()
+    app::testing::on_empty_database("production").create()
 }
 
 #[laravel::test(app = production)]

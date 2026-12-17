@@ -22,6 +22,26 @@ The installer never runs in production, and the seeders refuse it too: prepare t
 > [!CAUTION]
 > `laravel eracms:install --force` **deletes every table and all the data** of the configured database, without confirmation, and installs from scratch. On PostgreSQL it covers the schemas on the connection's search path. Uploaded files under `storage/app/media` stay on disk. Check `DATABASE_URL` before you run it.
 
+### Local development
+
+After installing, with `APP_ENV=local`, create one login per role and a website user:
+
+```shell
+laravel eracms:create-dev-users
+```
+
+| Email | Kind | Role |
+| --- | --- | --- |
+| admin@example.com | Admin User | su |
+| operator@example.com | Admin User | admin |
+| user@example.com | Admin User | user |
+| guest@example.com | Admin User | Guest |
+| test@example.com | Website user | none |
+
+Their password is `password`, which is public. Running the command again creates only the missing accounts and never changes an existing one.
+
+A schema change made to an existing migration, or a switch between profiles, needs a fresh database: `laravel eracms:install --force`, which deletes the data, then `laravel eracms:create-dev-users`. `laravel db:seed` adds the missing Skeleton records to a migrated database, and no account.
+
 ## About Laravel
 
 Laravel for Rust is a full-stack web framework built for ambitious applications. We believe building software should be a productive, rewarding experience from day one. Laravel gives you everything you need out of the box by handling the foundational pieces of modern web development, such as:

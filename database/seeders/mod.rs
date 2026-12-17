@@ -2,30 +2,17 @@ use laravel::db::seeder;
 use laravel::model::create;
 
 use crate::config::website_locales::WebsiteLocales;
-use crate::models::{AdminUser, Article, ArticleInput, ArticleTextInput, ArticleTranslation, HOME_SLUG, Role, User};
+use crate::models::{Article, ArticleInput, ArticleTextInput, ArticleTranslation, HOME_SLUG, Role};
 
 mod dummy;
 
 pub use dummy::dummy;
 
-/// The default for development: the Skeleton profile and the development accounts.
+/// The default for development: the Skeleton profile. Accounts come from `eracms:create-dev-users`.
 #[seeder(default, without_events)]
 pub async fn database() -> laravel::Result<()> {
     refuse_production()?;
-    skeleton().await?;
-
-    User::first_or_create(
-        User::email.eq("test@example.com"),
-        create!(User::factory() {
-            name: "Test User",
-            email: "test@example.com",
-        }),
-    )
-    .await?;
-
-    admin_user().await?;
-
-    Ok(())
+    skeleton().await
 }
 
 /// Profile data never enters production, not even through `db:seed --force`: every seeder calls this first.
@@ -66,42 +53,6 @@ pub async fn roles() -> laravel::Result<()> {
                 level: level,
             }),
         )
-        .await?;
-    }
-
-    Ok(())
-}
-
-/// The `su` and `admin` Admin Users agents and developers log in to the admin with. Their password is public, so only
-/// a local environment gets them.
-#[seeder]
-pub async fn admin_user() -> laravel::Result<()> {
-    refuse_production()?;
-    if !laravel::config().app.env.is_local() {
-        return Ok(());
-    }
-    if !AdminUser::query()
-        .filter(AdminUser::email.eq("admin@example.com"))
-        .exists()
-        .await?
-    {
-        create!(AdminUser::factory().su() {
-            first_name: "Admin",
-            last_name: "eraCms",
-            email: "admin@example.com",
-        })
-        .await?;
-    }
-    if !AdminUser::query()
-        .filter(AdminUser::email.eq("operator@example.com"))
-        .exists()
-        .await?
-    {
-        create!(AdminUser::factory().role(Role::ADMIN) {
-            first_name: "Operator",
-            last_name: "eraCms",
-            email: "operator@example.com",
-        })
         .await?;
     }
 

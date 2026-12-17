@@ -2,8 +2,8 @@
 
 use app::models::{AdminUser, Article, ArticleTranslation, Role};
 use app::seeders;
+use app::testing::on_empty_database;
 use laravel::db::{self, Driver};
-use laravel::foundation::ApplicationBuilder;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestCommand, TestRequest, TestResponse};
@@ -12,37 +12,22 @@ const INSTALL: &str = "eracms:install";
 const LOGIN: &str = "/admin-era/login";
 const PASSWORD: &str = "Lovelace!2026";
 
-fn in_environment(environment: &str) -> ApplicationBuilder {
-    app::configure().for_testing(env!("CARGO_MANIFEST_DIR")).with_envs([
-        ("APP_ENV", environment),
-        ("DB_CONNECTION", "sqlite"),
-        ("DATABASE_URL", "sqlite::memory:"),
-        ("BCRYPT_ROUNDS", "4"),
-        ("SESSION_DRIVER", "memory"),
-        ("CACHE_STORE", "memory"),
-        ("INERTIA_SSR", "false"),
-        ("ERACMS_PASSWORD_MIN_LENGTH", "10"),
-        ("WEBSITE_LOCALES", "en,it"),
-        ("WEBSITE_PRIMARY_LOCALE", "en"),
-    ])
-}
-
 fn local() -> Application {
-    in_environment("local").create()
+    on_empty_database("local").create()
 }
 
 fn local_in_italian() -> Application {
-    in_environment("local")
+    on_empty_database("local")
         .with_envs([("WEBSITE_LOCALES", "it"), ("WEBSITE_PRIMARY_LOCALE", "it")])
         .create()
 }
 
 fn production() -> Application {
-    in_environment("production").create()
+    on_empty_database("production").create()
 }
 
 fn unreachable() -> Application {
-    in_environment("local")
+    on_empty_database("local")
         .with_envs([
             ("DB_CONNECTION", "postgres"),
             ("DATABASE_URL", "postgres://nobody@127.0.0.1:1/nowhere"),
