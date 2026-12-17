@@ -85,11 +85,23 @@ impl ValidatesRequest for AdminUserInput {
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
         let actor = request.user::<AdminUser>().await?.or_abort(403)?;
         let current_id: Option<u64> = request.route("admin_user").and_then(|id| id.parse().ok());
+        let assigns_roles = actor.can_assign_roles();
         let rules = rules
             .field("first_name", FIRST_NAME.rules())
             .field("last_name", LAST_NAME.rules())
             .field("email", email_rules(current_id))
             .field(
+                "locale",
+                (
+                    Rule::required().message("form.invalidLocale"),
+                    Rule::one_of(ADMIN_LOCALES.map(|(code, _)| code)).message("form.invalidLocale"),
+                ),
+            );
+        // An edit by who may not assign roles ignores the submitted ones: `save_form` keeps those stored.
+        let rules = if current_id.is_some() && !assigns_roles {
+            rules
+        } else {
+            rules.field(
                 "role",
                 [
                     Rule::required().message("form.invalidRoles"),
@@ -99,13 +111,7 @@ impl ValidatesRequest for AdminUserInput {
                     }),
                 ],
             )
-            .field(
-                "locale",
-                (
-                    Rule::required().message("form.invalidLocale"),
-                    Rule::one_of(ADMIN_LOCALES.map(|(code, _)| code)).message("form.invalidLocale"),
-                ),
-            );
+        };
         Ok(match current_id {
             Some(_) => rules,
             None => rules.field("password", [Rule::required().message("form.passwordRequired")]),
@@ -238,6 +244,11 @@ impl AdminUser {
         self.roles
             .try_loaded()
             .is_some_and(|roles| roles.iter().any(|role| names.contains(&role.name.as_str())))
+    }
+
+    /// Whether the form offers and saves roles, as the negation of PHP `AdminAcl::hideEditRole`.
+    fn can_assign_roles(&self) -> bool {
+        self.has_role(&[Role::SU, Role::ADMIN])
     }
 
     pub fn normalize_email(email: &str) -> String {

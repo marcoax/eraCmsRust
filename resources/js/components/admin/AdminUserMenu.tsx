@@ -1,6 +1,6 @@
 // Port of the Admin User menu in eraCmsPhp resources/views/admin/common/navbar.blade.php.
-// "Profilo" is left out until the profile modal is built.
-import { Form } from '@inertiajs/react';
+// "Profile" opens the edit page of the own record; PHP opens it in a modal, which waits for #59.
+import { Form, Link } from '@inertiajs/react';
 import { useTranslation } from 'react-i18next';
 import type { AdminUser } from '../../layouts/AdminLayout';
 import type { AdminNavigationSection } from './adminNavigation';
@@ -11,10 +11,12 @@ import { useDropdownMenu } from './useDropdownMenu';
 
 export default function AdminUserMenu({
     adminUser,
+    profileUrl,
     logoutUrl,
     tools,
 }: {
     adminUser: AdminUser;
+    profileUrl: string | null;
     logoutUrl: string;
     tools: AdminNavigationSection[];
 }) {
@@ -61,6 +63,17 @@ export default function AdminUserMenu({
                             </button>
                             <div role="separator" className="my-1 border-t" />
                         </>
+                    )}
+                    {profileUrl && (
+                        <Link
+                            href={profileUrl}
+                            role="menuitem"
+                            className="dropdown-item max-lg:min-h-[44px]"
+                            onClick={() => setOpen(false)}
+                        >
+                            <i className={`fa-solid fa-user ${MENU_ICON_CLASS}`} aria-hidden="true" />
+                            {t('label.profile')}
+                        </Link>
                     )}
                     <Form action={logoutUrl} method="post">
                         <button type="submit" role="menuitem" className="dropdown-item max-lg:min-h-[44px]">

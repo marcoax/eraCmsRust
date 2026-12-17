@@ -91,6 +91,11 @@ async fn form_page<S: AdminForm>(record: Option<&S>, request: &Request) -> larav
     let user = request.user::<AdminUser>().await?.or_abort(403)?;
     let section = laravel::resolve::<Sections>().await?.find(S::SECTION).or_abort(404)?;
     let create_url = section.create_url(&user)?.map(|url| format!("{url}{query}"));
+    let list_url = if section.is_open_to(&user) {
+        Some(format!("{}{query}", (section.routes.list_url)()?))
+    } else {
+        None
+    };
     let locale = user.admin_locale();
     let section_title = admin_label(locale, "section", S::SECTION, S::PAGE_TITLE);
     let record_title = record.map_or_else(|| admin_label(locale, "form", "new", "New"), S::title);
@@ -106,7 +111,7 @@ async fn form_page<S: AdminForm>(record: Option<&S>, request: &Request) -> larav
             locales => website_locales(),
             method => if record.is_some() { "put" } else { "post" },
             action => request.full_url(),
-            "listUrl" => format!("{}{query}", (section.routes.list_url)()?),
+            "listUrl" => list_url,
             "createUrl" => create_url,
             "pageUrl" => record.and_then(S::page_url),
         },

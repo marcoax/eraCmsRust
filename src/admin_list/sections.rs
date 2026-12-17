@@ -6,6 +6,7 @@ use laravel::prelude::{Router, route};
 use super::{Actions, AdminList, Column, Direction, SearchField};
 use crate::admin_form::AdminForm;
 use crate::http::handlers::admin::{lists, sections};
+use crate::models::AdminUser;
 use crate::routes::admin::sections::{register_form_routes, register_list_routes};
 
 /// A section's entry in the central list configuration, as one `section.*` of eraCms PHP `config/eraCms/admin/list.php`.
@@ -51,6 +52,9 @@ pub struct SectionRoutes {
     pub table: &'static str,
     pub list_url: fn() -> laravel::Result<String>,
     pub form: Option<FormUrls>,
+    /// The route parameter that names a record.
+    pub(crate) parameter: &'static str,
+    pub(crate) is_own_record: fn(&AdminUser, u64) -> bool,
     pub(crate) register: fn(&mut Router, &'static ListSection),
 }
 
@@ -62,6 +66,8 @@ impl SectionRoutes {
             table: S::META.table,
             list_url: || route!(lists::index::<S>),
             form: None,
+            parameter: S::PARAMETER,
+            is_own_record: S::is_own_record,
             register: register_list_routes::<S>,
         }
     }

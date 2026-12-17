@@ -5,6 +5,7 @@ use laravel::inertia::{self, props};
 use laravel::prelude::*;
 use serde::Serialize;
 
+use crate::admin_form::AdminSection;
 use crate::admin_list::{ListSection, Sections};
 use crate::http::guards::AdminSession;
 use crate::http::handlers::admin::{dashboard, sessions};
@@ -79,6 +80,11 @@ pub async fn authenticate_admin(
         },
     )?;
     inertia::share("adminDashboardUrl", route!(dashboard::show)?)?;
+    let profile_url = match registry.find(AdminUser::SECTION) {
+        Some(section) => section.edit_url(&admin_user, admin_user.id)?,
+        None => None,
+    };
+    inertia::share("adminProfileUrl", profile_url)?;
     inertia::share("adminLogoutUrl", route!(sessions::destroy)?)?;
     inertia::share(
         "sections",
@@ -140,7 +146,14 @@ pub async fn require_section_role(
                     section.is_editable_by(&admin_user)
                 }
         }
-        SectionAccess::Edit | SectionAccess::ListEdit => section.can_edit(&admin_user),
+        SectionAccess::Edit => request
+            .route(section.routes.parameter)
+            .and_then(|id| id.parse().ok())
+            .map_or_else(
+                || section.can_edit(&admin_user),
+                |id| section.can_edit_record(&admin_user, id),
+            ),
+        SectionAccess::ListEdit => section.can_edit(&admin_user),
         SectionAccess::Delete => section.can_delete(&admin_user),
         SectionAccess::DeleteSelection => section.is_selectable_by(&admin_user),
     };

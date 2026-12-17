@@ -43,6 +43,11 @@ impl AdminSection for AdminUser {
         }
         Ok(())
     }
+
+    /// The Profile, as eraCms PHP `AdminEditRole`.
+    fn is_own_record(user: &AdminUser, id: u64) -> bool {
+        user.id == id
+    }
 }
 
 #[laravel::query]

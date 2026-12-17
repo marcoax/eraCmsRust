@@ -99,7 +99,8 @@ async fn tools_and_direct_requests_are_restricted_to_admin_and_su(app: Applicati
         .with_cookies_from(&session)
         .await
         .assert_redirect_to("/admin-era");
-    let edit = format!("/admin-era/edit/adminusers/{}", actor.id);
+    let other = AdminUser::factory().role("user").create().await?;
+    let edit = format!("/admin-era/edit/adminusers/{}", other.id);
     for url in [CREATE, &edit] {
         app.get(url).await.assert_redirect_to(LOGIN);
         app.get(url)
@@ -110,7 +111,65 @@ async fn tools_and_direct_requests_are_restricted_to_admin_and_su(app: Applicati
     for request in [app.post(CREATE), app.put(&edit)] {
         authenticated(request, &session).await.assert_redirect_to("/admin-era");
     }
+    assert_refused(&app, &session, &other).await?;
     assert_refused(&app, &session, &actor).await
+}
+
+#[laravel::test]
+async fn the_user_menu_leads_every_role_to_their_own_profile(app: Application) -> laravel::Result<()> {
+    for (role, manages_users) in [("user", false), ("admin", true), ("su", true)] {
+        let (actor, session) = login(&app, role).await?;
+        let profile = format!("{}/admin-era/edit/adminusers/{}", laravel::config().app.url, actor.id);
+        app.get("/admin-era")
+            .with_cookies_from(&session)
+            .await
+            .assert_inertia()
+            .equals("adminProfileUrl", &profile);
+        app.get(&profile)
+            .with_cookies_from(&session)
+            .await
+            .assert_inertia()
+            .component("Admin/Edit")
+            .equals("values.email", &actor.email)
+            .satisfies("listUrl", |url: Option<String>| url.is_some() == manages_users)
+            .satisfies("createUrl", |url: Option<String>| url.is_some() == manages_users)
+            .satisfies("fields", |fields: Vec<Value>| {
+                fields.iter().any(|field| field["key"] == "role") == manages_users
+            });
+    }
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_user_saves_their_own_profile_but_never_their_roles(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::roles).await;
+    let (actor, session) = login(&app, "user").await?;
+    let su = Role::su().first_or_fail().await?;
+    let url = format!("/admin-era/edit/adminusers/{}", actor.id);
+    let new_password = "N3w!Str0ngPassw0rd";
+    let mut form = user_form(su.id);
+    form["password"] = json!(new_password);
+    form["password_confirmation"] = json!(new_password);
+
+    let saved_page = authenticated(app.put(&url), &session).json(&form).await;
+
+    saved_page.assert_redirect_to(&url);
+    let saved = AdminUser::with_roles().find_or_fail(actor.id).await?;
+    assert_eq!(saved.first_name, "Ada");
+    assert!(laravel::hash::check(new_password, &saved.password).await);
+    assert!(saved.has_role(&["user"]) && !saved.is_su());
+    app.get(&url).with_cookies_from(&saved_page).await.assert_ok();
+
+    form.as_object_mut().unwrap().remove("role");
+    form["first_name"] = json!("Grace");
+    authenticated(app.put(&url), &saved_page)
+        .json(&form)
+        .await
+        .assert_redirect_to(&url);
+    let saved = AdminUser::with_roles().find_or_fail(actor.id).await?;
+    assert_eq!(saved.first_name, "Grace");
+    assert!(saved.has_role(&["user"]) && !saved.is_su());
+    Ok(())
 }
 
 async fn assert_refused(app: &Application, session: &TestResponse, target: &AdminUser) -> laravel::Result<()> {
