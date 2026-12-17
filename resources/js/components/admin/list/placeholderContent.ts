@@ -1,3 +1,4 @@
+import { leaveIfSessionEnded } from '../leaveIfSessionEnded';
 import { xsrfToken } from '../xsrfToken';
 
 export async function generateItems(url: string, size: string, total: number, progress: (done: number) => void) {
@@ -8,6 +9,7 @@ export async function generateItems(url: string, size: string, total: number, pr
             body: new URLSearchParams({ size }),
             redirect: 'error',
         });
+        if (leaveIfSessionEnded(response.status)) return 'failed';
         if (!response.ok) {
             const error = await response.json();
             return error.errors?.pool ? 'noPool' : 'failed';

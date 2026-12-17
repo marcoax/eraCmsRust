@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type InputHTMLAttributes, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { RelationOption } from './form/types';
+import { leaveIfSessionEnded } from './leaveIfSessionEnded';
 
 type Props = {
     attributes: InputHTMLAttributes<HTMLInputElement> & { id: string };
@@ -25,6 +26,7 @@ function useSuggestions(url: string | undefined, term: string) {
                     signal: controller.signal,
                     headers: { Accept: 'application/json' },
                 });
+                if (leaveIfSessionEnded(response.status)) return;
                 if (!response.ok) throw new Error(response.statusText);
                 const items: { value: number; caption: string }[] = await response.json();
                 setResult({ term, options: items.map(({ value, caption }) => ({ value, label: caption })) });

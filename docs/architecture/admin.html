@@ -320,7 +320,8 @@ flowchart LR
                         <div class="border-l-4 border-slate-400 bg-slate-50 px-4 py-2">
                             <strong>Sessione</strong> · <code>AdminSession</code>: solo Admin User attivi, con
                             la stessa password del login (impronta dell’hash in sessione). Ospite: login, oppure 401 se
-                            JSON.
+                            JSON; le richieste dirette della pagina passano da <code>leaveIfSessionEnded</code>, che al
+                            401 la ricarica e arriva al login.
                         </div>
                         <div class="border-l-4 border-slate-400 bg-slate-50 px-4 py-2">
                             <strong>CSRF</strong> · <code>require_csrf_token</code> sulle scritture.
