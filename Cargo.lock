@@ -1372,6 +1372,7 @@ dependencies = [
  "base64",
  "fast_image_resize",
  "hex",
+ "hmac",
  "image",
  "laravel-rust",
  "mimalloc",

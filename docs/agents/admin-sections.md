@@ -107,7 +107,7 @@ Every section with a form implements `AdminForm` (`src/admin_form/mod.rs`). The 
 1. In the model's `mod.rs`, derive `Default` and `Serialize` on the input. `Default` is what Create shows, unless `extra_values` says otherwise.
 2. Declare each optional column on the input as `Sometimes<Option<T>>` with `#[serde(serialize_with = "serialize_optional")]`: a field the request leaves out keeps its value, an empty one clears it. Keep required fields plain, so that a missing one is refused. The model struct keeps `Option<T>`.
 3. Implement `From<&Model>` for the input. It is what Edit shows.
-4. In `form.rs`, implement `AdminForm`: `fields`, plus `create_record` and `update_record` with `create!` and `update!`, which keep the columns checked by the compiler.
+4. In `form.rs`, implement `AdminForm`: `fields`, plus `create_record` and `update_record` with `create!` and `update!`, which keep the columns checked by the compiler. Only a save that also changes the session of the Admin User who saves supplies `update_from_request`, as `src/models/admin_user/form.rs` does.
 5. For translations or relations, mark the Secondary Locale input `#[serde(skip_serializing)]`, return those values from `extra_values`, and save them in the same transaction as the record.
 6. Test create, reopen, edit, a refused submission, and an optional field both omitted and cleared. With dependent writes, make one fail and check that nothing was saved.
 

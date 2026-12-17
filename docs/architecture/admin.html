@@ -318,8 +318,9 @@ flowchart LR
                     </p>
                     <div class="space-y-1 text-sm">
                         <div class="border-l-4 border-slate-400 bg-slate-50 px-4 py-2">
-                            <strong>Sessione</strong> · <code>AdminSession</code>: solo Admin User attivi. Ospite:
-                            login, oppure 401 se JSON.
+                            <strong>Sessione</strong> · <code>AdminSession</code>: solo Admin User attivi, con
+                            la stessa password del login (impronta dell’hash in sessione). Ospite: login, oppure 401 se
+                            JSON.
                         </div>
                         <div class="border-l-4 border-slate-400 bg-slate-50 px-4 py-2">
                             <strong>CSRF</strong> · <code>require_csrf_token</code> sulle scritture.
@@ -1310,11 +1311,24 @@ flowchart LR
                         </thead>
                         <tbody>
                             <tr class="border-t border-slate-200 align-top">
-                                <td class="px-3 py-2">Identità admin separata su <code>_auth.admin.id</code></td>
+                                <td class="px-3 py-2">Identità admin separata su <code>_auth.admin</code></td>
                                 <td class="px-3 py-2">
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/2">#2</a>
                                 </td>
                                 <td class="px-3 py-2">Il framework ammette un solo session guard.</td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">
+                                    Cambiare la password chiude le sessioni admin di quell’Admin User, tranne quella da cui
+                                    cambia la propria
+                                </td>
+                                <td class="px-3 py-2">
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/191">#191</a>
+                                </td>
+                                <td class="px-3 py-2">
+                                    Divergenza voluta: in PHP nessuna rotta usa <code>auth.session</code> e le sessioni
+                                    restano valide. Il form lo dichiara in <code>AdminUser::update_from_request</code>.
+                                </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
                                 <td class="px-3 py-2">Admin Path configurabile</td>

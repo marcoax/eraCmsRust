@@ -1,4 +1,5 @@
 use laravel::db;
+use laravel::http::Request;
 use laravel::model::{create, update};
 use laravel::validation::InvalidInput;
 use serde_json::{Map, Value, json};
@@ -6,6 +7,7 @@ use serde_json::{Map, Value, json};
 use super::{ADMIN_LOCALES, AdminUser, AdminUserInput, FIRST_NAME, LAST_NAME, reject_taken_email};
 use crate::admin_form::{AdminForm, AdminSection, FieldKind, FormField, RelationOption};
 use crate::config::password_policy::PasswordPolicy;
+use crate::http::guards::AdminSession;
 use crate::models::{Role, RoleBuilder};
 
 impl AdminForm for AdminUser {
@@ -77,7 +79,29 @@ impl AdminForm for AdminUser {
         .map_err(reject_taken_email)
     }
 
-    async fn update_record(mut self, input: AdminUserInput, actor: &AdminUser) -> laravel::Result<()> {
+    async fn update_record(self, input: AdminUserInput, actor: &AdminUser) -> laravel::Result<()> {
+        self.save_form(input, actor).await.map(drop)
+    }
+
+    /// A new password ends every session of the account, so whoever changes their own is logged in again here.
+    async fn update_from_request(
+        self,
+        input: AdminUserInput,
+        actor: &AdminUser,
+        request: &Request,
+    ) -> laravel::Result<()> {
+        let changes_own_password = self.id == actor.id && input.password.is_some();
+        let saved = self.save_form(input, actor).await?;
+        if changes_own_password {
+            AdminSession::log_in(request, &saved)?;
+        }
+        Ok(())
+    }
+}
+
+impl AdminUser {
+    /// Saves the edit form and returns the Admin User as stored, with the new password hash.
+    async fn save_form(mut self, input: AdminUserInput, actor: &AdminUser) -> laravel::Result<Self> {
         db::transaction(async |_| {
             // Recheck the target after acquiring the same lock as deactivation and deletion.
             let su = Role::su().lock_for_update().first_or_fail().await?;
@@ -103,6 +127,7 @@ impl AdminForm for AdminUser {
             Ok(())
         })
         .await
-        .map_err(reject_taken_email)
+        .map_err(reject_taken_email)?;
+        Ok(self)
     }
 }
