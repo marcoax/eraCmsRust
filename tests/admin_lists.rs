@@ -899,8 +899,8 @@ async fn admin_navigation_shares_ordered_sections_and_counts_only_on_the_dashboa
     dashboard
         .assert_inertia()
         .component("Admin/Dashboard")
-        .equals("sectionCounts", json!({"articles": 3, "examples": 1}))
-        .has_count("sections", 8)
+        .equals("sectionCounts", json!({"articles": 3, "examples": 1, "socials": 0}))
+        .has_count("sections", 9)
         .equals("sections.0", json!({
             "key": "articles", "title": "section.articles", "icon": "fas fa-newspaper", "group": "group.cms",
             "home": true, "topBar": true, "groupInSidebar": true, "tool": null,
@@ -935,6 +935,11 @@ async fn admin_navigation_shares_ordered_sections_and_counts_only_on_the_dashboa
             "key": "states", "title": "section.states", "icon": "fas fa-flag", "group": "group.admincms",
             "home": false, "topBar": false, "groupInSidebar": false, "tool": 6,
             "listUrl": absolute("/admin-era/list/states"), "createUrl": absolute("/admin-era/create/states"),
+        }))
+        .equals("sections.8", json!({
+            "key": "socials", "title": "section.socials", "icon": "fas fa-share-alt", "group": "group.cms",
+            "home": true, "topBar": false, "groupInSidebar": false, "tool": null,
+            "listUrl": absolute("/admin-era/list/socials"), "createUrl": absolute("/admin-era/create/socials"),
         }));
 
     app.get("/admin-era/list/articles")
@@ -942,7 +947,7 @@ async fn admin_navigation_shares_ordered_sections_and_counts_only_on_the_dashboa
         .await
         .assert_inertia()
         .component("Admin/List")
-        .has_count("sections", 8)
+        .has_count("sections", 9)
         .missing("sectionCounts");
 
     Ok(())

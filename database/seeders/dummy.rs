@@ -1,7 +1,9 @@
-//! The Dummy profile: the pages and the Example of eraCms PHP `db/era_install.sql`, limited to what this port offers.
+//! The Dummy profile: the pages, the Example and the Socials of eraCms PHP `db/era_install.sql`, limited to what this
+//! port offers.
 //! No Setting or Domain Value is here, because no feature reads one yet.
 
 use laravel::db::seeder;
+use laravel::model::create;
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -9,7 +11,7 @@ use super::{HOME_TITLE, refuse_production, skeleton};
 use crate::config::website_locales::WebsiteLocales;
 use crate::models::{
     Article, ArticleInput, ArticleTextInput, ArticleTranslation, Example, ExampleInput, ExampleTextInput, HOME_SLUG,
-    Media, UploadField,
+    Media, Social, UploadField,
 };
 
 struct Page {
@@ -174,7 +176,8 @@ pub async fn dummy() -> laravel::Result<()> {
 
     sample_page(&PRIVACY, 2200, |input| input.top_menu = Some(false)).await?;
 
-    sample_example(&about, &getting_started, &[&with_image, &with_document]).await
+    sample_example(&about, &getting_started, &[&with_image, &with_document]).await?;
+    sample_socials().await
 }
 
 /// Dummy overwrites the Home, so run by name it must not meet content an operator wrote.
@@ -184,6 +187,7 @@ async fn untouched_home() -> laravel::Result<Article> {
     let mut untouched = articles.len() == 1
         && holds_only(&articles[0], json!({ "sort": 0, "top_menu": true }))?
         && !Example::query().exists().await?
+        && !Social::query().exists().await?
         && !Media::query().exists().await?;
     for text in &texts {
         untouched &= holds_only(text, json!({ "title": HOME_TITLE, "slug": HOME_SLUG }))?;
@@ -330,4 +334,38 @@ fn example_text(locale: &str) -> ExampleTextInput {
         description_2: Some(description_2.into()),
         ..Default::default()
     }
+}
+
+/// The four Socials of the PHP dump, the first two inactive as there.
+async fn sample_socials() -> laravel::Result<()> {
+    let socials = [
+        ("facebook", "facebook", "http://www.facebook.com", 10, false),
+        ("Twitter", "twitter", "https://x.com", 20, false),
+        (
+            "GitHub repository",
+            "github",
+            "https://github.com/marcoax/eracms",
+            30,
+            true,
+        ),
+        (
+            "Bugs and proposals",
+            "github-alt",
+            "https://github.com/marcoax/eracms/issues",
+            40,
+            true,
+        ),
+    ];
+    for (title, icon, link, sort, is_active) in socials {
+        create!(Social {
+            title: title,
+            icon: Some(icon.to_owned()),
+            link: Some(link.to_owned()),
+            sort: Some(sort),
+            is_active: is_active
+        })
+        .await?;
+    }
+
+    Ok(())
 }

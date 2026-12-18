@@ -1,4 +1,9 @@
 skills:
+    project/eracms-rust-admin-module:
+        path: .agents/skills/eracms-rust-admin-module/SKILL.md
+        categories: [implementation]
+        use_when:
+            - Adding a new eraCmsRust Admin Section, for a new entity, an entity ported from eraCms PHP, or an existing model without a section
     project/eracms-rust-implement-spec:
         path: .agents/skills/eracms-rust-implement-spec/SKILL.md
         categories: [implementation]

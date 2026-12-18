@@ -2,6 +2,23 @@
 
 The history of the ports made with this skill, newest first. [php-port.md](php-port.md) says how to score a run and classify an error. Rules live in `SKILL.md`, `php-port.md` and the guide; nothing here is a rule.
 
+## 2026-12-18: Social (#201)
+
+```text
+Score: 39/39 (0 missing, 0 wrong). Of the 39 correct: 3 Not supported (#227, #158 twice), 2 Approved departure (#59), 2 out of scope.
+Implementation skill: eracms-rust-admin-module
+Agent: implement | Claude Code | claude-opus-5-5 | effort medium
+Agent: review | Codex | gpt-6.2-sol | effort medium
+```
+
+The separate parity review accepted row 9 (unpositioned rows sort last on PostgreSQL, first on PHP's MySQL) as a disclosed difference; the cross-family code review then found it unapproved, so the score is 38/39 with it. The maintainer replied without running the maintainer test.
+
+| # | Error | Found by | Cause | Action |
+| --- | --- | --- | --- | --- |
+| 1 | `sort` is nullable as in PHP, and PostgreSQL puts NULL last in ascending order where MySQL puts it first; the build recorded the difference as a departure without approval | Code review | Instruction present but not followed: a departure needs the issue or the maintainer to state it (`php-parity.md` rule 2) | Record: fixed with a local order expression (b09e868) |
+| 2 | The first fix used `coalesce(sort, -2147483648)`, which ties a stored minimum integer with NULL | Code review, re-check | Specific to this section | Record: sentinel below the integer range (db50033) |
+| 3 | The inline HTTP test reloaded the row only after all five edits, so a write to the wrong column could pass | Code review | Instruction present but not followed: SKILL.md step 5, "inline edit of each writable column leaving the others unchanged" | Record: fixed (10956c0) |
+
 ## 2026-12-17: State (#225)
 
 ```text

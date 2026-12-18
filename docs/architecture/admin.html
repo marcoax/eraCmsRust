@@ -80,7 +80,7 @@
             <section id="architettura" class="space-y-5">
                 <h2 class="font-serif text-3xl"><span class="text-emerald-700">1.</span> Architettura Rust attuale</h2>
                 <p>
-                    Un registro tipizzato, <code>SECTIONS</code>, dichiara le otto Admin Section. Da lì nascono route,
+                    Un registro tipizzato, <code>SECTIONS</code>, dichiara le nove Admin Section. Da lì nascono route,
                     menu, permessi e URL. Handler generici eseguono lista e form; ogni modello fornisce query, celle,
                     campi e scrittura. React disegna una sola pagina lista e una sola pagina form.
                 </p>
@@ -499,7 +499,7 @@ flowchart LR
                 </figure>
                 <ul class="list-disc space-y-1 pl-5">
                     <li>
-                        Le otto sezioni passano dallo stesso flusso. <code>create!</code> e <code>update!</code> restano
+                        Le nove sezioni passano dallo stesso flusso. <code>create!</code> e <code>update!</code> restano
                         nel modello, così il compilatore controlla le colonne.
                     </li>
                     <li>
@@ -1147,6 +1147,15 @@ flowchart LR
                                 <td class="px-3 py-2"><code>app/<wbr />Models/<wbr />State.php</code></td>
                                 <td class="px-3 py-2">
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/225">#225</a>. Lista, form e cancellazione per <code>su</code>. Paese obbligatorio. Il vincolo sulle province dipende da #226.
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Social (<code>socials</code>)</td>
+                                <td class="px-3 py-2">parziale</td>
+                                <td class="px-3 py-2"><code>src/<wbr />models/<wbr />social/</code></td>
+                                <td class="px-3 py-2"><code>app/<wbr />Models/<wbr />Social.php</code></td>
+                                <td class="px-3 py-2">
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/201">#201</a>. Lista con modifiche inline, form a pagina e cancellazione per <code>su</code>, <code>admin</code> e <code>user</code>; icona validata come in PHP. La colonna <code>image_media_id</code> esiste, l’upload aspetta #158 e il possesso condiviso dei media; la modale aspetta #59, l’annidamento sotto Pagine #227.
                                 </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">

@@ -8,9 +8,10 @@ use crate::admin_list::{
 };
 use crate::models::{
     AdminUser, Article, ArticleTranslation, Country, Domain, DomainTranslation, Example, ExampleTranslation, Role,
-    Setting, State,
+    Setting, Social, State,
 };
-use crate::models::{admin_user, country, domain, role, setting, state};
+use crate::models::{admin_user, country, domain, role, setting, social, state};
+use laravel::db;
 use laravel::model::update;
 
 // The registry sees column metadata; the PATCH handler keeps the model-specific writers.
@@ -56,6 +57,7 @@ pub const SECTIONS: &[&ListSection] = &[
     &ADMIN_USERS,
     &COUNTRIES,
     &STATES,
+    &SOCIALS,
 ];
 
 list_columns!(
@@ -531,4 +533,54 @@ pub const STATES: ListSection = ListSection {
     page_sizes: PAGE_SIZES,
     default_page_size: DEFAULT_PAGE_SIZE,
     roles: &["su"],
+};
+
+list_columns!(
+    Social,
+    Column::new("id", "column.id", ColumnKind::Text)
+        .orderable(|direction| direction.of(Social::id))
+        .read_only(),
+    Column::new("title", "column.title", ColumnKind::Editable)
+        .orderable(|direction| direction.of(Social::title))
+        .writable(&cell_writer!(Social, title, social::TITLE)),
+    Column::new("icon", "column.icon", ColumnKind::Editable)
+        .orderable(|direction| direction.of(Social::icon))
+        .writable(&cell_writer!(Social, icon, social::ICON)),
+    Column::new("link", "column.link", ColumnKind::Editable)
+        .orderable(|direction| direction.of(Social::link))
+        .writable(&cell_writer!(Social, link, social::LINK)),
+    Column::new("is_active", "column.isActive", ColumnKind::Boolean)
+        .orderable(|direction| direction.of(Social::is_active))
+        .writable(&cell_writer!(Social, is_active, BooleanField)),
+    // PHP lists on MySQL, where a missing position sorts below every number: first ascending, last descending.
+    // The sentinel lies below the integer column's range, so no stored position ties with a missing one.
+    SORT.orderable(|direction| {
+        let sort = db::raw!("coalesce(cast(\"socials\".\"sort\" as bigint), -2147483649)");
+        match direction {
+            Direction::Asc => sort.asc(),
+            Direction::Desc => sort.desc(),
+        }
+    })
+    .writable(&cell_writer!(Social, sort, SortField)),
+    Column::new("created_at", "column.createdAt", ColumnKind::Date)
+        .orderable(|direction| direction.of(Social::created_at))
+        .read_only(),
+    Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
+        .orderable(|direction| direction.of(Social::updated_at))
+        .read_only(),
+);
+
+pub const SOCIALS: ListSection = ListSection {
+    routes: SectionRoutes::with_form::<Social>(),
+    menu: SectionMenu {
+        home: true,
+        ..SectionMenu::new("section.socials", "fas fa-share-alt", "group.cms")
+    },
+    columns: Social::COLUMNS,
+    search: &[],
+    actions: Actions::DEFAULT,
+    default_order: &[("sort", Direction::Asc)],
+    page_sizes: PAGE_SIZES,
+    default_page_size: DEFAULT_PAGE_SIZE,
+    roles: &["su", "admin", "user"],
 };
