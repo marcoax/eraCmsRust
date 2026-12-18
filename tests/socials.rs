@@ -2,6 +2,7 @@ use app::models::{AdminUser, Social};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
+use laravel::time::Timestamp;
 use serde_json::{Value, json};
 
 const LIST: &str = "/admin-era/list/socials";
@@ -252,6 +253,39 @@ async fn invalid_socials_are_not_saved(app: Application) -> laravel::Result<()> 
     Ok(())
 }
 
+/// An inline edit: the field, the value sent and the change it makes to the stored row.
+type Edit = (&'static str, Value, fn(&mut Stored));
+
+/// Every stored column of a Social but `updated_at`, which each save moves.
+#[derive(Debug, PartialEq)]
+struct Stored {
+    id: u64,
+    title: String,
+    description: Option<String>,
+    icon: Option<String>,
+    image_media_id: Option<u64>,
+    link: Option<String>,
+    sort: Option<i32>,
+    is_active: bool,
+    created_at: Timestamp,
+}
+
+impl From<Social> for Stored {
+    fn from(social: Social) -> Self {
+        Self {
+            id: social.id,
+            title: social.title,
+            description: social.description,
+            icon: social.icon,
+            image_media_id: social.image_media_id,
+            link: social.link,
+            sort: social.sort,
+            is_active: social.is_active,
+            created_at: social.created_at,
+        }
+    }
+}
+
 #[laravel::test]
 async fn socials_are_listed_by_sort_and_each_column_but_dates_is_inline(app: Application) -> laravel::Result<()> {
     let session = login(&app, "user").await?;
@@ -289,35 +323,25 @@ async fn socials_are_listed_by_sort_and_each_column_but_dates_is_inline(app: App
         })
         .equals("selectable", true);
     let row = format!("{LIST}/{}", facebook.id);
-    for (field, value) in [
-        ("title", json!("Meta")),
-        ("icon", json!("circle,user")),
-        ("link", json!("https://meta.example")),
-        ("is_active", json!(false)),
-        ("sort", json!(50)),
-    ] {
+    let mut expected = Stored::from(facebook);
+    let edits: [Edit; 5] = [
+        ("title", json!("Meta"), |s| s.title = "Meta".into()),
+        ("icon", json!("circle,user"), |s| s.icon = Some("circle,user".into())),
+        ("link", json!("https://meta.example"), |s| {
+            s.link = Some("https://meta.example".into())
+        }),
+        ("is_active", json!(false), |s| s.is_active = false),
+        ("sort", json!(50), |s| s.sort = Some(50)),
+    ];
+    for (field, value, change) in edits {
         authenticated(app.patch(&row).from(LIST), &session)
             .json(json!({"field":field,"value":value}))
             .await
             .assert_redirect_to(LIST);
+        change(&mut expected);
+        let saved = Stored::from(Social::find_or_fail(expected.id).await?);
+        assert_eq!(saved, expected, "the {field} edit writes only {field}");
     }
-    let saved = Social::find_or_fail(facebook.id).await?;
-    assert_eq!(
-        (
-            saved.title.as_str(),
-            saved.icon.as_deref(),
-            saved.link.as_deref(),
-            saved.is_active,
-            saved.sort
-        ),
-        (
-            "Meta",
-            Some("circle,user"),
-            Some("https://meta.example"),
-            false,
-            Some(50)
-        )
-    );
     let untouched = Social::find_or_fail(github.id).await?;
     assert_eq!((untouched.title.as_str(), untouched.sort), ("GitHub", Some(30)));
     Ok(())
