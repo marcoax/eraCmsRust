@@ -50,7 +50,8 @@
         "socials": "Socials",
         "domains": "Domains",
         "settings": "Settings",
-        "roles": "Roles"
+        "roles": "Roles",
+        "metrics": "Metrics"
     },
     "group": {
         "cms": "Cms",
@@ -91,7 +92,8 @@
         "description": "Description",
         "name": "Name",
         "displayName": "Display name",
-        "level": "Level"
+        "level": "Level",
+        "unit": "Unit"
     },
     "placeholderContent": {
         "open": "Dummy item",
@@ -173,7 +175,8 @@
         "activeOff": "Inactive",
         "copyToClipboard": "Copy content to clipboard",
         "copied": "Text copied: {{text}}",
-        "copyFailed": "Unable to copy"
+        "copyFailed": "Unable to copy",
+        "metricValueInvalid": "The value must be a whole number from -2,147,483,648 to 2,147,483,647."
     },
     "dialog": {
         "deleteItem": "Delete item",
@@ -234,7 +237,8 @@
         "fileName": "File name",
         "domain": "Domain",
         "value": "Value",
-        "key": "Key"
+        "key": "Key",
+        "unit": "Unit"
     },
     "media": {
         "drop": "Drop files here or",

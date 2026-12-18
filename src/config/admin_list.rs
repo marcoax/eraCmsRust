@@ -7,10 +7,10 @@ use crate::admin_list::{
     ListSection, MobileRole, SearchField, SectionMenu, SectionRoutes, TopBar,
 };
 use crate::models::{
-    AdminUser, Article, ArticleTranslation, Country, Domain, DomainTranslation, Example, ExampleTranslation, Role,
-    Setting, Social, State,
+    AdminUser, Article, ArticleTranslation, Country, Domain, DomainTranslation, Example, ExampleTranslation, Metric,
+    MetricTranslation, Role, Setting, Social, State,
 };
-use crate::models::{admin_user, country, domain, role, setting, social, state};
+use crate::models::{admin_user, country, domain, metric, role, setting, social, state};
 use laravel::db;
 use laravel::model::update;
 
@@ -58,6 +58,7 @@ pub const SECTIONS: &[&ListSection] = &[
     &COUNTRIES,
     &STATES,
     &SOCIALS,
+    &METRICS,
 ];
 
 list_columns!(
@@ -580,6 +581,63 @@ pub const SOCIALS: ListSection = ListSection {
     search: &[],
     actions: Actions::DEFAULT,
     default_order: &[("sort", Direction::Asc)],
+    page_sizes: PAGE_SIZES,
+    default_page_size: DEFAULT_PAGE_SIZE,
+    roles: &["su", "admin", "user"],
+};
+
+list_columns!(
+    Metric,
+    Column::new("id", "column.id", ColumnKind::Text)
+        .orderable(|direction| direction.of(Metric::id))
+        .read_only(),
+    Column::new("title", "column.title", ColumnKind::Editable)
+        .class("w-2/12")
+        .orderable(|direction| direction.of(MetricTranslation::title))
+        .writable(&CellWriter {
+            target: "title",
+            field: metric::TITLE,
+            save: Metric::save_primary_title
+        }),
+    Column::new("value", "column.value", ColumnKind::Editable)
+        .class("w-1/12")
+        .orderable(|direction| direction.of(Metric::value))
+        .writable(&cell_writer!(Metric, value, metric::ValueField)),
+    Column::new("unit", "column.unit", ColumnKind::Editable)
+        .class("w-1/12")
+        .orderable(|direction| direction.of(Metric::unit))
+        .writable(&cell_writer!(Metric, unit, metric::UNIT)),
+    // As Socials: PHP lists on MySQL, where a missing position sorts below every number.
+    SORT.orderable(|direction| {
+        let sort = db::raw!("coalesce(cast(\"metrics\".\"sort\" as bigint), -2147483649)");
+        match direction {
+            Direction::Asc => sort.asc(),
+            Direction::Desc => sort.desc(),
+        }
+    })
+    .writable(&cell_writer!(Metric, sort, SortField)),
+    Column::new("is_active", "column.isActive", ColumnKind::Boolean)
+        .orderable(|direction| direction.of(Metric::is_active))
+        .writable(&cell_writer!(Metric, is_active, BooleanField)),
+    Column::new("created_at", "column.createdAt", ColumnKind::Date)
+        .orderable(|direction| direction.of(Metric::created_at))
+        .read_only(),
+    Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
+        .orderable(|direction| direction.of(Metric::updated_at))
+        .read_only(),
+);
+
+/// PHP shows Metrics only nested under Pages in the sidebar (#227): until then the section has no menu entry.
+pub const METRICS: ListSection = ListSection {
+    routes: SectionRoutes::with_form::<Metric>(),
+    menu: SectionMenu::new("section.metrics", "fas fa-sort-numeric-up", "group.cms"),
+    columns: Metric::COLUMNS,
+    search: &[],
+    actions: Actions {
+        copy: ActionAvailability::Enabled,
+        ..Actions::DEFAULT
+    },
+    default_order: &[("id", Direction::Asc)],
     page_sizes: PAGE_SIZES,
     default_page_size: DEFAULT_PAGE_SIZE,
     roles: &["su", "admin", "user"],

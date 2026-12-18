@@ -1,4 +1,4 @@
-//! The Dummy profile: the pages, the Example and the Socials of eraCms PHP `db/era_install.sql`, limited to what this
+//! The Dummy profile: the pages, the Example, the Socials and the Metrics of eraCms PHP `db/era_install.sql`, limited to what this
 //! port offers.
 //! No Setting or Domain Value is here, because no feature reads one yet.
 
@@ -11,7 +11,7 @@ use super::{HOME_TITLE, refuse_production, skeleton};
 use crate::config::website_locales::WebsiteLocales;
 use crate::models::{
     Article, ArticleInput, ArticleTextInput, ArticleTranslation, Example, ExampleInput, ExampleTextInput, HOME_SLUG,
-    Media, Social, UploadField,
+    Media, Metric, MetricTranslation, Social, UploadField,
 };
 
 struct Page {
@@ -177,7 +177,8 @@ pub async fn dummy() -> laravel::Result<()> {
     sample_page(&PRIVACY, 2200, |input| input.top_menu = Some(false)).await?;
 
     sample_example(&about, &getting_started, &[&with_image, &with_document]).await?;
-    sample_socials().await
+    sample_socials().await?;
+    sample_metrics().await
 }
 
 /// Dummy overwrites the Home, so run by name it must not meet content an operator wrote.
@@ -188,6 +189,7 @@ async fn untouched_home() -> laravel::Result<Article> {
         && holds_only(&articles[0], json!({ "sort": 0, "top_menu": true }))?
         && !Example::query().exists().await?
         && !Social::query().exists().await?
+        && !Metric::query().exists().await?
         && !Media::query().exists().await?;
     for text in &texts {
         untouched &= holds_only(text, json!({ "title": HOME_TITLE, "slug": HOME_SLUG }))?;
@@ -365,6 +367,42 @@ async fn sample_socials() -> laravel::Result<()> {
             is_active: is_active
         })
         .await?;
+    }
+
+    Ok(())
+}
+
+/// The three Metrics of the PHP dump, titled in each Website Locale.
+async fn sample_metrics() -> laravel::Result<()> {
+    let metrics = [
+        (
+            100,
+            Some("+"),
+            10,
+            "websites built with eraCms",
+            "siti realizzati con eraCms",
+        ),
+        (13, None, 20, "Laravel framework", "Framework Laravel"),
+        (8, Some(".5"), 30, "PHP minimum version", "Versione minima di PHP"),
+    ];
+    let config = laravel::config();
+    let locales = config.section::<WebsiteLocales>();
+    for (value, unit, sort, en, it) in metrics {
+        let metric = create!(Metric {
+            value: value,
+            unit: unit.map(str::to_owned),
+            sort: Some(sort),
+            is_active: true
+        })
+        .await?;
+        for locale in std::iter::once(locales.primary.as_str()).chain(locales.secondary()) {
+            create!(MetricTranslation {
+                metric_id: metric.id,
+                locale: locale,
+                title: if locale == "it" { it } else { en }
+            })
+            .await?;
+        }
     }
 
     Ok(())

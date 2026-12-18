@@ -50,7 +50,8 @@
         "socials": "Social",
         "domains": "Domini",
         "settings": "Impostazioni",
-        "roles": "Ruoli"
+        "roles": "Ruoli",
+        "metrics": "Contatori"
     },
     "group": {
         "cms": "Cms",
@@ -91,7 +92,8 @@
         "description": "Descrizione",
         "name": "Nome",
         "displayName": "Etichetta",
-        "level": "Livello"
+        "level": "Livello",
+        "unit": "Unità di misura"
     },
     "placeholderContent": {
         "open": "Dummy item",
@@ -173,7 +175,8 @@
         "activeOff": "Inattivo",
         "copyToClipboard": "Copia il contenuto negli appunti",
         "copied": "Testo copiato: {{text}}",
-        "copyFailed": "Impossibile copiare"
+        "copyFailed": "Impossibile copiare",
+        "metricValueInvalid": "Il valore deve essere un numero intero da -2.147.483.648 a 2.147.483.647."
     },
     "dialog": {
         "deleteItem": "Elimina elemento",
@@ -234,7 +237,8 @@
         "fileName": "Nome file",
         "domain": "Dominio",
         "value": "Valore",
-        "key": "Chiave"
+        "key": "Chiave",
+        "unit": "Unità di misura"
     },
     "media": {
         "drop": "Trascina qui i file o",

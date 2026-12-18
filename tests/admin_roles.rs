@@ -118,9 +118,10 @@ async fn the_menu_and_the_dashboard_offer_only_the_sections_the_roles_open(app: 
         .assert_inertia()
         .component("Admin/Dashboard")
         .equals("sectionCounts", json!({ "articles": 2, "socials": 0 }))
-        .has_count("sections", 2)
+        .has_count("sections", 3)
         .equals("sections.0.key", "articles")
-        .equals("sections.1.key", "socials");
+        .equals("sections.1.key", "socials")
+        .equals("sections.2.key", "metrics");
 
     Ok(())
 }
