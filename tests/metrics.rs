@@ -342,7 +342,9 @@ async fn metrics_are_listed_by_id_and_each_column_but_dates_is_inline(app: Appli
                 .map(|a| (&a["key"], &a["url"]))
                 .any(|(key, url)| key == "copy" && url.is_null())
         })
-        .equals("selectable", true);
+        .equals("selectable", true)
+        .equals("pagination.perPage", 25)
+        .equals("pagination.pageSizes", json!([5, 25, 50, 100, 250, 500]));
 
     let row = row(first.id);
     let mut expected = Stored::of(first.id).await?;
@@ -366,6 +368,15 @@ async fn metrics_are_listed_by_id_and_each_column_but_dates_is_inline(app: Appli
             "the {field} edit writes only {field}"
         );
     }
+    authenticated(app.patch(&row).from(LIST), &session)
+        .json(json!({"field":"value","value":"7"}))
+        .follow_redirects()
+        .await
+        .assert_inertia()
+        .flash(
+            "notice",
+            json!({ "kind": "success", "label": "message.dataUpdated", "params": {} }),
+        );
     let untouched = Stored::of(second.id).await?;
     assert_eq!(
         (

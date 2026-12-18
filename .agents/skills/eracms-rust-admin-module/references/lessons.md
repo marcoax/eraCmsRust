@@ -2,6 +2,25 @@
 
 The history of the ports made with this skill, newest first. [php-port.md](php-port.md) says how to score a run and classify an error. Rules live in `SKILL.md`, `php-port.md` and the guide; nothing here is a rule.
 
+## 2026-12-18: Metric (#202)
+
+```text
+Score: 22/46 (10 missing, 14 wrong). Of the 22 correct: 4 Not supported (#227, #59 three times).
+Implementation skill: eracms-rust-admin-module
+Agent: implement | Claude Code | claude-opus-5-5 | effort unknown
+Agent: review | Codex | gpt-6.2-sol | effort medium
+```
+
+The build wrote no parity table: the review session rebuilt it from the approved plan and the PR summary before the comparison. After the corrections the second comparison confirmed 14 of the 24 rows; the maintainer approved the other 10 or sent them to #234. The maintainer test was skipped by the maintainer's decision.
+
+| # | Error | Found by | Cause | Action |
+| --- | --- | --- | --- | --- |
+| 1 | No parity table with outcome and evidence before review; the PR carried a seven-row summary | Review session | Instruction present but not followed: `php-port.md`, "Before review, give each row one outcome" | Record |
+| 2 | Shared defaults had no row: pagination, multi-key ordering, inline notice, transactional save, timestamps, cache flush, modal Cancel | Reviewer | Instruction present but not followed: `php-port.md` asks to read "the shared defaults behind whatever the entry leaves out"; recurs from State (#225) rows 1–2 | Rewording of `php-port.md` proposed to the maintainer; tests added for pagination and the inline notice |
+| 3 | Differences recorded nowhere as approved: empty `value` refused, NOT NULL `is_active` and timestamps, Primary Locale inner join, title limited to 255, blank Secondary title deleted | Reviewer | Instruction present but not followed: a departure needs the issue or the maintainer to state it (`php-parity.md` rule 2); recurs from Social (#201) row 1 and State (#225) rows 4–5 | Maintainer approved them; recorded in `php-parity.md`. Rewording proposed with row 2 |
+| 4 | Rows marked Ported where the source was a decision (#146, ADR 0003, #171, glossary) or where nothing is written (slug) | Reviewer | Specific to this section: follows from row 1 | Record: rows relabelled |
+| 5 | Shared list differs from PHP: no three-key limit, delete confirmation without the question, bulk delete as one transaction, no cache flush | Reviewer | Specific to the shared list, not to this section | Record: #234 |
+
 ## 2026-12-18: Social (#201)
 
 ```text
