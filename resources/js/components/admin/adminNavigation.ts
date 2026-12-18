@@ -1,16 +1,21 @@
 import type admin from '../../i18n/en/admin.json';
 
-export type AdminNavigationSection = {
+type SubmenuLink = {
     key: string;
     title: `section.${keyof typeof admin.section}`;
     icon: string;
+    listUrl: string;
+};
+
+export type AdminNavigationSection = SubmenuLink & {
+    submenu: SubmenuLink[];
     group: `group.${keyof typeof admin.group}`;
     home: boolean;
     topBar: boolean;
     /** The section's place in the Tool Menu, as PHP `menu.tool.order`; `null` when it is not there. */
     tool: number | null;
     groupInSidebar: boolean;
-    listUrl: string;
+    startClosed?: boolean;
     createUrl: string | null;
 };
 

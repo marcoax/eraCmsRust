@@ -64,27 +64,30 @@ function SidebarContent() {
                         label={t('label.dashboard')}
                         active={component === 'Admin/Dashboard'}
                     />
-                    {[...menuItems.values()].map(([first, ...rest]) => {
-                        const items = [first, ...rest];
-                        const links = items.map((section) => (
+                    {[...menuItems].map(([key, parents]) => {
+                        const first = parents[0];
+                        const items = parents.flatMap((parent) =>
+                            [parent, ...parent.submenu].map((link) => ({ parentKey: parent.key, link })),
+                        );
+                        const links = items.map(({ parentKey, link }) => (
                             <SideBarLink
-                                key={section.key}
-                                href={section.listUrl}
-                                icon={section.icon}
-                                label={t(section.title)}
-                                active={currentSection === section.key}
+                                key={`${parentKey}:${link.key}`}
+                                href={link.listUrl}
+                                icon={link.icon}
+                                label={t(link.title)}
+                                active={currentSection === link.key}
                             />
                         ));
-                        if (!first.groupInSidebar) {
+                        if (!first.groupInSidebar && !first.submenu.length) {
                             return links;
                         }
-                        const isCurrentGroup = items.some((section) => currentSection === section.key);
+                        const isCurrentGroup = items.some(({ link }) => currentSection === link.key);
                         return (
                             <SideBarGroup
-                                key={`${first.group}:${isCurrentGroup}`}
-                                label={t(first.group)}
+                                key={`${key}:${isCurrentGroup ? currentSection : ''}`}
+                                label={t(first.groupInSidebar ? first.group : first.title)}
                                 icon={first.icon}
-                                startsOpen={isCurrentGroup}
+                                startsOpen={isCurrentGroup && !first.startClosed}
                             >
                                 {links}
                             </SideBarGroup>

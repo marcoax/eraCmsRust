@@ -92,6 +92,14 @@ _Avoid_: Backend language, user locale
 The part of the administration interface devoted to one kind of record: its list and its form, the form opening as a page or as a modal depending on the section.
 _Avoid_: Module, section (alone), CRUD
 
+**Sidebar Group**:
+An expandable menu in the admin sidebar that gathers links to Admin Sections under a common label, such as Cms.
+_Avoid_: Parent section
+
+**Nested Admin Section**:
+An Admin Section linked from the sidebar menus of one or more other Admin Sections. In a Sidebar Group, its link follows the parent link at the same level, as Socials and Metrics follow Pages in Cms.
+_Avoid_: Submodel, child model
+
 **Tool Menu**:
 The menu of the administration interface that gathers the Admin Sections devoted to configuring the installation rather than to its content, in a fixed order.
 _Avoid_: Settings menu, tech menu, admin tools

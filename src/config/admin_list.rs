@@ -98,6 +98,7 @@ pub const ARTICLES: ListSection = ListSection {
         top_bar: TopBar {
             show: true,
             group: true,
+            submodels: &["socials", "metrics"],
         },
         ..SectionMenu::new("section.articles", "fas fa-newspaper", "group.cms")
     },
@@ -198,6 +199,7 @@ pub const EXAMPLES: ListSection = ListSection {
         top_bar: TopBar {
             show: true,
             group: false,
+            submodels: &[],
         },
         ..SectionMenu::new("section.examples", "fas fa-graduation-cap", "group.example")
     },

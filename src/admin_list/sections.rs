@@ -93,6 +93,7 @@ pub struct FormUrls {
 pub struct TopBar {
     pub show: bool,
     pub group: bool,
+    pub submodels: &'static [&'static str],
 }
 
 impl SectionMenu {
@@ -106,6 +107,7 @@ impl SectionMenu {
             top_bar: TopBar {
                 show: false,
                 group: false,
+                submodels: &[],
             },
             tool: None,
         }
