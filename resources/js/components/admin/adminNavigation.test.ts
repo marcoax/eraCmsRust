@@ -55,12 +55,88 @@ const section: AdminNavigationSection = {
     icon: 'fas fa-newspaper',
     group: 'group.cms',
     groupInSidebar: true,
+    submenu: [],
     topBar: true,
     tool: null,
     home: true,
     listUrl: '/admin-era/list/articles',
     createUrl: '/admin-era/create/articles',
 };
+
+const socials = {
+    key: 'socials',
+    title: 'section.socials',
+    icon: 'fas fa-share-alt',
+    listUrl: '/admin-era/list/socials',
+} as const;
+
+const metrics = {
+    key: 'metrics',
+    title: 'section.metrics',
+    icon: 'fas fa-sort-numeric-up',
+    listUrl: '/admin-era/list/metrics',
+} as const;
+
+test('Cms lists each parent followed by its own links, without adding dashboard cards', () => {
+    page.props.sections = [
+        { ...section, submenu: [socials, metrics] },
+        { ...section, key: 'examples', title: 'section.examples', listUrl: '/admin-era/list/examples' },
+    ];
+    const sidebar = render(createElement(AdminSidebar));
+    expect(sidebar.match(/href="\/admin-era\/list\/\w+"/g)).toEqual([
+        'href="/admin-era/list/articles"',
+        'href="/admin-era/list/socials"',
+        'href="/admin-era/list/metrics"',
+        'href="/admin-era/list/examples"',
+    ]);
+    expect(sidebar).toContain(socials.icon);
+    expect(sidebar).toContain(metrics.icon);
+    expect(render(createElement(Dashboard))).not.toContain(metrics.listUrl);
+});
+
+test('an ungrouped parent stays a link until it has visible children', () => {
+    const parent = { ...section, groupInSidebar: false };
+    page.props.sections = [parent];
+    const standalone = render(createElement(AdminSidebar));
+    expect(standalone).toContain(parent.listUrl);
+    expect(standalone).not.toContain('aria-expanded');
+
+    page.props.sections = [{ ...parent, submenu: [socials] }];
+    const expanded = render(createElement(AdminSidebar));
+    expect(expanded).toContain('aria-expanded="true"');
+    expect(expanded.match(/>Pages</g)).toHaveLength(2);
+    expect(expanded).toContain(parent.listUrl);
+    expect(expanded).toContain(socials.listUrl);
+});
+
+test('a group configured to start closed waits for a click even on its current section', () => {
+    page.props.sections = [{ ...section, startClosed: true, submenu: [socials] }];
+    const sidebar = render(createElement(AdminSidebar));
+    expect(sidebar).toContain('aria-expanded="false"');
+    expect(sidebar).not.toContain(section.listUrl);
+});
+
+test('a shared active link opens and highlights every containing menu', () => {
+    page.props.sections = [
+        { ...section, submenu: [socials] },
+        {
+            ...section,
+            key: 'examples',
+            title: 'section.examples',
+            listUrl: '/admin-era/list/examples',
+            groupInSidebar: false,
+            submenu: [socials],
+        },
+    ];
+    page.props.section.key = 'socials';
+    try {
+        const sidebar = render(createElement(AdminSidebar));
+        expect(sidebar.match(/aria-expanded="true"/g)).toHaveLength(2);
+        expect(sidebar.match(/href="\/admin-era\/list\/socials"[^>]*aria-current="page"/g)).toHaveLength(2);
+    } finally {
+        page.props.section.key = 'articles';
+    }
+});
 
 test('AdminSidebar hides the section when top-bar.show is disabled', () => {
     page.props.sections = [section];
