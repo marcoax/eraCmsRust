@@ -13,6 +13,15 @@ use crate::models::AdminUser;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+struct SubmenuLink {
+    key: &'static str,
+    title: &'static str,
+    icon: &'static str,
+    list_url: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 struct SectionNavigation {
     key: &'static str,
     title: &'static str,
@@ -22,14 +31,30 @@ struct SectionNavigation {
     top_bar: bool,
     group_in_sidebar: bool,
     tool: Option<u32>,
+    submenu: Vec<SubmenuLink>,
     list_url: String,
     /// The dashboard card's "+": PHP's sidebar offers none.
     create_url: Option<String>,
 }
 
 impl SectionNavigation {
-    fn from_section(section: &ListSection, user: &AdminUser) -> laravel::Result<Self> {
+    fn from_section(section: &ListSection, user: &AdminUser, registry: &Sections) -> laravel::Result<Self> {
         let menu = &section.menu;
+        let submenu = menu
+            .top_bar
+            .submodels
+            .iter()
+            .filter_map(|key| registry.find(key))
+            .filter(|section| section.is_visible_to(user))
+            .map(|section| {
+                Ok(SubmenuLink {
+                    key: section.routes.key,
+                    title: section.menu.title,
+                    icon: section.menu.icon,
+                    list_url: (section.routes.list_url)()?,
+                })
+            });
+
         Ok(Self {
             key: section.routes.key,
             title: menu.title,
@@ -39,6 +64,7 @@ impl SectionNavigation {
             top_bar: menu.top_bar.show,
             group_in_sidebar: menu.top_bar.group,
             tool: menu.tool,
+            submenu: submenu.collect::<laravel::Result<Vec<SubmenuLink>>>()?,
             list_url: (section.routes.list_url)()?,
             create_url: section.create_url(user)?,
         })
@@ -50,8 +76,8 @@ fn section_navigation(registry: &Sections, admin_user: &AdminUser) -> laravel::R
     registry
         .0
         .iter()
-        .filter(|section| section.menu.visible && section.is_open_to(admin_user))
-        .map(|section| SectionNavigation::from_section(section, admin_user))
+        .filter(|section| section.is_visible_to(admin_user))
+        .map(|section| SectionNavigation::from_section(section, admin_user, registry))
         .collect()
 }
 

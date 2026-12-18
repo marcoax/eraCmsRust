@@ -54,7 +54,9 @@ impl ListSection {
     pub fn is_open_to(&self, admin_user: &AdminUser) -> bool {
         allows(self.roles, admin_user)
     }
-
+    pub fn is_visible_to(&self, user: &AdminUser) -> bool {
+        self.menu.visible && self.is_open_to(user)
+    }
     /// As PHP `AdminEditRole`: saving and editing a record are also open to `su`.
     pub fn is_editable_by(&self, admin_user: &AdminUser) -> bool {
         admin_user.is_su() || self.is_open_to(admin_user)

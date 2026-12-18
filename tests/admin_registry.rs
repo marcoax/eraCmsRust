@@ -1,9 +1,23 @@
-use app::admin_list::{ActionAvailability, Actions, FilterKind, ListSection, SearchField, SectionMenu, SectionRoutes};
-use app::config::admin_list::{EXAMPLES, ROLES, SETTINGS};
+use app::admin_list::{
+    ActionAvailability, Actions, FilterKind, ListSection, SearchField, SectionMenu, SectionRoutes, Sections,
+};
+use app::config::admin_list::{EXAMPLES, ROLES, SECTIONS, SETTINGS};
 use app::models::{AdminUser, Role, Setting};
 use laravel::model::create;
 use laravel::testing::{TestRequest, TestResponse, prelude::*};
 use serde_json::{Value, json};
+
+#[test]
+fn nested_sections_exist_in_the_registry() {
+    let registry = Sections(SECTIONS);
+
+    for section in registry.0 {
+        for key in section.menu.top_bar.submodels {
+            assert!(registry.find(key).is_some());
+            assert_ne!(*key, section.routes.key)
+        }
+    }
+}
 
 async fn login(app: &Application, role: &'static str) -> laravel::Result<TestResponse> {
     let actor = create!(AdminUser::factory().role(role) { password: "Str0ng!Passw0rd" }).await?;
