@@ -3,7 +3,9 @@
 use std::collections::HashSet;
 
 use app::config::media::{ADMIN, MEDIUM};
-use app::models::{AdminUser, Article, ArticleTranslation, Example, ExampleTranslation, Media, Role, Social};
+use app::models::{
+    AdminUser, Article, ArticleTranslation, Example, ExampleTranslation, Media, Metric, MetricTranslation, Role, Social,
+};
 use app::seeders;
 use laravel::db::{self, AssertSqlSafe};
 use laravel::model::create;
@@ -101,7 +103,7 @@ async fn force_switches_between_the_profiles(app: Application) -> laravel::Resul
         .assert_successful();
 
     assert!(!Article::query().sole().await?.is_active);
-    for table in ["examples", "media", "socials"] {
+    for table in ["examples", "media", "socials", "metrics"] {
         app.assert_database_empty(table).await;
     }
     assert_eq!(AdminUser::query().count().await?, 1);
@@ -177,6 +179,26 @@ async fn the_sample_content_is_connected_on_the_website_and_in_the_admin(app: Ap
         .await
         .assert_inertia()
         .has_count("rows", 4);
+
+    let metrics = Metric::query().order_by(Metric::sort).get().await?;
+    assert_eq!(
+        metrics
+            .iter()
+            .map(|metric| (metric.value, metric.unit.as_deref()))
+            .collect::<Vec<_>>(),
+        [(100, Some("+")), (13, None), (8, Some(".5"))]
+    );
+    app.get("/admin-era/list/metrics")
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .has_count("rows", 3)
+        .equals("rows.0.cells.1.value", "websites built with eraCms");
+    let italian = MetricTranslation::query()
+        .filter(MetricTranslation::locale.eq("it") & MetricTranslation::metric_id.eq(metrics[0].id))
+        .sole()
+        .await?;
+    assert_eq!(italian.title, "siti realizzati con eraCms");
     Ok(())
 }
 
@@ -190,6 +212,7 @@ async fn a_single_website_locale_gets_no_text_in_the_other(app: Application) -> 
         .await?
         .into_iter()
         .chain(ExampleTranslation::query().pluck(ExampleTranslation::locale).await?)
+        .chain(MetricTranslation::query().pluck(MetricTranslation::locale).await?)
         .collect();
     assert_eq!(locales, HashSet::from(["it".to_owned()]));
     assert_every_page_opens(&app).await
@@ -274,7 +297,7 @@ async fn assert_dummy_refused(app: &Application) {
         .await
         .assert_failed()
         .assert_error_output_contains("untouched Skeleton");
-    for table in ["examples", "media", "socials"] {
+    for table in ["examples", "media", "socials", "metrics"] {
         app.assert_database_empty(table).await;
     }
 }

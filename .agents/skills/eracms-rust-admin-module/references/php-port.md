@@ -11,7 +11,7 @@ Before the plan, read the whole PHP section:
 - its table **and rows** in `db/era_install.sql`;
 - any builder, observer, presenter, policy, form or list template, factory, and the tests that name it;
 - the labels it uses in `resources/lang/it/admin.php` and `resources/lang/en/admin.php`;
-- the shared defaults behind whatever the entry leaves out (`DataTypeFactory`, the `*Object` class of each field, the list and action classes).
+- the shared defaults behind whatever the entry leaves out (`DataTypeFactory`, the `*Object` class of each field, the list and action classes, the save processors and inline request). Each shared default the section uses is a row: pagination, ordering, notices, delete flow, save side effects.
 
 List every **function** of the section, one row each: every column (with kind, order and inline edit), every filter, the default order, every action, the roles, the menu placement, every form field (with kind, required, rules, default, visibility), every relation, every translated field, every media field, every save or delete side effect, and the initial records. One row per item, with its labels, rules and limits in that row. A hidden primary key, the absence of something, and trait relations that neither list nor form uses are not functions. A setting that PHP turns off is a row only when Rust would turn it on. Code outside the admin section (website widgets, presenters) is named once under the table as out of scope.
 
@@ -19,6 +19,7 @@ List every **function** of the section, one row each: every column (with kind, o
 | --- | --- | --- | --- | --- | --- |
 
 The plan shows the first three columns with the intended outcome. Where PHP contradicts itself (fieldspec against table, for example), ask.
+Every row where Rust differs from PHP, including a limit, a NOT NULL or a rule that PHP leaves to the database, is a question in the plan; its Evidence names where the maintainer or an issue approved it.
 
 Before review, give each row one outcome:
 
