@@ -553,8 +553,9 @@ list_columns!(
         .orderable(|direction| direction.of(Social::is_active))
         .writable(&cell_writer!(Social, is_active, BooleanField)),
     // PHP lists on MySQL, where a missing position sorts below every number: first ascending, last descending.
+    // The sentinel lies below the integer column's range, so no stored position ties with a missing one.
     SORT.orderable(|direction| {
-        let sort = db::raw!("coalesce(\"socials\".\"sort\", -2147483648)");
+        let sort = db::raw!("coalesce(cast(\"socials\".\"sort\" as bigint), -2147483649)");
         match direction {
             Direction::Asc => sort.asc(),
             Direction::Desc => sort.desc(),

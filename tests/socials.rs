@@ -354,6 +354,7 @@ async fn socials_without_a_position_sort_as_on_mysql(app: Application) -> larave
     let twenty = create!(Social::factory() { sort: Some(20) }).await?;
     let unpositioned = create!(Social::factory() { sort: None }).await?;
     let ten = create!(Social::factory() { sort: Some(10) }).await?;
+    let minimum = create!(Social::factory() { sort: Some(i32::MIN) }).await?;
     let ids = |page: TestResponse| -> Vec<u64> {
         let rows = page
             .assert_inertia()
@@ -363,13 +364,13 @@ async fn socials_without_a_position_sort_as_on_mysql(app: Application) -> larave
             .unwrap();
         rows.iter().map(|row| row["id"].as_u64().unwrap()).collect()
     };
-    let ascending = vec![unpositioned.id, ten.id, twenty.id];
+    let ascending = vec![unpositioned.id, minimum.id, ten.id, twenty.id];
     for (query, expected) in [
         ("", ascending.clone()),
         ("?order_by[]=sort&order_type[]=asc", ascending),
         (
             "?order_by[]=sort&order_type[]=desc",
-            vec![twenty.id, ten.id, unpositioned.id],
+            vec![twenty.id, ten.id, minimum.id, unpositioned.id],
         ),
     ] {
         let page = app.get(format!("{LIST}{query}")).with_cookies_from(&session).await;
