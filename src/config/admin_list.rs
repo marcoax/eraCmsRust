@@ -11,6 +11,7 @@ use crate::models::{
     Setting, Social, State,
 };
 use crate::models::{admin_user, country, domain, role, setting, social, state};
+use laravel::db;
 use laravel::model::update;
 
 // The registry sees column metadata; the PATCH handler keeps the model-specific writers.
@@ -551,8 +552,15 @@ list_columns!(
     Column::new("is_active", "column.isActive", ColumnKind::Boolean)
         .orderable(|direction| direction.of(Social::is_active))
         .writable(&cell_writer!(Social, is_active, BooleanField)),
-    SORT.orderable(|direction| direction.of(Social::sort))
-        .writable(&cell_writer!(Social, sort, SortField)),
+    // PHP lists on MySQL, where a missing position sorts below every number: first ascending, last descending.
+    SORT.orderable(|direction| {
+        let sort = db::raw!("coalesce(\"socials\".\"sort\", -2147483648)");
+        match direction {
+            Direction::Asc => sort.asc(),
+            Direction::Desc => sort.desc(),
+        }
+    })
+    .writable(&cell_writer!(Social, sort, SortField)),
     Column::new("created_at", "column.createdAt", ColumnKind::Date)
         .orderable(|direction| direction.of(Social::created_at))
         .read_only(),

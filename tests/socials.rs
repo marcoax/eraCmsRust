@@ -323,6 +323,37 @@ async fn socials_are_listed_by_sort_and_each_column_but_dates_is_inline(app: App
     Ok(())
 }
 
+/// eraCms PHP orders on MySQL, where a NULL sorts below every number.
+#[laravel::test]
+async fn socials_without_a_position_sort_as_on_mysql(app: Application) -> laravel::Result<()> {
+    let session = login(&app, "user").await?;
+    let twenty = create!(Social::factory() { sort: Some(20) }).await?;
+    let unpositioned = create!(Social::factory() { sort: None }).await?;
+    let ten = create!(Social::factory() { sort: Some(10) }).await?;
+    let ids = |page: TestResponse| -> Vec<u64> {
+        let rows = page
+            .assert_inertia()
+            .prop("rows")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap();
+        rows.iter().map(|row| row["id"].as_u64().unwrap()).collect()
+    };
+    let ascending = vec![unpositioned.id, ten.id, twenty.id];
+    for (query, expected) in [
+        ("", ascending.clone()),
+        ("?order_by[]=sort&order_type[]=asc", ascending),
+        (
+            "?order_by[]=sort&order_type[]=desc",
+            vec![twenty.id, ten.id, unpositioned.id],
+        ),
+    ] {
+        let page = app.get(format!("{LIST}{query}")).with_cookies_from(&session).await;
+        assert_eq!(ids(page), expected, "{query}");
+    }
+    Ok(())
+}
+
 #[laravel::test]
 async fn socials_are_deleted_singly_and_in_bulk(app: Application) -> laravel::Result<()> {
     let session = login(&app, "user").await?;
