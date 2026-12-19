@@ -15,7 +15,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.string("video").nullable();
             table.integer("sort").default(0);
             table.boolean("is_active").default(false);
-            table.timestamps();
+            table.timestamp("created_at");
+            table.timestamp("updated_at");
         })
         .await?;
 
@@ -30,7 +31,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.string("slug").nullable();
             table.text("abstract").nullable();
             table.text("description").nullable();
-            table.timestamps();
+            table.timestamp("created_at");
+            table.timestamp("updated_at");
 
             table.unique(["article_id", "locale"]);
             table.unique(["locale", "slug"]);

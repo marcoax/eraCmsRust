@@ -9,7 +9,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.boolean("eu").default(false);
             table.decimal("vat", 4, 1);
             table.boolean("is_active").default(true);
-            table.timestamps();
+            table.timestamp("created_at");
+            table.timestamp("updated_at");
         })
         .await
 }

@@ -8,7 +8,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.string("unit").length(10).nullable();
             table.integer("sort").nullable();
             table.boolean("is_active").default(true);
-            table.timestamps();
+            table.timestamp("created_at");
+            table.timestamp("updated_at");
         })
         .await?;
 
@@ -18,7 +19,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.foreign_id("metric_id").constrained().cascade_on_delete();
             table.string("locale").length(10);
             table.string("title");
-            table.timestamps();
+            table.timestamp("created_at");
+            table.timestamp("updated_at");
             table.unique(["metric_id", "locale"]);
         })
         .await

@@ -27,7 +27,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.integer("sort").default(0);
             table.check("examples_sort_non_negative", col("sort").ge(0));
             table.boolean("is_active").default(true);
-            table.timestamps();
+            table.timestamp("created_at");
+            table.timestamp("updated_at");
         })
         .await?;
     tx.schema()
@@ -42,7 +43,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.string("seo_title").nullable();
             table.string("seo_description").nullable();
             table.boolean("seo_no_index").default(false);
-            table.timestamps();
+            table.timestamp("created_at");
+            table.timestamp("updated_at");
             table.unique(["example_id", "locale"]);
             table.unique(["locale", "slug"]);
         })
