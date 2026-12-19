@@ -7,6 +7,8 @@ description: Add a new Admin Section to eraCmsRust, for a new entity, an entity 
 
 Answer in the language of the request. [Extending Admin Sections](../../../docs/agents/admin-sections.md) is the **guide**: it owns the registration steps, action defaults, access rules, form flow and evidence. Read it in full first; this skill adds the order of work, the plan and the parity check.
 
+`--maintainer-test` adds a manual test by the user at the end of step 5. It is off by default.
+
 ## 1. Find what exists
 
 Search `SECTIONS` in `src/config/admin_list.rs`, `src/models/`, `database/migrations/`, `database/seeders/`, both `resources/js/i18n/*/admin.json` and, by glossary name, the PHP checkout (`docs/agents/php-parity.md` says where it is).
@@ -31,6 +33,7 @@ Take each answer from the request, then from PHP, then from the defaults below. 
 | Menu | `SectionMenu::new` in `group.cms`, with `home: true` to show it on the dashboard |
 | List | `id` descending, the page sizes the other sections share, `id` and `updated_at` as read-only columns |
 | Inline edits | none: each writable column is an explicit choice |
+| Timestamps | `created_at` and `updated_at` NOT NULL, as the guide's *Required timestamps* shows, also when PHP allows NULL: approved for every section |
 | Booleans | non-nullable, with the default set in the database and shown by Create |
 
 Then check every field, column, filter and action against what the code has: `FieldKind`, `ColumnKind`, `FilterKind`, `Actions`, and the field definitions in `src/admin_fields.rs`. Follow each one to a handler that serves any registered section: a kind can exist and still work for named sections only. Whatever fails this check is an **unsupported option**.
@@ -62,6 +65,8 @@ Create only what step 1 marked missing. Generate the migration with `make:migrat
 
 Use `database-and-models`, `validation-and-input` and `testing-laravel-rust-apps` for framework APIs. Each rule has one definition, used by the form and the inline writer. Every label and validation message key goes in both the Italian and the English `admin.json`.
 
+Registering the section changes the navigation that `tests/admin_lists.rs` and `tests/admin_roles.rs` assert (`sections`, `sectionCounts`, the submenus): update them in the same change.
+
 When a shared capability turns out to be missing here, stop and return to the plan with it. Extending shared code or working around it locally is a separate ticket, opened only when authorized.
 
 Done when every item of the approved plan exists in the diff and the diff holds nothing else.
@@ -75,18 +80,19 @@ A list-only section skips the create, store, edit and update checks; a disabled 
 - **Routes**: `route:list` shows the standard routes, and `src/routes/admin.rs` is unchanged.
 - **Schema**: one `create("<table>"` across `database/migrations/`, and the migrations run on an empty database.
 - **Labels**: every `section.`, `column.`, `field.` and `list.` key the section uses is in both catalogs.
-- **Browser review**, required for every section: with `running-the-app`, on a disposable database, drive the running app in the browser as the allowed role. Open the section from its menu, then the list, each sort, each inline edit, create, reopen, edit, a refused submission, single and bulk delete; open it as a refused role too. For a list-only section, the form routes answer 404. Record each action with what the page showed, then read `storage/logs/server.log` for 4xx and 5xx responses and error lines from the walk.
-- The checks of `.vite-hooks/pre-commit`, then the whole test suite: other suites count sections.
+- **Browser review**, required for every section: with `running-the-app`, on a disposable database, drive the running app in the browser as the allowed role. Open the section from its menu, then the list, each sort, each inline edit, create, reopen, edit, a refused submission, single and bulk delete; open it as a refused role too. For a list-only section, the form routes answer 404. Record each action with what the page showed.
+- **Duplication**: take every function, rule, query expression and React block the diff adds, and search the other sections for the same behaviour, `src/models/*/`, `src/config/admin_list.rs` and `resources/js/` included. Code that differs only in names, columns or labels is one shared behaviour written twice. List each case with the path of every copy, the shared owner it belongs to (the guide's ownership table) and the open issue that covers it, or a draft issue. Ask the user whether to unify it now or in that issue. An empty result is reported too, with what was searched.
+- The checks of `.vite-hooks/pre-commit`, then the whole test suite.
 
-Update the documents the guide and `docs/agents/php-parity.md` ask for. Done when every check has a result. For a port, go to its review now.
+Update the documents the guide and `docs/agents/php-parity.md` ask for. Done when every check has a result. For a port, run its separate review now.
 
-**Maintainer test.** Leave the app running on the disposable database and ask the user to try the section: give the list and form URLs, a login of an allowed role and of a refused one, and the actions to try (create, edit, a refused submission, inline edits, deletions). Wait for their answer, then read `storage/logs/server.log` for what their test logged: every 4xx, 5xx and error line, each tied to the action that caused it. Report what the user saw and what the log shows; a failure goes back to step 4. Stop the server afterwards. Done when the user has answered and the log is read.
+**Maintainer test**, only with `--maintainer-test` or when the request asks for it in words. Leave the app running on the disposable database and ask the user to try the section: give the list and form URLs, a login of an allowed role and of a refused one, and the actions to try. Wait for the answer; a failure goes back to step 4. Stop the server afterwards.
 
 ## 6. Hand off
 
-Status is `ready_for_review` when everything above passes, the browser review and the maintainer test included; `needs_work` when a check fails or a port has an open row, `blocked` when a prerequisite is missing. A browser review, a maintainer test, or a port's separate review that could not run makes the status `needs_work`, with that review reported as pending.
+Status is `ready_for_review` when everything above passes, the browser review included; `needs_work` when a check fails or a port has an open row, `blocked` when a prerequisite is missing. A browser review, a port's separate review or a requested maintainer test that could not run makes the status `needs_work`, with that check reported as pending.
 
-Report the browser review action by action, the files changed, what a second section with the same capabilities would touch, approved departures, unsupported options and test results. Put these lines in the PR description and in the issue update, with one `review` line per review and `unknown` for a value you cannot read:
+Report the browser review action by action, the files changed, what a second section with the same capabilities would touch, approved departures, unsupported options, duplications and test results. Say whether the new migration ran on the development database: until it does, the dashboard fails there. Put these lines in the PR description and in the issue update, with one `review` line per review and `unknown` for a value you cannot read:
 
 ```text
 Implementation skill: eracms-rust-admin-module

@@ -32,6 +32,20 @@ APP_ENV=local cargo run -- eracms:create-dev-users
 
 `eracms:install --force` **deletes every table and view, with all the data,** of the configured database first, without confirmation (README, "Installing eraCms", gives the exact scope on PostgreSQL): never run it on a database whose data matters. `eracms:create-dev-users` is safe to run again: it creates only the missing accounts.
 
+For a **disposable database**, the same steps run without a terminal. Keep the two variables on every later command, the server included:
+
+```shell
+export APP_ENV=local DATABASE_URL="sqlite://$(mktemp -d)/review.sqlite?mode=rwc"
+cargo run -- migrate && cargo run -- db:seed && cargo run -- db:seed dummy
+expect -c 'set timeout 60
+spawn cargo run -- eracms:create-admin
+foreach {prompt answer} {"First name" Review "Last name" Admin "Email" review@example.test "Password" Review-Pass-2026 "Confirm" Review-Pass-2026} { expect $prompt; send "$answer\r" }
+expect eof'
+cargo run -- eracms:create-dev-users
+```
+
+SQLite orders NULL as MySQL does, so check the order of nullable columns on PostgreSQL.
+
 ## Log in to the admin
 
 - Admin: <http://localhost:8010/admin-era> (the Admin Path is `ERACMS_ADMIN_PATH`, `admin-era` unless `.env` sets another)
@@ -44,3 +58,5 @@ The PHP app runs under Laravel Valet at <https://eracmsphp.test>, its admin at <
 ## Check in the browser
 
 Prefer structural reads to screenshots: the accessibility tree, the page text, or a script that queries the element or its state (for the rich text editor, `document.querySelector('.ck-editor__editable').ckeditorInstance.getData()`). Take a screenshot only for the final visual result or a side-by-side with PHP, at reduced scale (about 0.5).
+
+The Chrome extension's mouse and keyboard events may never reach the page. After the first click without effect, act through the DOM instead (`element.click()`, `form.requestSubmit()`, the native value setter plus `input` and `change` events) and say so in the report.

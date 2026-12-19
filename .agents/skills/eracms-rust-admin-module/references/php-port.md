@@ -11,15 +11,17 @@ Before the plan, read the whole PHP section:
 - its table **and rows** in `db/era_install.sql`;
 - any builder, observer, presenter, policy, form or list template, factory, and the tests that name it;
 - the labels it uses in `resources/lang/it/admin.php` and `resources/lang/en/admin.php`;
-- the shared defaults behind whatever the entry leaves out (`DataTypeFactory`, the `*Object` class of each field, the list and action classes, the save processors and inline request). Each shared default the section uses is a row, also when Rust already provides it. Check the table against this list: dashboard card and its two filters, pagination, page sizes, ordering and its request parameters, empty-list text, loading indicator, failed-request notice, row label, selection, delete confirmation, delete status codes, delete notices, save side effects, and the direct form and JSON URLs of a section whose buttons are off.
+- the shared defaults behind whatever the entry leaves out (`DataTypeFactory`, the `*Object` class of each field, the list and action classes, the save processors and inline request). Their rows are already written in [shared-rows.md](shared-rows.md).
 
 List every **function** of the section, one row each: every column (with kind, order and inline edit), every filter, the default order, every action, the roles, the menu placement, every form field (with kind, required, rules, default, visibility), every relation, every translated field, every media field, every save or delete side effect, and the initial records. One row per item, with its labels, rules and limits in that row. A hidden primary key, the absence of something, and trait relations that neither list nor form uses are not functions. A setting that PHP turns off is a row only when Rust would turn it on. Code outside the admin section (website widgets, presenters) is named once under the table as out of scope.
 
 | # | Function | PHP source | Rust | Outcome | Evidence |
 | --- | --- | --- | --- | --- | --- |
 
+Start the table from [shared-rows.md](shared-rows.md): copy every row that applies, then add the section's own. Once the plan is approved, keep the table in one Markdown file outside the checkout: the build fills it, the reviewer reads it and the PR description carries it.
+
 The plan shows the first three columns with the intended outcome. Where PHP contradicts itself (fieldspec against table, for example), ask.
-Every row where Rust differs from PHP, including a limit, a NOT NULL or a rule that PHP leaves to the database, is a question in the plan; its Evidence names where the maintainer or an issue approved it.
+Every row where Rust differs from PHP and no default, issue or ADR already decides it, including a limit, a NOT NULL or a rule that PHP leaves to the database, is a question in the plan; its Evidence names where the maintainer or an issue approved it.
 
 Before review, give each row one outcome:
 
@@ -34,9 +36,9 @@ Check the table against [lessons.md](lessons.md): for each recorded error that c
 
 ## Separate review
 
-A reviewer with a clean context, neither this session nor a fork of it, works in two dispatches. The order matters: the list must be independent of the table.
+Launch it yourself as part of the port: using this skill is the maintainer's request for it. Use the `review_other_family` tool where it exists, otherwise a new subagent. A reviewer with a clean context, neither this session nor a fork of it, works in two dispatches. The order matters: the list must be independent of the table.
 
-1. **Rebuild.** Give it the entity, the PHP checkout path and the two lists above (what to read, what counts as a function). Say nothing of the table, the Rust code or what was left out. It returns its own numbered list with file and line.
+1. **Rebuild.** Give it the entity, the PHP checkout path, the two lists above (what to read, what counts as a function) and the Function column of `shared-rows.md`. Say nothing of the table, the Rust code or what was left out. It returns its own numbered list with file and line.
 2. **Compare.** Give it its own list, the table, the Rust checkout and the base commit. For each function on either list it reports *confirmed*, *wrong* or *missing*, opening the Rust code and the named test. It edits nothing.
 
 Add every function it found that the table lacked as a Missing row. One Missing or wrong row makes the status `needs_work`; fix it, then have the corrected rows compared again.
@@ -54,4 +56,4 @@ Append the run to [lessons.md](lessons.md), with every error, including those fo
 | Instruction present but not followed | Record; when it recurs, propose an automated check, or a rewording |
 | Specific to that section | Record |
 
-A proposal is a diff shown to the maintainer. It reaches the skill or the guide only after approval, in its own commit. When a recorded error recurs, propose a rewrite of its rule rather than a second rule.
+A proposal is a diff shown to the maintainer. It reaches the skill or the guide only after approval, in its own commit. When a recorded error recurs, propose a rewrite of its rule rather than a second rule. A shared function the table missed becomes a row of `shared-rows.md`.
