@@ -693,6 +693,7 @@ async fn an_unexpected_failure_leaves_the_other_records_deleted(app: Application
         ])
         .follow_redirects()
         .await
+        .assert_reported::<db::DatabaseError>()
         .assert_inertia()
         .flash(
             "notice",

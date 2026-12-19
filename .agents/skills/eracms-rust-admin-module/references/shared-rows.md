@@ -1,6 +1,6 @@
 # Shared rows of the parity table
 
-Functions every PHP list or form gets from shared code. Copy the rows that apply to the section into its [parity table](php-port.md#parity-table). The last column is the starting point, not evidence: confirm it, and read #234 for what has been decided since.
+Functions every PHP list or form gets from shared code. Copy the rows that apply to the section into its [parity table](php-port.md#parity-table). The last column is the starting point, not evidence: confirm it, and read the [shared list decisions](../../../../docs/agents/php-parity.md#shared-admin-list) for what was decided in #234.
 
 ## List
 
