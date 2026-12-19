@@ -1,13 +1,19 @@
-use crate::admin_fields::{RequiredTextField, TextRules};
+use crate::admin_fields::{RequiredRelationField, RequiredTextField, TextRules};
 use crate::models::Country;
 use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
 use laravel::prelude::Request;
 use laravel::time::Timestamp;
-use laravel::validation::{DatabaseRules, Rule, Rules, ValidatesRequest};
+use laravel::validation::{Rules, ValidatesRequest};
 use serde::Serialize;
 
 mod form;
 mod list;
+
+const COUNTRY: RequiredRelationField<Country, u64> = RequiredRelationField {
+    name: "country_id",
+    column: Country::id,
+    invalid_message: "form.invalidCountry",
+};
 
 pub(crate) const TITLE: RequiredTextField = RequiredTextField {
     max_length: Some(255),
@@ -53,15 +59,7 @@ impl ValidatesRequest for StateInput {
     }
 
     async fn rules(&self, _: &Request, rules: Rules) -> laravel::Result<Rules> {
-        Ok(rules
-            .field(
-                "country_id",
-                (
-                    Rule::required().message("form.invalidCountry"),
-                    Rule::exists(Country::id).message("form.invalidCountry"),
-                ),
-            )
-            .field("title", TITLE.rules()))
+        Ok(rules.field(COUNTRY.name, COUNTRY.rules()).field("title", TITLE.rules()))
     }
 }
 
