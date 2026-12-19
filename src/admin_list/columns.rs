@@ -3,8 +3,8 @@
 use std::collections::HashMap;
 use std::pin::Pin;
 
-use laravel::db::{Decode, Order};
-use laravel::model::Column as ModelColumn;
+use laravel::db::{self, AssertSqlSafe, Decode, Order};
+use laravel::model::{Column as ModelColumn, Model};
 use laravel::time::{Dates, Timestamp, civil::Date};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -284,6 +284,35 @@ impl Direction {
             Self::Desc => column.desc(),
         }
     }
+
+    /// Orders a nullable integer column as MySQL does, NULL below every number: first ascending, last descending.
+    /// PostgreSQL does the opposite. The sentinel lies below `i32`, so no stored number ties with NULL.
+    pub fn nulls_lowest_int<M: Model>(self, column: ModelColumn<M, Option<i32>>) -> Order {
+        self.of_sql(format!(
+            "coalesce(cast({} as bigint), {})",
+            qualified::<M, _>(column),
+            i64::from(i32::MIN) - 1
+        ))
+    }
+
+    /// As [`nulls_lowest_int`](Self::nulls_lowest_int) for a nullable text column. The prefix keeps a stored empty
+    /// string above NULL.
+    pub fn nulls_lowest_text<M: Model>(self, column: ModelColumn<M, Option<String>>) -> Order {
+        self.of_sql(format!("coalesce('1' || {}, '')", qualified::<M, _>(column)))
+    }
+
+    fn of_sql(self, sql: String) -> Order {
+        let expr = db::raw!(AssertSqlSafe(sql));
+        match self {
+            Self::Asc => expr.asc(),
+            Self::Desc => expr.desc(),
+        }
+    }
+}
+
+/// The column's quoted name with its table; both come from the model, never from a request.
+fn qualified<M: Model, T>(column: ModelColumn<M, T>) -> String {
+    format!("\"{}\".\"{}\"", M::META.table, column.name())
 }
 
 /// A date cell, in the admin's timezone.
