@@ -163,6 +163,22 @@ async fn invalid_states_are_not_saved(app: Application) -> laravel::Result<()> {
 }
 
 #[laravel::test]
+async fn a_missing_or_unknown_country_reports_its_message(app: Application) -> laravel::Result<()> {
+    let session = login(&app, "su").await?;
+    let state = State::factory().create().await?;
+    let edit = format!("/admin-era/edit/states/{}", state.id);
+    for country_id in [Value::Null, json!(state.country_id + 1)] {
+        for request in [app.post(CREATE).from(CREATE), app.put(&edit).from(&edit)] {
+            authenticated(request, &session)
+                .json(json!({"country_id":country_id,"title":"Lazio","is_active":false}))
+                .await
+                .assert_invalid_messages(&[("country_id", "form.invalidCountry")]);
+        }
+    }
+    Ok(())
+}
+
+#[laravel::test]
 async fn states_are_listed_by_title_and_only_title_and_active_are_inline(app: Application) -> laravel::Result<()> {
     let session = login(&app, "su").await?;
     let italy = create!(Country::factory() {name:"Italy"}).await?;
