@@ -1,6 +1,6 @@
 use super::{
     date_fields::{FormDate, date_text, parse_date},
-    translated_text::{drop_blank, no_reserved_slug, translated_text},
+    translated_text::{drop_blank, translated_text},
 };
 use crate::admin_fields::{SORT, serialize_optional};
 use crate::config::website_locales::WebsiteLocales;
@@ -42,7 +42,7 @@ translated_text! {
     record: Widget,
     translation: WidgetTranslation(widget_id, widget),
     text_input: WidgetTextInput,
-    reserved_slug: no_reserved_slug,
+    reserved_slug: None,
     rich_text: [description],
     text_fields: {
         #[validate(max_length(255))]
@@ -247,7 +247,6 @@ impl WidgetFactory {
             translation: WidgetTranslation {
                 locale: &laravel::config().section::<WebsiteLocales>().primary,
                 title: fake.sentence(),
-                slug: Some(fake.unique().slug()),
                 subtitle: Some(fake.sentence()),
                 description: Some(fake.paragraph()),
             },

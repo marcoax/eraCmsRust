@@ -63,7 +63,7 @@ translated_text! {
     record: Example,
     translation: ExampleTranslation(example_id, example),
     text_input: ExampleTextInput,
-    reserved_slug: no_reserved_slug,
+    reserved_slug: Some(no_reserved_slug),
     rich_text: [description_2],
     text_fields: {
         description_2,

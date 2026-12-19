@@ -204,6 +204,33 @@ async fn widgets_filter_exactly_by_active_code_title_and_start_date(app: Applica
     Ok(())
 }
 
+/// eraCms PHP orders on MySQL, where a missing date sorts below every date.
+#[laravel::test]
+async fn widgets_without_dates_sort_first_ascending_and_last_descending(app: Application) -> laravel::Result<()> {
+    let session = login(&app, "su").await?;
+    for (code, day) in [
+        ("early", Some(date(2026, 5, 1))),
+        ("none", None),
+        ("late", Some(date(2026, 5, 3))),
+    ] {
+        let mut widget = widget(Some(code), true, None, day).await?;
+        update!(widget { date_end: day }).await?;
+    }
+
+    for column in ["date_start", "date_end"] {
+        for (direction, expected) in [("asc", ["none", "early", "late"]), ("desc", ["late", "early", "none"])] {
+            app.get(format!("{LIST}?order_by[]={column}&order_type[]={direction}"))
+                .with_cookies_from(&session)
+                .await
+                .assert_inertia()
+                .satisfies("rows", |rows: Vec<Value>| {
+                    rows.iter().map(|row| &row["label"]).collect::<Vec<_>>() == expected
+                });
+        }
+    }
+    Ok(())
+}
+
 #[laravel::test]
 async fn roles_follow_the_section_create_copy_delete_and_selection_rules(app: Application) -> laravel::Result<()> {
     let existing = widget(Some("existing"), true, Some(1), None).await?;
@@ -346,8 +373,8 @@ async fn the_widget_form_declares_its_fields_creates_and_reopens_both_locales(ap
                     ("subtitle", "input"),
                     ("btn_title", "input"),
                     ("description", "richText"),
-                    ("link", "link"),
                     ("icon", "input"),
+                    ("link", "link"),
                     ("is_one_time", "checkbox"),
                     ("is_active", "checkbox"),
                     ("sort", "integer"),
@@ -361,8 +388,8 @@ async fn the_widget_form_declares_its_fields_creates_and_reopens_both_locales(ap
         .equals("fields.4.label", "field.subtitle")
         .equals("fields.5.label", "field.btnTitle")
         .equals("fields.6.label", "field.description")
-        .equals("fields.7.label", "field.link")
-        .equals("fields.8.label", "field.icon")
+        .equals("fields.7.label", "field.icon")
+        .equals("fields.8.label", "field.link")
         .equals("fields.9.label", "field.isOneTime")
         .equals("fields.10.label", "field.isActive");
 
@@ -824,5 +851,26 @@ async fn widget_dates_are_optional_and_independent_of_the_start_date(app: Applic
     let widget = Widget::query().sole().await?;
     assert_eq!(widget.date_start, Some(date(2026, 8, 20)));
     assert_eq!(widget.date_end, Some(date(2026, 8, 14)));
+    Ok(())
+}
+
+/// Widgets have no slug, so a title that could not make one is saved.
+#[laravel::test]
+async fn a_widget_title_may_have_no_letters_or_digits(app: Application) -> laravel::Result<()> {
+    let session = login(&app, "su").await?;
+    authenticated(
+        app.post(CREATE).json(json!({
+            "title": "!!!",
+            "is_one_time": false,
+            "is_active": true,
+            "secondary": { "title": "???" }
+        })),
+        &session,
+    )
+    .await
+    .assert_redirect();
+    let widget = Widget::query().with(Widget::translation).sole().await?;
+    assert_eq!(widget.translation.title, "!!!");
+    assert_eq!(widget.translation_in("it").await?.unwrap().title, "???");
     Ok(())
 }

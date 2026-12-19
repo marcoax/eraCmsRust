@@ -54,7 +54,7 @@ translated_text! {
     record: Article,
     translation: ArticleTranslation(article_id, article),
     text_input: ArticleTextInput,
-    reserved_slug: is_reserved_slug,
+    reserved_slug: Some(is_reserved_slug),
     rich_text: [r#abstract, description],
     text_fields: {
         #[validate(max_length(255))]

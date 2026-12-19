@@ -724,10 +724,10 @@ list_columns!(
         .orderable(|direction| direction.of(WidgetTranslation::title))
         .read_only(),
     Column::new("date_start", "column.dateStart", ColumnKind::Date)
-        .orderable(|direction| direction.of(Widget::date_start))
+        .orderable(|direction| direction.nulls_lowest_date(Widget::date_start))
         .read_only(),
     Column::new("date_end", "column.dateEnd", ColumnKind::Date)
-        .orderable(|direction| direction.of(Widget::date_end))
+        .orderable(|direction| direction.nulls_lowest_date(Widget::date_end))
         .read_only(),
     Column::new("is_active", "column.isActive", ColumnKind::Boolean)
         .orderable(|direction| direction.of(Widget::is_active))
