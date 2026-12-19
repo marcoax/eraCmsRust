@@ -36,4 +36,4 @@ Functions every PHP list or form gets from shared code. Copy the rows that apply
 | Save in one transaction, timestamps, save notice | `AdminFormFieldsProcessor.php` | Shared |
 | Cache flush on save | `app/eraCms/Tools/Cachable.php` | No cache to flush (#234) |
 | Length of each text column | column type in `db/era_install.sql` | Refused by the field rule before the write |
-| Factory defaults | `database/factories/` | The factory in the model's `mod.rs` |
+| Factory defaults | `database/factories/` | Locate `#[factory(Model)]` in the model directory. Check `mod.rs` and, for migrated sections, `factory.rs` |

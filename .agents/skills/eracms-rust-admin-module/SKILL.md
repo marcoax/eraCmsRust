@@ -38,6 +38,8 @@ Take each answer from the request, then from PHP, then from the defaults below. 
 
 Then check every field, column, filter and action against what the code has: `FieldKind`, `ColumnKind`, `FilterKind`, `Actions`, and the field definitions in `src/admin_fields.rs`. Follow each one to a handler that serves any registered section: a kind can exist and still work for named sections only. Whatever fails this check is an **unsupported option**.
 
+Use the [field inventory](../../../docs/architecture/admin-fields.md) for the form rows of the plan. Distinguish the declared rule from options or values loaded for a record and an Admin User. Check each direct request independently of the React control. For uploads, check file acceptance and storage separately from saving the media ID, replacing it and deleting the record. Report the first unsupported step. The proposed field API is not part of the current contract.
+
 Done when every input has a value and a source (request, PHP file and line, or default), and every option is supported or listed as unsupported.
 
 ## 3. Show the plan

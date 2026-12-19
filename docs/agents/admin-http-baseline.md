@@ -1,5 +1,7 @@
 # Admin Section HTTP baseline
 
+> Historical snapshot before #149. The differences and pending checks below describe that revision. For current field rules and inline dispatch, see the [extension guide](admin-sections.md) and [ADR 0003](../adr/0003-admin-inline-edits.md).
+
 [Issue #150](https://github.com/marcoax/eraCmsRust/issues/150) covers the behaviour before the [#149 migration](https://github.com/marcoax/eraCmsRust/issues/149). Run the suites below with `cargo test`. File names are relative to `tests/`. Reopening means a new authenticated GET of the edit page and inspection of the Inertia props consumed by `Admin/Edit`.
 
 | Admin Section | Existing HTTP coverage | Added or strengthened in #150 |
