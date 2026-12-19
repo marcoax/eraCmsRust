@@ -2,6 +2,24 @@
 
 The history of the ports made with this skill, newest first. [php-port.md](php-port.md) says how to score a run and classify an error. Rules live in `SKILL.md`, `php-port.md` and the guide; nothing here is a rule.
 
+## 2026-12-19: Newsletter (#222)
+
+```text
+Score: 26/35 (8 missing, 1 wrong). Of the 26 correct: 2 Not supported (#238, #234).
+Implementation skill: eracms-rust-admin-module
+Agent: implement | Claude Code | claude-opus-5-5 | effort unknown
+Agent: review | Codex | gpt-6.2-sol | effort medium
+```
+
+The first list-only section. The token Admin API (list and read) is outside the score: no section of the port has it. The second comparison confirmed every corrected row. The maintainer test passed.
+
+| # | Error | Found by | Cause | Action |
+| --- | --- | --- | --- | --- |
+| 1 | No row for the shared dashboard filters (title, group), the empty-list text, the delete status codes, permanent deletion, the delete notices, and the loading and error notices. All work except the notice of a failed request, which PHP shows inside the list (#234) | Reviewer | Instruction present but not followed: `php-port.md`, "Each shared default the section uses is a row"; recurs from Metric (#202) row 2 | Rewording approved and applied to `php-port.md` |
+| 2 | No row for the JSON read of a record (`/api/edit/{model}/{id}`), which Rust does not have | Reviewer | Same as 1 | Record: maintainer approved the departure |
+| 3 | `coalesce(coupon_code, '')` tied a missing coupon with an empty one | Reviewer | Specific to this section; the same mistake as Social (#201) row 2, on a text column | Fixed, with a test |
+| 4 | The approved "timestamps never NULL" was only in the model: `table.timestamps()` creates nullable columns, so a NULL row would break the list | Reviewer | Gap in `docs/agents/admin-sections.md`: it does not say that `timestamps()` is nullable | Fixed in this migration; change approved and applied to the guide. The other sections have the same gap |
+
 ## 2026-12-18: Metric (#202)
 
 ```text

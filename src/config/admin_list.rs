@@ -8,7 +8,7 @@ use crate::admin_list::{
 };
 use crate::models::{
     AdminUser, Article, ArticleTranslation, Country, Domain, DomainTranslation, Example, ExampleTranslation, Metric,
-    MetricTranslation, Role, Setting, Social, State,
+    MetricTranslation, Newsletter, Role, Setting, Social, State,
 };
 use crate::models::{admin_user, country, domain, metric, role, setting, social, state};
 use laravel::db;
@@ -50,6 +50,7 @@ const SORT: Column = Column::new("sort", "column.sort", ColumnKind::Editable).cl
 
 pub const SECTIONS: &[&ListSection] = &[
     &ARTICLES,
+    &NEWSLETTERS,
     &EXAMPLES,
     &DOMAINS,
     &SETTINGS,
@@ -643,4 +644,60 @@ pub const METRICS: ListSection = ListSection {
     page_sizes: PAGE_SIZES,
     default_page_size: DEFAULT_PAGE_SIZE,
     roles: &["su", "admin", "user"],
+};
+
+list_columns!(
+    Newsletter,
+    Column::new("id", "column.id", ColumnKind::Text)
+        .orderable(|direction| direction.of(Newsletter::id))
+        .read_only(),
+    Column::new("locale", "column.locale", ColumnKind::Text)
+        .orderable(|direction| direction.of(Newsletter::locale))
+        .read_only(),
+    Column::new("email", "column.email", ColumnKind::Text)
+        .orderable(|direction| direction.of(Newsletter::email))
+        .read_only(),
+    // PHP lists on MySQL, where a missing coupon sorts below every code: first ascending, last descending.
+    // The prefix keeps a stored empty code above a missing one.
+    Column::new("coupon", "column.coupon", ColumnKind::Text)
+        .orderable(|direction| {
+            let coupon = db::raw!("coalesce('1' || \"newsletters\".\"coupon_code\", '')");
+            match direction {
+                Direction::Asc => coupon.asc(),
+                Direction::Desc => coupon.desc(),
+            }
+        })
+        .read_only(),
+    Column::new("created_at", "column.createdAt", ColumnKind::Date)
+        .orderable(|direction| direction.of(Newsletter::created_at))
+        .read_only(),
+);
+
+/// The website creates the subscriptions: the admin only lists and deletes them, as PHP.
+pub const NEWSLETTERS: ListSection = ListSection {
+    routes: SectionRoutes::list::<Newsletter>(),
+    menu: SectionMenu {
+        home: true,
+        top_bar: TopBar {
+            show: true,
+            group: true,
+            submodels: &[],
+        },
+        ..SectionMenu::new(
+            "section.newsletters",
+            "fas fa-envelope-open-text",
+            "group.communications",
+        )
+    },
+    columns: Newsletter::COLUMNS,
+    search: &[],
+    actions: Actions {
+        create: ActionAvailability::Disabled,
+        edit: ActionAvailability::Disabled,
+        ..Actions::DEFAULT
+    },
+    default_order: &[("created_at", Direction::Desc)],
+    page_sizes: PAGE_SIZES,
+    default_page_size: DEFAULT_PAGE_SIZE,
+    roles: &["su", "admin"],
 };
