@@ -25,6 +25,8 @@ pub struct FormField {
     pub required: bool,
     /// Holds text in each Website Locale.
     pub per_locale: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub required_in_secondary: Option<bool>,
     /// The grid width of the control on the page (`cssClassElement`); `None` takes the whole row after the label.
     pub width: Option<&'static str>,
     /// The grid width of the control in a modal form (`cssClassElementModal`).
@@ -173,6 +175,7 @@ impl FormField {
             label,
             required: false,
             per_locale: false,
+            required_in_secondary: None,
             width,
             modal_width: width,
             row_item: None,
@@ -213,6 +216,15 @@ impl FormField {
 
     pub fn required(self) -> Self {
         Self { required: true, ..self }
+    }
+
+    pub fn required_in_each_locale(self) -> Self {
+        Self {
+            required: true,
+            per_locale: true,
+            required_in_secondary: Some(true),
+            ..self
+        }
     }
 
     pub fn per_locale(self) -> Self {

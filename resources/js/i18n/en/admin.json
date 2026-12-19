@@ -51,6 +51,7 @@
         "domains": "Domains",
         "settings": "Settings",
         "roles": "Roles",
+        "tags": "Tags",
         "metrics": "Metrics",
         "newsletters": "Newsletter subscriptions"
     },

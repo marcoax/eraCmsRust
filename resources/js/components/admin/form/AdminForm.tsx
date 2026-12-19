@@ -182,8 +182,10 @@ function partsOf(fields: FormField[], locales: string[]): Part[] {
                 panels: locales.map((locale, index) => ({
                     locale,
                     fields: inPanels.map((panelField) => ({
-                        // A Secondary Locale text may be left entirely empty: its title is only required once something else is written.
-                        field: index === 0 ? panelField : { ...panelField, required: false },
+                        field:
+                            index === 0
+                                ? panelField
+                                : { ...panelField, required: panelField.requiredInSecondary ?? false },
                         name: nameIn(index, panelField.key),
                         locale,
                     })),

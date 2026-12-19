@@ -900,11 +900,12 @@ async fn admin_navigation_shares_ordered_sections_and_counts_only_on_the_dashboa
         .assert_inertia()
         .component("Admin/Dashboard")
         .equals("sectionCounts", json!({"articles": 3, "examples": 1, "newsletters": 0, "socials": 0}))
-        .has_count("sections", 11)
+        .has_count("sections", 12)
         .equals("sections.0", json!({
             "key": "articles", "title": "section.articles", "icon": "fas fa-newspaper", "group": "group.cms",
             "home": true, "topBar": true, "groupInSidebar": true, "tool": null,
             "submenu": [
+                {"key": "tags", "title": "section.tags", "icon": "fas fa-tag", "listUrl": absolute("/admin-era/list/tags")},
                 {"key": "socials", "title": "section.socials", "icon": "fas fa-share-alt", "listUrl": absolute("/admin-era/list/socials")},
                 {"key": "metrics", "title": "section.metrics", "icon": "fas fa-sort-numeric-up", "listUrl": absolute("/admin-era/list/metrics")},
             ],
@@ -970,7 +971,7 @@ async fn admin_navigation_shares_ordered_sections_and_counts_only_on_the_dashboa
         .await
         .assert_inertia()
         .component("Admin/List")
-        .has_count("sections", 11)
+        .has_count("sections", 12)
         .missing("sectionCounts");
 
     Ok(())
