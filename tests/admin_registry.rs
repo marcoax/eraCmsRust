@@ -468,7 +468,7 @@ mod image_only {
         fn field_spec() -> FieldSpec {
             FieldSpec::new(Self::SECTION)
                 .add(IMAGE_KEY, UploadField::image)
-                .add("promotion_media_id", UploadField::image)
+                .add("promotion_media_id", |_| UploadField::image("promotions"))
         }
 
         fn id(&self) -> u64 {
@@ -610,5 +610,112 @@ async fn image_only_section_uses_the_custom_folder_for_the_promotional_image(app
     assert_eq!(media.file_name, "images/promotions/banner.png");
     disk.assert_exists("images/promotions/banner.png").await;
     disk.assert_missing("images/banners/banner.png").await;
+    Ok(())
+}
+
+#[laravel::test(app = image_only::registered)]
+async fn image_only_section_distinguishes_an_unknown_field_from_an_invalid_file(
+    app: Application,
+) -> laravel::Result<()> {
+    use laravel::http::client::Attachment;
+
+    const PDF: &[u8] = b"%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n";
+    let disk = laravel::storage::fake("media")?;
+    let session = login(&app, "su").await?;
+    let upload = |url: &str| {
+        authenticated(app.post(url), &session)
+            .header("Accept", "application/json")
+            .attach("file", Attachment::from_data(PDF.to_vec(), "scheda.pdf"))
+    };
+
+    upload("/admin-era/media/banners/doc_media_id").await.assert_not_found();
+    upload("/admin-era/media/banners/image_media_id")
+        .await
+        .assert_unprocessable()
+        .assert_json_path("errors.file.0", "media.wrongType");
+
+    assert_eq!(app::models::Media::query().count().await?, 0);
+    disk.assert_missing("docs/banners/scheda.pdf").await;
+    disk.assert_missing("images/banners/scheda.pdf").await;
+    Ok(())
+}
+
+#[laravel::test(app = image_only::registered)]
+async fn image_only_section_forbids_uploads_from_an_admin_outside_its_roles(app: Application) -> laravel::Result<()> {
+    use laravel::http::client::Attachment;
+
+    let disk = laravel::storage::fake("media")?;
+    let session = login(&app, "admin").await?;
+    authenticated(app.post("/admin-era/media/banners/image_media_id"), &session)
+        .header("Accept", "application/json")
+        .attach("file", Attachment::fake_image("banner.png", 640, 480))
+        .await
+        .assert_forbidden();
+
+    assert_eq!(app::models::Media::query().count().await?, 0);
+    disk.assert_missing("images/banners/banner.png").await;
+    Ok(())
+}
+
+fn banners_without_form() -> Application {
+    const BANNERS: ListSection = ListSection {
+        routes: SectionRoutes::list::<image_only::Banner>(),
+        columns: &[],
+        ..ROLES
+    };
+    app::testing::with_sections(&[&BANNERS]).create()
+}
+
+#[laravel::test(app = banners_without_form)]
+async fn a_list_only_section_does_not_expose_its_declared_upload(app: Application) -> laravel::Result<()> {
+    use laravel::http::client::Attachment;
+
+    let disk = laravel::storage::fake("media")?;
+    let session = login(&app, "su").await?;
+    authenticated(app.post("/admin-era/media/banners/image_media_id"), &session)
+        .header("Accept", "application/json")
+        .attach("file", Attachment::fake_image("banner.png", 640, 480))
+        .await
+        .assert_not_found();
+
+    assert_eq!(app::models::Media::query().count().await?, 0);
+    disk.assert_missing("images/banners/banner.png").await;
+    Ok(())
+}
+
+#[laravel::test(app = image_only::registered)]
+async fn image_only_section_ignores_client_destination_and_validation_rules(app: Application) -> laravel::Result<()> {
+    use laravel::http::client::Attachment;
+
+    let disk = laravel::storage::fake("media")?;
+    let session = login(&app, "su").await?;
+    let upload = |width| {
+        authenticated(app.post("/admin-era/media/banners/image_media_id"), &session)
+            .header("Accept", "application/json")
+            .attach("file", Attachment::fake_image("banner.png", width, 10))
+            .form([
+                ("collection", "docs"),
+                ("folder", "promotions"),
+                ("maxDimension", "4000"),
+                ("max_dimension", "4000"),
+            ])
+    };
+
+    upload(3001)
+        .await
+        .assert_unprocessable()
+        .assert_json_path("errors.file.0", "media.tooWide");
+    assert_eq!(app::models::Media::query().count().await?, 0);
+    disk.assert_missing("images/banners/banner.png").await;
+
+    let response = upload(3000).await;
+    response.assert_ok();
+    let media = app::models::Media::find_or_fail(response.json()["id"].as_u64().unwrap()).await?;
+    assert_eq!(media.collection_name, "images");
+    assert_eq!(media.file_name, "images/banners/banner.png");
+    disk.assert_exists("images/banners/banner.png").await;
+    disk.assert_missing("docs/promotions/banner.png").await;
+    disk.assert_missing("images/promotions/banner.png").await;
+    disk.assert_missing("docs/banners/banner.png").await;
     Ok(())
 }

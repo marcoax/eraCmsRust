@@ -146,13 +146,24 @@ async fn an_image_is_stored_in_the_articles_images_folder_with_its_size(app: App
 
 #[laravel::test]
 async fn an_image_on_the_limit_is_accepted(app: Application) -> laravel::Result<()> {
-    storage::fake("media")?;
+    let disk = storage::fake("media")?;
     let login = logged_in(&app).await?;
 
-    for (width, height) in [(3000, 1), (1, 3000)] {
-        send(&app, &login, UPLOAD, Attachment::fake_image("lunga.png", width, height))
-            .await
-            .assert_ok();
+    for section in ["articles", "examples"] {
+        let url = format!("/admin-era/media/{section}/image_media_id");
+        for (name, width, height) in [("wide.png", 3000, 1), ("tall.png", 1, 3000)] {
+            let mut png = Cursor::new(Vec::new());
+            RgbImage::new(width, height).write_to(&mut png, ImageFormat::Png)?;
+            let mut bytes = png.into_inner();
+            bytes.resize(2048 * 1024, 0);
+            let response = send(&app, &login, &url, Attachment::from_data(bytes, name)).await;
+            response.assert_ok();
+            let media = Media::find_or_fail(response.json()["id"].as_u64().unwrap()).await?;
+            assert_eq!(media.size, 2048 * 1024);
+            assert_eq!((media.width, media.height), (Some(width), Some(height)));
+            assert_eq!(media.file_name, format!("images/{section}/{name}"));
+            disk.assert_exists(&media.file_name).await;
+        }
     }
 
     Ok(())
@@ -167,20 +178,24 @@ async fn a_non_image_a_file_over_2_mb_or_an_image_over_3000_px_is_refused(app: A
     let mut too_large = too_large.into_inner();
     too_large.resize(2048 * 1024 + 1, 0);
 
-    for (file, message) in [
-        (Attachment::from_data(PDF.to_vec(), "scheda.pdf"), "media.wrongType"),
-        (Attachment::from_data(too_large, "grande.png"), "media.tooLarge"),
-        (Attachment::fake_image("larga.png", 3001, 10), "media.tooWide"),
-        (Attachment::fake_image("alta.png", 10, 3001), "media.tooWide"),
-    ] {
-        send(&app, &login, UPLOAD, file)
-            .await
-            .assert_unprocessable()
-            .assert_json_path("errors.file.0", message);
+    for section in ["articles", "examples"] {
+        let url = format!("/admin-era/media/{section}/image_media_id");
+        for (file, message) in [
+            (Attachment::from_data(PDF.to_vec(), "scheda.pdf"), "media.wrongType"),
+            (Attachment::from_data(too_large.clone(), "grande.png"), "media.tooLarge"),
+            (Attachment::fake_image("larga.png", 3001, 10), "media.tooWide"),
+            (Attachment::fake_image("alta.png", 10, 3001), "media.tooWide"),
+        ] {
+            send(&app, &login, &url, file)
+                .await
+                .assert_unprocessable()
+                .assert_json_path("errors.file.0", message);
+        }
+        for name in ["scheda.pdf", "grande.png", "larga.png", "alta.png"] {
+            disk.assert_missing(&format!("images/{section}/{name}")).await;
+        }
     }
-
     assert_eq!(Media::query().count().await?, 0);
-    disk.assert_missing("images/articles/larga.png").await;
 
     Ok(())
 }
@@ -516,5 +531,32 @@ async fn a_failed_text_write_saves_nothing_of_the_article_and_keeps_its_media(ap
     );
     disk.assert_exists(&Media::find_or_fail(old).await?.file_name).await;
 
+    Ok(())
+}
+
+#[laravel::test]
+async fn article_and_example_store_each_supported_image_format(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("media")?;
+    let login = logged_in(&app).await?;
+    for (format, extension) in [
+        (ImageFormat::Jpeg, "jpg"),
+        (ImageFormat::Png, "png"),
+        (ImageFormat::Gif, "gif"),
+        (ImageFormat::WebP, "webp"),
+    ] {
+        let mut bytes = Cursor::new(Vec::new());
+        RgbImage::new(10, 10).write_to(&mut bytes, format)?;
+        let bytes = bytes.into_inner();
+        for section in ["articles", "examples"] {
+            let url = format!("/admin-era/media/{section}/image_media_id");
+            let name = format!("sample.{extension}");
+            let response = send(&app, &login, &url, Attachment::from_data(bytes.clone(), name.clone())).await;
+            response.assert_ok();
+            let media = Media::find_or_fail(response.json()["id"].as_u64().unwrap()).await?;
+            assert_eq!(media.collection_name, "images");
+            assert_eq!(media.file_name, format!("images/{section}/{name}"));
+            disk.assert_contents(&media.file_name, &bytes).await;
+        }
+    }
     Ok(())
 }
