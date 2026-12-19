@@ -51,10 +51,12 @@
         "domains": "Domini",
         "settings": "Impostazioni",
         "roles": "Ruoli",
-        "metrics": "Contatori"
+        "metrics": "Contatori",
+        "newsletters": "Iscrizioni newsletter"
     },
     "group": {
         "cms": "Cms",
+        "communications": "Comunicazioni",
         "example": "Esempi",
         "admincms": "Amministrazione"
     },
@@ -67,6 +69,8 @@
         "firstName": "Nome",
         "lastName": "Cognome",
         "email": "Email",
+        "locale": "Lingua",
+        "coupon": "Coupon",
         "id": "ID",
         "parent": "Genitore",
         "title": "Titolo",

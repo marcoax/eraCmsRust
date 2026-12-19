@@ -51,10 +51,12 @@
         "domains": "Domains",
         "settings": "Settings",
         "roles": "Roles",
-        "metrics": "Metrics"
+        "metrics": "Metrics",
+        "newsletters": "Newsletter subscriptions"
     },
     "group": {
         "cms": "Cms",
+        "communications": "Communications",
         "example": "Examples",
         "admincms": "Administration"
     },
@@ -67,6 +69,8 @@
         "firstName": "Name",
         "lastName": "Surname",
         "email": "Email",
+        "locale": "Language",
+        "coupon": "Coupon",
         "id": "ID",
         "parent": "Parent",
         "title": "Title",

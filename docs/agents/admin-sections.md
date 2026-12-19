@@ -40,7 +40,7 @@ A new Field Kind or Column Kind extends shared infrastructure once. Its second u
 
 5. Classify the section's initial records, as below.
 
-No current section is list-only: `tests/admin_registry.rs` exercises one. Country shows a decimal field shared by the form and inline edits: `VAT`, drawn with `FormField::decimal`. For a section whose records and choices depend on who is logged in see `ADMIN_USERS`, `src/models/admin_user/`, the two admin translation files and `tests/admin_user_section.rs`. Its first position in Tools is visible to `su` and `admin`. The latter cannot see, open, change or assign superusers. A missing form leaves inline editing available where authorized.
+Newsletter is list-only: see `NEWSLETTERS`, `src/models/newsletter/` and `tests/newsletters.rs`. Country shows a decimal field shared by the form and inline edits: `VAT`, drawn with `FormField::decimal`. For a section whose records and choices depend on who is logged in see `ADMIN_USERS`, `src/models/admin_user/`, the two admin translation files and `tests/admin_user_section.rs`. Its first position in Tools is visible to `su` and `admin`. The latter cannot see, open, change or assign superusers. A missing form leaves inline editing available where authorized.
 
 For inline writes, follow [ADR 0003](../adr/0003-admin-inline-edits.md). Declare columns once with `list_columns!` in `src/config/admin_list.rs`. Use `.read_only()` or `.writable(&cell_writer!(Setting, domain, setting::DOMAIN))`. Reuse the form field definition. A custom `CellWriter` is for domain-specific writes such as `AdminUser::save_active`, not for bypassing validation.
 
