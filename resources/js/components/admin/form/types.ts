@@ -8,6 +8,7 @@ export type FormField = {
     label: string;
     /** Only draws the asterisk: the server decides what is required. */
     required: boolean;
+    requiredInSecondary?: boolean;
     perLocale: boolean;
     /** The control's grid width on the page; `null` takes the whole row after the label. */
     width: string | null;

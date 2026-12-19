@@ -2,6 +2,22 @@
 
 The history of the ports made with this skill, newest first. [php-port.md](php-port.md) says how to score a run and classify an error. Rules live in `SKILL.md`, `php-port.md` and the guide; nothing here is a rule.
 
+## 2026-12-19: Tag (#199)
+
+```text
+Score: 24/29 (2 missing, 3 wrong or incomplete) on the first independent comparison.
+Implementation skill: eracms-rust-admin-module
+Agent: implement | Codex | unknown | effort unknown
+Agent: review | Codex | unknown | effort unknown
+```
+
+| # | Error | Found by | Cause | Action |
+| --- | --- | --- | --- | --- |
+| 1 | The page-size row missed the mobile Filters toggle. The record label row missed PHP’s fallback to `#id` and whitespace normalization. | Separate parity review | Instruction present but not followed: `php-port.md` requires one row per shared behavior | Record the shared differences for follow-up with #234 |
+| 2 | The delete row omitted the different redirect target and lacked evidence for a missing ID and the success notice. | Separate parity review | Instruction present but not followed: list defaults and delete notices need evidence | Document the shared redirect, test the 404, and check the notice in the browser |
+| 3 | Empty-list page canonicalization and factory defaults had no rows. | Separate parity review | Instruction present but not followed: `php-port.md` requires pagination and the factory to be checked | Record empty-list canonicalization with the shared differences. Generate a title and slug in the factory |
+| 4 | The first suite run had an obsolete navigation count and Pages submenu expectation after registration. | Rust suite | Instruction present but not followed: the module skill identifies section-count assertions as expected integration changes | Update the affected navigation assertions |
+
 ## 2026-12-19: Newsletter (#222)
 
 ```text

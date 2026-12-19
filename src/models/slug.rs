@@ -6,6 +6,7 @@ const SLUG_MAX_LENGTH: usize = 255;
 pub(super) async fn slug_from_title<F: Future<Output = laravel::Result<bool>> + Send>(
     title: &str,
     slug_field: &str,
+    first_suffix: u32,
     taken: impl Fn(String) -> F + Sync,
 ) -> laravel::Result<String> {
     let slug = title.ascii().slug();
@@ -20,12 +21,29 @@ pub(super) async fn slug_from_title<F: Future<Output = laravel::Result<bool>> + 
             .into());
     }
 
-    let mut slug = base.to_string();
-    let mut number = 2;
+    first_available(base, first_suffix, taken, shorten_slug).await
+}
+
+pub(super) async fn available_slug<F: Future<Output = laravel::Result<bool>> + Send>(
+    base: &str,
+    first_suffix: u32,
+    taken: impl Fn(String) -> F + Sync,
+) -> laravel::Result<String> {
+    first_available(base, first_suffix, taken, truncate_slug).await
+}
+
+async fn first_available<F: Future<Output = laravel::Result<bool>> + Send>(
+    base: &str,
+    first_suffix: u32,
+    taken: impl Fn(String) -> F + Sync,
+    truncate: fn(&str, usize) -> &str,
+) -> laravel::Result<String> {
+    let mut slug = truncate(base, SLUG_MAX_LENGTH).to_owned();
+    let mut number = first_suffix;
 
     while taken(slug.clone()).await? {
         let suffix = format!("-{number}");
-        slug = format!("{}{suffix}", shorten_slug(base, SLUG_MAX_LENGTH - suffix.len()));
+        slug = format!("{}{suffix}", truncate(base, SLUG_MAX_LENGTH - suffix.len()));
         number += 1;
     }
 
@@ -33,10 +51,14 @@ pub(super) async fn slug_from_title<F: Future<Output = laravel::Result<bool>> + 
 }
 
 fn shorten_slug(slug: &str, max_length: usize) -> &str {
+    truncate_slug(slug, max_length).trim_end_matches('-')
+}
+
+fn truncate_slug(slug: &str, max_length: usize) -> &str {
     let end = slug
         .char_indices()
         .nth(max_length)
         .map_or(slug.len(), |(index, _)| index);
 
-    slug[..end].trim_end_matches('-')
+    &slug[..end]
 }

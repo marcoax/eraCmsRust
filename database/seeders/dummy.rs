@@ -1,4 +1,4 @@
-//! The Dummy profile: the pages, the Example, the Socials and the Metrics of eraCms PHP `db/era_install.sql`, limited to what this
+//! The Dummy profile: the pages, the Example, the Socials, the Metrics and the Tags of eraCms PHP `db/era_install.sql`, limited to what this
 //! port offers.
 //! No Setting or Domain Value is here, because no feature reads one yet.
 
@@ -11,7 +11,7 @@ use super::{HOME_TITLE, refuse_production, skeleton};
 use crate::config::website_locales::WebsiteLocales;
 use crate::models::{
     Article, ArticleInput, ArticleTextInput, ArticleTranslation, Example, ExampleInput, ExampleTextInput, HOME_SLUG,
-    Media, Metric, MetricTranslation, Social, UploadField,
+    Media, Metric, MetricTranslation, Social, Tag, TagTranslation, UploadField,
 };
 
 struct Page {
@@ -178,7 +178,8 @@ pub async fn dummy() -> laravel::Result<()> {
 
     sample_example(&about, &getting_started, &[&with_image, &with_document]).await?;
     sample_socials().await?;
-    sample_metrics().await
+    sample_metrics().await?;
+    sample_tags().await
 }
 
 /// Dummy overwrites the Home, so run by name it must not meet content an operator wrote.
@@ -405,5 +406,31 @@ async fn sample_metrics() -> laravel::Result<()> {
         }
     }
 
+    Ok(())
+}
+
+async fn sample_tags() -> laravel::Result<()> {
+    let config = laravel::config();
+    let locales = config.section::<WebsiteLocales>();
+    for (slug, en, it) in [
+        ("tag", "Tag", "Tag"),
+        ("php", "PHP", "Php"),
+        ("artisan", "Artisan", "Artisan"),
+        ("e-commerce", "E-commerce", "E-commerce"),
+        ("eracms", "eraCms", "eraCms"),
+    ] {
+        let tag = create!(Tag {
+            slug: Some(slug.to_owned())
+        })
+        .await?;
+        for locale in &locales.locales {
+            create!(TagTranslation {
+                tag_id: tag.id,
+                locale: locale,
+                title: if locale == "it" { it } else { en },
+            })
+            .await?;
+        }
+    }
     Ok(())
 }

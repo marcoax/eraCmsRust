@@ -8,7 +8,7 @@ use crate::admin_list::{
 };
 use crate::models::{
     AdminUser, Article, ArticleTranslation, Country, Domain, DomainTranslation, Example, ExampleTranslation, Metric,
-    MetricTranslation, Newsletter, Role, Setting, Social, State,
+    MetricTranslation, Newsletter, Role, Setting, Social, State, Tag, TagTranslation,
 };
 use crate::models::{admin_user, country, domain, metric, role, setting, social, state};
 use laravel::db;
@@ -60,6 +60,7 @@ pub const SECTIONS: &[&ListSection] = &[
     &STATES,
     &SOCIALS,
     &METRICS,
+    &TAGS,
 ];
 
 list_columns!(
@@ -99,7 +100,7 @@ pub const ARTICLES: ListSection = ListSection {
         top_bar: TopBar {
             show: true,
             group: true,
-            submodels: &["socials", "metrics"],
+            submodels: &["tags", "socials", "metrics"],
         },
         ..SectionMenu::new("section.articles", "fas fa-newspaper", "group.cms")
     },
@@ -700,4 +701,35 @@ pub const NEWSLETTERS: ListSection = ListSection {
     page_sizes: PAGE_SIZES,
     default_page_size: DEFAULT_PAGE_SIZE,
     roles: &["su", "admin"],
+};
+
+list_columns!(
+    Tag,
+    Column::new("id", "column.id", ColumnKind::Text)
+        .orderable(|direction| direction.of(Tag::id))
+        .read_only(),
+    Column::new("title", "column.title", ColumnKind::Text)
+        .orderable(|direction| direction.of(TagTranslation::title))
+        .read_only(),
+    Column::new("slug", "column.slug", ColumnKind::Text)
+        .orderable(|direction| direction.of(Tag::slug))
+        .read_only(),
+    Column::new("created_at", "column.createdAt", ColumnKind::Date)
+        .orderable(|direction| direction.of(Tag::created_at))
+        .read_only(),
+    Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
+        .orderable(|direction| direction.of(Tag::updated_at))
+        .read_only(),
+);
+
+pub const TAGS: ListSection = ListSection {
+    routes: SectionRoutes::with_form::<Tag>(),
+    menu: SectionMenu::new("section.tags", "fas fa-tag", "group.cms"),
+    columns: Tag::COLUMNS,
+    search: &[],
+    actions: Actions::DEFAULT,
+    default_order: &[("id", Direction::Asc)],
+    page_sizes: PAGE_SIZES,
+    default_page_size: DEFAULT_PAGE_SIZE,
+    roles: &["su", "admin", "user"],
 };

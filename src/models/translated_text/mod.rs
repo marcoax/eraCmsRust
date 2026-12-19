@@ -310,7 +310,7 @@ pub(crate) async fn chosen_slug<F: Future<Output = laravel::Result<bool>> + Send
             .into()),
         Some(slug) => Ok(slug),
         None => {
-            slug_from_title(title, slug_field, |slug| {
+            slug_from_title(title, slug_field, 2, |slug| {
                 let reserved = is_reserved(&slug);
                 let taken = is_taken(slug);
                 async move { Ok(reserved || taken.await?) }

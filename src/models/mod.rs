@@ -13,6 +13,7 @@ pub(crate) mod setting;
 mod slug;
 pub(crate) mod social;
 pub(crate) mod state;
+mod tag;
 mod translated_text;
 pub use country::Country;
 pub use domain::{Domain, DomainFactory, DomainTranslation};
@@ -34,3 +35,5 @@ pub use media::{CroppedImage, DOCS, IMAGES, Media, UploadField, ValidCrop, image
 pub use role::{Role, RoleBuilder, RoleFactory};
 pub(crate) use translated_text::drop_blank;
 pub use user::{User, UserFactory};
+
+pub use tag::{Tag, TagFactory, TagTranslation};
