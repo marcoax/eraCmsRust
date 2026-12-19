@@ -22,10 +22,6 @@ jobs:
     rust:
         name: Rust
         runs-on: ubuntu-latest
-        strategy:
-            fail-fast: false
-            matrix:
-                debug: [current, none]
         services:
             postgres:
                 # The official image's AWS mirror: Docker Hub rate-limits GitHub runners.
@@ -43,6 +39,8 @@ jobs:
         env:
             CARGO_TERM_COLOR: always
             CARGO_INCREMENTAL: 0
+            # Every file in tests/ links its own binary: with debug info they fill the runner's disk...
+            CARGO_PROFILE_DEV_DEBUG: none
             # Override .cargo/config.toml's shared local build-dir for rust-cache...
             CARGO_BUILD_BUILD_DIR: '{workspace-root}/target'
             DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/laravel
@@ -56,9 +54,6 @@ jobs:
             - name: Check formatting
               run: cargo fmt --check
 
-            - if: matrix.debug == 'none'
-              run: echo CARGO_PROFILE_DEV_DEBUG=none >> "$GITHUB_ENV"
-
             - uses: Swatinem/rust-cache@v2
               with:
                   cache-on-failure: true
@@ -66,20 +61,8 @@ jobs:
             - name: Lint
               run: cargo clippy --all-targets -- -D warnings
 
-            - name: Disk before
-              run: df -h /
-
             - name: Test
-              run: |
-                  (while true; do df --output=avail -m / | tail -1; sleep 2; done) > /tmp/disk.txt &
-                  cargo test
-
-            - name: Disk after
-              if: always()
-              run: |
-                  df -h /
-                  echo "lowest free MB: $(sort -n /tmp/disk.txt | head -1)"
-                  du -sh target
+              run: cargo test
 
     frontend:
         name: Frontend
