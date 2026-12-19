@@ -466,9 +466,9 @@ mod image_only {
         const PAGE_TITLE: &'static str = "Banner";
 
         fn field_spec() -> FieldSpec {
-            let section = Self::SECTION;
-
-            FieldSpec::new(section).add(IMAGE_KEY, UploadField::image)
+            FieldSpec::new(Self::SECTION)
+                .add(IMAGE_KEY, UploadField::image)
+                .add("promotion_media_id", UploadField::image)
         }
 
         fn id(&self) -> u64 {
@@ -589,5 +589,26 @@ async fn image_only_section_accepts_the_upload_advertised_by_its_form(app: Appli
     assert_eq!(media.collection_name, "images");
     assert_eq!(media.file_name, "images/banners/banner.png");
     disk.assert_exists("images/banners/banner.png").await;
+    Ok(())
+}
+
+#[laravel::test(app = image_only::registered)]
+async fn image_only_section_uses_the_custom_folder_for_the_promotional_image(app: Application) -> laravel::Result<()> {
+    use laravel::http::client::Attachment;
+
+    let disk = laravel::storage::fake("media")?;
+    let session = login(&app, "su").await?;
+    let response = authenticated(app.post("/admin-era/media/banners/promotion_media_id"), &session)
+        .header("Accept", "application/json")
+        .attach("file", Attachment::fake_image("banner.png", 640, 480))
+        .await;
+    response.assert_ok();
+
+    let id = response.json()["id"].as_u64().expect("the media id");
+    let media = app::models::Media::find_or_fail(id).await?;
+    assert_eq!(media.collection_name, "images");
+    assert_eq!(media.file_name, "images/promotions/banner.png");
+    disk.assert_exists("images/promotions/banner.png").await;
+    disk.assert_missing("images/banners/banner.png").await;
     Ok(())
 }
