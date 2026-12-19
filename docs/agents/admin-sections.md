@@ -64,6 +64,10 @@ Paths below are relative to the configured Admin Path. Substitute the section ke
 | GET and POST `/create/{section}` | Enabled form | `create` for opening and storing |
 | GET and PUT `/edit/{section}/{record}` | Enabled form | `edit` for opening and updating. `AdminSection::is_own_record` replaces the section role: Admin User uses it for the Profile |
 
+### Required timestamps
+
+`table.timestamps()` creates nullable columns, while a model with plain `Timestamp` fields cannot load a NULL: one such row breaks the whole list. For required timestamps declare `table.timestamp("created_at")` and `table.timestamp("updated_at")`, as the `newsletters` migration does. Otherwise make the model fields `Option<Timestamp>`.
+
 ### Classify the initial records
 
 For every new section, read its tables in the PHP dump, `db/era_install.sql`, and assess two sets separately. Either may be empty: say so in the handoff.
