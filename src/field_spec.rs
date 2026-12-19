@@ -1,16 +1,21 @@
 use crate::models::UploadField;
 
-#[derive(Default)]
 pub struct FieldSpec {
     fields: Vec<(&'static str, UploadField)>,
+    section: &'static str,
 }
 
 impl FieldSpec {
-    pub fn new() -> Self {
-        Self::default()
+    pub fn new(section: &'static str) -> Self {
+        Self {
+            section,
+            fields: Vec::new(),
+        }
     }
 
-    pub fn add(mut self, key: &'static str, field: UploadField) -> Self {
+    pub fn add(mut self, key: &'static str, factory: fn(&'static str) -> UploadField) -> Self {
+        let field = factory(self.section);
+
         self.fields.push((key, field));
 
         self

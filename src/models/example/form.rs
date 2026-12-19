@@ -1,6 +1,5 @@
 use serde_json::{Map, Value, json};
 
-use super::fields::{DOC_UPLOAD, IMAGE_UPLOAD};
 use super::{Article, Example, ExampleInput};
 use crate::admin_form::{self, AdminForm, AdminSection, FieldKind, FormField, RelationOption};
 use crate::config::password_policy::PasswordPolicy;
@@ -54,6 +53,7 @@ impl AdminForm for Example {
     type Input = ExampleInput;
 
     async fn fields(example: Option<&Example>, _: &crate::models::AdminUser) -> laravel::Result<Vec<FormField>> {
+        let spec = Self::field_spec();
         let mut nodes = Article::tree_nodes().await?;
         nodes.sort_by(|a, b| a.title.cmp(&b.title).then(a.id.cmp(&b.id)));
         let options: Vec<_> = nodes
@@ -128,7 +128,7 @@ impl AdminForm for Example {
                 admin_form::media_upload(
                     Example::SECTION,
                     "image_media_id",
-                    IMAGE_UPLOAD,
+                    &spec,
                     example.and_then(|example| example.image_media_id),
                 )
                 .await?,
@@ -149,7 +149,7 @@ impl AdminForm for Example {
                 admin_form::media_upload(
                     Example::SECTION,
                     "doc_media_id",
-                    DOC_UPLOAD,
+                    &spec,
                     example.and_then(|example| example.doc_media_id),
                 )
                 .await?,

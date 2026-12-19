@@ -61,7 +61,7 @@ pub trait AdminSection: Model + RouteModel {
     }
 
     fn field_spec() -> FieldSpec {
-        FieldSpec::new()
+        FieldSpec::new(Self::SECTION)
     }
 }
 

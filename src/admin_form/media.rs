@@ -3,8 +3,9 @@ use serde::Serialize;
 
 use super::fields::FieldKind;
 use crate::config::media as presets;
+use crate::field_spec::FieldSpec;
 use crate::http::handlers::admin::media;
-use crate::models::{Media, UploadField};
+use crate::models::Media;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -68,9 +69,13 @@ pub struct StoredFile {
 pub async fn media_upload(
     section: &str,
     key: &str,
-    upload: UploadField,
+    spec: &FieldSpec,
     media_id: Option<u64>,
 ) -> laravel::Result<FieldKind> {
+    let upload = spec
+        .get(key)
+        .ok_or_else(|| laravel::Error::msg(format!("Missing {section}.{key} field")))?;
+
     let stored = stored(media_id).await?;
 
     let field = MediaUpload {

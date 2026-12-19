@@ -4,7 +4,6 @@ use std::collections::HashMap;
 
 use serde_json::{Map, Value, json};
 
-use super::fields::DOC_UPLOAD;
 use super::{Article, ArticleHasChildren, ArticleInput, ArticleTranslation};
 use crate::admin_form::{self, AdminForm, AdminSection, FieldKind, FormField, TreeNode};
 use crate::config::website_locales::WebsiteLocales;
@@ -76,8 +75,7 @@ impl AdminForm for Article {
                 admin_form::media_upload(
                     Article::SECTION,
                     "image_media_id",
-                    spec.get("image_media_id")
-                        .ok_or_else(|| laravel::Error::msg("Missing Article image_media_id field"))?,
+                    &spec,
                     article.and_then(|article| article.image_media_id),
                 )
                 .await?,
@@ -88,7 +86,7 @@ impl AdminForm for Article {
                 admin_form::media_upload(
                     Article::SECTION,
                     "doc_media_id",
-                    DOC_UPLOAD,
+                    &spec,
                     article.and_then(|article| article.doc_media_id),
                 )
                 .await?,

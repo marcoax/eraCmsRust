@@ -466,7 +466,9 @@ mod image_only {
         const PAGE_TITLE: &'static str = "Banner";
 
         fn field_spec() -> FieldSpec {
-            FieldSpec::new().add(IMAGE_KEY, UploadField::image(Self::SECTION))
+            let section = Self::SECTION;
+
+            FieldSpec::new(section).add(IMAGE_KEY, UploadField::image)
         }
 
         fn id(&self) -> u64 {
@@ -537,8 +539,8 @@ mod image_only {
         type Input = BannerInput;
 
         async fn fields(record: Option<&Self>, _: &AdminUser) -> laravel::Result<Vec<FormField>> {
-            let upload = Self::field_spec().get(IMAGE_KEY).expect("Banner image field");
-            let image = media_upload(Self::SECTION, IMAGE_KEY, upload, record.and_then(|r| r.image_media_id)).await?;
+            let spec = Self::field_spec();
+            let image = media_upload(Self::SECTION, IMAGE_KEY, &spec, record.and_then(|r| r.image_media_id)).await?;
             Ok(vec![FormField::new(IMAGE_KEY, "field.image", image)])
         }
 
