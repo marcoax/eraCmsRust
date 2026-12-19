@@ -11,7 +11,6 @@ use crate::models::{
     MetricTranslation, Newsletter, Role, Setting, Social, State, Tag, TagTranslation,
 };
 use crate::models::{admin_user, country, domain, metric, role, setting, social, state};
-use laravel::db;
 use laravel::model::update;
 
 // The registry sees column metadata; the PATCH handler keeps the model-specific writers.
@@ -557,16 +556,8 @@ list_columns!(
     Column::new("is_active", "column.isActive", ColumnKind::Boolean)
         .orderable(|direction| direction.of(Social::is_active))
         .writable(&cell_writer!(Social, is_active, BooleanField)),
-    // PHP lists on MySQL, where a missing position sorts below every number: first ascending, last descending.
-    // The sentinel lies below the integer column's range, so no stored position ties with a missing one.
-    SORT.orderable(|direction| {
-        let sort = db::raw!("coalesce(cast(\"socials\".\"sort\" as bigint), -2147483649)");
-        match direction {
-            Direction::Asc => sort.asc(),
-            Direction::Desc => sort.desc(),
-        }
-    })
-    .writable(&cell_writer!(Social, sort, SortField)),
+    SORT.orderable(|direction| direction.nulls_lowest_int(Social::sort))
+        .writable(&cell_writer!(Social, sort, SortField)),
     Column::new("created_at", "column.createdAt", ColumnKind::Date)
         .orderable(|direction| direction.of(Social::created_at))
         .read_only(),
@@ -611,15 +602,8 @@ list_columns!(
         .class("w-1/12")
         .orderable(|direction| direction.of(Metric::unit))
         .writable(&cell_writer!(Metric, unit, metric::UNIT)),
-    // As Socials: PHP lists on MySQL, where a missing position sorts below every number.
-    SORT.orderable(|direction| {
-        let sort = db::raw!("coalesce(cast(\"metrics\".\"sort\" as bigint), -2147483649)");
-        match direction {
-            Direction::Asc => sort.asc(),
-            Direction::Desc => sort.desc(),
-        }
-    })
-    .writable(&cell_writer!(Metric, sort, SortField)),
+    SORT.orderable(|direction| direction.nulls_lowest_int(Metric::sort))
+        .writable(&cell_writer!(Metric, sort, SortField)),
     Column::new("is_active", "column.isActive", ColumnKind::Boolean)
         .orderable(|direction| direction.of(Metric::is_active))
         .writable(&cell_writer!(Metric, is_active, BooleanField)),
@@ -658,16 +642,8 @@ list_columns!(
     Column::new("email", "column.email", ColumnKind::Text)
         .orderable(|direction| direction.of(Newsletter::email))
         .read_only(),
-    // PHP lists on MySQL, where a missing coupon sorts below every code: first ascending, last descending.
-    // The prefix keeps a stored empty code above a missing one.
     Column::new("coupon", "column.coupon", ColumnKind::Text)
-        .orderable(|direction| {
-            let coupon = db::raw!("coalesce('1' || \"newsletters\".\"coupon_code\", '')");
-            match direction {
-                Direction::Asc => coupon.asc(),
-                Direction::Desc => coupon.desc(),
-            }
-        })
+        .orderable(|direction| direction.nulls_lowest_text(Newsletter::coupon_code))
         .read_only(),
     Column::new("created_at", "column.createdAt", ColumnKind::Date)
         .orderable(|direction| direction.of(Newsletter::created_at))
