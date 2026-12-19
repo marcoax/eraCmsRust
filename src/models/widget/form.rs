@@ -27,7 +27,9 @@ impl AdminForm for Widget {
             FormField::new("btn_title", "field.btnTitle", FieldKind::Input).per_locale(),
             FormField::new("description", "field.description", FieldKind::RichText).per_locale(),
             FormField::new("icon", "field.icon", FieldKind::Input),
-            FormField::new("link", "field.link", FieldKind::Link).per_locale(),
+            FormField::new("link", "field.link", FieldKind::Input)
+                .extra_msg("form.linkOrArticleHelp")
+                .per_locale(),
             FormField::new("is_one_time", "field.isOneTime", FieldKind::Checkbox),
             FormField::new("is_active", "field.isActive", FieldKind::Checkbox),
             FormField::integer("sort", "field.sort", &SORT),

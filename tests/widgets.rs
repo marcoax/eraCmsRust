@@ -374,7 +374,7 @@ async fn the_widget_form_declares_its_fields_creates_and_reopens_both_locales(ap
                     ("btn_title", "input"),
                     ("description", "richText"),
                     ("icon", "input"),
-                    ("link", "link"),
+                    ("link", "input"),
                     ("is_one_time", "checkbox"),
                     ("is_active", "checkbox"),
                     ("sort", "integer"),
@@ -390,6 +390,7 @@ async fn the_widget_form_declares_its_fields_creates_and_reopens_both_locales(ap
         .equals("fields.6.label", "field.description")
         .equals("fields.7.label", "field.icon")
         .equals("fields.8.label", "field.link")
+        .equals("fields.8.extraMsg", "form.linkOrArticleHelp")
         .equals("fields.9.label", "field.isOneTime")
         .equals("fields.10.label", "field.isActive");
 

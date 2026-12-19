@@ -300,6 +300,7 @@
         "generate": "Generate",
         "codeHelp": "you can use a prefix",
         "linkHelp": "Full Url, such as https://example.com",
+        "linkOrArticleHelp": "Article id or full Url",
         "locale": "Language",
         "unsavedChanges": "You have unsaved changes. Leave this page?",
         "seo": "SEO",

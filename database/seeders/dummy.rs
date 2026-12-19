@@ -450,20 +450,20 @@ async fn sample_widgets() -> laravel::Result<()> {
             Some(date(2026, 8, 14)),
             Some(date(2026, 8, 14)),
             10,
-            Some((
+            (
                 "Welcome to the eraCms demo",
                 Some("Demo Store"),
                 Some("Discover offer"),
                 "<p>This popup appears once per visitor. Manage it from Widgets in the admin panel.</p>",
                 Some("5"),
-            )),
-            Some((
+            ),
+            (
                 "Benvenuto nella demo di eraCms",
                 Some("Store demo"),
                 Some("Scopri l'offerta"),
                 "<p>Questo popup compare una sola volta per visitatore. Si gestisce da Widget nel pannello.</p>",
                 Some("5"),
-            )),
+            ),
         ),
         (
             "shop-banner",
@@ -471,20 +471,20 @@ async fn sample_widgets() -> laravel::Result<()> {
             None,
             None,
             20,
-            Some((
+            (
                 "Demo store",
                 None,
                 None,
                 "<p>This is a demo store: you can add items to the cart, no real purchases are made.</p>",
                 None,
-            )),
-            Some((
+            ),
+            (
                 "Store demo",
                 None,
                 None,
                 "<p>Questo è uno Store dimostrativo: puoi aggiungere articoli al carrello, nessun acquisto è reale.</p>",
                 None,
-            )),
+            ),
         ),
         (
             "min-order-amount-banner",
@@ -492,14 +492,14 @@ async fn sample_widgets() -> laravel::Result<()> {
             None,
             None,
             30,
-            Some(("Min order amount", None, None, "<p>Min order amount:</p>", None)),
-            Some((
+            ("Min order amount", None, None, "<p>Min order amount:</p>", None),
+            (
                 "Minimo import per l'ordine",
                 None,
                 None,
                 "<p>Min importo per l'ordine:</p>",
                 None,
-            )),
+            ),
         ),
     ];
 
@@ -514,11 +514,7 @@ async fn sample_widgets() -> laravel::Result<()> {
         })
         .await?;
         for locale in &locales.locales {
-            let (title, subtitle, btn_title, description, link) = if locale == "it" {
-                it.expect("the Italian sample text")
-            } else {
-                en.expect("the English sample text")
-            };
+            let (title, subtitle, btn_title, description, link) = if locale == "it" { it } else { en };
             create!(WidgetTranslation {
                 widget_id: widget.id,
                 locale: locale,

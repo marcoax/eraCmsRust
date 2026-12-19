@@ -39,6 +39,10 @@ pub struct FormField {
     /// The Label key of the tip behind the info icon above the label, as `hint` in the PHP field spec.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tip: Option<&'static str>,
+    /// The Label key of the hint in parentheses under the label, as `extraMsg` in the PHP field spec; it replaces the
+    /// one the Field Kind draws.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub extra_msg: Option<&'static str>,
     /// Shown only for a record already saved, as `saved_record_only` in PHP.
     #[serde(skip)]
     pub saved_record_only: bool,
@@ -182,6 +186,7 @@ impl FormField {
             row_item: None,
             tab: FormTab::Content,
             tip: None,
+            extra_msg: None,
             saved_record_only: false,
         }
     }
@@ -251,6 +256,13 @@ impl FormField {
 
     pub fn tip(self, tip: &'static str) -> Self {
         Self { tip: Some(tip), ..self }
+    }
+
+    pub fn extra_msg(self, extra_msg: &'static str) -> Self {
+        Self {
+            extra_msg: Some(extra_msg),
+            ..self
+        }
     }
 
     pub fn width(self, width: &'static str) -> Self {
