@@ -1,4 +1,5 @@
 use app::models::{AdminUser, Article, ArticleInput};
+use laravel::db;
 use laravel::model::create;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -639,6 +640,68 @@ async fn a_repeated_or_already_deleted_id_is_not_reported_as_refused(app: Applic
         );
 
     assert!(!exists(contacts.id).await?);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_fourth_sort_column_is_ignored(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    Article::compose(article("Alfa", 0)).await?;
+    Article::compose(article("Beta", 0)).await?;
+    let three = "?order_by[]=is_active&order_by[]=top_menu&order_by[]=sort";
+
+    assert_eq!(titles(&app, &login, three).await, ["Alfa", "Beta"]);
+    assert_eq!(
+        titles(
+            &app,
+            &login,
+            &format!("{three}&order_by[]=title&order_type[]=asc&order_type[]=asc&order_type[]=asc&order_type[]=desc")
+        )
+        .await,
+        ["Alfa", "Beta"]
+    );
+    assert_eq!(
+        titles(&app, &login, "?order_by[]=is_active&order_by[]=top_menu&order_by[]=title&order_type[]=asc&order_type[]=asc&order_type[]=desc").await,
+        ["Beta", "Alfa"]
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_unexpected_failure_leaves_the_other_records_deleted(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let first = Article::compose(article("Alfa", 0)).await?;
+    let broken = Article::compose(article("Beta", 1)).await?;
+    let last = Article::compose(article("Gamma", 2)).await?;
+    db::query!(
+        "CREATE FUNCTION refuse_delete() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'refused'; END $$ LANGUAGE plpgsql;
+         CREATE TRIGGER refuse_delete BEFORE DELETE ON articles FOR EACH ROW WHEN (OLD.sort = 1) EXECUTE FUNCTION refuse_delete();"
+    )
+    .unprepared()
+    .await?;
+
+    app.delete(LIST)
+        .from(LIST)
+        .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+        .form([
+            ("ids[]", first.id.to_string()),
+            ("ids[]", broken.id.to_string()),
+            ("ids[]", last.id.to_string()),
+        ])
+        .follow_redirects()
+        .await
+        .assert_inertia()
+        .flash(
+            "notice",
+            json!({ "kind": "error", "label": "dialog.deletedPartially", "params": { "deleted": 2, "failed": 1 } }),
+        );
+
+    assert!(!exists(first.id).await?);
+    assert!(exists(broken.id).await?);
+    assert!(!exists(last.id).await?);
 
     Ok(())
 }

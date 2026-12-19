@@ -140,6 +140,9 @@ pub trait ListColumns: Sized + 'static {
     const COLUMNS: &'static [Column];
 }
 
+/// The most columns a list is ordered by, as PHP `AdminListOrder::MAX_SORTS`.
+const MAX_SORTS: usize = 3;
+
 impl ListSection {
     pub fn column(&self, key: &str) -> Option<&Column> {
         self.columns.iter().find(|column| column.key == key)
@@ -154,12 +157,15 @@ impl ListSection {
     }
 
     /// The order the Admin User asked for, keeping only the orderable columns its roles show and the first mention of
-    /// each; a direction other than `desc` is ascending.
+    /// each, up to `MAX_SORTS`; a direction other than `desc` is ascending.
     pub fn sorts_for(&self, order_by: &[String], order_type: &[String], admin_user: &AdminUser) -> Vec<ListSort> {
         let columns = self.columns_for(admin_user);
         let mut sorts: Vec<ListSort> = Vec::new();
 
         for (index, key) in order_by.iter().enumerate() {
+            if sorts.len() == MAX_SORTS {
+                break;
+            }
             let Some(column) = columns.iter().find(|column| column.key == key.as_str()) else {
                 continue;
             };
