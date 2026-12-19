@@ -2,6 +2,27 @@
 
 The history of the ports made with this skill, newest first. [php-port.md](php-port.md) says how to score a run and classify an error. Rules live in `SKILL.md`, `php-port.md` and the guide; nothing here is a rule.
 
+## 2026-12-19: Widget (#205)
+
+```text
+Score: 47/51 (2 missing, 2 wrong) on the first independent comparison; 52/53 (0 missing, 1 wrong) after the first corrections; final recheck 53/53 (0 missing, 0 wrong).
+Implementation skill: eracms-rust-admin-module
+Agent: implement | Pi | deepseek-v4.1-flash | effort unknown
+Agent: review | Pi | deepseek-v4.1-flash | effort high
+```
+
+The first port of a section with five translated fields (shared `translated_text!`), the `#60` copy deferral and the `#158` image-upload deferral. No code defects were found by the reviewer; the errors were in the parity table and its evidence.
+
+| # | Error | Found by | Cause | Action |
+| --- | --- | --- | --- | --- |
+| 1 | The table had 49 rows while the merged PHP list had 51 functions: missing the shared active-filter count (`AdminList.php:110-115`) and the delete-cascade row (`db/era_install.sql:3011`). | Second dispatch | Instruction present but not followed: `php-port.md` requires every shared default and delete side effect as a row | Rows added and recompared |
+| 2 | Row 26 marked factory defaults Ported although `WidgetFactory` omitted PHP's subtitle, description, random active and sort. | Second dispatch | Specific to this section | Factory matched PHP; row rechecked |
+| 3 | Rows 27/40 had no #171 locale departure: the list title cell and title filter use the Primary Locale, while PHP uses the admin locale with fallback and searches every locale. | Second dispatch | Instruction present but not followed: a departure needs the issue or ADR recorded in the row | Row and `php-parity.md` updated |
+| 4 | Row 35 said the link help matched PHP; the shared Link hint omits the Article id. Row 34 hid the shared no-server-sanitizer departure. Row 11 misdescribed the mobile roles. | Second dispatch | Same | Rows corrected |
+| 5 | Rows 15 and 49 cited tests that do not assert the missing-ID 404 or the empty widget tables. | Second dispatch | Same | Tests added (`tests/widgets.rs`, `tests/migrations.rs`) |
+| 6 | Row 53 cited a delete test for the translation cascade, but the test only checked the widget row. | Third dispatch | Instruction present but not followed: a Ported row needs the actual assertion | Cascade assertion added; row rechecked |
+| 7 | The first parity table predated the reviewer's updated code/table during the async comparison; rows 26/27/40 were fixed before the first comparison returned. | Workflow | Specific to this run: edit the table only after the PHP list is final, or freeze it before launching the comparison | Record |
+
 ## 2026-12-19: Tag (#199)
 
 ```text

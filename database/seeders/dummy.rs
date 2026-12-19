@@ -11,8 +11,9 @@ use super::{HOME_TITLE, refuse_production, skeleton};
 use crate::config::website_locales::WebsiteLocales;
 use crate::models::{
     Article, ArticleInput, ArticleTextInput, ArticleTranslation, Example, ExampleInput, ExampleTextInput, HOME_SLUG,
-    Media, Metric, MetricTranslation, Social, Tag, TagTranslation, UploadField,
+    Media, Metric, MetricTranslation, Social, Tag, TagTranslation, UploadField, Widget, WidgetTranslation,
 };
+use laravel::time::civil::date;
 
 struct Page {
     en: Text,
@@ -179,7 +180,8 @@ pub async fn dummy() -> laravel::Result<()> {
     sample_example(&about, &getting_started, &[&with_image, &with_document]).await?;
     sample_socials().await?;
     sample_metrics().await?;
-    sample_tags().await
+    sample_tags().await?;
+    sample_widgets().await
 }
 
 /// Dummy overwrites the Home, so run by name it must not meet content an operator wrote.
@@ -191,6 +193,7 @@ async fn untouched_home() -> laravel::Result<Article> {
         && !Example::query().exists().await?
         && !Social::query().exists().await?
         && !Metric::query().exists().await?
+        && !Widget::query().exists().await?
         && !Media::query().exists().await?;
     for text in &texts {
         untouched &= holds_only(text, json!({ "title": HOME_TITLE, "slug": HOME_SLUG }))?;
@@ -432,5 +435,102 @@ async fn sample_tags() -> laravel::Result<()> {
             .await?;
         }
     }
+    Ok(())
+}
+
+/// The three Widgets of the PHP dump, titled in each Website Locale. The sample image `fragole.webp` is not in the
+/// dump and the form upload waits for #158, so the first Widget has no image here.
+async fn sample_widgets() -> laravel::Result<()> {
+    let config = laravel::config();
+    let locales = config.section::<WebsiteLocales>();
+    let widgets = [
+        (
+            "modal-promo",
+            true,
+            Some(date(2026, 8, 14)),
+            Some(date(2026, 8, 14)),
+            10,
+            Some((
+                "Welcome to the eraCms demo",
+                Some("Demo Store"),
+                Some("Discover offer"),
+                "<p>This popup appears once per visitor. Manage it from Widgets in the admin panel.</p>",
+                Some("5"),
+            )),
+            Some((
+                "Benvenuto nella demo di eraCms",
+                Some("Store demo"),
+                Some("Scopri l'offerta"),
+                "<p>Questo popup compare una sola volta per visitatore. Si gestisce da Widget nel pannello.</p>",
+                Some("5"),
+            )),
+        ),
+        (
+            "shop-banner",
+            false,
+            None,
+            None,
+            20,
+            Some((
+                "Demo store",
+                None,
+                None,
+                "<p>This is a demo store: you can add items to the cart, no real purchases are made.</p>",
+                None,
+            )),
+            Some((
+                "Store demo",
+                None,
+                None,
+                "<p>Questo è uno Store dimostrativo: puoi aggiungere articoli al carrello, nessun acquisto è reale.</p>",
+                None,
+            )),
+        ),
+        (
+            "min-order-amount-banner",
+            false,
+            None,
+            None,
+            30,
+            Some(("Min order amount", None, None, "<p>Min order amount:</p>", None)),
+            Some((
+                "Minimo import per l'ordine",
+                None,
+                None,
+                "<p>Min importo per l'ordine:</p>",
+                None,
+            )),
+        ),
+    ];
+
+    for (code, is_one_time, date_start, date_end, sort, en, it) in widgets {
+        let widget = create!(Widget {
+            code: Some(code.to_owned()),
+            is_active: true,
+            is_one_time: is_one_time,
+            date_start: date_start,
+            date_end: date_end,
+            sort: Some(sort),
+        })
+        .await?;
+        for locale in &locales.locales {
+            let (title, subtitle, btn_title, description, link) = if locale == "it" {
+                it.expect("the Italian sample text")
+            } else {
+                en.expect("the English sample text")
+            };
+            create!(WidgetTranslation {
+                widget_id: widget.id,
+                locale: locale,
+                title: title,
+                subtitle: subtitle,
+                btn_title: btn_title,
+                description: description,
+                link: link,
+            })
+            .await?;
+        }
+    }
+
     Ok(())
 }

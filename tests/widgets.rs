@@ -1,0 +1,828 @@
+use app::models::{AdminUser, Widget, WidgetTranslation};
+use laravel::http::client::Attachment;
+use laravel::model::{create, update};
+use laravel::storage;
+use laravel::testing::prelude::*;
+use laravel::testing::{TestRequest, TestResponse};
+use laravel::time::civil::{Date, date};
+use serde_json::{Value, json};
+
+const LOGIN: &str = "/admin-era/login";
+const LIST: &str = "/admin-era/list/widgets";
+const CREATE: &str = "/admin-era/create/widgets";
+const PASSWORD: &str = "Str0ng!Passw0rd";
+
+async fn login(app: &Application, role: &'static str) -> laravel::Result<TestResponse> {
+    let user = create!(AdminUser::factory().role(role) { password: PASSWORD }).await?;
+    Ok(app
+        .post(LOGIN)
+        .form([("email", user.email.as_str()), ("password", PASSWORD)])
+        .await)
+}
+
+fn authenticated(request: TestRequest, login: &TestResponse) -> TestRequest {
+    request
+        .with_cookies_from(login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+}
+
+fn edit(id: u64) -> String {
+    format!("/admin-era/edit/widgets/{id}")
+}
+
+fn row(id: u64) -> String {
+    format!("{LIST}/{id}")
+}
+
+fn payload() -> Value {
+    json!({
+        "code": "hero-banner",
+        "date_start": "14-08-2026",
+        "date_end": "20-08-2026",
+        "title": "Welcome",
+        "subtitle": "Demo",
+        "btn_title": "Discover",
+        "description": "<p>Hello <script>alert(1)</script><strong>there</strong></p>",
+        "icon": "gift",
+        "link": "5",
+        "is_one_time": true,
+        "is_active": true,
+        "sort": 10,
+        "secondary": {
+            "title": "Benvenuto",
+            "subtitle": "Demo",
+            "btn_title": "Scopri",
+            "description": "<p>Ciao <em>qui</em></p>",
+            "link": "5"
+        }
+    })
+}
+
+async fn widget(
+    code: Option<&str>,
+    active: bool,
+    sort: Option<i32>,
+    date_start: Option<Date>,
+) -> laravel::Result<Widget> {
+    let widget = create!(Widget {
+        code: code.map(str::to_owned),
+        is_active: active,
+        is_one_time: false,
+        date_start: date_start,
+        sort: sort
+    })
+    .await?;
+    let title = code.unwrap_or("untitled");
+    for (locale, prefix) in [("en", ""), ("it", "Titolo ")] {
+        create!(WidgetTranslation {
+            widget_id: widget.id,
+            locale: locale,
+            title: format!("{prefix}{title}"),
+        })
+        .await?;
+    }
+    Ok(widget)
+}
+
+async fn stored(id: u64) -> laravel::Result<Widget> {
+    Widget::query()
+        .with((Widget::translations, Widget::translation))
+        .find_or_fail(id)
+        .await
+}
+
+#[laravel::test]
+async fn su_lists_widgets_with_the_configured_columns_and_actions(app: Application) -> laravel::Result<()> {
+    let session = login(&app, "su").await?;
+    let first = widget(Some("first"), true, Some(10), Some(date(2026, 8, 14))).await?;
+    let second = widget(Some("second"), false, None, None).await?;
+
+    let page = app.get(LIST).with_cookies_from(&session).await.assert_inertia();
+    page.component("Admin/List")
+        .equals("section", json!({ "key": "widgets", "label": "section.widgets" }))
+        .equals("selectable", false)
+        .satisfies("columns", |columns: Vec<Value>| {
+            columns.iter().map(|column| &column["key"]).collect::<Vec<_>>()
+                == [
+                    "id",
+                    "image",
+                    "code",
+                    "title",
+                    "date_start",
+                    "date_end",
+                    "is_active",
+                    "sort",
+                ]
+        })
+        .satisfies("columns", |columns: Vec<Value>| {
+            let orderable: Vec<_> = columns
+                .iter()
+                .filter(|column| column["orderable"] == true)
+                .map(|column| column["key"].clone())
+                .collect();
+            orderable == ["id", "code", "title", "date_start", "date_end", "is_active", "sort"]
+        })
+        .satisfies("rows.0.cells", |cells: Vec<Value>| {
+            let editable: Vec<_> = cells
+                .iter()
+                .filter(|cell| cell["edit"].is_object())
+                .map(|cell| cell["column"].clone())
+                .collect();
+            editable == [json!("is_active"), json!("sort")]
+        })
+        .equals("rows.0.id", first.id)
+        .equals("rows.1.id", second.id)
+        .equals("rows.0.label", "first")
+        .equals("rows.0.cells.2.value", "first")
+        .equals("rows.0.cells.3.value", "first")
+        .equals("rows.0.cells.4.value", "14/08/2026")
+        .equals("rows.0.cells.5.value", Value::Null)
+        .equals("rows.0.cells.6.value", true)
+        .equals("rows.0.cells.7.value", 10)
+        .equals("rows.1.cells.6.value", false)
+        .equals("rows.1.cells.7.value", Value::Null)
+        .equals(
+            "actions",
+            json!([{
+                "key": "create",
+                "label": "list.new",
+                "icon": "fa-plus",
+                "mode": "link",
+                "url": format!("{}{CREATE}", laravel::config().app.url),
+                "method": "GET"
+            }]),
+        )
+        .equals(
+            "rows.0.actions",
+            json!([
+                { "key": "edit", "label": "list.edit", "icon": "fa-edit", "mode": "link", "url": format!("{}{}", laravel::config().app.url, edit(first.id)), "method": "GET" },
+                { "key": "copy", "label": "list.copy", "icon": "fa-copy", "mode": "link", "url": null, "method": "POST" },
+                { "key": "delete", "label": "list.delete", "icon": "fa-trash", "mode": "link", "url": format!("{}{}", laravel::config().app.url, row(first.id)), "method": "DELETE" },
+            ]),
+        );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn widgets_filter_exactly_by_active_code_title_and_start_date(app: Application) -> laravel::Result<()> {
+    let session = login(&app, "su").await?;
+    widget(Some("alpha"), true, Some(1), Some(date(2026, 5, 1))).await?;
+    widget(Some("beta"), false, Some(2), Some(date(2026, 5, 2))).await?;
+    widget(Some("gamma"), true, Some(3), Some(date(2026, 5, 3))).await?;
+
+    for (query, expected) in [
+        ("is_active=1", vec!["alpha", "gamma"]),
+        ("is_active=0", vec!["beta"]),
+        ("code=amm", vec!["gamma"]),
+        ("title=bet", vec!["beta"]),
+        ("from_date=2026-05-02", vec!["beta"]),
+        ("to_date=2026-05-02", vec!["beta"]),
+        ("from_date=2026-05-02&to_date=2026-05-03", vec!["beta", "gamma"]),
+        ("order_by[]=sort&order_type[]=desc", vec!["gamma", "beta", "alpha"]),
+        ("order_by[]=title&order_type[]=desc", vec!["gamma", "beta", "alpha"]),
+    ] {
+        let labels: Vec<String> = app
+            .get(format!("{LIST}?{query}"))
+            .with_cookies_from(&session)
+            .await
+            .assert_inertia()
+            .prop("rows")
+            .and_then(Value::as_array)
+            .unwrap()
+            .iter()
+            .map(|row| row["label"].as_str().unwrap().to_owned())
+            .collect();
+        assert_eq!(labels, expected, "{query}");
+    }
+
+    app.get(format!("{LIST}?is_active=0&from_date=2026-05-02&to_date=2026-05-02"))
+        .with_cookies_from(&session)
+        .await
+        .assert_inertia()
+        .equals("search.activeCount", 3);
+    Ok(())
+}
+
+#[laravel::test]
+async fn roles_follow_the_section_create_copy_delete_and_selection_rules(app: Application) -> laravel::Result<()> {
+    let existing = widget(Some("existing"), true, Some(1), None).await?;
+    let guest = login(&app, "Guest").await?;
+    for page in [LIST.to_owned(), CREATE.to_owned(), edit(existing.id)] {
+        app.get(&page).await.assert_redirect_to(LOGIN);
+        app.get(page)
+            .with_cookies_from(&guest)
+            .await
+            .assert_redirect_to("/admin-era");
+    }
+    app.get("/admin-era")
+        .with_cookies_from(&guest)
+        .await
+        .assert_inertia()
+        .satisfies("sections", |sections: Vec<Value>| {
+            sections.iter().all(|section| section["key"] != "widgets")
+        });
+    let create_body = payload();
+    let writes = || {
+        [
+            app.post(CREATE).json(create_body.clone()),
+            app.put(edit(existing.id)).json(create_body.clone()),
+            app.patch(row(existing.id)).json(json!({"field":"sort","value":9})),
+            app.patch(row(existing.id))
+                .json(json!({"field":"is_active","value":false})),
+            app.delete(row(existing.id)),
+            app.delete(LIST).json(json!({"ids":[existing.id]})),
+        ]
+    };
+    for request in [
+        app.post(CREATE),
+        app.put(edit(existing.id)),
+        app.patch(row(existing.id)),
+        app.delete(row(existing.id)),
+        app.delete(LIST),
+    ] {
+        request.await.assert_redirect_to(LOGIN);
+    }
+    let [store, update, patch, toggle, delete, bulk] = writes();
+    for request in [store, update] {
+        authenticated(request, &guest).await.assert_redirect_to("/admin-era");
+    }
+    for request in [patch, toggle, delete, bulk] {
+        authenticated(request, &guest).await.assert_forbidden();
+    }
+
+    for role in ["admin", "user"] {
+        let session = login(&app, role).await?;
+        app.get(LIST).with_cookies_from(&session).await.assert_ok();
+        app.get(edit(existing.id)).with_cookies_from(&session).await.assert_ok();
+        app.get(CREATE).with_cookies_from(&session).await.assert_forbidden();
+        let page = app.get(LIST).with_cookies_from(&session).await.assert_inertia();
+        page.equals("selectable", false)
+            .equals("actions", json!([]))
+            .satisfies("rows.0.actions", |actions: Vec<Value>| {
+                actions.iter().map(|action| action["key"].clone()).collect::<Vec<_>>() == ["edit"]
+            });
+        authenticated(app.post(CREATE).json(create_body.clone()), &session)
+            .await
+            .assert_forbidden();
+        authenticated(
+            app.put(edit(existing.id)).json(json!({
+                "code": "ignored-by-role",
+                "title": format!("Updated by {role}"),
+                "is_one_time": false,
+                "is_active": true
+            })),
+            &session,
+        )
+        .await
+        .assert_redirect_to(edit(existing.id));
+        let updated = stored(existing.id).await?;
+        assert_eq!(updated.code.as_deref(), Some("existing"));
+        assert_eq!(updated.translation.title, format!("Updated by {role}"));
+        authenticated(
+            app.patch(row(existing.id)).json(json!({"field":"sort","value":9})),
+            &session,
+        )
+        .await
+        .assert_redirect_to(LIST);
+        authenticated(app.delete(row(existing.id)), &session)
+            .await
+            .assert_forbidden();
+        authenticated(app.delete(LIST).json(json!({"ids":[existing.id]})), &session)
+            .await
+            .assert_forbidden();
+        assert_eq!(stored(existing.id).await?.sort, Some(9));
+    }
+
+    let su = login(&app, "su").await?;
+    authenticated(app.delete("/admin-era/list/widgets/999999"), &su)
+        .await
+        .assert_not_found();
+    app.get(edit(existing.id))
+        .with_cookies_from(&su)
+        .await
+        .assert_inertia()
+        .equals("fields.0.kind", "input");
+    authenticated(app.delete(LIST).json(json!({"ids":[existing.id]})), &su)
+        .await
+        .assert_forbidden();
+    assert!(
+        WidgetTranslation::query()
+            .filter(WidgetTranslation::widget_id.eq(existing.id))
+            .exists()
+            .await?
+    );
+    authenticated(app.delete(row(existing.id)), &su).await.assert_redirect();
+    assert!(Widget::find(existing.id).await?.is_none());
+    assert!(
+        !WidgetTranslation::query()
+            .filter(WidgetTranslation::widget_id.eq(existing.id))
+            .exists()
+            .await?
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_widget_form_declares_its_fields_creates_and_reopens_both_locales(app: Application) -> laravel::Result<()> {
+    let session = login(&app, "su").await?;
+    let page = app.get(CREATE).with_cookies_from(&session).await.assert_inertia();
+    page.component("Admin/Edit")
+        .equals("section", "widgets")
+        .equals("values.is_active", true)
+        .equals("values.is_one_time", false)
+        .equals("values.code", Value::Null)
+        .satisfies("fields", |fields: Vec<Value>| {
+            fields
+                .iter()
+                .map(|field| (field["key"].as_str().unwrap(), field["kind"].as_str().unwrap()))
+                .collect::<Vec<_>>()
+                == [
+                    ("code", "input"),
+                    ("date_start", "date"),
+                    ("date_end", "date"),
+                    ("title", "input"),
+                    ("subtitle", "input"),
+                    ("btn_title", "input"),
+                    ("description", "richText"),
+                    ("link", "link"),
+                    ("icon", "input"),
+                    ("is_one_time", "checkbox"),
+                    ("is_active", "checkbox"),
+                    ("sort", "integer"),
+                ]
+        })
+        .equals("fields.0.width", "col-span-12 md:col-span-4")
+        .equals("fields.1.rowItem", "start")
+        .equals("fields.2.rowItem", "stop")
+        .equals("fields.3.required", true)
+        .equals("fields.3.perLocale", true)
+        .equals("fields.4.label", "field.subtitle")
+        .equals("fields.5.label", "field.btnTitle")
+        .equals("fields.6.label", "field.description")
+        .equals("fields.7.label", "field.link")
+        .equals("fields.8.label", "field.icon")
+        .equals("fields.9.label", "field.isOneTime")
+        .equals("fields.10.label", "field.isActive");
+
+    let payload = payload();
+    let response = authenticated(app.post(CREATE).json(payload.clone()), &session).await;
+    let created = Widget::query().sole().await?;
+    response.assert_redirect_to(edit(created.id));
+
+    let saved = stored(created.id).await?;
+    assert_eq!(
+        (
+            saved.code.as_deref(),
+            saved.date_start,
+            saved.date_end,
+            saved.icon.as_deref(),
+            saved.is_one_time,
+            saved.is_active,
+            saved.sort
+        ),
+        (
+            Some("hero-banner"),
+            Some(date(2026, 8, 14)),
+            Some(date(2026, 8, 20)),
+            Some("gift"),
+            true,
+            true,
+            Some(10)
+        )
+    );
+    let en = saved.translation_in("en").await?.expect("the English translation");
+    assert_eq!(
+        (
+            en.title.as_str(),
+            en.subtitle.as_deref(),
+            en.btn_title.as_deref(),
+            en.link.as_deref()
+        ),
+        ("Welcome", Some("Demo"), Some("Discover"), Some("5"))
+    );
+    let description = en.description.expect("the description");
+    assert!(description.contains("<strong>there</strong>"), "{description}");
+    assert!(!description.contains("<script"), "{description}");
+    let it = saved.translation_in("it").await?.expect("the Italian translation");
+    assert_eq!(
+        (
+            it.title.as_str(),
+            it.subtitle.as_deref(),
+            it.btn_title.as_deref(),
+            it.link.as_deref()
+        ),
+        ("Benvenuto", Some("Demo"), Some("Scopri"), Some("5"))
+    );
+
+    let url = edit(saved.id);
+    app.get(&url)
+        .with_cookies_from(&session)
+        .await
+        .assert_inertia()
+        .equals("values.code", "hero-banner")
+        .equals("values.date_start", "14-08-2026")
+        .equals("values.date_end", "20-08-2026")
+        .equals("values.title", "Welcome")
+        .equals("values.subtitle", "Demo")
+        .equals("values.btn_title", "Discover")
+        .equals("values.link", "5")
+        .equals("values.icon", "gift")
+        .equals("values.is_one_time", true)
+        .equals("values.is_active", true)
+        .equals("values.sort", 10)
+        .equals("values.secondary.title", "Benvenuto");
+
+    authenticated(
+        app.put(&url).json(json!({
+            "title": "Revised",
+            "is_one_time": false,
+            "is_active": false,
+            "secondary": { "title": "Rivisto" }
+        })),
+        &session,
+    )
+    .await
+    .assert_redirect_to(&url);
+    let revised = stored(saved.id).await?;
+    assert_eq!(
+        (
+            revised.code.as_deref(),
+            revised.date_start,
+            revised.date_end,
+            revised.icon.as_deref(),
+            revised.is_one_time,
+            revised.is_active,
+            revised.sort
+        ),
+        (
+            Some("hero-banner"),
+            Some(date(2026, 8, 14)),
+            Some(date(2026, 8, 20)),
+            Some("gift"),
+            false,
+            false,
+            Some(10)
+        ),
+        "omitted optional columns keep their values"
+    );
+    let en = revised.translation_in("en").await?.expect("the English translation");
+    assert_eq!(
+        (
+            en.title.as_str(),
+            en.subtitle.as_deref(),
+            en.btn_title.as_deref(),
+            en.description.as_deref(),
+            en.link.as_deref()
+        ),
+        ("Revised", None, None, None, None)
+    );
+    assert_eq!(
+        revised.translation_in("it").await?.map(|text| text.title),
+        Some("Rivisto".to_owned())
+    );
+
+    authenticated(
+        app.put(&url).json(json!({
+            "code": null,
+            "date_start": null,
+            "date_end": null,
+            "icon": null,
+            "sort": null,
+            "title": "Empty",
+            "is_one_time": false,
+            "is_active": true,
+            "secondary": { "title": "" }
+        })),
+        &session,
+    )
+    .await
+    .assert_redirect_to(&url);
+    let emptied = stored(saved.id).await?;
+    assert_eq!(
+        (
+            emptied.code.as_deref(),
+            emptied.date_start,
+            emptied.date_end,
+            emptied.icon.as_deref(),
+            emptied.sort
+        ),
+        (None, None, None, None, None)
+    );
+    assert!(emptied.translation_in("it").await?.is_none());
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_widget_code_is_unique_and_only_su_changes_it_on_an_existing_record(app: Application) -> laravel::Result<()> {
+    let su = login(&app, "su").await?;
+    let first = widget(Some("alpha"), true, None, None).await?;
+    let second = widget(Some("beta"), true, None, None).await?;
+    let url = edit(second.id);
+
+    authenticated(
+        app.put(&url).json(json!({
+            "code": "alpha",
+            "title": "Valid",
+            "is_one_time": false,
+            "is_active": true
+        })),
+        &su,
+    )
+    .await
+    .assert_invalid_messages(&[("code", "list.codeTaken")]);
+    authenticated(
+        app.put(&url).json(json!({
+            "code": "x".repeat(256),
+            "title": "Valid",
+            "is_one_time": false,
+            "is_active": true
+        })),
+        &su,
+    )
+    .await
+    .assert_invalid(&["code"]);
+    assert_eq!(stored(second.id).await?.code.as_deref(), Some("beta"));
+    assert_eq!(stored(first.id).await?.code.as_deref(), Some("alpha"));
+
+    authenticated(
+        app.post(CREATE).json(json!({
+            "title": "No code",
+            "is_one_time": false,
+            "is_active": true
+        })),
+        &su,
+    )
+    .await
+    .assert_redirect();
+    let created = Widget::query().order_by(Widget::id.desc()).first_or_fail().await?;
+    assert_eq!(created.code, None);
+
+    authenticated(
+        app.post(CREATE).json(json!({
+            "code": "",
+            "title": "Another without code",
+            "is_one_time": false,
+            "is_active": true
+        })),
+        &su,
+    )
+    .await
+    .assert_redirect();
+    assert_eq!(Widget::query().count().await?, 4);
+
+    authenticated(
+        app.put(&url).json(json!({
+            "code": "gamma",
+            "title": "Beta",
+            "is_one_time": false,
+            "is_active": true
+        })),
+        &su,
+    )
+    .await
+    .assert_redirect_to(&url);
+    assert_eq!(stored(second.id).await?.code.as_deref(), Some("gamma"));
+
+    authenticated(
+        app.put(&url).json(json!({
+            "code": "gamma",
+            "title": "Beta kept",
+            "is_one_time": false,
+            "is_active": true
+        })),
+        &su,
+    )
+    .await
+    .assert_redirect_to(&url);
+    assert_eq!(stored(second.id).await?.code.as_deref(), Some("gamma"));
+
+    let admin = login(&app, "admin").await?;
+    app.get(&url)
+        .with_cookies_from(&admin)
+        .await
+        .assert_inertia()
+        .equals("fields.0.kind", "readOnly")
+        .equals("values.code", "gamma");
+    authenticated(
+        app.put(&url).json(json!({
+            "code": "changed-by-admin",
+            "title": "Renamed by admin",
+            "is_one_time": false,
+            "is_active": true
+        })),
+        &admin,
+    )
+    .await
+    .assert_redirect_to(&url);
+    let saved = stored(second.id).await?;
+    assert_eq!(saved.code.as_deref(), Some("gamma"));
+    assert_eq!(saved.translation.title, "Renamed by admin");
+    Ok(())
+}
+
+#[laravel::test]
+async fn invalid_widgets_are_refused_and_leave_the_record_and_translations_unchanged(
+    app: Application,
+) -> laravel::Result<()> {
+    let session = login(&app, "su").await?;
+    let created = widget(Some("beta"), true, Some(5), None).await?;
+    let url = edit(created.id);
+    for (field, value) in [
+        ("title", json!(" ")),
+        ("title", json!("x".repeat(256))),
+        ("subtitle", json!("x".repeat(256))),
+        ("btn_title", json!("x".repeat(256))),
+        ("link", json!("x".repeat(256))),
+        ("icon", json!("x".repeat(256))),
+        ("date_start", json!("31-02-2026")),
+        ("date_end", json!("not-a-date")),
+        ("sort", json!(-1)),
+    ] {
+        let body = json!({
+            "code": "beta",
+            "title": "Valid",
+            "subtitle": "Sub",
+            "btn_title": "Go",
+            "link": "5",
+            "icon": "gift",
+            "date_start": "14-08-2026",
+            "date_end": "20-08-2026",
+            "is_one_time": false,
+            "is_active": true,
+            "sort": 3,
+            "secondary": { "title": "Valido" }
+        });
+        let mut body = body;
+        body[field] = value;
+        authenticated(app.post(CREATE).from(CREATE).json(body.clone()), &session)
+            .await
+            .assert_invalid(&[field]);
+        authenticated(app.put(&url).from(&url).json(body), &session)
+            .await
+            .assert_invalid(&[field]);
+    }
+    authenticated(
+        app.put(&url).json(json!({
+            "title": "Valid",
+            "is_one_time": false,
+            "is_active": true,
+            "secondary": { "subtitle": "Senza titolo" }
+        })),
+        &session,
+    )
+    .await
+    .assert_invalid(&["secondary.title"]);
+    authenticated(
+        app.put(&url).json(json!({
+            "title": "Valid",
+            "is_one_time": false,
+            "is_active": true,
+            "secondary": { "title": "x".repeat(256) }
+        })),
+        &session,
+    )
+    .await
+    .assert_invalid(&["secondary.title"]);
+
+    assert_eq!(Widget::query().count().await?, 1);
+    let saved = stored(created.id).await?;
+    assert_eq!(
+        (saved.code.as_deref(), saved.sort, saved.is_active),
+        (Some("beta"), Some(5), true)
+    );
+    assert_eq!(saved.translation.title, "beta");
+    assert_eq!(saved.translation_in("it").await?.unwrap().title, "Titolo beta");
+    Ok(())
+}
+
+#[laravel::test]
+async fn inline_edits_change_only_the_writable_column_and_refuse_the_others(app: Application) -> laravel::Result<()> {
+    let session = login(&app, "admin").await?;
+    let created = widget(Some("inline"), true, Some(1), Some(date(2026, 8, 14))).await?;
+    let row_url = row(created.id);
+    for (field, value, active, sort) in [
+        ("is_active", json!(false), false, Some(1)),
+        ("sort", json!(7), false, Some(7)),
+        ("is_active", json!(true), true, Some(7)),
+    ] {
+        authenticated(
+            app.patch(&row_url)
+                .from(LIST)
+                .json(json!({"field": field, "value": value})),
+            &session,
+        )
+        .await
+        .assert_redirect_to(LIST);
+        let saved = stored(created.id).await?;
+        assert_eq!((saved.is_active, saved.sort), (active, sort));
+        assert_eq!(saved.code.as_deref(), Some("inline"));
+        assert_eq!(saved.date_start, Some(date(2026, 8, 14)));
+        assert_eq!(saved.translation.title, "inline");
+        assert_eq!(saved.translation_in("it").await?.unwrap().title, "Titolo inline");
+    }
+    for (field, value, message) in [
+        ("sort", json!(-1), "list.sortInvalid"),
+        ("sort", json!(""), "list.sortInvalid"),
+        ("is_active", json!("maybe"), "list.booleanInvalid"),
+    ] {
+        authenticated(
+            app.patch(&row_url)
+                .from(LIST)
+                .json(json!({"field": field, "value": value})),
+            &session,
+        )
+        .await
+        .assert_invalid_messages(&[(field, message)]);
+    }
+    for field in ["code", "title", "date_start", "icon"] {
+        authenticated(
+            app.patch(&row_url)
+                .from(LIST)
+                .json(json!({"field": field, "value": "x"})),
+            &session,
+        )
+        .await
+        .assert_forbidden();
+    }
+    let saved = stored(created.id).await?;
+    assert_eq!((saved.is_active, saved.sort), (true, Some(7)));
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_widget_list_shows_the_thumbnail_of_stored_media(app: Application) -> laravel::Result<()> {
+    storage::fake("media")?;
+    let session = login(&app, "su").await?;
+    let uploaded = authenticated(app.post("/admin-era/media/articles/image_media_id"), &session)
+        .header("Accept", "application/json")
+        .attach("file", Attachment::fake_image("foto.png", 640, 480))
+        .await;
+    uploaded.assert_ok();
+    let media_id = uploaded.json()["id"].as_u64().expect("the media id");
+    let mut created = widget(Some("with-image"), true, Some(1), None).await?;
+    update!(created {
+        image_media_id: Some(media_id)
+    })
+    .await?;
+
+    app.get(LIST).with_cookies_from(&session).await.assert_inertia().equals(
+        "rows.0.cells.1.value",
+        json!({
+            "thumbnail": format!(
+                "{}/media/images/cache/articles/foto.png-{media_id}-admin.jpg",
+                laravel::config().app.url
+            ),
+            "url": format!("{}/media/images/articles/foto.png", laravel::config().app.url),
+        }),
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn invalid_widget_queries_are_ignored_and_a_page_past_the_end_redirects(app: Application) -> laravel::Result<()> {
+    let session = login(&app, "su").await?;
+    widget(Some("one"), true, Some(1), None).await?;
+    let labels = |rows: &Value| -> Vec<String> {
+        rows.as_array()
+            .unwrap()
+            .iter()
+            .map(|row| row["label"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    let page = app
+        .get(format!("{LIST}?is_active=x&from_date=2026-02-30&sort=x"))
+        .with_cookies_from(&session)
+        .await
+        .assert_inertia();
+    assert_eq!(labels(page.prop("rows").unwrap()), ["one"]);
+    app.get(format!("{LIST}?page=99"))
+        .with_cookies_from(&session)
+        .await
+        .assert_redirect();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn widget_dates_are_optional_and_independent_of_the_start_date(app: Application) -> laravel::Result<()> {
+    let session = login(&app, "su").await?;
+    authenticated(
+        app.post(CREATE).json(json!({
+            "date_start": "20-08-2026",
+            "date_end": "14-08-2026",
+            "title": "Reversed window",
+            "is_one_time": false,
+            "is_active": true
+        })),
+        &session,
+    )
+    .await
+    .assert_redirect();
+    let widget = Widget::query().sole().await?;
+    assert_eq!(widget.date_start, Some(date(2026, 8, 20)));
+    assert_eq!(widget.date_end, Some(date(2026, 8, 14)));
+    Ok(())
+}

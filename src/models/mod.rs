@@ -16,6 +16,7 @@ pub(crate) mod state;
 mod tag;
 mod translated_text;
 mod translated_title;
+mod widget;
 pub use country::Country;
 pub use domain::{Domain, DomainFactory, DomainTranslation};
 pub use example::{Example, ExampleFactory, ExampleInput, ExampleTextInput, ExampleTranslation};
@@ -38,3 +39,4 @@ pub(crate) use translated_text::drop_blank;
 pub use user::{User, UserFactory};
 
 pub use tag::{Tag, TagFactory, TagTranslation};
+pub use widget::{Widget, WidgetFactory, WidgetInput, WidgetTextInput, WidgetTranslation};
