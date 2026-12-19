@@ -4,7 +4,8 @@ use laravel::model::{BelongsTo, Faker, HasMany, HasOne, IntoCreate, create, fact
 use laravel::time::Timestamp;
 mod form;
 mod list;
-use super::translated_text::{self, LocaleText, Texts, drop_blank};
+use super::translated_text::Texts;
+use super::translated_title::TitleInput;
 use laravel::prelude::*;
 use laravel::validation::{Rules, ValidatesRequest};
 use serde::Serialize;
@@ -73,7 +74,7 @@ pub struct DomainInput {
     pub is_active: bool,
     /// Shown by the form through `extra_values`, never from the record alone.
     #[serde(skip_serializing)]
-    pub secondary: Option<DomainTextInput>,
+    pub secondary: Option<TitleInput>,
 }
 
 impl From<&Domain> for DomainInput {
@@ -90,29 +91,9 @@ impl From<&Domain> for DomainInput {
     }
 }
 
-#[laravel::input]
-#[derive(Debug, Default, Clone)]
-pub struct DomainTextInput {
-    #[validate(max_length(255))]
-    pub title: Option<String>,
-}
-
 impl DomainInput {
-    fn take_texts<'a>(&mut self, locales: &'a WebsiteLocales) -> laravel::Result<Texts<'a, DomainTextInput>> {
-        let primary = DomainTextInput {
-            title: Some(std::mem::take(&mut self.title)),
-        };
-
-        translated_text::texts(primary, self.secondary.take(), locales)
-    }
-}
-
-impl LocaleText for DomainTextInput {
-    fn is_blank(&self) -> bool {
-        drop_blank(self.title.as_deref()).is_none()
-    }
-    fn excludes_from_search_engines(&self) -> bool {
-        false
+    fn take_texts<'a>(&mut self, locales: &'a WebsiteLocales) -> laravel::Result<Texts<'a, TitleInput>> {
+        Domain::SECONDARY_TITLE.texts(std::mem::take(&mut self.title), self.secondary.take(), locales)
     }
 }
 

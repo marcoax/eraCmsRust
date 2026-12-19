@@ -1,14 +1,14 @@
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 
 use laravel::db;
 use laravel::model::{create, update};
 
-use super::{Metric, MetricInput, MetricTextInput, MetricTranslation, TITLE, UNIT, VALUE};
+use super::{Metric, MetricInput, MetricTranslation, TITLE, UNIT, VALUE};
 use crate::admin_fields::SORT;
 use crate::admin_form::{AdminForm, FieldKind, FormField};
 use crate::config::website_locales::WebsiteLocales;
 use crate::models::AdminUser;
-use crate::models::translated_text::Texts;
+use crate::models::translated_title::{SecondaryTitle, translated_title};
 
 /// The width eraCms PHP `NumberObject` gives `value` on the page.
 const VALUE_WIDTH: &str = "col-span-12 md:col-span-2";
@@ -28,16 +28,7 @@ impl AdminForm for Metric {
     }
 
     async fn extra_values(metric: Option<&Metric>) -> laravel::Result<Map<String, Value>> {
-        let mut values = Map::new();
-        if let Some(locale) = laravel::config().section::<WebsiteLocales>().secondary() {
-            let title = match metric {
-                Some(metric) => metric.translation_in(locale).await?.map(|text| text.title),
-                None => None,
-            };
-            values.insert("secondary".into(), json!({ "title": title.unwrap_or_default() }));
-        }
-
-        Ok(values)
+        Metric::title_form_values(metric).await
     }
 
     async fn create_record(mut input: MetricInput, _: &AdminUser) -> laravel::Result<Self> {
@@ -67,37 +58,8 @@ impl AdminForm for Metric {
     }
 }
 
-impl Metric {
-    pub(super) async fn translation_in(&self, locale: &str) -> laravel::Result<Option<MetricTranslation>> {
-        self.translations()
-            .filter(MetricTranslation::locale.eq(locale))
-            .first()
-            .await
-    }
-
-    pub(super) async fn save_title(&self, locale: &str, title: String) -> laravel::Result<()> {
-        match self.translation_in(locale).await? {
-            Some(mut translation) => update!(translation { title: title }).await,
-            None => create!(MetricTranslation {
-                metric_id: self.id,
-                locale: locale,
-                title: title,
-            })
-            .await
-            .map(drop),
-        }
-    }
-
-    async fn save_titles(&self, texts: &Texts<'_, MetricTextInput>) -> laravel::Result<()> {
-        for (locale, text) in &texts.written {
-            self.save_title(locale, text.title.clone().unwrap_or_default()).await?;
-        }
-        if let Some(locale) = texts.removed
-            && let Some(translation) = self.translation_in(locale).await?
-        {
-            translation.delete().await?;
-        }
-
-        Ok(())
-    }
+translated_title! {
+    record: Metric,
+    translation: MetricTranslation,
+    secondary_title: SecondaryTitle::Optional,
 }

@@ -5,6 +5,7 @@ use laravel::time::Timestamp;
 use laravel::validation::{Rules, Sometimes, ValidatesRequest};
 use serde::Serialize;
 
+use super::translated_title::TitleInput;
 use crate::admin_fields::{RequiredTextField, TextField, TextRules, serialize_optional};
 use crate::config::website_locales::WebsiteLocales;
 
@@ -66,12 +67,7 @@ pub struct TagInput {
     pub slug: Sometimes<Option<String>>,
     #[fill(skip)]
     #[serde(skip_serializing)]
-    pub secondary: Option<TagTextInput>,
-}
-
-#[laravel::input]
-pub struct TagTextInput {
-    pub title: Option<String>,
+    pub secondary: Option<TitleInput>,
 }
 
 impl From<&Tag> for TagInput {
@@ -93,11 +89,7 @@ impl ValidatesRequest for TagInput {
 
     async fn rules(&self, _: &Request, rules: Rules) -> laravel::Result<Rules> {
         let rules = rules.field("title", TITLE.rules()).field("slug", SLUG.rules());
-        Ok(if laravel::config().section::<WebsiteLocales>().is_multilingual() {
-            rules.field("secondary.title", TITLE.rules())
-        } else {
-            rules
-        })
+        Ok(Tag::SECONDARY_TITLE.rules(rules))
     }
 }
 

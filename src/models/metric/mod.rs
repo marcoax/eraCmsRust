@@ -7,7 +7,8 @@ use laravel::validation::{InvalidInput, Rules, Sometimes, ValidatesRequest};
 use serde::Serialize;
 use serde_json::Value;
 
-use super::translated_text::{self, LocaleText, Texts, drop_blank};
+use super::translated_text::Texts;
+use super::translated_title::TitleInput;
 
 mod form;
 mod list;
@@ -103,7 +104,7 @@ pub struct MetricInput {
     /// Shown by the form through `extra_values`, never from the record alone.
     #[fill(skip)]
     #[serde(skip_serializing)]
-    pub secondary: Option<MetricTextInput>,
+    pub secondary: Option<TitleInput>,
 }
 
 impl From<&Metric> for MetricInput {
@@ -120,30 +121,11 @@ impl From<&Metric> for MetricInput {
     }
 }
 
-#[laravel::input]
-#[derive(Debug, Default, Clone)]
-pub struct MetricTextInput {
-    #[validate(max_length(255))]
-    pub title: Option<String>,
-}
-
-impl LocaleText for MetricTextInput {
-    fn is_blank(&self) -> bool {
-        drop_blank(self.title.as_deref()).is_none()
-    }
-
-    fn excludes_from_search_engines(&self) -> bool {
-        false
-    }
-}
-
 impl MetricInput {
-    fn take_texts<'a>(&mut self, locales: &'a WebsiteLocales) -> laravel::Result<Texts<'a, MetricTextInput>> {
-        let primary = MetricTextInput {
-            title: Some(TITLE.require("title", self.title.take())?),
-        };
+    fn take_texts<'a>(&mut self, locales: &'a WebsiteLocales) -> laravel::Result<Texts<'a, TitleInput>> {
+        let primary = TITLE.require("title", self.title.take())?;
 
-        translated_text::texts(primary, self.secondary.take(), locales)
+        Metric::SECONDARY_TITLE.texts(primary, self.secondary.take(), locales)
     }
 
     fn take_value(&mut self) -> laravel::Result<i32> {

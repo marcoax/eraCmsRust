@@ -60,7 +60,7 @@ Create only what step 1 marked missing. Generate the migration with `make:migrat
 | Need | Follow |
 | --- | --- |
 | Base: text, decimal, unique, booleans, inline edits, filters | `src/models/country/`, `COUNTRIES` in `src/config/admin_list.rs`, `tests/countries.rs` |
-| Translated titles, sort | `src/models/domain/` |
+| Translated titles (`translated_title!` in `src/models/translated_title.rs`), sort | `src/models/domain/`; `src/models/tag/` when the Secondary title is required |
 | Translated text, media, relations | `src/models/article/`, `src/models/example/` |
 
 Use `database-and-models`, `validation-and-input` and `testing-laravel-rust-apps` for framework APIs. Each rule has one definition, used by the form and the inline writer. Every label and validation message key goes in both the Italian and the English `admin.json`.
