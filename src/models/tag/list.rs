@@ -61,18 +61,8 @@ impl AdminList for Tag {
             "id" => json!(self.id),
             "title" => json!(self.title()),
             "slug" => json!(self.slug),
-            "created_at" => self
-                .created_at
-                .as_ref()
-                .map(admin_list::date)
-                .transpose()?
-                .unwrap_or(Value::Null),
-            "updated_at" => self
-                .updated_at
-                .as_ref()
-                .map(admin_list::date)
-                .transpose()?
-                .unwrap_or(Value::Null),
+            "created_at" => admin_list::date(&self.created_at)?,
+            "updated_at" => admin_list::date(&self.updated_at)?,
             _ => Value::Null,
         })
     }

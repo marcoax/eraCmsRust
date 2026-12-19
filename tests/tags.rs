@@ -47,6 +47,22 @@ async fn tag_forms_persist_each_required_translation_and_one_shared_slug(app: Ap
         .equals("fields.1.kind", "clearableInput")
         .equals("values", values("", "", None));
 
+    let too_long = "a".repeat(256);
+    for (body, field) in [
+        (values("", "Titolo", None), "title"),
+        (json!({ "title": "Title" }), "secondary.title"),
+        (values(&too_long, "Titolo", None), "title"),
+        (values("Title", &too_long, None), "secondary.title"),
+        (values("Title", "Titolo", Some(&too_long)), "slug"),
+    ] {
+        authenticated(app.post(CREATE), &session)
+            .json(body)
+            .await
+            .assert_unprocessable()
+            .assert_json_structure(json!({ "errors": { (field): [] } }));
+    }
+    assert!(!Tag::query().exists().await?);
+
     authenticated(app.post(CREATE), &session)
         .json(values("Web Shops", "Negozi", None))
         .await
@@ -178,11 +194,19 @@ async fn tag_list_is_nested_sortable_read_only_and_deletes_only_selected_tags(ap
                 && columns.iter().all(|column| column["orderable"] == true)
         })
         .equals("rows.0.id", first.id);
-    app.get(format!("{LIST}?order_by[]=title&order_type[]=asc"))
-        .with_cookies_from(&session)
-        .await
-        .assert_inertia()
-        .equals("rows.0.id", second.id);
+    for (column, direction, expected) in [
+        ("title", "asc", second.id),
+        ("title", "desc", first.id),
+        ("slug", "asc", second.id),
+        ("slug", "desc", first.id),
+        ("id", "desc", third.id),
+    ] {
+        app.get(format!("{LIST}?order_by[]={column}&order_type[]={direction}"))
+            .with_cookies_from(&session)
+            .await
+            .assert_inertia()
+            .equals("rows.0.id", expected);
+    }
 
     authenticated(app.patch(&row), &session)
         .json(json!({ "field": "title", "value": "Changed" }))

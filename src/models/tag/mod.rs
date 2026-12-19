@@ -22,8 +22,8 @@ const SLUG: TextField = TextField { max_length: Some(255) };
 pub struct Tag {
     pub id: u64,
     pub slug: Option<String>,
-    pub created_at: Option<Timestamp>,
-    pub updated_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
     #[has_many]
     pub translations: HasMany<TagTranslation>,
 }
@@ -34,8 +34,8 @@ pub struct TagTranslation {
     pub tag_id: u64,
     pub locale: String,
     pub title: String,
-    pub created_at: Option<Timestamp>,
-    pub updated_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
     #[belongs_to]
     pub tag: BelongsTo<Tag>,
 }

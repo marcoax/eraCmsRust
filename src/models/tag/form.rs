@@ -34,7 +34,7 @@ impl AdminForm for Tag {
         let titles = input.take_titles(config.section::<WebsiteLocales>())?;
         let slug = resolve_slug(input.slug, None, &titles[0].1).await?;
         db::transaction(async |_| {
-            let tag = create!(Tag { slug: slug })
+            let tag = create!(Tag { slug: Some(slug) })
                 .await
                 .map_err(|error| reject_taken_slug(error, "slug"))?;
             tag.save_titles(titles).await?;
@@ -49,7 +49,7 @@ impl AdminForm for Tag {
         db::transaction(async |_| {
             if matches!(&input.slug, Sometimes::Present(_)) {
                 let slug = resolve_slug(input.slug, Some(self.id), &titles[0].1).await?;
-                update!(self { slug: slug })
+                update!(self { slug: Some(slug) })
                     .await
                     .map_err(|error| reject_taken_slug(error, "slug"))?;
             } else {
@@ -96,11 +96,7 @@ impl Tag {
     }
 }
 
-async fn resolve_slug(
-    input: Sometimes<Option<String>>,
-    id: Option<u64>,
-    title: &str,
-) -> laravel::Result<Option<String>> {
+async fn resolve_slug(input: Sometimes<Option<String>>, id: Option<u64>, title: &str) -> laravel::Result<String> {
     let given = match input {
         Sometimes::Present(value) => drop_blank(value),
         Sometimes::Missing => None,
@@ -112,9 +108,8 @@ async fn resolve_slug(
             .exists()
             .await
     };
-    let slug = match given {
-        Some(slug) => available_slug(&slug.to_lowercase(), 1, taken).await?,
-        None => slug_from_title(title, "slug", 1, taken).await?,
-    };
-    Ok(Some(slug))
+    match given {
+        Some(slug) => available_slug(&slug.to_lowercase(), 1, taken).await,
+        None => slug_from_title(title, "slug", 1, taken).await,
+    }
 }

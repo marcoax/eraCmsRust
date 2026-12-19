@@ -4,7 +4,8 @@ use std::collections::HashSet;
 
 use app::config::media::{ADMIN, MEDIUM};
 use app::models::{
-    AdminUser, Article, ArticleTranslation, Example, ExampleTranslation, Media, Metric, MetricTranslation, Role, Social,
+    AdminUser, Article, ArticleTranslation, Example, ExampleTranslation, Media, Metric, MetricTranslation, Role,
+    Social, Tag, TagTranslation,
 };
 use app::seeders;
 use laravel::db::{self, AssertSqlSafe};
@@ -103,7 +104,7 @@ async fn force_switches_between_the_profiles(app: Application) -> laravel::Resul
         .assert_successful();
 
     assert!(!Article::query().sole().await?.is_active);
-    for table in ["examples", "media", "socials", "metrics"] {
+    for table in ["examples", "media", "socials", "metrics", "tags"] {
         app.assert_database_empty(table).await;
     }
     assert_eq!(AdminUser::query().count().await?, 1);
@@ -199,6 +200,28 @@ async fn the_sample_content_is_connected_on_the_website_and_in_the_admin(app: Ap
         .sole()
         .await?;
     assert_eq!(italian.title, "siti realizzati con eraCms");
+
+    let tags = Tag::query().with(Tag::translations).order_by(Tag::id).get().await?;
+    let title = |tag: &Tag, locale: &str| {
+        tag.translations
+            .iter()
+            .find(|text| text.locale == locale)
+            .map(|text| text.title.clone())
+            .unwrap_or_default()
+    };
+    assert_eq!(
+        tags.iter()
+            .map(|tag| (tag.slug.clone().unwrap_or_default(), title(tag, "en"), title(tag, "it")))
+            .collect::<Vec<_>>(),
+        [
+            ("tag", "Tag", "Tag"),
+            ("php", "PHP", "Php"),
+            ("artisan", "Artisan", "Artisan"),
+            ("e-commerce", "E-commerce", "E-commerce"),
+            ("eracms", "eraCms", "eraCms"),
+        ]
+        .map(|(slug, en, it)| (slug.to_owned(), en.to_owned(), it.to_owned()))
+    );
     Ok(())
 }
 
@@ -213,6 +236,7 @@ async fn a_single_website_locale_gets_no_text_in_the_other(app: Application) -> 
         .into_iter()
         .chain(ExampleTranslation::query().pluck(ExampleTranslation::locale).await?)
         .chain(MetricTranslation::query().pluck(MetricTranslation::locale).await?)
+        .chain(TagTranslation::query().pluck(TagTranslation::locale).await?)
         .collect();
     assert_eq!(locales, HashSet::from(["it".to_owned()]));
     assert_every_page_opens(&app).await
@@ -297,7 +321,7 @@ async fn assert_dummy_refused(app: &Application) {
         .await
         .assert_failed()
         .assert_error_output_contains("untouched Skeleton");
-    for table in ["examples", "media", "socials", "metrics"] {
+    for table in ["examples", "media", "socials", "metrics", "tags"] {
         app.assert_database_empty(table).await;
     }
 }
