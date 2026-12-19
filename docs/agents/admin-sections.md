@@ -66,7 +66,7 @@ Paths below are relative to the configured Admin Path. Substitute the section ke
 
 ### Required timestamps
 
-`table.timestamps()` creates nullable columns, while a model with plain `Timestamp` fields cannot load a NULL: one such row breaks the whole list. For required timestamps declare `table.timestamp("created_at")` and `table.timestamp("updated_at")`, as the `newsletters` migration does. Otherwise make the model fields `Option<Timestamp>`.
+In a new section both timestamps are NOT NULL, also when PHP allows NULL. Declare `table.timestamp("created_at")` and `table.timestamp("updated_at")`, as the `newsletters` migration does, and plain `Timestamp` model fields. `table.timestamps()` creates nullable columns: one NULL row breaks the list of a model with plain fields.
 
 ### Classify the initial records
 
