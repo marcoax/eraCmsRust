@@ -13,7 +13,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.string("original_name");
             table.integer("width").nullable();
             table.integer("height").nullable();
-            table.timestamps();
+            table.timestamp("created_at");
+            table.timestamp("updated_at");
         })
         .await?;
 

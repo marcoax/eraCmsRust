@@ -11,7 +11,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.remember_token();
             table.boolean("is_active").default(true);
             table.string("locale").length(10).default("en");
-            table.timestamps();
+            table.timestamp("created_at");
+            table.timestamp("updated_at");
         })
         .await?;
 
@@ -21,7 +22,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.string("name").unique();
             table.string("display_name").nullable();
             table.string("description").nullable();
-            table.timestamps();
+            table.timestamp("created_at");
+            table.timestamp("updated_at");
         })
         .await?;
 

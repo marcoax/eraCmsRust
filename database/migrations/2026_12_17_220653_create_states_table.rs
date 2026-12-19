@@ -7,7 +7,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.foreign_id("country_id").constrained().restrict_on_delete();
             table.string("title");
             table.boolean("is_active").default(true);
-            table.timestamps();
+            table.timestamp("created_at");
+            table.timestamp("updated_at");
             table.index(["country_id"]);
         })
         .await

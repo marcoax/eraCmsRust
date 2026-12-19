@@ -54,7 +54,7 @@ Sort is hidden in mobile cards in both sections (#113). The Articles list uses a
 | Slugs (`src/models/slug.rs`) | `app/eraCms/Sluggable/`, `config/eraCms/slug.php` |
 | Website pages (`src/http/handlers/home.rs`, `src/http/handlers/articles.rs`, `src/routes/web.rs`, `resources/js/pages/`) | `app/eraCms/Website/Controllers/PagesController.php`, `routes/frontend/index.php`, `resources/views/website/` |
 | Website labels (`resources/js/i18n/`) | `resources/lang/it/website.php`, `resources/lang/en/website.php` |
-| Migrations (`database/migrations/`) | `database/migrations/` |
+| Migrations (`database/migrations/`). Departure decided by the maintainer: `created_at` and `updated_at` are NOT NULL in every table, where PHP allows NULL | `database/migrations/` |
 | Installer (`src/console/install.rs`) and profile seeders (`database/seeders/`). Departures decided in #169: two Installation Profiles instead of one SQL dump, no confirmation that lets a populated database through, `--force` for that | `app/Console/Commands/EraInstall.php`, `app/Console/Commands/EraDbInstall.php`, `db/era_install.sql` |
 | First Administrator command (`src/console/create_admin.rs`) | `app/Console/Commands/EraCreateAdmin.php` |
 | Development accounts (`src/console/dev_users/`): created locally, deleted and checked before a deployment | None: decided in #169 |

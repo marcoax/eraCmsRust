@@ -15,7 +15,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.string("link").nullable();
             table.integer("sort").nullable();
             table.boolean("is_active").default(true);
-            table.timestamps();
+            table.timestamp("created_at");
+            table.timestamp("updated_at");
             table.unique(["image_media_id"]);
         })
         .await

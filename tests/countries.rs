@@ -39,13 +39,19 @@ async fn a_country_is_active_by_default_and_requires_vat_even_when_zero(_app: Ap
 
 #[laravel::test]
 async fn two_countries_cannot_share_an_iso_code(_app: Application) -> laravel::Result<()> {
-    db::query!("INSERT INTO countries (name, iso_code, vat) VALUES ('Italy', 'IT', 22.0)")
-        .statement()
-        .await?;
-    let error = db::query!("INSERT INTO countries (name, iso_code, vat) VALUES ('France', 'IT', 20.0)")
-        .statement()
-        .await
-        .expect_err("the ISO code is already assigned");
+    db::query!(
+        "INSERT INTO countries (name, iso_code, vat, created_at, updated_at)
+         VALUES ('Italy', 'IT', 22.0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+    )
+    .statement()
+    .await?;
+    let error = db::query!(
+        "INSERT INTO countries (name, iso_code, vat, created_at, updated_at)
+         VALUES ('France', 'IT', 20.0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+    )
+    .statement()
+    .await
+    .expect_err("the ISO code is already assigned");
     assert!(db::is_unique_violation(&error), "unexpected error: {error}");
     Ok(())
 }
