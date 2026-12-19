@@ -8,7 +8,7 @@ use crate::admin_list::{
 };
 use crate::models::{
     AdminUser, Article, ArticleTranslation, Country, Domain, DomainTranslation, Example, ExampleTranslation, Metric,
-    MetricTranslation, Newsletter, Role, Setting, Social, State, Tag, TagTranslation,
+    MetricTranslation, Newsletter, Role, Setting, Social, State, Tag, TagTranslation, Widget, WidgetTranslation,
 };
 use crate::models::{admin_user, country, domain, metric, role, setting, social, state};
 use laravel::model::update;
@@ -60,6 +60,7 @@ pub const SECTIONS: &[&ListSection] = &[
     &SOCIALS,
     &METRICS,
     &TAGS,
+    &WIDGETS,
 ];
 
 list_columns!(
@@ -704,6 +705,84 @@ pub const TAGS: ListSection = ListSection {
     columns: Tag::COLUMNS,
     search: &[],
     actions: Actions::DEFAULT,
+    default_order: &[("id", Direction::Asc)],
+    page_sizes: PAGE_SIZES,
+    default_page_size: DEFAULT_PAGE_SIZE,
+    roles: &["su", "admin", "user"],
+};
+
+list_columns!(
+    Widget,
+    Column::new("id", "column.id", ColumnKind::Text)
+        .orderable(|direction| direction.of(Widget::id))
+        .read_only(),
+    Column::new("image", "column.image", ColumnKind::Image).read_only(),
+    Column::new("code", "column.code", ColumnKind::Text)
+        .orderable(|direction| direction.nulls_lowest_text(Widget::code))
+        .read_only(),
+    Column::new("title", "column.title", ColumnKind::Text)
+        .orderable(|direction| direction.of(WidgetTranslation::title))
+        .read_only(),
+    Column::new("date_start", "column.dateStart", ColumnKind::Date)
+        .orderable(|direction| direction.nulls_lowest_date(Widget::date_start))
+        .read_only(),
+    Column::new("date_end", "column.dateEnd", ColumnKind::Date)
+        .orderable(|direction| direction.nulls_lowest_date(Widget::date_end))
+        .read_only(),
+    Column::new("is_active", "column.isActive", ColumnKind::Boolean)
+        .orderable(|direction| direction.of(Widget::is_active))
+        .writable(&cell_writer!(Widget, is_active, BooleanField)),
+    SORT.orderable(|direction| direction.nulls_lowest_int(Widget::sort))
+        .writable(&cell_writer!(Widget, sort, SortField)),
+);
+
+/// PHP shows Widgets in the Cms group on the dashboard; create, copy and delete are `su` only.
+pub const WIDGETS: ListSection = ListSection {
+    routes: SectionRoutes::with_form::<Widget>(),
+    menu: SectionMenu {
+        home: true,
+        ..SectionMenu::new("section.widgets", "fas fa-gift", "group.cms")
+    },
+    columns: Widget::COLUMNS,
+    search: &[
+        SearchField {
+            key: "code",
+            label: "column.code",
+            kind: FilterKind::Text,
+            roles: &[],
+        },
+        SearchField {
+            key: "title",
+            label: "column.title",
+            kind: FilterKind::Text,
+            roles: &[],
+        },
+        SearchField {
+            key: "from_date",
+            label: "list.dateFrom",
+            kind: FilterKind::DateRange,
+            roles: &[],
+        },
+        SearchField {
+            key: "to_date",
+            label: "list.dateTo",
+            kind: FilterKind::DateRange,
+            roles: &[],
+        },
+        SearchField {
+            key: "is_active",
+            label: "column.isActive",
+            kind: FilterKind::Select(ACTIVE_OPTIONS),
+            roles: &[],
+        },
+    ],
+    actions: Actions {
+        create: ActionAvailability::WithRoles(&["su"]),
+        delete: ActionAvailability::WithRoles(&["su"]),
+        copy: ActionAvailability::WithRoles(&["su"]),
+        selectable: ActionAvailability::Disabled,
+        ..Actions::DEFAULT
+    },
     default_order: &[("id", Direction::Asc)],
     page_sizes: PAGE_SIZES,
     default_page_size: DEFAULT_PAGE_SIZE,

@@ -16,7 +16,7 @@ async fn the_migrations_alone_leave_every_application_table_empty(app: Applicati
         .collect();
 
     assert!(
-        ["roles", "articles", "settings"]
+        ["roles", "articles", "settings", "widgets", "widget_translations"]
             .iter()
             .all(|known| tables.iter().any(|table| table == known))
     );

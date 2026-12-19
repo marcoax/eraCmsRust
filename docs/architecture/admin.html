@@ -80,7 +80,7 @@
             <section id="architettura" class="space-y-5">
                 <h2 class="font-serif text-3xl"><span class="text-emerald-700">1.</span> Architettura Rust attuale</h2>
                 <p>
-                    Un registro tipizzato, <code>SECTIONS</code>, dichiara le nove Admin Section. Da lì nascono route,
+                    Un registro tipizzato, <code>SECTIONS</code>, dichiara le tredici Admin Section. Da lì nascono route,
                     menu, permessi e URL. Handler generici eseguono lista e form; ogni modello fornisce query, celle,
                     campi e scrittura. React disegna una sola pagina lista e una sola pagina form.
                 </p>
@@ -502,13 +502,13 @@ flowchart LR
                 </figure>
                 <ul class="list-disc space-y-1 pl-5">
                     <li>
-                        Le dieci sezioni con un form passano dallo stesso flusso; Newsletter ha solo la lista. <code>create!</code> e <code>update!</code> restano
+                        Le dodici sezioni con un form passano dallo stesso flusso; Newsletter ha solo la lista. <code>create!</code> e <code>update!</code> restano
                         nel modello, così il compilatore controlla le colonne.
                     </li>
                     <li>
                         <code>src/models/translated_title.rs</code> condivide lettura, salvataggio e rimozione dei titoli
                         di Domain Value, Metric e Tag. La dichiarazione della sezione decide se il titolo Secondario è
-                        obbligatorio (Tag); Metric usa lo stesso salvataggio anche dalla lista. Article ed Example usano
+                        obbligatorio (Tag); Metric usa lo stesso salvataggio anche dalla lista. Article, Example e Widget usano
                         <code>translated_text!</code> per i record con slug, testo e SEO.
                     </li>
                     <li>
@@ -1195,6 +1195,18 @@ flowchart LR
                                     Voce sotto Pagine, lista di sola lettura, form a pagina intera e cancellazione singola e multipla
                                     per <code>su</code>, <code>admin</code> e <code>user</code>. Titolo obbligatorio per lingua
                                     e slug condiviso. La modale aspetta #59; le associazioni appartengono a News (#198) e Project (#204).
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Widget (<code>widgets</code>)</td>
+                                <td class="px-3 py-2">parziale</td>
+                                <td class="px-3 py-2"><code>src/<wbr />models/<wbr />widget/</code></td>
+                                <td class="px-3 py-2"><code>app/<wbr />Models/<wbr />Widget.php</code></td>
+                                <td class="px-3 py-2">
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/205">#205</a>. Lista con
+                                    <code>is_active</code> e <code>sort</code> inline, form a pagina con testo tradotto e
+                                    date; creazione, copia e cancellazione singola per <code>su</code>, senza selezione
+                                    multipla. L’upload immagine aspetta #158, la copia #60.
                                 </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">

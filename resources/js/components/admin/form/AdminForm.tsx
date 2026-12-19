@@ -35,7 +35,7 @@ type KindDrawing = {
     component: ComponentType<FieldProps>;
     /** Whether the control carries the field id, so the label can point at it; the others are named by the label. */
     labelFor: boolean;
-    /** The hint under the label (`extraMsg`). */
+    /** The hint under the label, unless the field declares its own `extraMsg`. */
     hint?: 'form.linkHelp' | 'form.codeHelp';
     /** Draws its own label across the whole row (`is_full_component`). */
     fullRow?: boolean;
@@ -372,6 +372,7 @@ function FieldRows({
                 const { component: Field, labelFor, hint, fullRow, ownsErrors } = FIELD_KINDS[field.kind];
                 const id = `field-${name}`;
                 const label = String(t(field.label as 'form.save'));
+                const extraMsg = field.extraMsg ?? hint;
                 const error = errors[name];
                 const errorId = error ? `${name}-error` : undefined;
                 const tipId = field.tip ? `${id}-help` : undefined;
@@ -428,10 +429,12 @@ function FieldRows({
                             {label}
                             {field.required && SPACE}
                             {field.required && <mark aria-hidden="true">{REQUIRED_MARK}</mark>}
-                            {hint && (
+                            {extraMsg && (
                                 <>
                                     <br />
-                                    <span className="text-[0.875em] extraMsg">{inParentheses(t(hint))}</span>
+                                    <span className="text-[0.875em] extraMsg">
+                                        {inParentheses(t(extraMsg as 'form.save'))}
+                                    </span>
                                 </>
                             )}
                         </label>

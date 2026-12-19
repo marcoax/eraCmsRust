@@ -12,6 +12,9 @@ mod rich_text;
 /// Declares a section's translated text: its translation model, the input of one locale's text, and how the record
 /// reads, validates and writes them.
 ///
+/// `reserved_slug` names the check for the slugs the section may not use, or is `None` for a section whose text has no
+/// slug: its column stays empty.
+///
 /// The section's own input declares the Primary Locale text fields itself, with the rules `text_fields` gives them:
 /// Laravel's Validate derive takes every field type of an input from the same place, so they cannot come from here.
 macro_rules! translated_text {
@@ -19,7 +22,7 @@ macro_rules! translated_text {
         record: $record:ident,
         translation: $translation:ident ($owner_key:ident, $owner:ident),
         text_input: $text_input:ident,
-        reserved_slug: $reserved_slug:path,
+        reserved_slug: $reserved_slug:expr,
         rich_text: [$($rich:ident),+ $(,)?],
         text_fields: { $($(#[$rule:meta])* $field:ident,)+ },
         input: $input:ident,
@@ -159,21 +162,28 @@ macro_rules! translated_text {
                 let slug_field = $crate::models::translated_text::slug_field(locale);
                 let title = text.title.take().unwrap_or_default();
                 let own = translation.as_ref();
-                let slug = $crate::models::translated_text::chosen_slug(
-                    text.slug.take(),
-                    &title,
-                    slug_field,
-                    own.and_then(|own| own.slug.as_deref()),
-                    $reserved_slug,
-                    |slug| async move {
-                        $translation::query()
-                            .filter($translation::locale.eq(locale) & $translation::slug.eq(slug))
-                            .filter(own.map(|own| $translation::id.ne(own.id)))
-                            .exists()
-                            .await
-                    },
-                )
-                .await?;
+                let given = text.slug.take();
+                let reserved_slug: Option<fn(&str) -> bool> = $reserved_slug;
+                let slug = match reserved_slug {
+                    Some(is_reserved) => Some(
+                        $crate::models::translated_text::chosen_slug(
+                            given,
+                            &title,
+                            slug_field,
+                            own.and_then(|own| own.slug.as_deref()),
+                            is_reserved,
+                            |slug| async move {
+                                $translation::query()
+                                    .filter($translation::locale.eq(locale) & $translation::slug.eq(slug))
+                                    .filter(own.map(|own| $translation::id.ne(own.id)))
+                                    .exists()
+                                    .await
+                            },
+                        )
+                        .await?,
+                    ),
+                    None => None,
+                };
 
                 text.seo_title = $crate::models::translated_text::drop_blank(text.seo_title);
                 text.seo_description = $crate::models::translated_text::drop_blank(text.seo_description);
@@ -182,12 +192,12 @@ macro_rules! translated_text {
                 if let Some(mut translation) = translation {
                     update!(translation {
                         title: title,
-                        slug: Some(slug),
+                        slug: slug,
                         ..text
                     })
                     .await
                 } else {
-                    create!(record.translations() { locale: locale, title: title, slug: Some(slug), ..text })
+                    create!(record.translations() { locale: locale, title: title, slug: slug, ..text })
                         .await
                         .map(drop)
                 }

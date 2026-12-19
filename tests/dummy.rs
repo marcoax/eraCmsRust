@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use app::config::media::{ADMIN, MEDIUM};
 use app::models::{
     AdminUser, Article, ArticleTranslation, Example, ExampleTranslation, Media, Metric, MetricTranslation, Role,
-    Social, Tag, TagTranslation,
+    Social, Tag, TagTranslation, Widget, WidgetTranslation,
 };
 use app::seeders;
 use laravel::db::{self, AssertSqlSafe};
@@ -104,7 +104,15 @@ async fn force_switches_between_the_profiles(app: Application) -> laravel::Resul
         .assert_successful();
 
     assert!(!Article::query().sole().await?.is_active);
-    for table in ["examples", "media", "socials", "metrics", "tags"] {
+    for table in [
+        "examples",
+        "media",
+        "socials",
+        "metrics",
+        "tags",
+        "widgets",
+        "widget_translations",
+    ] {
         app.assert_database_empty(table).await;
     }
     assert_eq!(AdminUser::query().count().await?, 1);
@@ -222,6 +230,56 @@ async fn the_sample_content_is_connected_on_the_website_and_in_the_admin(app: Ap
         ]
         .map(|(slug, en, it)| (slug.to_owned(), en.to_owned(), it.to_owned()))
     );
+
+    let widgets = Widget::query()
+        .with(Widget::translations)
+        .order_by(Widget::sort)
+        .get()
+        .await?;
+    assert_eq!(
+        widgets
+            .iter()
+            .map(|widget| (
+                widget.code.as_deref(),
+                widget.is_active,
+                widget.is_one_time,
+                widget.sort
+            ))
+            .collect::<Vec<_>>(),
+        [
+            (Some("modal-promo"), true, true, Some(10)),
+            (Some("shop-banner"), true, false, Some(20)),
+            (Some("min-order-amount-banner"), true, false, Some(30)),
+        ]
+    );
+    let promo = &widgets[0];
+    assert_eq!(
+        promo.date_start.map(|date| date.to_string()),
+        Some("2026-08-14".to_owned())
+    );
+    assert_eq!(
+        promo.date_end.map(|date| date.to_string()),
+        Some("2026-08-14".to_owned())
+    );
+    let title = |widget: &Widget, locale: &str| {
+        widget
+            .translations
+            .iter()
+            .find(|text| text.locale == locale)
+            .map(|text| text.title.clone())
+            .unwrap_or_default()
+    };
+    assert_eq!(title(promo, "en"), "Welcome to the eraCms demo");
+    assert_eq!(title(promo, "it"), "Benvenuto nella demo di eraCms");
+    assert_eq!(title(&widgets[1], "en"), "Demo store");
+    assert_eq!(title(&widgets[2], "en"), "Min order amount");
+    assert_eq!(WidgetTranslation::query().count().await?, 6);
+    app.get("/admin-era/list/widgets")
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .has_count("rows", 3)
+        .equals("rows.0.label", "Welcome to the eraCms demo");
     Ok(())
 }
 
@@ -237,6 +295,7 @@ async fn a_single_website_locale_gets_no_text_in_the_other(app: Application) -> 
         .chain(ExampleTranslation::query().pluck(ExampleTranslation::locale).await?)
         .chain(MetricTranslation::query().pluck(MetricTranslation::locale).await?)
         .chain(TagTranslation::query().pluck(TagTranslation::locale).await?)
+        .chain(WidgetTranslation::query().pluck(WidgetTranslation::locale).await?)
         .collect();
     assert_eq!(locales, HashSet::from(["it".to_owned()]));
     assert_every_page_opens(&app).await
@@ -321,7 +380,15 @@ async fn assert_dummy_refused(app: &Application) {
         .await
         .assert_failed()
         .assert_error_output_contains("untouched Skeleton");
-    for table in ["examples", "media", "socials", "metrics", "tags"] {
+    for table in [
+        "examples",
+        "media",
+        "socials",
+        "metrics",
+        "tags",
+        "widgets",
+        "widget_translations",
+    ] {
         app.assert_database_empty(table).await;
     }
 }

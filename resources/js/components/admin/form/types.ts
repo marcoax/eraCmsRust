@@ -32,6 +32,8 @@ export type FormField = {
     minLength?: number | null;
     /** The Label key of the tip behind the info icon above the label. */
     tip?: string;
+    /** The Label key of the hint in parentheses under the label, in place of the Field Kind's own. */
+    extraMsg?: string;
     /** A `dateRange` field's key of its end date: the field's own key is its start. */
     end?: string;
     /** A `coordinates` field's key of its longitude: the field's own key is its latitude. */

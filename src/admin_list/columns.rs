@@ -307,6 +307,12 @@ impl Direction {
         self.of_sql(format!("coalesce('1' || {}, '')", qualified::<M, _>(column)))
     }
 
+    /// As [`nulls_lowest_int`](Self::nulls_lowest_int) for a nullable date column. `-infinity` is below every date on
+    /// PostgreSQL, and as text below every digit on SQLite.
+    pub fn nulls_lowest_date<M: Model>(self, column: ModelColumn<M, Option<Date>>) -> Order {
+        self.of_sql(format!("coalesce({}, '-infinity')", qualified::<M, _>(column)))
+    }
+
     fn of_sql(self, sql: String) -> Order {
         let expr = db::raw!(AssertSqlSafe(sql));
         match self {
