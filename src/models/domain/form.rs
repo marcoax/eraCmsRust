@@ -1,12 +1,12 @@
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 
 use laravel::db;
 use laravel::model::{create, update};
 
-use super::{Domain, DomainInput, DomainTextInput, DomainTranslation, VALUE};
+use super::{Domain, DomainInput, DomainTranslation, VALUE};
 use crate::admin_form::{AdminForm, FieldKind, FormField};
 use crate::config::website_locales::WebsiteLocales;
-use crate::models::translated_text::Texts;
+use crate::models::translated_title::{SecondaryTitle, translated_title};
 
 impl AdminForm for Domain {
     type Input = DomainInput;
@@ -14,9 +14,7 @@ impl AdminForm for Domain {
     async fn fields(_record: Option<&Self>, _: &crate::models::AdminUser) -> laravel::Result<Vec<FormField>> {
         Ok(vec![
             FormField::new("domain", "field.domain", FieldKind::Input).required(),
-            FormField::new("title", "field.title", FieldKind::Input)
-                .required()
-                .per_locale(),
+            Domain::SECONDARY_TITLE.form_field(),
             FormField::text("value", "field.value", FieldKind::Input, &VALUE),
             FormField::integer("sort", "field.sort", &super::SORT).start_row(),
             FormField::new("is_active", "field.isActive", FieldKind::Checkbox)
@@ -26,16 +24,7 @@ impl AdminForm for Domain {
     }
 
     async fn extra_values(domain: Option<&Domain>) -> laravel::Result<Map<String, Value>> {
-        let mut values = Map::new();
-        if let Some(locale) = laravel::config().section::<WebsiteLocales>().secondary() {
-            let title = match domain {
-                Some(domain) => domain.translation_in(locale).await?.map(|text| text.title),
-                None => None,
-            };
-            values.insert("secondary".into(), json!({ "title": title.unwrap_or_default() }));
-        }
-
-        Ok(values)
+        Domain::title_form_values(domain).await
     }
 
     async fn create_record(mut input: DomainInput, _: &crate::models::AdminUser) -> laravel::Result<Self> {
@@ -78,35 +67,8 @@ impl AdminForm for Domain {
     }
 }
 
-impl Domain {
-    async fn translation_in(&self, locale: &str) -> laravel::Result<Option<DomainTranslation>> {
-        self.translations()
-            .filter(DomainTranslation::locale.eq(locale))
-            .first()
-            .await
-    }
-
-    async fn save_titles(&self, texts: &Texts<'_, DomainTextInput>) -> laravel::Result<()> {
-        for (locale, text) in &texts.written {
-            let title = text.title.clone().unwrap_or_default();
-            match self.translation_in(locale).await? {
-                Some(mut translation) => update!(translation { title: title }).await?,
-                None => {
-                    create!(DomainTranslation {
-                        domain_id: self.id,
-                        locale: *locale,
-                        title: title,
-                    })
-                    .await?;
-                }
-            }
-        }
-        if let Some(locale) = texts.removed
-            && let Some(translation) = self.translation_in(locale).await?
-        {
-            translation.delete().await?;
-        }
-
-        Ok(())
-    }
+translated_title! {
+    record: Domain,
+    translation: DomainTranslation,
+    secondary_title: SecondaryTitle::Optional,
 }

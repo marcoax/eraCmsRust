@@ -21,7 +21,7 @@ impl AdminSection for Tag {
     }
 
     fn title(&self) -> &str {
-        self.title_in(&laravel::config().section::<WebsiteLocales>().primary)
+        self.loaded_title_in(&laravel::config().section::<WebsiteLocales>().primary)
             .unwrap_or_default()
     }
 

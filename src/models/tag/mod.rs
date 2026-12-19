@@ -66,11 +66,12 @@ pub struct TagInput {
     pub slug: Sometimes<Option<String>>,
     #[fill(skip)]
     #[serde(skip_serializing)]
-    pub secondary: Option<TagTextInput>,
+    pub secondary: Option<TagTitleInput>,
 }
 
+/// The Secondary title uses request rules so its length is checked only when that locale is configured.
 #[laravel::input]
-pub struct TagTextInput {
+pub struct TagTitleInput {
     pub title: Option<String>,
 }
 
@@ -78,7 +79,7 @@ impl From<&Tag> for TagInput {
     fn from(tag: &Tag) -> Self {
         Self {
             title: tag
-                .title_in(&laravel::config().section::<WebsiteLocales>().primary)
+                .loaded_title_in(&laravel::config().section::<WebsiteLocales>().primary)
                 .map(str::to_owned),
             slug: Sometimes::Present(tag.slug.clone()),
             secondary: None,
@@ -93,19 +94,6 @@ impl ValidatesRequest for TagInput {
 
     async fn rules(&self, _: &Request, rules: Rules) -> laravel::Result<Rules> {
         let rules = rules.field("title", TITLE.rules()).field("slug", SLUG.rules());
-        Ok(if laravel::config().section::<WebsiteLocales>().is_multilingual() {
-            rules.field("secondary.title", TITLE.rules())
-        } else {
-            rules
-        })
-    }
-}
-
-impl Tag {
-    fn title_in(&self, locale: &str) -> Option<&str> {
-        self.translations
-            .iter()
-            .find(|text| text.locale == locale)
-            .map(|text| text.title.as_str())
+        Ok(Tag::SECONDARY_TITLE.rules(rules))
     }
 }

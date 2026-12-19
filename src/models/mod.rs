@@ -15,6 +15,7 @@ pub(crate) mod social;
 pub(crate) mod state;
 mod tag;
 mod translated_text;
+mod translated_title;
 pub use country::Country;
 pub use domain::{Domain, DomainFactory, DomainTranslation};
 pub use example::{Example, ExampleFactory, ExampleInput, ExampleTextInput, ExampleTranslation};
