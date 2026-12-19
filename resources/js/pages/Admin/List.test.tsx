@@ -1,0 +1,244 @@
+// @vitest-environment jsdom
+import { flushSync } from 'react-dom';
+import { createRoot } from 'react-dom/client';
+import { I18nextProvider } from 'react-i18next';
+import { afterEach, expect, it, vi } from 'vite-plus/test';
+import type { ComponentProps, ReactNode } from 'react';
+import { createAdminI18n } from '../../i18n/admin';
+import List from './List';
+
+type ListProps = ComponentProps<typeof List>;
+type VisitOptions = {
+    onStart?: () => void;
+    onHttpException?: (response: { status: number }) => boolean | void;
+    onNetworkError?: (error: Error) => boolean | void;
+};
+
+const inertia = vi.hoisted(() => ({
+    router: { get: vi.fn(), patch: vi.fn(), delete: vi.fn(), reload: vi.fn() },
+    url: '/admin-era/list/articles?page=2',
+}));
+const ask = vi.hoisted(() => vi.fn());
+const notify = vi.hoisted(() => vi.fn());
+
+vi.mock('@inertiajs/react', async () => {
+    const { createElement } = await import('react');
+    return {
+        router: inertia.router,
+        usePage: () => ({ url: inertia.url, flash: {}, props: {} }),
+        Link: ({
+            children,
+            href,
+            onClick,
+        }: {
+            children?: ReactNode;
+            href?: string;
+            onClick?: (event: { preventDefault: () => void }) => void;
+        }) =>
+            createElement(
+                'a',
+                {
+                    href,
+                    onClick: (event: { preventDefault: () => void }) => {
+                        event.preventDefault();
+                        onClick?.(event);
+                    },
+                },
+                children,
+            ),
+    };
+});
+
+vi.mock('../../components/admin/AdminNotifier', () => ({
+    useAdminConfirm: () => ask,
+    notifyAdmin: (...args: unknown[]) => notify(...args),
+}));
+
+vi.mock('../../layouts/AdminLayout', () => ({ default: () => null }));
+
+function makeProps(): ListProps {
+    return {
+        section: { key: 'articles', label: 'section.articles' },
+        columns: [
+            {
+                key: 'title',
+                label: 'column.title',
+                type: 'editable',
+                class: '',
+                mobile: 'title',
+                orderable: false,
+                sortDirection: null,
+                sortRank: null,
+            },
+        ],
+        search: { fields: [], activeCount: 0 },
+        selectable: false,
+        actions: [],
+        rows: [
+            {
+                id: 7,
+                label: 'Saved title',
+                cells: [
+                    {
+                        column: 'title',
+                        value: 'Saved title',
+                        edit: { url: '/admin-era/list/articles/7', field: 'title' },
+                    },
+                ],
+                actions: [
+                    {
+                        key: 'delete',
+                        label: 'list.delete',
+                        icon: 'fa-trash',
+                        mode: 'dialog',
+                        url: '/admin-era/list/articles/7',
+                        method: 'DELETE',
+                    },
+                ],
+            },
+        ],
+        customTitles: [],
+        pagination: { total: 1, perPage: 25, currentPage: 2, lastPage: 2, from: 1, to: 1, pageSizes: [25] },
+        listUrl: '/admin-era/list/articles',
+        selectionUrl: '/admin-era/list/articles/selection',
+    };
+}
+
+let unmount = () => {};
+
+afterEach(() => {
+    unmount();
+    unmount = () => {};
+    inertia.router.get.mockReset();
+    inertia.router.patch.mockReset();
+    inertia.router.delete.mockReset();
+    inertia.url = '/admin-era/list/articles?page=2';
+    ask.mockReset();
+    notify.mockClear();
+});
+
+function renderList(props: ListProps = makeProps(), i18n = createAdminI18n()): HTMLElement {
+    const container = document.body.appendChild(document.createElement('div'));
+    const root = createRoot(container);
+    flushSync(() =>
+        root.render(
+            <I18nextProvider i18n={i18n}>
+                <List {...props} />
+            </I18nextProvider>,
+        ),
+    );
+    unmount = () => {
+        flushSync(() => root.unmount());
+        container.remove();
+    };
+    return container;
+}
+
+function alertText(container: HTMLElement): string {
+    return container.querySelector('[role="alert"]')?.textContent ?? '';
+}
+
+function refreshButton(container: HTMLElement): HTMLButtonElement | null {
+    return (
+        Array.from(container.querySelectorAll('button')).find((button) =>
+            button.textContent?.includes('Refresh list'),
+        ) ?? null
+    );
+}
+
+function editableInput(container: HTMLElement): HTMLInputElement {
+    return container.querySelector<HTMLInputElement>('input.form-control')!;
+}
+
+function deleteButton(container: HTMLElement): HTMLButtonElement {
+    return Array.from(container.querySelectorAll('button')).find((button) =>
+        button.getAttribute('aria-label')?.includes('«Saved title»'),
+    )!;
+}
+
+function settle() {
+    return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+function invoke(callback: () => boolean | void): boolean | void {
+    let result: boolean | void = undefined;
+    flushSync(() => {
+        result = callback();
+    });
+    return result;
+}
+
+it('a failed load keeps the rows and shows the alert for an HTTP error and a lost connection', () => {
+    const container = renderList();
+    const submit = () => {
+        const form = container.querySelector('form')!;
+        flushSync(() => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+    };
+
+    submit();
+    expect(inertia.router.get).toHaveBeenCalledTimes(1);
+    const first = inertia.router.get.mock.calls[0]![2] as VisitOptions;
+    expect(invoke(() => first.onHttpException?.({ status: 404 }))).toBe(false);
+    expect(alertText(container)).toContain('Something went wrong');
+    expect(refreshButton(container)).toBeNull();
+    expect(editableInput(container).value).toBe('Saved title');
+
+    submit();
+    const second = inertia.router.get.mock.calls[1]![2] as VisitOptions;
+    expect(invoke(() => second.onNetworkError?.(new Error('offline')))).toBe(false);
+    expect(alertText(container)).toContain('Something went wrong');
+    expect(editableInput(container).value).toBe('Saved title');
+});
+
+it('asks the delete question in both languages and a failed delete offers a refresh that reloads the list', async () => {
+    ask.mockResolvedValue(true);
+    const container = renderList();
+    flushSync(() => deleteButton(container).click());
+    await settle();
+    expect(ask).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Delete item', text: 'Delete «Saved title»?', destructive: true }),
+    );
+    expect(inertia.router.delete).toHaveBeenCalledTimes(1);
+    const [url, options] = inertia.router.delete.mock.calls[0] as [string, VisitOptions];
+    expect(url).toBe('/admin-era/list/articles/7');
+    expect(invoke(() => options.onHttpException?.({ status: 404 }))).toBe(false);
+    expect(alertText(container)).toContain('Something went wrong');
+    expect(refreshButton(container)).not.toBeNull();
+    expect(editableInput(container).value).toBe('Saved title');
+
+    flushSync(() => refreshButton(container)!.click());
+    expect(inertia.router.get).toHaveBeenCalledTimes(1);
+    expect(inertia.router.get.mock.calls[0]![0]).toBe('/admin-era/list/articles?page=2');
+    const listOptions = inertia.router.get.mock.calls[0]![2] as VisitOptions;
+    flushSync(() => listOptions.onStart?.());
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    expect(editableInput(container).value).toBe('Saved title');
+
+    unmount();
+    ask.mockReset();
+    const italian = renderList(makeProps(), createAdminI18n('it'));
+    flushSync(() => deleteButton(italian).click());
+    await settle();
+    expect(ask).toHaveBeenCalledWith(expect.objectContaining({ text: 'Eliminare «Saved title»?' }));
+});
+
+it('a failed inline edit shows the alert and puts the saved value back', () => {
+    const container = renderList();
+    const field = editableInput(container);
+    field.focus();
+    field.value = 'Changed title';
+    field.blur();
+    expect(inertia.router.patch).toHaveBeenCalledTimes(1);
+    const [url, data, options] = inertia.router.patch.mock.calls[0] as [
+        string,
+        { field: string; value: string },
+        VisitOptions,
+    ];
+    expect(url).toBe('/admin-era/list/articles/7');
+    expect(data).toEqual({ field: 'title', value: 'Changed title' });
+    expect(invoke(() => options.onHttpException?.({ status: 404 }))).toBe(false);
+    expect(alertText(container)).toContain('Something went wrong');
+    expect(refreshButton(container)).not.toBeNull();
+    expect(editableInput(container).value).toBe('Saved title');
+    expect(notify).not.toHaveBeenCalled();
+});

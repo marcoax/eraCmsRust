@@ -13,6 +13,7 @@ import {
     type MouseEvent,
 } from 'react';
 import { useTranslation } from 'react-i18next';
+import { leaveIfSessionEnded } from '../../components/admin/leaveIfSessionEnded';
 import { notifyAdmin, useAdminConfirm } from '../../components/admin/AdminNotifier';
 import { CELL_KINDS, cellText, type ColumnKind, type ListCell } from '../../components/admin/list/cells';
 import PlaceholderContentDialog from '../../components/admin/list/PlaceholderContentDialog';
@@ -54,7 +55,12 @@ type Action = {
     url: string | null;
     method: 'GET' | 'POST' | 'DELETE';
 };
-type ListVisitOptions = Pick<ComponentProps<typeof Link>, 'preserveScroll' | 'onStart' | 'onFinish' | 'onSuccess'>;
+type ListVisitOptions = Pick<
+    ComponentProps<typeof Link>,
+    'preserveScroll' | 'onStart' | 'onFinish' | 'onSuccess' | 'onHttpException' | 'onNetworkError'
+>;
+/** What failed: loading the list keeps the rows, an action may or may not have been applied. */
+type Failure = 'load' | 'action';
 
 type Row = { id: number; label: string; cells: ListCell[]; actions: Action[] };
 
@@ -108,6 +114,7 @@ export default function List({
     const [filtersOpen, setFiltersOpen] = useState(false);
     const [busy, setBusy] = useState(false);
     const [loading, setLoading] = useState(false);
+    const [failure, setFailure] = useState<Failure | null>(null);
     // Remounts the editable inputs, so a refused value gives way to the saved one.
     const [revision, setRevision] = useState(0);
 
@@ -127,11 +134,30 @@ export default function List({
     const mobileColumns = (role: Column['mobile']) => columns.filter((column) => column.mobile === role);
     const customTitleList = customTitles.join(' ');
 
+    /** Shows the failure inside the list, in place of Inertia's error page, for an HTTP error or a lost connection. */
+    const failureOptions = (kind: Failure) => ({
+        onHttpException: (response: { status: number }) => {
+            if (leaveIfSessionEnded(response.status)) return false;
+            setFailure(kind);
+            setRevision((current) => current + 1);
+            return false;
+        },
+        onNetworkError: () => {
+            setFailure(kind);
+            setRevision((current) => current + 1);
+            return false;
+        },
+    });
+
     const listVisitOptions: ListVisitOptions = {
         preserveScroll: true,
-        onStart: () => setLoading(true),
+        onStart: () => {
+            setFailure(null);
+            setLoading(true);
+        },
         onFinish: () => setLoading(false),
         onSuccess: () => setSelected([]),
+        ...failureOptions('load'),
     };
 
     function visit(url: string) {
@@ -234,8 +260,12 @@ export default function List({
             { field: cell.edit.field, value },
             {
                 preserveScroll: true,
-                onStart: () => setBusy(true),
+                onStart: () => {
+                    setFailure(null);
+                    setBusy(true);
+                },
                 onFinish: () => setBusy(false),
+                ...failureOptions('action'),
                 onError: (errors) => {
                     notifyAdmin(
                         Object.values(errors)
@@ -256,7 +286,7 @@ export default function List({
             title: t(bulk ? 'dialog.deleteItems' : 'dialog.deleteItem'),
             text: bulk
                 ? t('dialog.deleteItemsCount', { count: ids.length })
-                : t('list.recordAction', { action: t('list.delete'), record: record?.label }),
+                : t('list.deleteRecord', { record: record?.label }),
             yes: t('list.delete'),
             no: t('list.cancel'),
             destructive: true,
@@ -265,9 +295,13 @@ export default function List({
 
         const options = {
             preserveScroll: true,
-            onStart: () => setBusy(true),
+            onStart: () => {
+                setFailure(null);
+                setBusy(true);
+            },
             onFinish: () => setBusy(false),
             onSuccess: () => setSelected([]),
+            ...failureOptions('action'),
         };
         if (bulk) {
             router.delete(selectionUrl, { data: { ids }, ...options });
@@ -415,6 +449,17 @@ export default function List({
                             </div>
                         </div>
                     </form>
+
+                    {failure && (
+                        <div className="alert alert-danger mt-3 flex items-center justify-between gap-3" role="alert">
+                            {t('list.requestFailed')}
+                            {failure === 'action' && (
+                                <button type="button" className="btn btn-outline" onClick={() => visit(page.url)}>
+                                    {t('list.refresh')}
+                                </button>
+                            )}
+                        </div>
+                    )}
 
                     {rows.length === 0 ? (
                         <div className="alert alert-info mt-3 flex justify-center">{t('list.noItemFound')}</div>

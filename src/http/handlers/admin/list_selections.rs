@@ -13,7 +13,7 @@ pub struct ListSelection {
     ids: Vec<u64>,
 }
 
-/// Deletes every selected record its section's rules let go, in the order the section gives.
+/// Deletes every selected record its section's rules let go, in the order the section gives, each on its own.
 ///
 /// An id that no longer exists is already gone, so it counts neither as deleted nor as refused.
 pub async fn destroy<S: AdminList>(
@@ -24,20 +24,17 @@ pub async fn destroy<S: AdminList>(
 
     let records = S::selected(&selection.ids).await?;
     let found = records.len();
-    let deleted = laravel::db::transaction(async |_| {
-        let mut deleted = 0;
+    let mut deleted = 0;
 
-        for record in records {
-            match record.delete_record().await {
-                Ok(()) => deleted += 1,
-                Err(error) if S::refused_deletion(&error).is_some() => {}
-                Err(error) => return Err(error),
-            }
+    // One transaction per record, as PHP sends one request per row: a failure leaves the others deleted.
+    for record in records {
+        let id = record.id();
+        match laravel::db::transaction(async |_| record.delete_record().await).await {
+            Ok(()) => deleted += 1,
+            Err(error) if S::refused_deletion(&error).is_some() => {}
+            Err(error) => laravel::report(error.context(format!("Cannot delete {} {id} of a selection", S::SECTION))),
         }
-
-        Ok(deleted)
-    })
-    .await?;
+    }
     let failed = found - deleted;
     if failed == 0 {
         Notice::success("dialog.deletedItems").with("count", deleted).flash()?;

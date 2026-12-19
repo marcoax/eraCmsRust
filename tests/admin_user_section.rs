@@ -111,8 +111,8 @@ async fn tools_and_direct_requests_are_restricted_to_admin_and_su(app: Applicati
     for request in [app.post(CREATE), app.put(&edit)] {
         authenticated(request, &session).await.assert_redirect_to("/admin-era");
     }
-    assert_refused(&app, &session, &other).await?;
-    assert_refused(&app, &session, &actor).await
+    assert_refused(&app, &session, &other, true).await?;
+    assert_refused(&app, &session, &actor, true).await
 }
 
 #[laravel::test]
@@ -172,17 +172,25 @@ async fn a_user_saves_their_own_profile_but_never_their_roles(app: Application) 
     Ok(())
 }
 
-async fn assert_refused(app: &Application, session: &TestResponse, target: &AdminUser) -> laravel::Result<()> {
+/// `forbidden`: the Admin User may not touch the target at all, so a selection that holds it is refused as a whole.
+async fn assert_refused(
+    app: &Application,
+    session: &TestResponse,
+    target: &AdminUser,
+    forbidden: bool,
+) -> laravel::Result<()> {
     let path = format!("{LIST}/{}", target.id);
     authenticated(app.patch(&path), session)
         .form([("is_active", "0")])
         .await
         .assert_forbidden();
     authenticated(app.delete(&path), session).await.assert_forbidden();
-    authenticated(app.delete(LIST), session)
-        .form([("ids[]", target.id.to_string())])
-        .await
-        .assert_forbidden();
+    let bulk = authenticated(app.delete(LIST).from(LIST), session).form([("ids[]", target.id.to_string())]);
+    if forbidden {
+        bulk.await.assert_forbidden();
+    } else {
+        bulk.await.assert_redirect_to(LIST);
+    }
     assert!(AdminUser::find_or_fail(target.id).await?.is_active);
     Ok(())
 }
@@ -197,7 +205,7 @@ async fn admins_cannot_target_hidden_superusers(app: Application) -> laravel::Re
         .await
         .assert_forbidden();
     assert_eq!(AdminUser::find_or_fail(target.id).await?.email, target.email);
-    assert_refused(&app, &session, &target).await
+    assert_refused(&app, &session, &target, true).await
 }
 
 #[laravel::test]
@@ -226,7 +234,7 @@ async fn an_inactive_su_cannot_replace_the_last_active_su(app: Application) -> l
         .await
         .assert_redirect_to(LIST);
     assert!(!AdminUser::find_or_fail(other.id).await?.is_active);
-    assert_refused(&app, &session, &actor).await
+    assert_refused(&app, &session, &actor, false).await
 }
 
 #[laravel::test]
@@ -300,17 +308,18 @@ async fn admins_delete_one_or_many_but_cannot_include_a_hidden_user(app: Applica
 }
 
 #[laravel::test]
-async fn bulk_delete_cannot_remove_all_active_superusers_even_in_one_selection(
-    app: Application,
-) -> laravel::Result<()> {
+async fn bulk_delete_of_every_active_superuser_leaves_one(app: Application) -> laravel::Result<()> {
     let (actor, session) = login(&app, "su").await?;
     let other = AdminUser::factory().su().create().await?;
-    authenticated(app.delete(LIST), &session)
+    authenticated(app.delete(LIST).from(LIST), &session)
         .form([("ids[]", actor.id), ("ids[]", other.id)])
         .await
-        .assert_forbidden();
-    AdminUser::find_or_fail(actor.id).await?;
-    AdminUser::find_or_fail(other.id).await?;
+        .assert_redirect_to(LIST);
+    let left = AdminUser::query()
+        .filter(AdminUser::id.is_in([actor.id, other.id]))
+        .get()
+        .await?;
+    assert_eq!(left.len(), 1);
     Ok(())
 }
 
