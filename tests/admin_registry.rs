@@ -441,3 +441,151 @@ async fn enabling_a_form_preserves_the_list_and_uses_the_configured_admin_path(
     assert_eq!(Role::find_or_fail(role.id).await?.name, "writer");
     Ok(())
 }
+
+mod image_only {
+    use super::*;
+    use app::admin_form::{AdminForm, AdminSection, FormField, media_upload};
+    use app::admin_list::{AdminList, Column, ColumnBinding, ListColumns};
+    use app::field_spec::FieldSpec;
+    use app::models::UploadField;
+    use laravel::db::Builder;
+    use laravel::model::model;
+    use laravel::validation::ValidatesRequest;
+    use serde::Serialize;
+
+    #[model]
+    pub struct Banner {
+        pub id: u64,
+        pub image_media_id: Option<u64>,
+    }
+
+    const IMAGE_KEY: &str = "image_media_id";
+
+    impl AdminSection for Banner {
+        const SECTION: &'static str = "banners";
+        const PAGE_TITLE: &'static str = "Banner";
+
+        fn field_spec() -> FieldSpec {
+            FieldSpec::new().add(IMAGE_KEY, UploadField::image(Self::SECTION))
+        }
+
+        fn id(&self) -> u64 {
+            self.id
+        }
+        fn title(&self) -> &str {
+            "Banner"
+        }
+        async fn find_with_title(id: u64) -> laravel::Result<Self> {
+            Self::find_or_fail(id).await
+        }
+        async fn delete_record(self) -> laravel::Result<()> {
+            unreachable!()
+        }
+    }
+
+    #[laravel::query]
+    #[derive(Serialize)]
+    pub struct Filters {}
+
+    impl ListColumns for Banner {
+        const BINDINGS: &'static [ColumnBinding<Self>] = &[];
+        const COLUMNS: &'static [Column] = &[];
+    }
+
+    impl AdminList for Banner {
+        type Filters = Filters;
+        type Page = ();
+
+        fn list_query(_: &AdminUser) -> Builder<Self> {
+            Self::query()
+        }
+        async fn list_page(_: &[Self]) -> laravel::Result<()> {
+            Ok(())
+        }
+        fn filter(query: Builder<Self>, _: &str, _: &Filters) -> Builder<Self> {
+            query
+        }
+        fn cell(&self, _: &str, _: &()) -> laravel::Result<Value> {
+            unreachable!()
+        }
+        async fn selected(_: &[u64]) -> laravel::Result<Vec<Self>> {
+            unreachable!()
+        }
+    }
+
+    #[laravel::input]
+    #[derive(Default, Serialize)]
+    pub struct BannerInput {
+        image_media_id: Option<u64>,
+    }
+
+    impl From<&Banner> for BannerInput {
+        fn from(record: &Banner) -> Self {
+            Self {
+                image_media_id: record.image_media_id,
+            }
+        }
+    }
+
+    impl ValidatesRequest for BannerInput {
+        async fn authorize(_: &laravel::http::Request) -> laravel::Result<bool> {
+            Ok(false)
+        }
+    }
+
+    impl AdminForm for Banner {
+        type Input = BannerInput;
+
+        async fn fields(record: Option<&Self>, _: &AdminUser) -> laravel::Result<Vec<FormField>> {
+            let upload = Self::field_spec().get(IMAGE_KEY).expect("Banner image field");
+            let image = media_upload(Self::SECTION, IMAGE_KEY, upload, record.and_then(|r| r.image_media_id)).await?;
+            Ok(vec![FormField::new(IMAGE_KEY, "field.image", image)])
+        }
+
+        async fn create_record(_: BannerInput, _: &AdminUser) -> laravel::Result<Self> {
+            unreachable!()
+        }
+        async fn update_record(self, _: BannerInput, _: &AdminUser) -> laravel::Result<()> {
+            unreachable!()
+        }
+    }
+
+    pub fn registered() -> Application {
+        const BANNERS: ListSection = ListSection {
+            routes: SectionRoutes::with_form::<Banner>(),
+            menu: SectionMenu::new("section.banners", "fas fa-image", "group.admincms"),
+            columns: Banner::COLUMNS,
+            ..ROLES
+        };
+        app::testing::with_sections(&[&BANNERS]).create()
+    }
+}
+
+#[laravel::test(app = image_only::registered)]
+async fn image_only_section_accepts_the_upload_advertised_by_its_form(app: Application) -> laravel::Result<()> {
+    use laravel::http::client::Attachment;
+
+    let disk = laravel::storage::fake("media")?;
+    let session = login(&app, "su").await?;
+    let url = "/admin-era/media/banners/image_media_id";
+    app.get("/admin-era/create/banners")
+        .with_cookies_from(&session)
+        .await
+        .assert_inertia()
+        .has_count("fields", 1)
+        .satisfies("fields.0.uploadUrl", |value: String| value.ends_with(url))
+        .satisfies("fields.0.maxKilobytes", |value: u64| value == 2048)
+        .satisfies("fields.0.maxDimension", |value: u64| value == 3000);
+
+    let response = authenticated(app.post(url), &session)
+        .header("Accept", "application/json")
+        .attach("file", Attachment::fake_image("banner.png", 640, 480))
+        .await;
+    response.assert_ok();
+    let id = response.json()["id"].as_u64().expect("the media id");
+    let media = app::models::Media::find_or_fail(id).await?;
+    assert_eq!(media.collection_name, "images");
+    assert_eq!(media.file_name, "images/banners/banner.png");
+    disk.assert_exists("images/banners/banner.png").await;
+    Ok(())
+}

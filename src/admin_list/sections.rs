@@ -5,6 +5,7 @@ use laravel::prelude::{Router, route};
 
 use super::{Actions, AdminList, Column, Direction, SearchField};
 use crate::admin_form::AdminForm;
+use crate::field_spec::FieldSpec;
 use crate::http::handlers::admin::{lists, sections};
 use crate::models::AdminUser;
 use crate::routes::admin::sections::{register_form_routes, register_list_routes};
@@ -51,6 +52,7 @@ pub struct SectionRoutes {
     pub model: &'static str,
     pub table: &'static str,
     pub list_url: fn() -> laravel::Result<String>,
+    pub field_spec: fn() -> FieldSpec,
     pub form: Option<FormUrls>,
     /// The route parameter that names a record.
     pub(crate) parameter: &'static str,
@@ -69,6 +71,7 @@ impl SectionRoutes {
             parameter: S::PARAMETER,
             is_own_record: S::is_own_record,
             register: register_list_routes::<S>,
+            field_spec: S::field_spec,
         }
     }
 

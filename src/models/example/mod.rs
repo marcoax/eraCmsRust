@@ -25,6 +25,7 @@ use laravel::validation::{InvalidInput, Rule, Rules, Validate, ValidatesRequest}
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
+mod fields;
 mod form;
 mod list;
 

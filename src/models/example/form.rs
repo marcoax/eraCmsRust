@@ -1,12 +1,11 @@
 use serde_json::{Map, Value, json};
 
+use super::fields::{DOC_UPLOAD, IMAGE_UPLOAD};
 use super::{Article, Example, ExampleInput};
 use crate::admin_form::{self, AdminForm, AdminSection, FieldKind, FormField, RelationOption};
 use crate::config::password_policy::PasswordPolicy;
-use crate::models::UploadField;
+use crate::field_spec::FieldSpec;
 
-const IMAGE_UPLOAD: UploadField = UploadField::image(Example::SECTION);
-const DOC_UPLOAD: UploadField = UploadField::document(Example::SECTION);
 /// The fields that show a Field Kind without a column to save it in.
 const UNSAVED: [&str; 6] = [
     "password",
@@ -22,6 +21,10 @@ const MAP_WIDTH: &str = "col-span-12 sm:col-span-10";
 impl AdminSection for Example {
     const SECTION: &'static str = "examples";
     const PAGE_TITLE: &'static str = "Examples";
+
+    fn field_spec() -> FieldSpec {
+        super::fields::field_spec()
+    }
 
     fn id(&self) -> u64 {
         self.id
@@ -217,16 +220,5 @@ impl AdminForm for Example {
 
     async fn update_record(self, input: ExampleInput, _: &crate::models::AdminUser) -> laravel::Result<()> {
         Example::save_form(Some(self.id), input).await.map(drop)
-    }
-}
-
-impl Example {
-    /// The upload field of the form named `key`.
-    pub fn upload_field(key: &str) -> Option<UploadField> {
-        match key {
-            "image_media_id" => Some(IMAGE_UPLOAD),
-            "doc_media_id" => Some(DOC_UPLOAD),
-            _ => None,
-        }
     }
 }

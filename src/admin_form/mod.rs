@@ -7,6 +7,7 @@ mod fields;
 mod media;
 mod parent_tree;
 
+use crate::field_spec::FieldSpec;
 use laravel::http::Request;
 use laravel::model::Model;
 use laravel::routing::RouteModel;
@@ -57,6 +58,10 @@ pub trait AdminSection: Model + RouteModel {
     /// roles.
     fn is_own_record(_user: &AdminUser, _id: u64) -> bool {
         false
+    }
+
+    fn field_spec() -> FieldSpec {
+        FieldSpec::new()
     }
 }
 
