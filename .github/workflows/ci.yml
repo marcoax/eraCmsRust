@@ -22,6 +22,10 @@ jobs:
     rust:
         name: Rust
         runs-on: ubuntu-latest
+        strategy:
+            fail-fast: false
+            matrix:
+                debug: [current, none]
         services:
             postgres:
                 # The official image's AWS mirror: Docker Hub rate-limits GitHub runners.
@@ -52,6 +56,9 @@ jobs:
             - name: Check formatting
               run: cargo fmt --check
 
+            - if: matrix.debug == 'none'
+              run: echo CARGO_PROFILE_DEV_DEBUG=none >> "$GITHUB_ENV"
+
             - uses: Swatinem/rust-cache@v2
               with:
                   cache-on-failure: true
@@ -59,8 +66,20 @@ jobs:
             - name: Lint
               run: cargo clippy --all-targets -- -D warnings
 
+            - name: Disk before
+              run: df -h /
+
             - name: Test
-              run: cargo test
+              run: |
+                  (while true; do df --output=avail -m / | tail -1; sleep 2; done) > /tmp/disk.txt &
+                  cargo test
+
+            - name: Disk after
+              if: always()
+              run: |
+                  df -h /
+                  echo "lowest free MB: $(sort -n /tmp/disk.txt | head -1)"
+                  du -sh target
 
     frontend:
         name: Frontend
