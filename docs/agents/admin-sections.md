@@ -1,6 +1,6 @@
 # Extending Admin Sections
 
-Article, Example, Domain, Setting and Role show current behaviour; take structure from the ownership table below. The migration toward shared behaviour is incremental: its phases and order live in [specification #149](https://github.com/marcoax/eraCmsRust/issues/149).
+Article, Example, Domain, Setting and Role show current behaviour; take structure from the ownership table below. The completed migration is recorded in [specification #149](https://github.com/marcoax/eraCmsRust/issues/149).
 
 ## Before planning, teaching, implementing or reviewing
 
@@ -8,7 +8,9 @@ Start with the [Admin architecture map](../architecture/admin.html). If `docs/ar
 
 1. Trace the PHP operation from section configuration and field spec through rendering, authorization, validation and the database write, using the Admin create, edit and inline rows of [PHP parity](php-parity.md). For a changed field, follow both the form and the list.
 2. Identify the shared behaviour, the declaration that enables it and any genuine exception. Check a second section with the same capability. State which files the second use would touch.
-3. If the second use would not stay local, address the missing shared capability first. For a scoped task, report the gap and link the relevant phase of #149 before expanding scope. In a teach-mode ticket, teach the missing capability rather than implementing it.
+3. If the second use would not stay local, address the missing shared capability first. For a scoped task, report the gap and link the issue covering that gap, if one exists, before expanding scope. In a teach-mode ticket, teach the missing capability rather than implementing it.
+
+For form fields, use the [field inventory and PHP/Rust comparison](../architecture/admin-fields.md) to trace the declaration, population, renderer and accepted writes. Check the current code for each step. The [accepted design in ADR 0004](../adr/0004-model-field-specification.md) describes the target. Use the existing interfaces until the relevant migration lands.
 
 ## Who owns each decision?
 
@@ -99,7 +101,7 @@ For Domain Value, disabling `delete` also removes selection. For Example, restri
 ### Verify the behaviour
 
 - Exercise generated URLs and direct HTTP requests. Check the Admin Path, login redirects, section-role denials, typed binding, validation, CSRF and persisted state. With valid authentication, section access and CSRF where required, expect 404 for absent form routes and 403 for disabled actions. Existing role-based page redirects remain distinct.
-- Check the POST create paths carefully. Role sets `store_requires_section_role`. The other six form sections retain the PHP store allowance for `su` outside the section roles. Both policies require the create action. Test the `create` action independently of `edit`.
+- Check the POST create paths carefully. Role sets `store_requires_section_role`. Sections with the default policy retain the PHP store allowance for `su` outside the section roles. Both policies require the create action. Test the `create` action independently of `edit`.
 - Register GET `/list/{section}/suggest/{field}` once. A visible `FilterKind::Suggest` enables lookup without another flag. Test two sections with the same filter key and different results. Reject unknown sections and unknown, hidden or incompatible filters. Preserve section authorization before lookup.
 - Exercise Article placeholder generation with and without configuration and permission. Keep the existing shared upload route and explicit Article operation. Preserve `section.key` for [React templates #163](https://github.com/marcoax/eraCmsRust/issues/163).
 - Prove locality with a list-only fixture, then enable its form. Show the files changed for this second use. Compare against the [HTTP baseline](admin-http-baseline.md) and include both DELETE paths for Domain Value with unchanged records.

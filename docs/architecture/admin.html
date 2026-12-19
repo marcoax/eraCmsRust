@@ -53,6 +53,12 @@
                     <code>cargo test</code>: 424 superati · <code>npm test</code>: 85 superati. Profile aggiunto il 17
                     dicembre 2026 (<a href="https://github.com/marcoax/eraCmsRust/issues/194">#194</a>).
                 </p>
+                <p>
+                    Aggiornamento del 19 dicembre 2026 su <code>4de3df7</code> ·
+                    <a href="../adr/0004-model-field-specification.md">Decisione sui campi</a> ·
+                    <a href="admin-fields-plan.md">Piano proposto</a>.
+                    I risultati dei test sopra si riferiscono alla revisione indicata.
+                </p>
                 <div class="flex flex-wrap gap-5 text-xs text-slate-600">
                     <span class="flex items-center gap-2"
                         ><span class="h-4 w-7 border border-slate-600 bg-white"></span>modulo</span
@@ -560,9 +566,9 @@ flowchart LR
                         jpeg/jpg/png/gif/webp.
                     </li>
                     <li>
-                        <strong>Una terza sezione con upload tocca quattro punti condivisi.</strong>
-                        <a href="https://github.com/marcoax/eraCmsRust/issues/158">#158</a> copre il primo. Per regole
-                        di possesso e listener non ho trovato issue.
+                        <strong>Estendere i media a una terza sezione.</strong>
+                        <a href="https://github.com/marcoax/eraCmsRust/issues/158">#158</a> copre il caricamento.
+                        <a href="https://github.com/marcoax/eraCmsRust/issues/236">#236</a> copre proprietà, sostituzione e cancellazione.
                     </li>
                     <li>
                         Un upload mai salvato resta orfano: pulizia rinviata in
@@ -825,8 +831,9 @@ flowchart LR
                                 <td class="px-3 py-2">
                                     Il tipo <code>Decimal</code> usa <code>DecimalField</code> per i vincoli e
                                     <code>FormField::decimal</code> per il passo del controllo numerico in
-                                    <a href="https://github.com/marcoax/eraCmsRust/issues/143">#143</a>. File manager,
-                                    json, hidden: nessuna issue trovata.
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/143">#143</a>. File manager in <a href="https://github.com/marcoax/eraCmsRust/issues/224">#224</a>.
+                                    Verificare separatamente JSON e campi nascosti.
+                                    <a href="admin-fields.md">Dizionario dei campi e confronto PHP/Rust</a>.
                                 </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
@@ -1146,7 +1153,7 @@ flowchart LR
                                     <code>app/<wbr />Models/<wbr />Country.php</code>
                                 </td>
                                 <td class="px-3 py-2">
-                                    <a href="https://github.com/marcoax/eraCmsRust/issues/143">#143</a>. Lista con filtri e modifiche inline, e form, solo per <code>su</code>. Da decidere il caricamento delle righe iniziali.
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/143">#143</a>. Lista con filtri e modifiche inline, e form, solo per <code>su</code>. Dati iniziali in <a href="https://github.com/marcoax/eraCmsRust/issues/197">#197</a>.
                                 </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
@@ -1164,7 +1171,7 @@ flowchart LR
                                 <td class="px-3 py-2"><code>src/<wbr />models/<wbr />social/</code></td>
                                 <td class="px-3 py-2"><code>app/<wbr />Models/<wbr />Social.php</code></td>
                                 <td class="px-3 py-2">
-                                    <a href="https://github.com/marcoax/eraCmsRust/issues/201">#201</a>. Lista con modifiche inline, form a pagina e cancellazione per <code>su</code>, <code>admin</code> e <code>user</code>; icona validata come in PHP. La colonna <code>image_media_id</code> esiste, l’upload aspetta #158 e il possesso condiviso dei media; la modale aspetta #59, l’annidamento sotto Pagine #227.
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/201">#201</a>. Lista con modifiche inline, form a pagina e cancellazione per <code>su</code>, <code>admin</code> e <code>user</code>; icona validata come in PHP. La colonna <code>image_media_id</code> esiste, l’upload aspetta #158 e il possesso #236. La modale aspetta #59. Socials è nel gruppo Cms (#227).
                                 </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
@@ -1173,7 +1180,7 @@ flowchart LR
                                 <td class="px-3 py-2"><code>src/<wbr />models/<wbr />metric/</code></td>
                                 <td class="px-3 py-2"><code>app/<wbr />Models/<wbr />Metric.php</code></td>
                                 <td class="px-3 py-2">
-                                    <a href="https://github.com/marcoax/eraCmsRust/issues/202">#202</a>. Titolo tradotto, valore intero e unità; lista con modifiche inline (titolo nella Primary Locale), form a pagina e cancellazione per <code>su</code>, <code>admin</code> e <code>user</code>. Modale e copia aspettano #59, l’annidamento sotto Pagine #227: fino ad allora nessuna voce di menu.
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/202">#202</a>. Titolo tradotto, valore intero e unità; lista con modifiche inline (titolo nella Primary Locale), form a pagina e cancellazione per <code>su</code>, <code>admin</code> e <code>user</code>. Modale e copia aspettano #59. Metrics è nel gruppo Cms (#227).
                                 </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
@@ -1206,7 +1213,7 @@ flowchart LR
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/205">#205</a>. Lista con
                                     <code>is_active</code> e <code>sort</code> inline, form a pagina con testo tradotto e
                                     date; creazione, copia e cancellazione singola per <code>su</code>, senza selezione
-                                    multipla. L’upload immagine aspetta #158, la copia #60.
+                                    multipla. L’upload immagine aspetta #158, la gestione degli ID #236 e la copia #60.
                                 </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
@@ -1222,39 +1229,19 @@ flowchart LR
                                     <code>config/<wbr />eraCms/<wbr />admin/<wbr />list.php</code>
                                 </td>
                                 <td class="px-3 py-2">
-                                    News, prodotti, ordini, contatti e altre: nessun perimetro deciso.
+                                    Per News, prodotti, ordini e contatti consultare le singole issue di migrazione.
                                 </td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
-                <h3 class="font-serif text-xl pt-4">Documenti non allineati al codice</h3>
-                <ul class="list-disc space-y-1 pl-5">
-                    <li>
-                        <code>docs/<wbr />agents/<wbr />admin-http-baseline.md</code>: «Field rules remain separate» non
-                        vale più dopo <a href="https://github.com/marcoax/eraCmsRust/issues/151">#151</a>.
-                    </li>
-                    <li>
-                        <code>PROGRESS.md</code> è fermo al 9 dicembre. Le note di
-                        <a href="https://github.com/marcoax/eraCmsRust/issues/1">#1</a> («handler e pagine scritti a
-                        mano per sezione», «solo il ruolo su») sono superate da
-                        <a href="https://github.com/marcoax/eraCmsRust/issues/101">#101</a>,
-                        <a href="https://github.com/marcoax/eraCmsRust/issues/149">#149</a> e
-                        <a href="https://github.com/marcoax/eraCmsRust/issues/134">#134</a>.
-                    </li>
-                    <li>
-                        <a href="https://github.com/marcoax/eraCmsRust/issues/149">#149</a> ha tutte le caselle vuote,
-                        ma le fasi 1, 2 e 4 hanno issue chiuse e codice corrispondente.
-                    </li>
-                    <li>
-                        <code>ADR 0002</code> descrive il registro com’è nel codice. <code>ADR 0001</code> pure, con i
-                        limiti di estensione elencati sopra.
-                    </li>
-                    <li>
-                        Il commento in testa a <code>List.tsx</code> parla di comandi disegnati disabilitati: il server
-                        ora li omette.
-                    </li>
-                </ul>
+                <h3 class="font-serif text-xl pt-4">Riferimenti storici</h3>
+                <p>
+                    La <a href="../agents/admin-http-baseline.md">baseline HTTP</a> precede la migrazione
+                    <a href="https://github.com/marcoax/eraCmsRust/issues/149">#149</a>, ora chiusa con le sue nove sotto-issue.
+                    Per le regole attuali delle modifiche inline consultare
+                    <a href="../adr/0003-admin-inline-edits.md">ADR 0003</a>.
+                </p>
             </section>
             <section id="decisioni" class="space-y-5">
                 <h2 class="font-serif text-3xl"><span class="text-emerald-700">3.</span> Decisioni già prese</h2>
@@ -1365,17 +1352,9 @@ flowchart LR
                         </dd>
                         <dt class="text-xs uppercase tracking-wider text-slate-500 pt-1">Conseguenze</dt>
                         <dd>
-                            Chiuse <a href="https://github.com/marcoax/eraCmsRust/issues/150">#150</a>,
-                            <a href="https://github.com/marcoax/eraCmsRust/issues/151">#151</a>,
-                            <a href="https://github.com/marcoax/eraCmsRust/issues/152">#152</a>,
-                            <a href="https://github.com/marcoax/eraCmsRust/issues/153">#153</a> e
-                            <a href="https://github.com/marcoax/eraCmsRust/issues/140">#140</a>. Restano
-                            <a href="https://github.com/marcoax/eraCmsRust/issues/146">#146</a>,
-                            <a href="https://github.com/marcoax/eraCmsRust/issues/154">#154</a> e
-                            <a href="https://github.com/marcoax/eraCmsRust/issues/155">#155</a>;
-                            <a href="https://github.com/marcoax/eraCmsRust/issues/166">#166</a> e
-                            <a href="https://github.com/marcoax/eraCmsRust/issues/167">#167</a> sono sotto-issue
-                            aggiunte.
+                            La <a href="https://github.com/marcoax/eraCmsRust/issues/149">#149</a> e le nove sotto-issue sono chiuse.
+                            Anche <a href="https://github.com/marcoax/eraCmsRust/issues/140">#140</a> e <a href="https://github.com/marcoax/eraCmsRust/issues/146">#146</a> sono chiuse.
+                            La specifica successiva è descritta in <a href="../adr/0004-model-field-specification.md">ADR 0004</a>.
                         </dd>
                     </dl>
                 </article>
@@ -1641,26 +1620,25 @@ flowchart LR
                 <ul class="list-disc space-y-1 pl-5">
                     <li>
                         <strong>Con issue:</strong> dati iniziali di Country
-                        <a href="https://github.com/marcoax/eraCmsRust/issues/143">#143</a>, template
+                        <a href="https://github.com/marcoax/eraCmsRust/issues/197">#197</a>, template
                         <a href="https://github.com/marcoax/eraCmsRust/issues/129">#129</a>, modale
                         <a href="https://github.com/marcoax/eraCmsRust/issues/59">#59</a>, copia Article
                         <a href="https://github.com/marcoax/eraCmsRust/issues/60">#60</a>, export Article
                         <a href="https://github.com/marcoax/eraCmsRust/issues/54">#54</a>, template React
                         <a href="https://github.com/marcoax/eraCmsRust/issues/163">#163</a>, upload per dichiarazione
-                        <a href="https://github.com/marcoax/eraCmsRust/issues/158">#158</a>, inline locale
-                        <a href="https://github.com/marcoax/eraCmsRust/issues/146">#146</a>.
+                        <a href="https://github.com/marcoax/eraCmsRust/issues/158">#158</a>, Media Library e gallerie
+                        <a href="https://github.com/marcoax/eraCmsRust/issues/224">#224</a>.
                     </li>
                     <li>
-                        <strong>Senza issue trovata:</strong> possesso ed eliminazione media per una terza sezione,
-                        campi omessi in Article ed Example, reset password, scelta Admin Locale, galleria, Blocks, Media
-                        Library, vista record, strumenti SEO e AI, Admin API, impersonazione, sezioni PHP restanti.
+                        Il ciclo di vita dei media è seguito in <a href="https://github.com/marcoax/eraCmsRust/issues/236">#236</a>.
+                        Per le altre funzionalità consultare il tracker aggiornato.
                     </li>
                     <li><strong>Comandi dichiarati ma inerti:</strong> copia, export e vista non hanno endpoint.</li>
                 </ul>
             </section>
             <section id="arrivo" class="space-y-5">
                 <h2 class="font-serif text-3xl"><span class="text-emerald-700">5.</span> Architettura di arrivo</h2>
-                <p>Ordine ricavato dalle dipendenze nel codice e nelle issue. Non è una roadmap approvata.</p>
+                <p>Sequenza storica della migrazione #149. Per le nuove dipendenze consultare il <a href="admin-fields-plan.md">piano dei campi</a>.</p>
                 <figure class="rounded-lg border border-slate-200 bg-white p-4">
                     <figcaption class="mb-3 text-xs uppercase tracking-wider text-slate-500">
                         Dipendenze. In scuro i moduli da approfondire
@@ -1672,7 +1650,7 @@ flowchart LR
   B["2 · Record autorizzato<br/>anche nel form · fatto"] --> D["3 · Form Admin User<br/>#133 · fatto"]
   C --> E["5 · Country<br/>#143 · lista e form presenti"]
   C --> F["6 · Skill<br/>#155"]
-  G["Upload da dichiarazione<br/>#158 + possesso e listener"] --> H["Altre sezioni<br/>con media"]
+  G["Upload da dichiarazione<br/>#158"] --> I["Gestione degli ID e cancellazione<br/>#236"] --> H["Altre sezioni<br/>con media"]
   F --> H
   classDef deep fill:#0f172a,color:#ffffff,stroke:#0f172a,stroke-width:3px
   class A,G deep
@@ -1794,7 +1772,7 @@ flowchart LR
                                     In parallelo: <a href="https://github.com/marcoax/eraCmsRust/issues/158">#158</a>
                                 </td>
                                 <td class="px-3 py-2">
-                                    Upload risolti dalla sezione. Da aggiungere: possesso, unicità e listener.
+                                    Upload risolti dalla sezione. Proprietà, unicità e listener sono nella #236.
                                 </td>
                                 <td class="px-3 py-2">
                                     Indipendente da <a href="https://github.com/marcoax/eraCmsRust/issues/146">#146</a>.
@@ -1853,17 +1831,6 @@ flowchart LR
                         <tbody>
                             <tr class="border-t border-slate-200 align-top">
                                 <td class="px-3 py-2">
-                                    Forma della richiesta inline, tipo del valore e origine delle regole. Un commento
-                                    propone <code>field_rules(field, current_id)</code> e il rifiuto delle colonne senza
-                                    regole.
-                                </td>
-                                <td class="px-3 py-2">
-                                    <a href="https://github.com/marcoax/eraCmsRust/issues/146">#146</a>, ADR richiesto
-                                </td>
-                                <td class="px-3 py-2">Passi 1 e 4</td>
-                            </tr>
-                            <tr class="border-t border-slate-200 align-top">
-                                <td class="px-3 py-2">
                                     Con quale seeder si caricano le righe Country di
                                     <code>db/<wbr />era_install.sql</code>? Le migration definiscono solo lo schema (<a
                                         href="https://github.com/marcoax/eraCmsRust/issues/169"
@@ -1871,15 +1838,15 @@ flowchart LR
                                     >).
                                 </td>
                                 <td class="px-3 py-2">
-                                    <a href="https://github.com/marcoax/eraCmsRust/issues/143">#143</a>
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/197">#197</a>
                                 </td>
                                 <td class="px-3 py-2">Country</td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
                                 <td class="px-3 py-2">
-                                    Chi dichiara possesso ed eliminazione dei media per una nuova sezione?
+                                    Come collegare la dichiarazione del campo al ciclo di vita dei media?
                                 </td>
-                                <td class="px-3 py-2">Nessuna issue trovata</td>
+                                <td class="px-3 py-2"><a href="https://github.com/marcoax/eraCmsRust/issues/236">#236</a></td>
                                 <td class="px-3 py-2">Terza sezione con upload</td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
@@ -1952,7 +1919,7 @@ flowchart LR
                                 <td class="px-3 py-2">
                                     Media Library, galleria, Blocks, testi alternativi: quali e in che forma?
                                 </td>
-                                <td class="px-3 py-2">ADR 0001 li prevede come riuso, non li specifica</td>
+                                <td class="px-3 py-2">Media Library e gallerie in <a href="https://github.com/marcoax/eraCmsRust/issues/224">#224</a>. Vedi anche ADR 0001.</td>
                                 <td class="px-3 py-2">Parità Article</td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">

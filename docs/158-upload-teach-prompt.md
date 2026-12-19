@@ -2,6 +2,8 @@
 
 [Issue #158](https://github.com/marcoax/eraCmsRust/issues/158) · [Ciclo di vita dei media #236](https://github.com/marcoax/eraCmsRust/issues/236)
 
+Prima della lezione leggi [ADR 0004](adr/0004-model-field-specification.md) e la [specifica dei campi](architecture/admin-fields.md). La #158 prova la dichiarazione sul modello per i soli upload. Le altre decisioni si applicano nei rispettivi interventi.
+
 ## Prompt da copiare
 
 ```text
@@ -19,7 +21,8 @@ Prima della lezione
 - Leggi la #158 e i commenti. Controlla lo stato di main, il branch attivo
   e le modifiche locali. Leggi la #236 per capire dove finisce la #158.
 - Segui AGENTS.md, docs/agents/admin-sections.md, docs/agents/php-parity.md,
-  la mappa docs/architecture/admin.html, le review pertinenti e ADR 0001.
+  la mappa docs/architecture/admin.html, le review pertinenti, ADR 0001
+  e ADR 0004. Leggi il caso media in docs/architecture/admin-fields.md.
   Per le API usa la skill writing-laravel-rust-apps e i documenti della
   versione installata.
 - Parti da PHP in ../eraCmsPhp. Confronta getFieldSpec() di Article,

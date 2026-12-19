@@ -13,6 +13,8 @@ Before the plan, read the whole PHP section:
 - the labels it uses in `resources/lang/it/admin.php` and `resources/lang/en/admin.php`;
 - the shared defaults behind whatever the entry leaves out (`DataTypeFactory`, the `*Object` class of each field, the list and action classes, the save processors and inline request). Their rows are already written in [shared-rows.md](shared-rows.md).
 
+For each distinct PHP field configuration, trace the effective type through `app/eraCms/Admin/Dictionary/`, the field object or array and `Admin/Decorators/DataTypeFactory.php`. Follow `Admin/Helpers/AdminFormResolverComponentTrait.php` to the actual decorator or view and locate any query. Record the relevant symbols in the existing parity row. Check the write path separately. For example, Article and Social both call a field `image`, but use `MEDIA` and `FILEUPLOAD` respectively.
+
 List every **function** of the section, one row each: every column (with kind, order and inline edit), every filter, the default order, every action, the roles, the menu placement, every form field (with kind, required, rules, default, visibility), every relation, every translated field, every media field, every save or delete side effect, and the initial records. One row per item, with its labels, rules and limits in that row. A hidden primary key, the absence of something, and trait relations that neither list nor form uses are not functions. A setting that PHP turns off is a row only when Rust would turn it on. Code outside the admin section (website widgets, presenters) is named once under the table as out of scope.
 
 | # | Function | PHP source | Rust | Outcome | Evidence |
