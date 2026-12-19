@@ -14,9 +14,7 @@ impl AdminForm for Domain {
     async fn fields(_record: Option<&Self>, _: &crate::models::AdminUser) -> laravel::Result<Vec<FormField>> {
         Ok(vec![
             FormField::new("domain", "field.domain", FieldKind::Input).required(),
-            FormField::new("title", "field.title", FieldKind::Input)
-                .required()
-                .per_locale(),
+            Domain::SECONDARY_TITLE.form_field(),
             FormField::text("value", "field.value", FieldKind::Input, &VALUE),
             FormField::integer("sort", "field.sort", &super::SORT).start_row(),
             FormField::new("is_active", "field.isActive", FieldKind::Checkbox)

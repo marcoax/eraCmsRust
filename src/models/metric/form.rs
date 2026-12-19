@@ -3,7 +3,7 @@ use serde_json::{Map, Value};
 use laravel::db;
 use laravel::model::{create, update};
 
-use super::{Metric, MetricInput, MetricTranslation, TITLE, UNIT, VALUE};
+use super::{Metric, MetricInput, MetricTranslation, UNIT, VALUE};
 use crate::admin_fields::SORT;
 use crate::admin_form::{AdminForm, FieldKind, FormField};
 use crate::config::website_locales::WebsiteLocales;
@@ -19,7 +19,7 @@ impl AdminForm for Metric {
 
     async fn fields(_: Option<&Self>, _: &AdminUser) -> laravel::Result<Vec<FormField>> {
         Ok(vec![
-            FormField::text("title", "field.title", FieldKind::Input, &TITLE).per_locale(),
+            Metric::SECONDARY_TITLE.form_field(),
             FormField::integer("value", "field.value", &VALUE).width(VALUE_WIDTH),
             FormField::text("unit", "field.unit", FieldKind::Input, &UNIT),
             FormField::integer("sort", "field.sort", &SORT),

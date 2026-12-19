@@ -491,6 +491,9 @@ flowchart LR
   V -->|PUT| U["update_from_request<br/>di norma chiama update_record"]
   C --> T["Transazione:<br/>record, traduzioni, relazioni, media"]
   U --> T
+  FV --> TT["translated_title!<br/>Domain Value, Metric, Tag"]
+  FI --> TT
+  T --> TT
   T -->|"Admin User: cambio della propria password"| L["AdminSession::log_in<br/>dopo il commit"]
   classDef deep fill:#0f172a,color:#ffffff,stroke:#0f172a,stroke-width:3px
   class FP deep
@@ -501,6 +504,12 @@ flowchart LR
                     <li>
                         Le dieci sezioni con un form passano dallo stesso flusso; Newsletter ha solo la lista. <code>create!</code> e <code>update!</code> restano
                         nel modello, così il compilatore controlla le colonne.
+                    </li>
+                    <li>
+                        <code>src/models/translated_title.rs</code> condivide lettura, salvataggio e rimozione dei titoli
+                        di Domain Value, Metric e Tag. La dichiarazione della sezione decide se il titolo Secondario è
+                        obbligatorio (Tag); Metric usa lo stesso salvataggio anche dalla lista. Article ed Example usano
+                        <code>translated_text!</code> per i record con slug, testo e SEO.
                     </li>
                     <li>
                         Setting e Role distinguono campo omesso (conserva) e campo vuoto (cancella). In Article ed

@@ -1,11 +1,12 @@
 //! The title an Admin Section keeps in each Website Locale when it has no other translated text: found, saved, removed
 //! and given to the form the same way. A section with more text per locale uses `translated_text!`.
 
-use laravel::validation::{Rule, Rules};
+use laravel::validation::Rules;
 use serde_json::{Map, Value, json};
 
 use super::translated_text::{self, LocaleText, Texts, drop_blank};
-use crate::admin_fields::RequiredTextField;
+use crate::admin_fields::{RequiredTextField, TextRules};
+use crate::admin_form::{FieldKind, FormField};
 use crate::config::website_locales::WebsiteLocales;
 
 /// The title of one Website Locale as the form submits it.
@@ -35,11 +36,18 @@ pub(crate) enum SecondaryTitle {
 }
 
 impl SecondaryTitle {
-    /// Adds the required rule on a multilingual installation. `TitleInput` limits the length.
+    pub fn form_field(&self) -> FormField {
+        let title = FormField::new("title", "field.title", FieldKind::Input);
+        match self {
+            Self::Optional => title.required().per_locale(),
+            Self::Required(_) => title.required_in_each_locale(),
+        }
+    }
+
     pub fn rules(&self, rules: Rules) -> Rules {
         match self {
             Self::Required(field) if laravel::config().section::<WebsiteLocales>().is_multilingual() => {
-                rules.field("secondary.title", [Rule::required().message(field.required_message)])
+                rules.field("secondary.title", field.rules())
             }
             _ => rules,
         }
@@ -80,6 +88,13 @@ macro_rules! translated_title {
         impl $record {
             pub(super) const SECONDARY_TITLE: $crate::models::translated_title::SecondaryTitle = $secondary_title;
 
+            pub(super) fn loaded_title_in(&self, locale: &str) -> Option<&str> {
+                self.translations
+                    .iter()
+                    .find(|text| text.locale == locale)
+                    .map(|text| text.title.as_str())
+            }
+
             async fn translation_in(&self, locale: &str) -> laravel::Result<Option<$translation>> {
                 self.translations()
                     .filter($translation::locale.eq(locale))
@@ -96,7 +111,7 @@ macro_rules! translated_title {
                 }
             }
 
-            /// Writes the titles of `texts` and removes the one it leaves out, in the caller's transaction.
+            /// Writes the submitted titles and deletes an explicitly cleared optional translation in the caller's transaction.
             async fn save_titles(
                 &self,
                 texts: &$crate::models::translated_text::Texts<'_, $crate::models::translated_title::TitleInput>,
@@ -123,6 +138,7 @@ macro_rules! translated_title {
                     return Ok(serde_json::Map::new());
                 };
                 let title = match record {
+                    Some(record) if record.translations.is_loaded() => record.loaded_title_in(locale).map(str::to_owned),
                     Some(record) => record.translation_in(locale).await?.map(|text| text.title),
                     None => None,
                 };

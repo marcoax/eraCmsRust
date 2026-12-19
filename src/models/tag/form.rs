@@ -8,15 +8,15 @@ use crate::admin_form::{AdminForm, FieldKind, FormField};
 use crate::config::website_locales::WebsiteLocales;
 use crate::models::AdminUser;
 use crate::models::slug::{available_slug, slug_from_title};
-use crate::models::translated_text::{drop_blank, reject_taken_slug};
-use crate::models::translated_title::{SecondaryTitle, translated_title};
+use crate::models::translated_text::{Texts, drop_blank, reject_taken_slug};
+use crate::models::translated_title::{SecondaryTitle, TitleInput, translated_title};
 
 impl AdminForm for Tag {
     type Input = TagInput;
 
     async fn fields(_: Option<&Self>, _: &AdminUser) -> laravel::Result<Vec<FormField>> {
         Ok(vec![
-            FormField::text("title", "field.title", FieldKind::Input, &TITLE).required_in_each_locale(),
+            Tag::SECONDARY_TITLE.form_field(),
             FormField::text("slug", "field.slug", FieldKind::ClearableInput, &SLUG),
         ])
     }
@@ -27,9 +27,7 @@ impl AdminForm for Tag {
 
     async fn create_record(mut input: TagInput, _: &AdminUser) -> laravel::Result<Self> {
         let config = laravel::config();
-        let title = TITLE.require("title", input.title.take())?;
-        let locales = config.section::<WebsiteLocales>();
-        let titles = Tag::SECONDARY_TITLE.texts(title.clone(), input.secondary.take(), locales)?;
+        let (title, titles) = input.take_titles(config.section::<WebsiteLocales>())?;
         let slug = resolve_slug(input.slug, None, &title).await?;
         db::transaction(async |_| {
             let tag = create!(Tag { slug: Some(slug) })
@@ -43,9 +41,7 @@ impl AdminForm for Tag {
 
     async fn update_record(mut self, mut input: TagInput, _: &AdminUser) -> laravel::Result<()> {
         let config = laravel::config();
-        let title = TITLE.require("title", input.title.take())?;
-        let locales = config.section::<WebsiteLocales>();
-        let titles = Tag::SECONDARY_TITLE.texts(title.clone(), input.secondary.take(), locales)?;
+        let (title, titles) = input.take_titles(config.section::<WebsiteLocales>())?;
         db::transaction(async |_| {
             if matches!(&input.slug, Sometimes::Present(_)) {
                 let slug = resolve_slug(input.slug, Some(self.id), &title).await?;
@@ -58,6 +54,15 @@ impl AdminForm for Tag {
             self.save_titles(&titles).await
         })
         .await
+    }
+}
+
+impl TagInput {
+    fn take_titles<'a>(&mut self, locales: &'a WebsiteLocales) -> laravel::Result<(String, Texts<'a, TitleInput>)> {
+        let title = TITLE.require("title", self.title.take())?;
+        let secondary = self.secondary.take().map(|text| TitleInput { title: text.title });
+        let titles = Tag::SECONDARY_TITLE.texts(title.clone(), secondary, locales)?;
+        Ok((title, titles))
     }
 }
 

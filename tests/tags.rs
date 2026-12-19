@@ -121,6 +121,49 @@ async fn tag_forms_persist_each_required_translation_and_one_shared_slug(app: Ap
 }
 
 #[laravel::test]
+async fn malformed_primary_tag_title_only_reports_the_decode_error(app: Application) -> laravel::Result<()> {
+    let session = login(&app, "user").await?;
+    authenticated(app.post(CREATE), &session)
+        .json(json!({ "title": false, "secondary": { "title": "a".repeat(256) } }))
+        .await
+        .assert_unprocessable()
+        .assert_json_structure(json!({ "errors": { "title": [] } }))
+        .assert_json_count_at("errors", 1);
+    assert!(!Tag::query().exists().await?);
+    Ok(())
+}
+
+fn single_website_locale() -> Application {
+    app::testing::configure().with_env("WEBSITE_LOCALES", "en").create()
+}
+
+#[laravel::test(app = single_website_locale)]
+async fn tag_forms_ignore_a_secondary_title_when_no_secondary_locale_is_configured(
+    app: Application,
+) -> laravel::Result<()> {
+    let session = login(&app, "user").await?;
+    let too_long = "a".repeat(256);
+    authenticated(app.post(CREATE), &session)
+        .json(values("Web Shops", &too_long, None))
+        .await
+        .assert_redirect();
+    let tag = Tag::query().sole().await?;
+    let edit_url = edit(tag.id);
+    authenticated(app.put(&edit_url), &session)
+        .json(values("Online Shops", &too_long, None))
+        .await
+        .assert_redirect_to(&edit_url);
+    app.get(&edit_url)
+        .with_cookies_from(&session)
+        .await
+        .assert_inertia()
+        .equals("values.title", "Online Shops")
+        .missing("values.secondary");
+    assert_eq!(TagTranslation::query().count().await?, 1);
+    Ok(())
+}
+
+#[laravel::test]
 async fn manual_slug_collisions_use_the_first_free_suffix_and_keep_the_entered_text(
     app: Application,
 ) -> laravel::Result<()> {
