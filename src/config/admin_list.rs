@@ -1,7 +1,7 @@
 //! The central list configuration of every Admin Section, ported from eraCms PHP `config/eraCms/admin/list.php`
 //! (`section.*`) and `config/eraCms/admin/option.php`. A new Admin Section adds an entry here, not a list page.
 
-use crate::admin_fields::{BooleanField, SortField, UpperCase};
+use crate::admin_fields::{BooleanField, SortField};
 use crate::admin_list::{
     ActionAvailability, Actions, CellWriter, Column, ColumnBinding, ColumnKind, Direction, FilterKind, ListColumns,
     ListSection, MobileRole, SearchField, SectionMenu, SectionRoutes, TopBar,
@@ -459,7 +459,7 @@ list_columns!(
         .writable(&cell_writer!(Country, name, country::NAME)),
     Column::new("iso_code", "column.isoCode", ColumnKind::Editable)
         .orderable(|direction| direction.of(Country::iso_code))
-        .writable(&cell_writer!(Country, iso_code, UpperCase(country::ISO_CODE))),
+        .writable(&cell_writer!(Country, iso_code, country::ISO_CODE)),
     Column::new("vat", "column.vat", ColumnKind::Editable)
         .orderable(|direction| direction.of(Country::vat))
         .writable(&cell_writer!(Country, vat, country::VAT)),

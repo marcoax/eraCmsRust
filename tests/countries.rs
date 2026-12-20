@@ -1,9 +1,20 @@
+use app::admin_form::AdminSection;
 use app::models::{AdminUser, Country};
 use laravel::db;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
 use serde_json::{Value, json};
+
+#[test]
+fn country_declares_its_required_text_and_vat_in_one_spec() {
+    let spec = Country::field_spec();
+    assert_eq!(spec.required_text("name").unwrap().max_length, Some(255));
+    let iso = spec.required_text("iso_code").unwrap();
+    assert_eq!(iso.max_length, Some(3));
+    assert!(iso.unique.is_some());
+    assert_eq!(spec.decimal("vat").unwrap().step(), "0.1");
+}
 
 #[laravel::test]
 async fn a_country_is_active_by_default_and_requires_vat_even_when_zero(_app: Application) -> laravel::Result<()> {
@@ -90,6 +101,11 @@ async fn a_country_is_created_reopened_and_edited_in_the_form(app: Application) 
             let keys: Vec<_> = fields.iter().map(|field| field["key"].clone()).collect();
             keys == ["name", "iso_code", "vat", "eu", "is_active"]
         })
+        .equals("fields.0.label", "field.name")
+        .equals("fields.1.label", "field.isoCode")
+        .equals("fields.2.label", "field.vat")
+        .equals("fields.3.label", "field.eu")
+        .equals("fields.4.label", "field.isActive")
         .equals("fields.2.kind", "decimal")
         .equals("fields.2.step", "0.1")
         .equals("fields.2.required", true)
@@ -183,6 +199,37 @@ async fn the_form_and_list_refuse_invalid_country_values(app: Application) -> la
     let saved = Country::find_or_fail(italy.id).await?;
     assert_eq!((saved.name.as_str(), saved.iso_code.as_str()), ("Italy", "IT"));
     assert_eq!(saved.vat.to_string(), vat);
+    Ok(())
+}
+
+#[laravel::test]
+async fn omitted_and_null_vat_never_overwrite_a_country(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+    let italy = create!(Country::factory() { name: "Italy", iso_code: "IT" }).await?;
+    let edit = format!("/admin-era/edit/countries/{}", italy.id);
+    let row = format!("{LIST}/{}", italy.id);
+    let mut body = country("Italia", "ITA", "22");
+    body.as_object_mut().unwrap().remove("vat");
+    let mut null_vat = body.clone();
+    null_vat["vat"] = Value::Null;
+    for input in [body, null_vat] {
+        authenticated(app.put(&edit).from(&edit), &login)
+            .json(input)
+            .await
+            .assert_invalid(&["vat"]);
+    }
+    authenticated(app.patch(&row).from(LIST), &login)
+        .json(json!({"field": "vat"}))
+        .await
+        .assert_forbidden();
+    authenticated(app.patch(&row).from(LIST), &login)
+        .json(json!({"field": "vat", "value": null}))
+        .await
+        .assert_invalid(&["vat"]);
+    let saved = Country::find_or_fail(italy.id).await?;
+    assert_eq!(saved.name, "Italy");
+    assert_eq!(saved.iso_code, "IT");
+    assert_eq!(saved.vat, italy.vat);
     Ok(())
 }
 

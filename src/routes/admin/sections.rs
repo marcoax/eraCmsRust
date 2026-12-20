@@ -1,3 +1,4 @@
+use laravel::http::{Next, Response, middleware};
 use laravel::prelude::*;
 
 use super::write_routes;
@@ -42,9 +43,15 @@ pub(crate) fn register_form_routes<S: AdminList + AdminForm>(route: &mut Router,
     write_routes(route).group(|route| {
         route
             .post(&create, sections::store::<S>)
-            .middleware(access(SectionAccess::Store));
+            .middleware((access(SectionAccess::Store), prepare_form(section)));
         route
             .put(&edit, sections::update::<S>)
-            .middleware(access(SectionAccess::Edit));
+            .middleware((access(SectionAccess::Edit), prepare_form(section)));
     });
+}
+
+#[middleware]
+async fn prepare_form(mut request: Request, next: Next, section: &'static ListSection) -> Response {
+    (section.routes.field_spec)().prepare_form(&mut request);
+    next.run(request).await
 }

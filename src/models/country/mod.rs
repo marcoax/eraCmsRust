@@ -1,4 +1,5 @@
-use crate::admin_fields::{DecimalField, RequiredTextField, TextRules};
+use crate::admin_fields::{DecimalField, RequiredTextField, TransformedText};
+use crate::admin_form::AdminSection;
 use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::numeric::Decimal;
 use laravel::prelude::Request;
@@ -9,7 +10,7 @@ use serde_json::{Value, json};
 mod form;
 mod list;
 
-pub(crate) const ISO_CODE: RequiredTextField = RequiredTextField {
+pub(crate) const ISO_CODE: TransformedText = RequiredTextField {
     max_length: Some(3),
     required_message: "list.isoCodeRequired",
     unique: Some(|current_id| {
@@ -18,7 +19,8 @@ pub(crate) const ISO_CODE: RequiredTextField = RequiredTextField {
             .message("list.isoCodeTaken")
             .into()
     }),
-};
+}
+.uppercase();
 
 pub(crate) const NAME: RequiredTextField = RequiredTextField {
     max_length: Some(255),
@@ -56,7 +58,6 @@ pub struct CountryInput {
     pub name: Option<String>,
     #[fill(skip)]
     #[serde(serialize_with = "RequiredTextField::serialize")]
-    #[transform(uppercase)]
     pub iso_code: Option<String>,
     #[fill(skip)]
     pub vat: Option<Value>,
@@ -66,12 +67,13 @@ pub struct CountryInput {
 
 impl Default for CountryInput {
     fn default() -> Self {
+        let spec = Country::field_spec();
         Self {
             name: None,
             iso_code: None,
             vat: None,
-            eu: false,
-            is_active: true,
+            eu: spec.checkbox_default("eu"),
+            is_active: spec.checkbox_default("is_active"),
         }
     }
 }
@@ -83,10 +85,7 @@ impl ValidatesRequest for CountryInput {
 
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
         let current_id = request.route("country").and_then(|id| id.parse().ok());
-        Ok(rules
-            .field("name", NAME.rules())
-            .field("iso_code", ISO_CODE.rules_for(current_id))
-            .field("vat", VAT.rules()))
+        Ok(Country::field_spec().rules(rules, current_id))
     }
 }
 

@@ -492,7 +492,12 @@ flowchart LR
   FP --> FI["fields<br/>Field Kind, tab, righe"]
   FV --> E["Edit.tsx + AdminForm.tsx"]
   FI --> E
-  E -->|POST / PUT| V["S::Input<br/>validazione"]
+  FS["Country::field_spec"] -->|ordine e label| FI
+  FS -->|default checkbox in creazione| FV
+  E -->|POST / PUT| P["prepare_form<br/>trasformazioni dichiarate"]
+  FS --> P
+  P --> V["S::Input<br/>validazione"]
+  FS -->|regole| V
   V -->|POST| C["create_record<br/>del modello, con l’Admin User che agisce"]
   V -->|PUT| U["update_from_request<br/>di norma chiama update_record"]
   C --> T["Transazione:<br/>record, traduzioni, relazioni, media"]
@@ -1153,7 +1158,7 @@ flowchart LR
                                     <code>app/<wbr />Models/<wbr />Country.php</code>
                                 </td>
                                 <td class="px-3 py-2">
-                                    <a href="https://github.com/marcoax/eraCmsRust/issues/143">#143</a>. Lista con filtri e modifiche inline, e form, solo per <code>su</code>. Dati iniziali in <a href="https://github.com/marcoax/eraCmsRust/issues/197">#197</a>.
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/143">#143</a>. Lista con filtri e modifiche inline, e form, solo per <code>su</code>. Il form deriva dalla specifica ordinata dei campi. Form e writer inline condividono la conversione ISO prima del controllo di unicità. Dati iniziali in <a href="https://github.com/marcoax/eraCmsRust/issues/197">#197</a>.
                                 </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
