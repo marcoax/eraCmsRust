@@ -1,5 +1,5 @@
-use crate::admin_fields::TextField;
 use crate::field_spec::{Field, FieldSpec};
+use crate::models::translated_text::TITLE;
 use laravel::db::Builder;
 use serde::Serialize;
 
@@ -15,8 +15,7 @@ impl AdminSection for Domain {
     const PAGE_TITLE: &'static str = "Domain";
 
     fn field_spec() -> FieldSpec {
-        FieldSpec::translated(Self::SECTION, Self::TRANSLATED_ATTRIBUTES)
-            .add(Field::text("title", TextField { max_length: Some(255) }).required())
+        FieldSpec::translated(Self::SECTION, Self::TRANSLATED_ATTRIBUTES).add(Field::required_text("title", TITLE))
     }
 
     fn id(&self) -> u64 {

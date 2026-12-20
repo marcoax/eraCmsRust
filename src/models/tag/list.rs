@@ -23,13 +23,11 @@ impl AdminSection for Tag {
     }
 
     async fn find_with_title(id: u64) -> laravel::Result<Self> {
-        Self::query().with(Self::translations).find_or_fail(id).await
+        Self::query().with(Self::translation).find_or_fail(id).await
     }
 
     fn title(&self) -> &str {
-        self.primary_translation()
-            .map(|text| text.title.as_str())
-            .unwrap_or_default()
+        &self.translation.title
     }
 
     async fn delete_record(self) -> laravel::Result<()> {
@@ -52,7 +50,7 @@ impl AdminList for Tag {
                 "tag_translations",
                 TagTranslation::tag_id.eq(Self::id) & TagTranslation::locale.eq(primary),
             )
-            .with(Self::translations)
+            .with(Self::translation)
     }
 
     async fn list_page(_: &[Self]) -> laravel::Result<()> {

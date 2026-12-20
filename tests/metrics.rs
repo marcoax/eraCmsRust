@@ -11,7 +11,7 @@ const LOGIN: &str = "/admin-era/login";
 
 async fn login(app: &Application, role: &'static str) -> laravel::Result<TestResponse> {
     let password = "Str0ng!Passw0rd";
-    let user = create!(AdminUser::factory().role(role) { password: password }).await?;
+    let user = create!(AdminUser::factory().role(role) { password: password, locale: "it" }).await?;
     Ok(app
         .post(LOGIN)
         .form([("email", user.email.as_str()), ("password", password)])
@@ -148,7 +148,7 @@ async fn a_metric_is_created_reopened_and_edited_with_its_translations(app: Appl
         .equals("fields.2.label", "field.unit")
         .equals(
             "values",
-            json!({"title":"","value":null,"unit":null,"sort":null,"is_active":false,"secondary":{"title":""}}),
+            json!({"title":"","value":null,"unit":null,"sort":null,"is_active":false,"secondary":{"title":null}}),
         );
 
     authenticated(app.post(CREATE), &session)

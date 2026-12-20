@@ -40,9 +40,6 @@ translated_fields! {
     record: Widget,
     translation: WidgetTranslation(widget_id, widget),
     text_input: WidgetTextInput,
-    #[validate(max_length(255))]
-    title: None,
-    primary: |record| Some(&*record.translation),
     input: WidgetInput,
     text_fields: {
         #[validate(max_length(255))]

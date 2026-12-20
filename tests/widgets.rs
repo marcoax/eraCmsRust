@@ -13,7 +13,7 @@ const CREATE: &str = "/admin-era/create/widgets";
 const PASSWORD: &str = "Str0ng!Passw0rd";
 
 async fn login(app: &Application, role: &'static str) -> laravel::Result<TestResponse> {
-    let user = create!(AdminUser::factory().role(role) { password: PASSWORD }).await?;
+    let user = create!(AdminUser::factory().role(role) { password: PASSWORD, locale: "it" }).await?;
     Ok(app
         .post(LOGIN)
         .form([("email", user.email.as_str()), ("password", PASSWORD)])
@@ -911,10 +911,11 @@ async fn unconfigured_secondary_input_is_ignored_before_decoding(app: Applicatio
 fn restricted_button_title() -> Application {
     use app::admin_fields::TextField;
     use app::admin_form::AdminSection;
-    use app::admin_list::ListSection;
+    use app::admin_list::{ActionAvailability, ListSection};
     use app::config::admin_list::WIDGETS;
     const RESTRICTED: ListSection = {
         let mut section = WIDGETS;
+        section.actions.create = ActionAvailability::Enabled;
         section.routes.field_spec = || {
             Widget::field_spec()
                 .add_text("btn_title", TextField { max_length: Some(255) })
@@ -971,5 +972,16 @@ async fn translated_access_applies_to_both_panels_after_errors_and_direct_writes
         .equals("values.secondary.title", "Aggiornato")
         .equals("values.btn_title", "Discover")
         .equals("values.secondary.btn_title", "Scopri");
+
+    let mut injected = payload();
+    injected["code"] = json!("injected");
+    authenticated(app.post(CREATE), &session)
+        .json(injected)
+        .await
+        .assert_redirect();
+    let created = Widget::query().filter(Widget::code.eq("injected")).sole().await?;
+    let texts = created.translations().get().await?;
+    assert_eq!(texts.len(), 2);
+    assert!(texts.iter().all(|text| text.btn_title.is_none()));
     Ok(())
 }

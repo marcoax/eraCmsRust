@@ -19,6 +19,7 @@ async fn logged_in_as(app: &Application, role: &'static str) -> laravel::Result<
     create!(AdminUser::factory().role(role) {
         email: "ada@example.com",
         password: PASSWORD,
+        locale: "it",
     })
     .await?;
 

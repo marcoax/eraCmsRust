@@ -37,9 +37,6 @@ super::translated_text::translated_fields! {
     record: Domain,
     translation: DomainTranslation(domain_id, domain),
     text_input: DomainTextInput,
-    #[validate(max_length(255))]
-    title: Some(""),
-    primary: |record| Some(&*record.translation),
     input: DomainInput,
     text_fields: {},
 }

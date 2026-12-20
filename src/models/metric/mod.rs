@@ -57,9 +57,6 @@ super::translated_text::translated_fields! {
     record: Metric,
     translation: MetricTranslation(metric_id, metric),
     text_input: MetricTextInput,
-    #[validate(max_length(255))]
-    title: Some(""),
-    primary: |record| Some(&*record.translation),
     input: MetricInput,
     text_fields: {},
 }

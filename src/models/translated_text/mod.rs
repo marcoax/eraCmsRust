@@ -17,13 +17,14 @@ pub(crate) const TITLE: crate::admin_fields::RequiredTextField = crate::admin_fi
 
 /// The same identifiers bind the translation columns, locale input and form values.
 /// The slug and SEO group is present only on translation tables with those columns.
+///
+/// The section's own input declares the Primary Locale text fields itself, with the rules `text_fields` gives them:
+/// Laravel's Validate derive takes every field type of an input from the same place, so they cannot come from here.
 macro_rules! translated_fields {
     (
         record: $record:ident,
         translation: $translation:ident ($owner_key:ident, $owner:ident),
         text_input: $text_input:ident,
-        $(#[$title_rule:meta])* title: $empty_title:expr,
-        primary: |$item:ident| $primary:expr,
         input: $input:ident,
         text_fields: { $($(#[$rule:meta])* $field:ident,)* },
         $(slug_and_seo: $slug:ident($reserved_slug:expr),
@@ -53,9 +54,13 @@ macro_rules! translated_fields {
         #[laravel::input]
         #[derive(Debug, Default, Clone)]
         pub struct $text_input {
-            $(#[$title_rule])*
-            #[validate(Rule::required_with($record::TRANSLATED_ATTRIBUTES.iter().copied()
-                .filter(|key| !matches!(*key, "title" | "seo_no_index"))))]
+            #[validate(
+                Rule::required_with(<[&'static str]>::iter(&[
+                    $($crate::models::translated_text::attribute_key(stringify!($field)),)*
+                    $(stringify!($slug), "seo_title", "seo_description",)?
+                ]).copied()),
+                max_length(255)
+            )]
             pub title: Option<String>,
             $(
                 $(#[$rule])*
@@ -106,7 +111,7 @@ macro_rules! translated_fields {
 
         impl $record {
             pub const TRANSLATED_ATTRIBUTES: &'static [&'static str] = &[
-                "title", $($crate::models::translated_text::key(stringify!($field)),)*
+                "title", $($crate::models::translated_text::attribute_key(stringify!($field)),)*
                 $(stringify!($slug), "seo_title", "seo_description", "seo_no_index",)?
             ];
 
@@ -114,6 +119,7 @@ macro_rules! translated_fields {
                 self.translations().filter($translation::locale.eq(locale)).first().await
             }
 
+            /// Runs in the caller's transaction, so the record and its texts are saved together or not at all.
             async fn save_texts(&self, texts: &$crate::models::translated_text::Texts<'_, $text_input>) -> laravel::Result<()> {
                 for (locale, text) in &texts.written {
                     let translation = self.translation_in(locale).await?;
@@ -128,7 +134,7 @@ macro_rules! translated_fields {
             }
 
             async fn text_form_values(record: Option<&Self>) -> laravel::Result<serde_json::Map<String, serde_json::Value>> {
-                let mut values = $translation::form_values(record.and_then(|$item| $primary));
+                let mut values = $translation::form_values(record.map(|record| &*record.translation));
                 if record.is_none() {
                     values.insert("title".into(), serde_json::json!(""));
                 }
@@ -206,20 +212,18 @@ macro_rules! translated_fields {
                         )?
                     }).await.map(drop)
                 };
-                result.map_err(|error| {
-                    if $record::field_spec().is_translatable("slug") {
-                        $crate::models::translated_text::reject_taken_slug(error, $crate::models::translated_text::slug_field(locale))
-                    } else {
-                        error
-                    }
-                })
+                $(
+                    let _ = stringify!($slug);
+                    let result = result.map_err(|error| $crate::models::translated_text::reject_taken_slug(error, slug_field));
+                )?
+                result
             }
 
             fn form_values(text: Option<&Self>) -> serde_json::Map<String, serde_json::Value> {
                 serde_json::Map::from_iter([
-                    ("title".into(), serde_json::json!(text.map(|text| text.title.as_str()).or($empty_title))),
+                    ("title".into(), serde_json::json!(text.map(|text| &text.title))),
                     $(
-                        ($crate::models::translated_text::key(stringify!($field)).into(), serde_json::json!(text.and_then(|text| text.$field.as_ref()))),
+                        ($crate::models::translated_text::attribute_key(stringify!($field)).into(), serde_json::json!(text.and_then(|text| text.$field.as_ref()))),
                     )*
                     $(
                     (stringify!($slug).into(), serde_json::json!(text.and_then(|text| text.$slug.as_ref()))),
@@ -249,17 +253,18 @@ macro_rules! translated_fields {
                 $(self.$rich = $crate::models::translated_text::clean_html(&self.$rich);)+
 
                 Ok(())
-            }
+            })?
 
             async fn deleting(&self) -> laravel::Result<()> {
                 laravel::abort_if(self.locale == laravel::config().section::<WebsiteLocales>().primary, 409)
-            })?
+            }
         }
     };
 }
 pub(super) use translated_fields;
 
-pub const fn key(identifier: &'static str) -> &'static str {
+/// The attribute name of a field identifier: `r#abstract` is the `abstract` attribute.
+pub const fn attribute_key(identifier: &'static str) -> &'static str {
     match identifier.as_bytes() {
         [b'r', b'#', ..] => identifier.split_at(2).1,
         _ => identifier,

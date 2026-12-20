@@ -55,9 +55,6 @@ translated_fields! {
     record: Article,
     translation: ArticleTranslation(article_id, article),
     text_input: ArticleTextInput,
-    #[validate(max_length(255))]
-    title: None,
-    primary: |record| Some(&*record.translation),
     input: ArticleInput,
     text_fields: {
         #[validate(max_length(255))]

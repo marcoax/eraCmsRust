@@ -1,6 +1,6 @@
 use super::translated_text::TITLE;
 use crate::admin_form::AdminSection;
-use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, model};
+use laravel::model::{BelongsTo, Faker, HasMany, HasOne, IntoCreate, create, factory, model};
 use laravel::prelude::*;
 use laravel::str::Str;
 use laravel::time::Timestamp;
@@ -23,14 +23,14 @@ pub struct Tag {
     pub updated_at: Timestamp,
     #[has_many]
     pub translations: HasMany<TagTranslation>,
+    #[has_one(filter = TagTranslation::locale.eq(&laravel::config().section::<WebsiteLocales>().primary))]
+    pub translation: HasOne<TagTranslation>,
 }
 
 super::translated_text::translated_fields! {
     record: Tag,
     translation: TagTranslation(tag_id, tag),
     text_input: TagTextInput,
-    title: Some(""),
-    primary: |record| record.primary_translation(),
     input: TagInput,
     text_fields: {},
 }
@@ -43,10 +43,10 @@ impl TagFactory {
         let title = fake.sentence();
         create!(Tag {
             slug: Some(title.ascii().slug()),
-            translations: [TagTranslation {
+            translation: TagTranslation {
                 locale: &laravel::config().section::<WebsiteLocales>().primary,
                 title: title,
-            }],
+            },
         })
     }
 }
@@ -67,7 +67,7 @@ pub struct TagInput {
 impl From<&Tag> for TagInput {
     fn from(tag: &Tag) -> Self {
         Self {
-            title: tag.primary_translation().map(|text| text.title.clone()),
+            title: Some(tag.translation.title.clone()),
             slug: Sometimes::Present(tag.slug.clone()),
             secondary: None,
         }
@@ -81,13 +81,5 @@ impl ValidatesRequest for TagInput {
 
     async fn rules(&self, _: &Request, rules: Rules) -> laravel::Result<Rules> {
         Ok(Tag::field_spec().rules(rules.field("slug", SLUG.rules()), None))
-    }
-}
-
-impl Tag {
-    fn primary_translation(&self) -> Option<&TagTranslation> {
-        let config = laravel::config();
-        let primary = &config.section::<WebsiteLocales>().primary;
-        self.translations.iter().find(|text| text.locale == *primary)
     }
 }

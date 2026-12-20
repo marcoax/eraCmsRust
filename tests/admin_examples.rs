@@ -21,6 +21,7 @@ async fn logged_in(app: &Application) -> laravel::Result<TestResponse> {
         last_name: "Lovelace",
         email: "ada@example.com",
         password: PASSWORD,
+        locale: "it",
     })
     .await?;
 

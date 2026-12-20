@@ -163,7 +163,7 @@ impl Field {
         Self::new(key, Definition::Relation { required })
     }
 
-    fn control(&self) -> Option<FormField> {
+    fn base_control(&self) -> Option<FormField> {
         let key = self.key;
         let label = self.label_or_default();
         let mut control = match &self.field {
@@ -269,7 +269,7 @@ impl FieldSpec {
     }
 
     fn control(&self, entry: &Field) -> Option<FormField> {
-        let mut field = entry.control()?;
+        let mut field = entry.base_control()?;
         field.per_locale = self.is_translatable(entry.key);
         field.required |= entry.requirement != Requirement::Optional;
         field.required_in_secondary = field.per_locale && entry.requirement == Requirement::EachLocale;
@@ -421,7 +421,7 @@ impl FieldSpec {
         if required { field.required() } else { field }
     }
 
-    /// Includes controls still laid out by AdminForm during the FieldSpec migration.
+    /// Marks every translated control of the form, whether FieldSpec or the section's own `fields` laid it out.
     pub(crate) fn apply_locales(&self, fields: &mut [FormField]) {
         for field in fields {
             field.per_locale = self.is_translatable(field.key);
@@ -482,7 +482,9 @@ impl FieldSpec {
             {
                 let secondary = format!("secondary.{key}");
                 rules = match field {
-                    Definition::RequiredText(text, _) => rules.field(secondary, text.rules()),
+                    Definition::RequiredText(text, _) => {
+                        rules.field(secondary, [Rule::required().message(text.required_message)])
+                    }
                     _ => rules.field(secondary, [Rule::required()]),
                 };
             }

@@ -63,9 +63,6 @@ translated_fields! {
     record: Example,
     translation: ExampleTranslation(example_id, example),
     text_input: ExampleTextInput,
-    #[validate(max_length(255))]
-    title: None,
-    primary: |record| Some(&*record.translation),
     input: ExampleInput,
     text_fields: {
         description_2,
