@@ -1,3 +1,4 @@
+use crate::field_spec::{Field, FieldSpec};
 use laravel::db::Builder;
 use laravel::time::civil::Date;
 use serde::Serialize;
@@ -12,6 +13,11 @@ use crate::models::AdminUser;
 impl AdminSection for Widget {
     const SECTION: &'static str = "widgets";
     const PAGE_TITLE: &'static str = "Widgets";
+
+    fn field_spec() -> FieldSpec {
+        FieldSpec::translated(Self::SECTION, Self::TRANSLATED_ATTRIBUTES)
+            .add(Field::required_text("title", super::TITLE))
+    }
 
     fn id(&self) -> u64 {
         self.id

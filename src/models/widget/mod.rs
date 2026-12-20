@@ -1,18 +1,16 @@
 use super::{
     date_fields::{FormDate, date_text, parse_date},
-    translated_text::{drop_blank, translated_text},
+    translated_text::{TITLE, drop_blank, translated_fields},
 };
 use crate::admin_fields::{SORT, serialize_optional};
+use crate::admin_form::AdminSection;
 use crate::config::website_locales::WebsiteLocales;
 use laravel::db;
 use laravel::http::Request;
-use laravel::model::{
-    BelongsTo, Changes, Draft, Faker, HasMany, HasOne, Hooks, IntoCreate, create, factory, model, update,
-};
+use laravel::model::{BelongsTo, Changes, Draft, Faker, HasMany, HasOne, IntoCreate, create, factory, model, update};
 use laravel::time::{Timestamp, civil::Date};
 use laravel::validation::{DatabaseRules, InvalidInput, Rule, Rules, Sometimes, Validate, ValidatesRequest};
 use serde::Serialize;
-use serde_json::{Map, Value, json};
 
 mod form;
 mod list;
@@ -38,12 +36,14 @@ pub struct Widget {
     pub translation: HasOne<WidgetTranslation>,
 }
 
-translated_text! {
+translated_fields! {
     record: Widget,
     translation: WidgetTranslation(widget_id, widget),
     text_input: WidgetTextInput,
-    reserved_slug: None,
-    rich_text: [description],
+    #[validate(max_length(255))]
+    title: None,
+    primary: |record| Some(&*record.translation),
+    input: WidgetInput,
     text_fields: {
         #[validate(max_length(255))]
         subtitle,
@@ -53,7 +53,8 @@ translated_text! {
         #[validate(max_length(255))]
         link,
     },
-    input: WidgetInput,
+    slug_and_seo: slug(None),
+    rich_text: [description],
 }
 
 #[laravel::input]
@@ -121,7 +122,8 @@ impl ValidatesRequest for WidgetInput {
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
         let current_id = request.route("widget").and_then(|id| id.parse::<u64>().ok());
 
-        Ok(rules
+        Ok(Widget::field_spec()
+            .rules(rules, current_id)
             .field(
                 "code",
                 [Rule::from(

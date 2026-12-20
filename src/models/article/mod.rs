@@ -1,4 +1,4 @@
-use super::translated_text::translated_text;
+use super::translated_text::translated_fields;
 use laravel::db::{self, Builder, Condition, Driver};
 use laravel::errors::Status;
 use laravel::http::Request;
@@ -8,7 +8,6 @@ use laravel::model::{
 use laravel::time::Timestamp;
 use laravel::validation::{InvalidInput, Rule, Rules, Validate, ValidatesRequest};
 use serde::Serialize;
-use serde_json::{Map, Value, json};
 
 use super::media::delete_unless_kept;
 use crate::admin_fields::SORT;
@@ -52,12 +51,14 @@ pub struct Article {
     pub children: HasMany<Article>,
 }
 
-translated_text! {
+translated_fields! {
     record: Article,
     translation: ArticleTranslation(article_id, article),
     text_input: ArticleTextInput,
-    reserved_slug: Some(is_reserved_slug),
-    rich_text: [r#abstract, description],
+    #[validate(max_length(255))]
+    title: None,
+    primary: |record| Some(&*record.translation),
+    input: ArticleInput,
     text_fields: {
         #[validate(max_length(255))]
         menu_title,
@@ -66,7 +67,8 @@ translated_text! {
         r#abstract,
         description,
     },
-    input: ArticleInput,
+    slug_and_seo: slug(Some(is_reserved_slug)),
+    rich_text: [r#abstract, description],
 }
 
 /// What `Article::compose` and `Article::revise` take: the Article's own fields and its required Primary Locale text, plus optional Secondary Locale text.

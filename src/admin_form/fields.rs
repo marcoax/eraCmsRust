@@ -233,22 +233,6 @@ impl FormField {
         Self { required: true, ..self }
     }
 
-    pub fn required_in_each_locale(self) -> Self {
-        Self {
-            required: true,
-            per_locale: true,
-            required_in_secondary: true,
-            ..self
-        }
-    }
-
-    pub fn per_locale(self) -> Self {
-        Self {
-            per_locale: true,
-            ..self
-        }
-    }
-
     pub fn in_seo_tab(self) -> Self {
         Self {
             tab: FormTab::Seo,

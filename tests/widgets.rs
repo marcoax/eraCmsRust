@@ -875,3 +875,101 @@ async fn a_widget_title_may_have_no_letters_or_digits(app: Application) -> larav
     assert_eq!(widget.translation_in("it").await?.unwrap().title, "???");
     Ok(())
 }
+
+fn single_website_locale() -> Application {
+    app::testing::configure().with_env("WEBSITE_LOCALES", "en").create()
+}
+
+#[laravel::test(app = single_website_locale)]
+async fn unconfigured_secondary_input_is_ignored_before_decoding(app: Application) -> laravel::Result<()> {
+    let session = login(&app, "su").await?;
+    let mut input = payload();
+    input["secondary"] = json!({"title": false});
+    authenticated(app.post(CREATE), &session)
+        .json(input.clone())
+        .await
+        .assert_redirect();
+    let saved = Widget::query().sole().await?;
+    let url = edit(saved.id);
+    input["title"] = json!("Edited");
+    input["secondary"] = json!({"title": "a".repeat(256)});
+    authenticated(app.put(&url), &session)
+        .json(input)
+        .await
+        .assert_redirect_to(&url);
+    app.get(&url)
+        .with_cookies_from(&session)
+        .await
+        .assert_inertia()
+        .equals("locales", json!(["en"]))
+        .equals("values.title", "Edited")
+        .missing("values.secondary");
+    assert_eq!(saved.translations().count().await?, 1);
+    Ok(())
+}
+
+fn restricted_button_title() -> Application {
+    use app::admin_fields::TextField;
+    use app::admin_form::AdminSection;
+    use app::admin_list::ListSection;
+    use app::config::admin_list::WIDGETS;
+    const RESTRICTED: ListSection = {
+        let mut section = WIDGETS;
+        section.routes.field_spec = || {
+            Widget::field_spec()
+                .add_text("btn_title", TextField { max_length: Some(255) })
+                .readable_by(AdminUser::is_su)
+                .writable_by(AdminUser::is_su)
+        };
+        section
+    };
+    app::testing::with_sections(&[&RESTRICTED]).create()
+}
+
+#[laravel::test(app = restricted_button_title)]
+async fn translated_access_applies_to_both_panels_after_errors_and_direct_writes(
+    app: Application,
+) -> laravel::Result<()> {
+    let su = login(&app, "su").await?;
+    authenticated(app.post(CREATE), &su)
+        .json(payload())
+        .await
+        .assert_redirect();
+    let saved = Widget::query().sole().await?;
+    let url = edit(saved.id);
+    let session = login(&app, "user").await?;
+    let mut input = payload();
+    input["btn_title"] = json!("x".repeat(300));
+    input["secondary"]["btn_title"] = json!("Injected");
+    input["title"] = json!("");
+    authenticated(app.put(&url), &session)
+        .from(&url)
+        .json(input.clone())
+        .await
+        .assert_invalid(&["title"]);
+    app.get(&url)
+        .with_cookies_from(&session)
+        .await
+        .assert_inertia()
+        .satisfies("fields", |fields: Vec<Value>| {
+            fields.iter().all(|field| field["key"] != "btn_title")
+        })
+        .missing("values.btn_title")
+        .missing("values.secondary.btn_title")
+        .equals("values.secondary.title", "Benvenuto");
+    input["title"] = json!("Updated");
+    input["secondary"]["title"] = json!("Aggiornato");
+    authenticated(app.put(&url), &session)
+        .json(input)
+        .await
+        .assert_redirect_to(&url);
+    app.get(&url)
+        .with_cookies_from(&su)
+        .await
+        .assert_inertia()
+        .equals("values.title", "Updated")
+        .equals("values.secondary.title", "Aggiornato")
+        .equals("values.btn_title", "Discover")
+        .equals("values.secondary.btn_title", "Scopri");
+    Ok(())
+}

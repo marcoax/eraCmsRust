@@ -3,10 +3,9 @@ use serde_json::{Map, Value};
 use laravel::db;
 use laravel::model::{create, update};
 
-use super::{Domain, DomainInput, DomainTranslation, VALUE};
-use crate::admin_form::{AdminForm, FieldKind, FormField};
+use super::{Domain, DomainInput, VALUE};
+use crate::admin_form::{AdminForm, AdminSection, FieldKind, FormField};
 use crate::config::website_locales::WebsiteLocales;
-use crate::models::translated_title::{SecondaryTitle, translated_title};
 
 impl AdminForm for Domain {
     type Input = DomainInput;
@@ -14,7 +13,7 @@ impl AdminForm for Domain {
     async fn fields(_record: Option<&Self>, _: &crate::models::AdminUser) -> laravel::Result<Vec<FormField>> {
         Ok(vec![
             FormField::new("domain", "field.domain", FieldKind::Input).required(),
-            Domain::SECONDARY_TITLE.form_field(),
+            Self::field_spec().form_field("title"),
             FormField::text("value", "field.value", FieldKind::Input, &VALUE),
             FormField::integer("sort", "field.sort", &super::SORT).start_row(),
             FormField::new("is_active", "field.isActive", FieldKind::Checkbox)
@@ -24,12 +23,12 @@ impl AdminForm for Domain {
     }
 
     async fn extra_values(domain: Option<&Domain>) -> laravel::Result<Map<String, Value>> {
-        Domain::title_form_values(domain).await
+        Domain::text_form_values(domain).await
     }
 
     async fn create_record(mut input: DomainInput, _: &crate::models::AdminUser) -> laravel::Result<Self> {
         let config = laravel::config();
-        let texts = input.take_texts(config.section::<WebsiteLocales>())?;
+        let texts = input.take_validated_texts(config.section::<WebsiteLocales>()).await?;
 
         let value = VALUE.require("value", input.value.take())?;
         db::transaction(async |_| {
@@ -40,7 +39,7 @@ impl AdminForm for Domain {
                 is_active: input.is_active,
             })
             .await?;
-            domain.save_titles(&texts).await?;
+            domain.save_texts(&texts).await?;
 
             Ok(domain)
         })
@@ -49,7 +48,7 @@ impl AdminForm for Domain {
 
     async fn update_record(mut self, mut input: DomainInput, _: &crate::models::AdminUser) -> laravel::Result<()> {
         let config = laravel::config();
-        let texts = input.take_texts(config.section::<WebsiteLocales>())?;
+        let texts = input.take_validated_texts(config.section::<WebsiteLocales>()).await?;
         let sort = input.sort.unwrap_or(self.sort);
 
         let value = VALUE.require("value", input.value.take())?;
@@ -61,14 +60,8 @@ impl AdminForm for Domain {
                 is_active: input.is_active,
             })
             .await?;
-            self.save_titles(&texts).await
+            self.save_texts(&texts).await
         })
         .await
     }
-}
-
-translated_title! {
-    record: Domain,
-    translation: DomainTranslation,
-    secondary_title: SecondaryTitle::Optional,
 }

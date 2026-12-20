@@ -1,3 +1,4 @@
+use crate::field_spec::{Field, FieldSpec};
 use laravel::db::Builder;
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -12,6 +13,11 @@ impl AdminSection for Tag {
     const SECTION: &'static str = "tags";
     const PAGE_TITLE: &'static str = "Tags";
 
+    fn field_spec() -> FieldSpec {
+        FieldSpec::translated(Self::SECTION, Self::TRANSLATED_ATTRIBUTES)
+            .add(Field::required_text("title", super::TITLE).required_in_each_locale())
+    }
+
     fn id(&self) -> u64 {
         self.id
     }
@@ -21,7 +27,8 @@ impl AdminSection for Tag {
     }
 
     fn title(&self) -> &str {
-        self.loaded_title_in(&laravel::config().section::<WebsiteLocales>().primary)
+        self.primary_translation()
+            .map(|text| text.title.as_str())
             .unwrap_or_default()
     }
 

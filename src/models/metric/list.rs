@@ -1,3 +1,4 @@
+use crate::field_spec::{Field, FieldSpec};
 use laravel::db::Builder;
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -11,6 +12,11 @@ use crate::models::AdminUser;
 impl AdminSection for Metric {
     const SECTION: &'static str = "metrics";
     const PAGE_TITLE: &'static str = "Metrics";
+
+    fn field_spec() -> FieldSpec {
+        FieldSpec::translated(Self::SECTION, Self::TRANSLATED_ATTRIBUTES)
+            .add(Field::required_text("title", super::TITLE))
+    }
 
     fn id(&self) -> u64 {
         self.id
@@ -81,7 +87,8 @@ impl Metric {
     pub fn save_primary_title(self, title: String, _: AdminUser) -> CellSave {
         Box::pin(async move {
             let primary = laravel::config().section::<WebsiteLocales>().primary.clone();
-            self.save_title(&primary, title).await
+            let stored = self.translation_in(&primary).await?;
+            MetricTranslation::save(&self, &primary, super::MetricTextInput { title: Some(title) }, stored).await
         })
     }
 }

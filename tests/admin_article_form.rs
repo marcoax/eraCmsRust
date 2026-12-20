@@ -1151,7 +1151,7 @@ async fn a_filled_secondary_locale_panel_is_saved_on_store_and_update(app: Appli
         ("secondary[menu_title]", "Noi"),
         ("secondary[subtitle]", ""),
         ("secondary[slug]", ""),
-        ("secondary[abstract]", ""),
+        ("secondary[abstract]", "<p>Sintesi</p>"),
         ("secondary[description]", "<p>Testo</p>"),
     ];
 
@@ -1168,6 +1168,13 @@ async fn a_filled_secondary_locale_panel_is_saved_on_store_and_update(app: Appli
     assert_eq!(text.menu_title.as_deref(), Some("Noi"));
     assert_eq!(text.slug.as_deref(), Some("chi-siamo"));
     assert_eq!(text.description.as_deref(), Some("<p>Testo</p>"));
+
+    app.get(edit(created.id))
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("values.secondary.abstract", "<p>Sintesi</p>")
+        .equals("values.secondary.description", "<p>Testo</p>");
 
     let mut revised = panel;
     revised[0] = ("secondary[title]", "La nostra storia");
@@ -1256,6 +1263,14 @@ async fn with_a_single_website_locale_the_form_has_no_secondary_locale_panel(app
             .missing("values.secondary");
     }
 
+    app.put(edit(about.id))
+        .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+        .json(json!({"title":"Edited","is_active":true,"secondary":{"slug":"INVALID!","title":false}}))
+        .await
+        .assert_redirect();
+    assert_eq!(about.translation_in("en").await?.unwrap().title, "Edited");
+    assert!(about.translation_in("it").await?.is_none());
     Ok(())
 }
 

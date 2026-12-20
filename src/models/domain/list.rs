@@ -1,3 +1,5 @@
+use crate::admin_fields::TextField;
+use crate::field_spec::{Field, FieldSpec};
 use laravel::db::Builder;
 use serde::Serialize;
 
@@ -11,6 +13,11 @@ use serde_json::{Value, json};
 impl AdminSection for Domain {
     const SECTION: &'static str = "domains";
     const PAGE_TITLE: &'static str = "Domain";
+
+    fn field_spec() -> FieldSpec {
+        FieldSpec::translated(Self::SECTION, Self::TRANSLATED_ATTRIBUTES)
+            .add(Field::text("title", TextField { max_length: Some(255) }).required())
+    }
 
     fn id(&self) -> u64 {
         self.id

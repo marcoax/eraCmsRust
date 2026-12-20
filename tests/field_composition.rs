@@ -45,7 +45,7 @@ fn a_mixed_row_and_a_group_keep_their_order_labels_and_defaults() {
     assert!(
         fields[2..5]
             .iter()
-            .all(|f| f.tab == FormTab::Seo && f.per_locale && f.row.is_none())
+            .all(|f| f.tab == FormTab::Seo && !f.per_locale && f.row.is_none())
     );
 }
 
@@ -177,4 +177,25 @@ async fn hiding_both_boundary_cells_keeps_rows_separate_and_removes_both_values(
     assert!(!spec.can_write("departure_lng", &actor));
     assert!(spec.can_write("last", &actor));
     Ok(())
+}
+
+#[laravel::test]
+async fn requiring_a_translated_field_defaults_to_the_primary_locale(_app: Application) {
+    const TEXT: TextField = TextField { max_length: Some(50) };
+    let spec = FieldSpec::translated("places", &["city", "district"])
+        .add(Field::text("city", TEXT).required())
+        .add(Field::text("district", TEXT).required_in_each_locale());
+    let city = spec.form_field("city");
+    let district = spec.form_field("district");
+    assert!(city.per_locale && city.required && !city.required_in_secondary);
+    assert!(district.per_locale && district.required && district.required_in_secondary);
+    let rules = spec.rules(Rules::new(), None);
+    let valid = json!({"city":"Berlin","district":"East","secondary":{"district":"Est"}});
+    rules.validate(valid.as_object().unwrap()).await.unwrap();
+    let invalid = json!({"district":"East","secondary":{"city":"Berlino"}});
+    let Err(ValidationError::Invalid(errors)) = rules.validate(invalid.as_object().unwrap()).await else {
+        panic!("missing primary city and secondary district")
+    };
+    assert!(errors.errors().contains_key("city"));
+    assert!(errors.errors().contains_key("secondary.district"));
 }

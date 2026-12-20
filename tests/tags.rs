@@ -10,7 +10,7 @@ const LOGIN: &str = "/admin-era/login";
 
 async fn login(app: &Application, role: &'static str) -> laravel::Result<TestResponse> {
     let password = "Str0ng!Passw0rd";
-    let user = create!(AdminUser::factory().role(role) { password: password }).await?;
+    let user = create!(AdminUser::factory().role(role) { password: password, locale: "it" }).await?;
     Ok(app
         .post(LOGIN)
         .form([("email", user.email.as_str()), ("password", password)])
@@ -44,12 +44,14 @@ async fn tag_forms_persist_each_required_translation_and_one_shared_slug(app: Ap
             fields.iter().map(|field| &field["key"]).eq(["title", "slug"].iter())
         })
         .equals("fields.0.requiredInSecondary", true)
+        .equals("fields.1.perLocale", false)
         .equals("fields.1.kind", "clearableInput")
         .equals("values", values("", "", None));
 
     let too_long = "a".repeat(256);
     for (body, field) in [
         (values("", "Titolo", None), "title"),
+        (values("Title", "", None), "secondary.title"),
         (json!({ "title": "Title" }), "secondary.title"),
         (values(&too_long, "Titolo", None), "title"),
         (values("Title", &too_long, None), "secondary.title"),
@@ -62,6 +64,7 @@ async fn tag_forms_persist_each_required_translation_and_one_shared_slug(app: Ap
             .assert_json_structure(json!({ "errors": { (field): [] } }));
     }
     assert!(!Tag::query().exists().await?);
+    app.assert_database_empty("tag_translations").await;
 
     authenticated(app.post(CREATE), &session)
         .json(values("Web Shops", "Negozi", None))

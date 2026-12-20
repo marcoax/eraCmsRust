@@ -6,7 +6,7 @@ use super::{
     coordinates::parse_coordinate,
     date_fields::{ClockTime, FormDate, parse_date, parse_time},
     media::{CroppedImage, Media, ValidCrop, attachment_rules, delete_unless_kept},
-    translated_text::{no_reserved_slug, translated_text},
+    translated_text::{no_reserved_slug, translated_fields},
 };
 use crate::models::coordinates::coordinate_text;
 use crate::models::date_fields::{date_text, time_text};
@@ -14,7 +14,7 @@ use crate::{admin_fields::SORT, admin_form::AdminSection, config::website_locale
 use laravel::db;
 use laravel::http::Request;
 use laravel::model::{
-    BelongsTo, BelongsToMany, Changes, Draft, Faker, HasMany, HasOne, Hooks, IntoCreate, create, factory, model, update,
+    BelongsTo, BelongsToMany, Changes, Draft, Faker, HasMany, HasOne, IntoCreate, create, factory, model, update,
 };
 use laravel::numeric::Decimal;
 use laravel::time::{
@@ -23,7 +23,6 @@ use laravel::time::{
 };
 use laravel::validation::{InvalidInput, Rule, Rules, Validate, ValidatesRequest};
 use serde::Serialize;
-use serde_json::{Map, Value, json};
 
 mod fields;
 mod form;
@@ -60,17 +59,20 @@ pub struct Example {
     #[belongs_to_many(table = "example_article")]
     pub articles: BelongsToMany<Article>,
 }
-translated_text! {
+translated_fields! {
     record: Example,
     translation: ExampleTranslation(example_id, example),
     text_input: ExampleTextInput,
-    reserved_slug: Some(no_reserved_slug),
-    rich_text: [description_2],
+    #[validate(max_length(255))]
+    title: None,
+    primary: |record| Some(&*record.translation),
+    input: ExampleInput,
     text_fields: {
         description_2,
         description,
     },
-    input: ExampleInput,
+    slug_and_seo: slug(Some(no_reserved_slug)),
+    rich_text: [description_2],
 }
 
 #[laravel::input]

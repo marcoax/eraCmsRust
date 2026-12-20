@@ -103,7 +103,9 @@ async fn form_page<S: AdminForm>(record: Option<&S>, request: &Request) -> larav
 
     let mut fields = S::fields(record, &user).await?;
     let mut values = admin_form::form_values(record).await?;
-    S::field_spec().omit_unreadable(&user, &mut fields, &mut values);
+    let spec = (section.routes.field_spec)();
+    spec.apply_locales(&mut fields);
+    spec.omit_unreadable(&user, &mut fields, &mut values);
 
     Ok(inertia::render(
         "Admin/Edit",
