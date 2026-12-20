@@ -14,17 +14,7 @@ impl AdminForm for AdminUser {
     type Input = AdminUserInput;
 
     async fn fields(record: Option<&Self>, actor: &AdminUser) -> laravel::Result<Vec<FormField>> {
-        let roles = Role::query()
-            .assignable_by(actor)
-            .order_by(Role::name.asc())
-            .get()
-            .await?
-            .into_iter()
-            .map(|role| RelationOption {
-                value: role.id,
-                label: role.display_name.unwrap_or(role.name),
-            })
-            .collect();
+        let spec = Self::field_spec();
         let locales = ADMIN_LOCALES
             .map(|(value, label)| RelationOption {
                 value: value.to_owned(),
@@ -39,15 +29,25 @@ impl AdminForm for AdminUser {
         let mut fields = vec![
             FormField::text("first_name", "column.firstName", FieldKind::Input, &FIRST_NAME).start_row(),
             FormField::text("last_name", "column.lastName", FieldKind::Input, &LAST_NAME).stop_row(),
-            FormField::new("role", "field.role", FieldKind::MultipleSelect { options: roles }).required(),
             FormField::new("email", "column.email", FieldKind::Email).required(),
             FormField::new("locale", "form.locale", FieldKind::TextSelect { options: locales }).required(),
             password("password", "field.password", Some(min_length)),
             password("password_confirmation", "field.passwordConfirmation", None),
             FormField::new("is_active", "field.isActive", FieldKind::Checkbox),
         ];
-        if !actor.can_assign_roles() {
-            fields.retain(|field| field.key != "role");
+        if spec.can_read("role", actor) {
+            let options = Role::query()
+                .assignable_by(actor)
+                .order_by(Role::name.asc())
+                .get()
+                .await?
+                .into_iter()
+                .map(|role| RelationOption {
+                    value: role.id,
+                    label: role.display_name.unwrap_or(role.name),
+                })
+                .collect();
+            fields.insert(2, spec.relation_field("role", FieldKind::MultipleSelect { options }));
         }
         Ok(fields)
     }
@@ -128,7 +128,7 @@ impl AdminUser {
                 })
                 .await?;
             }
-            if actor.can_assign_roles() {
+            if Self::field_spec().can_write("role", actor) {
                 self.roles().sync(&input.role).await?;
             }
             Ok(())

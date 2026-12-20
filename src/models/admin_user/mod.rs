@@ -10,6 +10,8 @@ use serde::Serialize;
 use serde_json::json;
 
 use crate::admin_fields::{RequiredTextField, TextRules};
+use crate::admin_form::AdminSection;
+use crate::field_spec::FieldSpec;
 use crate::models::{Role, RoleBuilder};
 
 mod form;
@@ -38,6 +40,15 @@ pub struct AdminUser {
 
     #[belongs_to_many]
     pub roles: BelongsToMany<Role>,
+}
+
+/// The roles are declared as a required relation only the Admin Users who may assign roles read and write: the options
+/// are loaded when the form opens, never to resolve the key.
+fn field_spec() -> FieldSpec {
+    FieldSpec::new(<AdminUser as AdminSection>::SECTION)
+        .add_relation("role", true)
+        .readable_by(AdminUser::can_assign_roles)
+        .writable_by(AdminUser::can_assign_roles)
 }
 
 /// The required texts are `Option` so that a blank one reaches `rules`: a field that cannot be read stops them, and the
@@ -85,7 +96,7 @@ impl ValidatesRequest for AdminUserInput {
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
         let actor = request.user::<AdminUser>().await?.or_abort(403)?;
         let current_id: Option<u64> = request.route("admin_user").and_then(|id| id.parse().ok());
-        let assigns_roles = actor.can_assign_roles();
+        let assigns_roles = field_spec().can_write("role", &actor);
         let rules = rules
             .field("first_name", FIRST_NAME.rules())
             .field("last_name", LAST_NAME.rules())
@@ -248,7 +259,7 @@ impl AdminUser {
     }
 
     /// Whether the form offers and saves roles, as the negation of PHP `AdminAcl::hideEditRole`.
-    fn can_assign_roles(&self) -> bool {
+    pub(crate) fn can_assign_roles(&self) -> bool {
         self.has_role(&[Role::SU, Role::ADMIN])
     }
 

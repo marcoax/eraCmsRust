@@ -101,13 +101,17 @@ async fn form_page<S: AdminForm>(record: Option<&S>, request: &Request) -> larav
     let record_title = record.map_or_else(|| admin_label(locale, "form", "new", "New"), S::title);
     head::merge(Head::new().exact_title(format!("{record_title} · {section_title} · eraCms")));
 
+    let mut fields = S::fields(record, &user).await?;
+    let mut values = admin_form::form_values(record).await?;
+    S::field_spec().omit_unreadable(&user, &mut fields, &mut values);
+
     Ok(inertia::render(
         "Admin/Edit",
         props! {
             section => S::SECTION,
             title => record.map(|record| record.title().to_owned()),
-            fields => admin_form::shown(S::fields(record, &user).await?, record.is_some()),
-            values => admin_form::form_values(record).await?,
+            fields => admin_form::shown(fields, record.is_some()),
+            values,
             locales => website_locales(),
             method => if record.is_some() { "put" } else { "post" },
             action => request.full_url(),

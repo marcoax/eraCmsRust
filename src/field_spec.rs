@@ -1,6 +1,6 @@
 use crate::admin_fields::{DecimalField, IntegerField, RequiredTextField, TextField, TextRules, TransformedText};
 use crate::admin_form::{FieldKind, FormField};
-use crate::models::UploadField;
+use crate::models::{AdminUser, UploadField};
 use laravel::str::Str;
 use laravel::validation::Rules;
 
@@ -11,12 +11,29 @@ enum Field {
     Integer(IntegerField),
     Decimal(DecimalField),
     Checkbox(bool),
+    /// A relation's identity and requiredness. Its options and values are read when the form is populated.
+    Relation {
+        required: bool,
+    },
 }
 
 struct DeclaredField {
     key: &'static str,
     field: Field,
     label: Option<&'static str>,
+    readable_by: fn(&AdminUser) -> bool,
+    writable_by: fn(&AdminUser) -> bool,
+}
+
+fn everyone(_: &AdminUser) -> bool {
+    true
+}
+
+impl DeclaredField {
+    fn label_or_default(&self) -> String {
+        self.label
+            .map_or_else(|| format!("field.{}", self.key.camel()), String::from)
+    }
 }
 
 pub struct FieldSpec {
@@ -43,6 +60,8 @@ impl FieldSpec {
             key,
             field,
             label: None,
+            readable_by: everyone,
+            writable_by: everyone,
         });
 
         self
@@ -103,6 +122,64 @@ impl FieldSpec {
         }
     }
 
+    pub fn add_relation(self, key: &'static str, required: bool) -> Self {
+        self.insert(key, Field::Relation { required })
+    }
+
+    /// Restricts who is shown the last field and its value. The server omits both for anyone else, whatever the layout.
+    pub fn readable_by(mut self, allowed: fn(&AdminUser) -> bool) -> Self {
+        self.last_field().readable_by = allowed;
+        self
+    }
+
+    /// Restricts who may change the last field. Showing it never grants the write.
+    pub fn writable_by(mut self, allowed: fn(&AdminUser) -> bool) -> Self {
+        self.last_field().writable_by = allowed;
+        self
+    }
+
+    fn last_field(&mut self) -> &mut DeclaredField {
+        self.fields.last_mut().expect("an access rule requires a field")
+    }
+
+    fn declared(&self, key: &str) -> Option<&DeclaredField> {
+        self.fields.iter().find(|entry| entry.key == key)
+    }
+
+    /// Whether `actor` may be shown the field and its value. An undeclared key is not restricted.
+    pub fn can_read(&self, key: &str, actor: &AdminUser) -> bool {
+        self.declared(key).is_none_or(|entry| (entry.readable_by)(actor))
+    }
+
+    /// Whether `actor` may change the field. A direct request is judged by this, never by what the form showed.
+    pub fn can_write(&self, key: &str, actor: &AdminUser) -> bool {
+        self.declared(key).is_none_or(|entry| (entry.writable_by)(actor))
+    }
+
+    /// The form control of a declared relation, drawn with the `kind` the population built.
+    pub fn relation_field(&self, key: &'static str, kind: FieldKind) -> FormField {
+        let Some(entry) = self.declared(key) else {
+            panic!("missing relation {key} in {}", self.section)
+        };
+        let Field::Relation { required } = entry.field else {
+            panic!("{key} is not a relation in {}", self.section)
+        };
+        let field = FormField::new(key, entry.label_or_default(), kind);
+
+        if required { field.required() } else { field }
+    }
+
+    /// Drops what `actor` may not read from the form's `fields` and `values`: the control, its options and previews,
+    /// and the stored value, on every page including the one after a refused save.
+    pub fn omit_unreadable(&self, actor: &AdminUser, fields: &mut Vec<FormField>, values: &mut serde_json::Value) {
+        for entry in self.fields.iter().filter(|entry| !(entry.readable_by)(actor)) {
+            fields.retain(|field| field.key != entry.key);
+            if let Some(values) = values.as_object_mut() {
+                values.remove(entry.key);
+            }
+        }
+    }
+
     pub fn label(mut self, label: &'static str) -> Self {
         self.fields.last_mut().expect("a label requires a field").label = Some(label);
         self
@@ -113,16 +190,14 @@ impl FieldSpec {
             .iter()
             .filter_map(|entry| {
                 let key = entry.key;
-                let label = entry
-                    .label
-                    .map_or_else(|| format!("field.{}", key.camel()), String::from);
+                let label = entry.label_or_default();
                 Some(match &entry.field {
                     Field::RequiredText(text, _) => FormField::text(key, label, FieldKind::Input, text),
                     Field::Textarea(text) => FormField::text(key, label, FieldKind::Textarea, text),
                     Field::Integer(integer) => FormField::integer(key, label, integer),
                     Field::Decimal(decimal) => FormField::decimal(key, label, decimal),
                     Field::Checkbox(_) => FormField::new(key, label, FieldKind::Checkbox),
-                    Field::Upload(_) => return None,
+                    Field::Upload(_) | Field::Relation { .. } => return None,
                 })
             })
             .collect()
@@ -135,7 +210,7 @@ impl FieldSpec {
                 Field::Textarea(text) => rules = rules.field(key, text.rules()),
                 Field::Integer(integer) => rules = rules.field(key, integer.rules()),
                 Field::Decimal(decimal) => rules = rules.field(key, decimal.rules()),
-                Field::Upload(_) | Field::Checkbox(_) => {}
+                Field::Upload(_) | Field::Checkbox(_) | Field::Relation { .. } => {}
             }
         }
         rules
@@ -180,6 +255,7 @@ impl FieldSpec {
 #[cfg(test)]
 mod tests {
     use super::FieldSpec;
+    use crate::admin_form::FieldKind;
     use crate::models::{UploadField, country};
 
     #[test]
@@ -220,6 +296,37 @@ mod tests {
             "list.nameRequired"
         );
         assert!(spec.get("name").is_none());
+    }
+
+    #[test]
+    fn a_relation_resolves_by_key_without_options_and_takes_the_local_label() {
+        let spec = FieldSpec::new("pages")
+            .add_relation("parent_id", false)
+            .label("field.parent")
+            .add_relation("role", true);
+
+        let parent = spec.relation_field("parent_id", FieldKind::Input);
+        assert_eq!(
+            (parent.key, parent.label.as_ref(), parent.required),
+            ("parent_id", "field.parent", false)
+        );
+        let role = spec.relation_field("role", FieldKind::Input);
+        assert_eq!((role.label.as_ref(), role.required), ("field.role", true));
+        assert!(spec.form_fields().is_empty() && spec.get("role").is_none());
+    }
+
+    #[test]
+    #[should_panic(expected = "missing relation role in pages")]
+    fn a_relation_field_refuses_an_undeclared_key() {
+        let _ = FieldSpec::new("pages").relation_field("role", FieldKind::Input);
+    }
+
+    #[test]
+    #[should_panic(expected = "duplicate field key role in pages")]
+    fn add_relation_refuses_a_duplicate_key() {
+        let _ = FieldSpec::new("pages")
+            .add_relation("role", true)
+            .add_relation("role", false);
     }
 
     #[test]

@@ -48,9 +48,8 @@ impl AdminForm for Article {
     async fn fields(article: Option<&Article>, _: &crate::models::AdminUser) -> laravel::Result<Vec<FormField>> {
         let spec = Self::field_spec();
         let mut fields = vec![
-            FormField::new(
+            spec.relation_field(
                 "parent_id",
-                "field.parent",
                 admin_form::parent_tree(Article::tree_nodes().await?, article.map(|article| article.id)),
             ),
             FormField::new("color", "field.color", FieldKind::Colour),
