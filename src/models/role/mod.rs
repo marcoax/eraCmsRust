@@ -3,43 +3,19 @@ use laravel::errors::Status;
 use laravel::model::{Changes, Faker, Hooks, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
-use crate::admin_fields::{IntegerField, RequiredTextField, TextField, serialize_optional};
+use crate::admin_fields::{RequiredTextField, serialize_optional};
 use crate::admin_form::AdminSection;
 use laravel::prelude::*;
-use laravel::validation::{Rule, Rules, Sometimes, ValidatesRequest};
+use laravel::validation::{Rules, Sometimes, ValidatesRequest};
 use serde::Serialize;
 
 mod builder;
+mod fields;
 mod form;
 mod list;
 
 pub use builder::RoleBuilder;
-
-pub(crate) const NAME: RequiredTextField = RequiredTextField {
-    max_length: Some(255),
-    required_message: "list.nameRequired",
-    unique: Some(|current_id| {
-        Rule::unique(Role::name)
-            .ignore(current_id)
-            .message("list.nameTaken")
-            .into()
-    }),
-};
-
-pub(crate) const DISPLAY_NAME: RequiredTextField = RequiredTextField {
-    max_length: Some(255),
-    required_message: "list.displayNameRequired",
-    unique: None,
-};
-
-const DESCRIPTION: TextField = TextField { max_length: Some(255) };
-
-pub(crate) const LEVEL: IntegerField = IntegerField {
-    invalid_message: "list.levelInvalid",
-    max: None,
-    min: Some(1),
-    required: true,
-};
+pub(crate) use fields::{DESCRIPTION, DISPLAY_NAME, LEVEL, NAME};
 
 #[model(hooks)]
 pub struct Role {

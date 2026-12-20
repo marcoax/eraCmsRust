@@ -1,40 +1,17 @@
-use crate::admin_fields::{DecimalField, RequiredTextField, TransformedText};
+use crate::admin_fields::RequiredTextField;
 use crate::admin_form::AdminSection;
 use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::numeric::Decimal;
 use laravel::prelude::Request;
 use laravel::time::Timestamp;
-use laravel::validation::{DatabaseRules, Rule, Rules, ValidatesRequest};
+use laravel::validation::{Rules, ValidatesRequest};
 use serde::Serialize;
 use serde_json::{Value, json};
+mod fields;
 mod form;
 mod list;
 
-pub(crate) const ISO_CODE: TransformedText = RequiredTextField {
-    max_length: Some(3),
-    required_message: "list.isoCodeRequired",
-    unique: Some(|current_id| {
-        Rule::unique(Country::iso_code)
-            .ignore(current_id)
-            .message("list.isoCodeTaken")
-            .into()
-    }),
-}
-.uppercase();
-
-pub(crate) const NAME: RequiredTextField = RequiredTextField {
-    max_length: Some(255),
-    required_message: "list.nameRequired",
-    unique: None,
-};
-
-pub(crate) const VAT: DecimalField = DecimalField {
-    required: true,
-    precision: 4,
-    scale: 1,
-    min: Some(0),
-    invalid_message: "list.vatInvalid",
-};
+pub(crate) use fields::{ISO_CODE, NAME, VAT};
 
 #[model]
 pub struct Country {
