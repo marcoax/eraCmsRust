@@ -62,6 +62,7 @@ Create only what step 1 marked missing. Generate the migration with `make:migrat
 | Need | Follow |
 | --- | --- |
 | Base: text, decimal, unique, booleans, inline edits, filters | `src/models/country/`, `COUNTRIES` in `src/config/admin_list.rs`, `tests/countries.rs` |
+| Optional one-line text, unique key with its own messages | `src/models/setting/`, `SETTINGS` in `src/config/admin_list.rs`, `tests/admin_settings.rs` |
 | Translated titles (`translated_title!` in `src/models/translated_title.rs`), sort | `src/models/domain/`; `src/models/tag/` when the Secondary title is required |
 | Translated text, media, relations | `src/models/article/`, `src/models/example/` |
 
