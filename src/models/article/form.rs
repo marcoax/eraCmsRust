@@ -7,14 +7,15 @@ use serde_json::{Map, Value, json};
 use super::{Article, ArticleHasChildren, ArticleInput, ArticleTranslation};
 use crate::admin_form::{self, AdminForm, AdminSection, FieldKind, FormField, TreeNode};
 use crate::config::website_locales::WebsiteLocales;
-use crate::models::UploadField;
-
-const IMAGE_UPLOAD: UploadField = UploadField::image(Article::SECTION);
-const DOC_UPLOAD: UploadField = UploadField::document(Article::SECTION);
+use crate::field_spec::FieldSpec;
 
 impl AdminSection for Article {
     const SECTION: &'static str = "articles";
     const PAGE_TITLE: &'static str = "Pages";
+
+    fn field_spec() -> FieldSpec {
+        super::fields::field_spec()
+    }
 
     fn id(&self) -> u64 {
         self.id
@@ -45,6 +46,7 @@ impl AdminForm for Article {
     type Input = ArticleInput;
 
     async fn fields(article: Option<&Article>, _: &crate::models::AdminUser) -> laravel::Result<Vec<FormField>> {
+        let spec = Self::field_spec();
         let mut fields = vec![
             FormField::new(
                 "parent_id",
@@ -73,7 +75,7 @@ impl AdminForm for Article {
                 admin_form::media_upload(
                     Article::SECTION,
                     "image_media_id",
-                    IMAGE_UPLOAD,
+                    &spec,
                     article.and_then(|article| article.image_media_id),
                 )
                 .await?,
@@ -84,7 +86,7 @@ impl AdminForm for Article {
                 admin_form::media_upload(
                     Article::SECTION,
                     "doc_media_id",
-                    DOC_UPLOAD,
+                    &spec,
                     article.and_then(|article| article.doc_media_id),
                 )
                 .await?,
@@ -138,15 +140,6 @@ impl AdminForm for Article {
 }
 
 impl Article {
-    /// The upload field of the form named `key`.
-    pub fn upload_field(key: &str) -> Option<UploadField> {
-        match key {
-            "image_media_id" => Some(IMAGE_UPLOAD),
-            "doc_media_id" => Some(DOC_UPLOAD),
-            _ => None,
-        }
-    }
-
     /// Every Article titled in the Primary Locale, read with two queries whatever the size of the tree.
     ///
     /// Titles are matched here rather than eager loaded: `with(Article::translation)` grew quadratically past a thousand Articles...

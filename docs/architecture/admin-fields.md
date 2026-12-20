@@ -47,7 +47,7 @@ Le 30 varianti Rust sono raggruppate per comportamento. La colonna PHP indica do
 
 PHP registra modello, chiave e ordinamento con `RelationObject::tree`. Il resolver traduce `relation_tree` in `RelationTreeComponent`. Solo durante `render` il decorator usa `AdminFormRelation::getRelation` per eseguire la query e `AdminTree` per ordinare i nodi.
 
-In [Article::fields](../../src/models/article/form.rs), `Article::tree_nodes().await?` precede la costruzione del campo. Usare questo metodo per trovare un upload farebbe caricare anche l'albero. L'handler di upload attuale evita questa query tramite una seconda mappatura.
+In [Article::fields](../../src/models/article/form.rs), `Article::tree_nodes().await?` precede la costruzione del campo. Usare questo metodo per trovare un upload farebbe caricare anche l'albero. L'handler di upload risolve il campo dalla `FieldSpec` del modello, che non esegue query di popolamento.
 
 ### IVA di Country
 
@@ -57,11 +57,11 @@ PHP dichiara `vat` con `NumberObject(required: true)`. In Rust [country::VAT](..
 
 PHP costruisce l'intera specifica anche per un upload. `AjaxBaseMediaController::resolveSectionModel` chiama `getFieldSpec()` e `getRules` seleziona la chiave e verifica il tipo servito. `MediaDocUploadObject` specializza `MediaUploadObject` con `MediaType::Doc`. `MediaUploadConstraints` fornisce i limiti. Social usa invece `MediaFileUploadObject`, tipo `FILEUPLOAD`, cartella `social`. Verificare quel percorso prima di migrare Socials.
 
-In Rust [Article](../../src/models/article/form.rs) ed [Example](../../src/models/example/form.rs) ripetono la chiave in `FormField::new`, nella chiamata a [media_upload](../../src/admin_form/media.rs) e nel proprio `upload_field`. Le costanti condividono già i limiti. Si ripete l'associazione fra chiave e configurazione.
+In Rust [Article](../../src/models/article/fields.rs) ed [Example](../../src/models/example/fields.rs) dichiarano i propri upload una volta in `fields.rs` con [FieldSpec](../../src/field_spec.rs), esposto da `AdminSection::field_spec` e conservato in `SectionRoutes`. [media_upload](../../src/admin_form/media.rs) e l'handler condiviso risolvono i limiti e la destinazione da quella dichiarazione tramite [UploadField](../../src/models/media/mod.rs). Il form ripete ancora la chiave in `FormField::new`. Le chiavi duplicate sono rifiutate.
 
-1. Il form prepara URL, limiti e file esistente. React usa `MediaUploadField` per entrambi i tipi.
-2. Su `POST /media/{section}/{field}` il [gestore](../../src/http/handlers/admin/media.rs) consulta `Sections::find` per autorizzare. Per le regole e poi per lo storage risolve il campo con un altro criterio, un match su Article ed Example.
-3. Una terza sezione registrata e autorizzata supera il primo controllo. Il match restituisce `None` e `rules` produce 404 prima di scrivere. È una previsione dal codice da confermare con il test della [#158](https://github.com/marcoax/eraCmsRust/issues/158).
+1. Il form prepara URL, limiti e file esistente leggendo la `FieldSpec` della sezione. React usa `MediaUploadField` per entrambi i tipi.
+2. Su `POST /media/{section}/{field}` il [gestore](../../src/http/handlers/admin/media.rs) consulta `Sections::find` per autorizzare, rifiuta con 404 una sezione senza form e risolve il campo dalla `field_spec` del registro, senza rami sui modelli.
+3. Una terza sezione registrata dichiara la propria `FieldSpec` in locale e riusa lo stesso gestore: è verificato in `tests/admin_registry.rs` e `tests/admin_article_media.rs` per la [#158](https://github.com/marcoax/eraCmsRust/issues/158).
 
 ## Proposta
 

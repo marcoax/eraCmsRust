@@ -1,4 +1,4 @@
-use std::io::Cursor;
+use std::io::{Cursor, Read};
 use std::path::Path;
 
 use image::ImageReader;
@@ -58,6 +58,33 @@ pub struct UploadField {
 }
 
 impl UploadField {
+    /// Whether the upload's content is an OLE compound file and the field accepts Word documents.
+    pub(crate) fn is_ole_document(&self, file: &UploadedFile) -> bool {
+        file.content_type() == Some("application/x-ole-storage") && self.limits.extensions.contains(&"doc")
+    }
+
+    // Laravel inspects only the first 8 KiB. A Word file's OLE directory can be farther into the file.
+    pub(crate) async fn is_word_document_in_ole(&self, file: &UploadedFile) -> laravel::Result<bool> {
+        if !self.is_ole_document(file) || file.size() > self.limits.max_kilobytes as u64 * 1024 {
+            return Ok(false);
+        }
+
+        let bytes = file.bytes().await?;
+        Ok(task::spawn_blocking(move || {
+            let Ok(mut compound) = cfb::CompoundFile::open(Cursor::new(bytes)) else {
+                return false;
+            };
+            let Ok(mut stream) = compound.open_stream("WordDocument") else {
+                return false;
+            };
+
+            // The Word binary file header starts with the FIB identifier 0xA5EC.
+            let mut signature = [0; 2];
+            stream.read_exact(&mut signature).is_ok() && signature == 0xA5EC_u16.to_le_bytes()
+        })
+        .await?)
+    }
+
     pub const fn document(folder: &'static str) -> Self {
         Self {
             collection: DOCS,
@@ -86,11 +113,16 @@ impl Media {
             Some(_) => image_dimensions(file).await?,
             None => None,
         };
+        let (extension, mime_type) = if field.is_word_document_in_ole(file).await? {
+            ("doc", Some("application/msword"))
+        } else {
+            (file.extension().unwrap_or_default(), file.content_type())
+        };
         let incoming = Incoming {
             client_name: file.client_name(),
-            extension: file.extension().unwrap_or_default(),
+            extension,
             size: file.size(),
-            mime_type: file.content_type(),
+            mime_type,
             dimensions,
             content: Content::Upload(file),
         };

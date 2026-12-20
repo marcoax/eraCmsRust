@@ -3,9 +3,8 @@ use laravel::prelude::*;
 use laravel::validation::{Field, Rule, RuleError, Rules, ValidRequest, ValidatesRequest, ValidationRule};
 use serde::Serialize;
 
-use crate::admin_form::AdminSection;
 use crate::admin_list::Sections;
-use crate::models::{AdminUser, Article, Example, Media, UploadField, image_dimensions};
+use crate::models::{AdminUser, Media, UploadField, image_dimensions};
 
 /// A file the upload field of an admin form sends as soon as it is chosen, before the form is saved.
 #[laravel::input]
@@ -21,24 +20,31 @@ pub struct StoredMedia {
 /// Stores the file as the section's field asks and answers with the id the form then saves, on the create page too.
 pub async fn store(upload: ValidRequest<MediaUpload>) -> laravel::Result<Json<StoredMedia>> {
     let (upload, request) = upload.into_parts();
-    let field = upload_field(&request).or_abort(404)?;
+    let field = upload_field(&request).await?;
     let media = Media::upload(&upload.file, field).await?;
 
     Ok(Json(StoredMedia { id: media.id }))
 }
 
-/// The upload field the route names: any other section or field is refused.
-fn upload_field(request: &Request) -> Option<UploadField> {
-    let field = request.route("field")?;
-    match request.route("section")? {
-        Article::SECTION => Article::upload_field(field),
-        Example::SECTION => Example::upload_field(field),
-        _ => None,
+async fn upload_field(request: &Request) -> laravel::Result<UploadField> {
+    let registry = laravel::resolve::<Sections>().await?;
+
+    let section = request
+        .route("section")
+        .and_then(|key| registry.find(key))
+        .or_abort(404)?;
+
+    if section.routes.form.is_none() {
+        laravel::abort!(404);
     }
+
+    let spec = (section.routes.field_spec)();
+    let field = request.route("field").or_abort(404)?;
+
+    spec.get(field).or_abort(404)
 }
 
-/// Both forms upload through this route, so it asks for edit access to the section, as PHP `AdminCrudRole`, and for the
-/// create or the edit action: an unknown section is a 404.
+/// Uploads can start on either the create or the edit page, before a record is saved.
 impl ValidatesRequest for MediaUpload {
     async fn authorize(request: &Request) -> laravel::Result<bool> {
         let Some(admin_user) = request.user::<AdminUser>().await? else {
@@ -57,12 +63,16 @@ impl ValidatesRequest for MediaUpload {
     }
 
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
-        let limits = upload_field(request).or_abort(404)?.limits;
-        let mut file = vec![
-            Rule::bail(),
-            Rule::mimes(limits.extensions.iter().copied()).message("media.wrongType"),
-            Rule::max_kilobytes(limits.max_kilobytes).message("media.tooLarge"),
-        ];
+        let field = upload_field(request).await?;
+        let limits = field.limits;
+        let over_limit = self.file.size() > limits.max_kilobytes as u64 * 1024;
+        let ole_document = field.is_ole_document(&self.file);
+        let mut file = vec![Rule::bail()];
+        // A Word document over the limit is still a Word document: the size rule names the error.
+        if !(ole_document && over_limit) && !field.is_word_document_in_ole(&self.file).await? {
+            file.push(Rule::mimes(limits.extensions.iter().copied()).message("media.wrongType"));
+        }
+        file.push(Rule::max_kilobytes(limits.max_kilobytes).message("media.tooLarge"));
         if let Some(max_dimension) = limits.max_dimension {
             file.insert(1, Rule::image().message("media.wrongType"));
             file.push(Rule::custom(MaxDimension(max_dimension)));

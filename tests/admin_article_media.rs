@@ -228,41 +228,43 @@ async fn the_extension_comes_from_the_content(app: Application) -> laravel::Resu
 }
 
 #[laravel::test]
-async fn a_wrong_type_or_a_file_over_2_mb_is_refused(app: Application) -> laravel::Result<()> {
+async fn document_fields_refuse_image_content_even_with_a_pdf_name(app: Application) -> laravel::Result<()> {
     let disk = storage::fake("media")?;
     let login = logged_in(&app).await?;
-    let mut too_large = PDF.to_vec();
-    too_large.resize(2048 * 1024 + 1, b' ');
 
-    send(&app, &login, UPLOAD, Attachment::fake_image("foto.png", 10, 10))
-        .await
-        .assert_unprocessable()
-        .assert_json_path("errors.file.0", "media.wrongType");
-    send(&app, &login, UPLOAD, Attachment::from_data(too_large, "grande.pdf"))
-        .await
-        .assert_unprocessable()
-        .assert_json_path("errors.file.0", "media.tooLarge");
-
+    let mut png = std::io::Cursor::new(Vec::new());
+    image::RgbImage::new(10, 10).write_to(&mut png, image::ImageFormat::Png)?;
+    for section in ["articles", "examples"] {
+        let url = format!("/admin-era/media/{section}/doc_media_id");
+        for name in ["foto.png", "foto.pdf"] {
+            send(&app, &login, &url, Attachment::from_data(png.get_ref().clone(), name))
+                .await
+                .assert_unprocessable()
+                .assert_json_path("errors.file.0", "media.wrongType");
+        }
+        disk.assert_missing(&format!("docs/{section}/foto.png")).await;
+        disk.assert_missing(&format!("docs/{section}/foto.pdf")).await;
+    }
     assert_eq!(media_count().await?, 0);
-    disk.assert_missing("docs/articles/foto.png").await;
-    disk.assert_missing("docs/articles/grande.pdf").await;
-
     Ok(())
 }
 
 #[laravel::test]
 async fn an_unknown_section_or_a_field_without_upload_is_refused(app: Application) -> laravel::Result<()> {
-    storage::fake("media")?;
+    let disk = storage::fake("media")?;
     let login = logged_in(&app).await?;
 
     for url in [
         "/admin-era/media/unknown/doc_media_id",
         "/admin-era/media/articles/title",
+        "/admin-era/media/articles/unknown",
     ] {
         send(&app, &login, url, Attachment::from_data(PDF.to_vec(), "scheda.pdf"))
             .await
             .assert_not_found();
     }
+    disk.assert_missing("docs/unknown/scheda.pdf").await;
+    disk.assert_missing("docs/articles/scheda.pdf").await;
 
     assert_eq!(media_count().await?, 0);
 
@@ -500,7 +502,7 @@ fn form_disabled() -> Application {
 
 #[laravel::test(app = form_disabled)]
 async fn upload_is_refused_even_to_su_when_create_and_edit_are_disabled(app: Application) -> laravel::Result<()> {
-    storage::fake("media")?;
+    let disk = storage::fake("media")?;
     let login = logged_in(&app).await?;
 
     send(&app, &login, UPLOAD, Attachment::from_data(PDF.to_vec(), "scheda.pdf"))
@@ -508,6 +510,7 @@ async fn upload_is_refused_even_to_su_when_create_and_edit_are_disabled(app: App
         .assert_forbidden();
 
     assert_eq!(media_count().await?, 0);
+    disk.assert_missing("docs/articles/scheda.pdf").await;
 
     Ok(())
 }
@@ -532,5 +535,117 @@ async fn assert_upload_is_stored(app: &Application) -> laravel::Result<()> {
 
     assert_eq!(media_count().await?, 1);
 
+    Ok(())
+}
+
+async fn assert_document_upload(app: &Application, section: &str, name: &str, bytes: &[u8]) -> laravel::Result<()> {
+    let disk = storage::fake("media")?;
+    let login = logged_in(app).await?;
+    let url = format!("/admin-era/media/{section}/doc_media_id");
+    let response = send(
+        app,
+        &login,
+        &url,
+        Attachment::from_data(bytes.to_vec(), name.to_owned()),
+    )
+    .await;
+    response.assert_ok();
+    let media = Media::find_or_fail(response.json()["id"].as_u64().unwrap()).await?;
+    assert_eq!(media.collection_name, "docs");
+    assert_eq!(media.file_name, format!("docs/{section}/{name}"));
+    if name.ends_with(".doc") {
+        assert_eq!(media.file_ext, "doc");
+        assert_eq!(media.mime_type.as_deref(), Some("application/msword"));
+    }
+    disk.assert_contents(&media.file_name, bytes).await;
+    Ok(())
+}
+
+#[laravel::test]
+async fn articles_accept_zip_documents(app: Application) -> laravel::Result<()> {
+    assert_document_upload(&app, "articles", "sample.zip", include_bytes!("fixtures/upload.zip")).await
+}
+
+#[laravel::test]
+async fn a_truncated_word_document_is_refused(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("media")?;
+    let login = logged_in(&app).await?;
+    let header = &include_bytes!("fixtures/upload.doc")[..8192];
+    send(
+        &app,
+        &login,
+        "/admin-era/media/articles/doc_media_id",
+        Attachment::from_data(header.to_vec(), "sample.doc"),
+    )
+    .await
+    .assert_unprocessable()
+    .assert_json_path("errors.file.0", "media.wrongType");
+    assert_eq!(media_count().await?, 0);
+    disk.assert_missing("docs/articles/sample.doc").await;
+    Ok(())
+}
+
+#[laravel::test]
+async fn articles_accept_doc_documents(app: Application) -> laravel::Result<()> {
+    assert_document_upload(&app, "articles", "sample.doc", include_bytes!("fixtures/upload.doc")).await
+}
+
+#[laravel::test]
+async fn examples_accept_zip_documents(app: Application) -> laravel::Result<()> {
+    assert_document_upload(&app, "examples", "sample.zip", include_bytes!("fixtures/upload.zip")).await
+}
+
+#[laravel::test]
+async fn examples_accept_doc_documents(app: Application) -> laravel::Result<()> {
+    assert_document_upload(&app, "examples", "sample.doc", include_bytes!("fixtures/upload.doc")).await
+}
+
+#[laravel::test]
+async fn documents_accept_exactly_2048_kib_and_reject_one_more_byte(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("media")?;
+    let login = logged_in(&app).await?;
+    let mut pdf = PDF.to_vec();
+    pdf.resize(2048 * 1024, b' ');
+    for section in ["articles", "examples"] {
+        let url = format!("/admin-era/media/{section}/doc_media_id");
+        let response = send(&app, &login, &url, Attachment::from_data(pdf.clone(), "limit.pdf")).await;
+        response.assert_ok();
+        let media = Media::find_or_fail(response.json()["id"].as_u64().unwrap()).await?;
+        assert_eq!(media.size, 2048 * 1024);
+        assert_eq!(media.file_name, format!("docs/{section}/limit.pdf"));
+        disk.assert_contents(&media.file_name, &pdf).await;
+
+        let mut oversized = pdf.clone();
+        oversized.push(b' ');
+        send(&app, &login, &url, Attachment::from_data(oversized, "over.pdf"))
+            .await
+            .assert_unprocessable()
+            .assert_json_path("errors.file.0", "media.tooLarge");
+        disk.assert_missing(&format!("docs/{section}/over.pdf")).await;
+    }
+    assert_eq!(media_count().await?, 2);
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_oversized_word_document_is_refused_as_too_large(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("media")?;
+    let login = logged_in(&app).await?;
+    let mut doc = include_bytes!("fixtures/upload.doc").to_vec();
+    doc.resize(2048 * 1024 + 1, 0);
+    for section in ["articles", "examples"] {
+        let url = format!("/admin-era/media/{section}/doc_media_id");
+        send(
+            &app,
+            &login,
+            &url,
+            Attachment::from_data(doc.clone(), "big.doc".to_owned()),
+        )
+        .await
+        .assert_unprocessable()
+        .assert_json_path("errors.file.0", "media.tooLarge");
+        disk.assert_missing(&format!("docs/{section}/big.doc")).await;
+    }
+    assert_eq!(media_count().await?, 0);
     Ok(())
 }

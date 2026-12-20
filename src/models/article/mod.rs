@@ -15,6 +15,7 @@ use crate::admin_fields::SORT;
 use crate::config::admin_path::{AdminPath, RESERVED_PREFIXES};
 use crate::config::website_locales::WebsiteLocales;
 
+mod fields;
 mod form;
 mod list;
 pub(crate) mod placeholder_content;
