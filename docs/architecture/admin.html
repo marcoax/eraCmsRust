@@ -201,6 +201,8 @@ flowchart LR
                                 <td class="px-3 py-2">
                                     <code>placeholder_content.rs</code> conosce modelli precisi; <code>media.rs</code>
                                     risolve il campo dalla <code>FieldSpec</code> registrata.
+                                    In <code>sections.rs</code>, <a href="#form">form_page</a> filtra controlli e valori
+                                    prima di inviarli a Inertia.
                                 </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
@@ -479,39 +481,93 @@ sequenceDiagram
                         <code>description</code>.
                     </li>
                 </ul>
-                <h3 class="font-serif text-xl pt-4">Form</h3>
+                <h3 id="form" class="font-serif text-xl pt-4">Form</h3>
+                <p class="text-sm text-slate-600">
+                    Flusso verificato su <code>df60bbd</code> per la
+                    <a href="https://github.com/marcoax/eraCmsRust/issues/255">#255</a> ·
+                    <code>field_spec</code> (8 test), <code>admin_user_section</code> (19) e
+                    <code>admin_article_form</code> (41).
+                </p>
                 <figure class="rounded-lg border border-slate-200 bg-white p-4">
                     <figcaption class="mb-3 text-xs uppercase tracking-wider text-slate-500">
-                        Apertura e salvataggio
+                        Apertura · Dal record alle proprietà Inertia
                     </figcaption>
                     <div class="overflow-x-auto">
                         <pre class="mermaid">
-flowchart LR
-  G["GET create / edit"] --> FP["form_page"]
-  FP --> FV["form_values<br/>Input default o From record<br/>+ extra_values"]
-  FP --> FI["fields<br/>Field Kind, tab, righe"]
-  FV --> E["Edit.tsx + AdminForm.tsx"]
-  FI --> E
-  FS["Country e Role<br/>field_spec"] -->|ordine e label| FI
-  FS -->|default checkbox di Country in creazione| FV
-  E -->|POST / PUT| P["prepare_form<br/>trasformazioni dichiarate"]
-  FS --> P
+flowchart TD
+  FP["GET create / edit · form_page"] --> FI["fields<br/>Controlli, opzioni e anteprime"]
+  FP --> FV["form_values<br/>Input di default o da record + extra_values"]
+  FI --> R["FieldSpec.omit_unreadable"]
+  FV --> R
+  R -->|fields| S["shown · Solo controlli adatti a create o edit"]
+  R -->|values| E["Inertia · Edit.tsx e AdminForm.tsx"]
+  S -->|fields| E
+  classDef deep fill:#0f172a,color:#ffffff,stroke:#0f172a,stroke-width:3px
+  class R deep
+</pre>
+                    </div>
+                </figure>
+                <ol class="list-decimal space-y-2 pl-5">
+                    <li>
+                        <strong>Dichiarazione.</strong> Il modello registra la chiave della relazione con
+                        <code>add_relation</code>. Risolvere la chiave non richiede query sulle opzioni.
+                        In Country e Role la specifica determina anche ordine ed etichette dei campi.
+                        In creazione Country vi legge i valori iniziali delle caselle di controllo.
+                    </li>
+                    <li>
+                        <strong>Popolamento.</strong> In <code>fields</code>, Article costruisce l’albero di
+                        <code>parent_id</code> in base al record. Admin User interroga i ruoli assegnabili solo se
+                        <code>can_read("role", actor)</code> lo consente. In modifica, <code>extra_values</code>
+                        legge separatamente gli ID dei ruoli già assegnati.
+                    </li>
+                    <li>
+                        <strong>Lettura.</strong> Per ogni campo vietato, <code>omit_unreadable</code> rimuove il
+                        controllo con le sue opzioni e anteprime da <code>fields</code> e la chiave corrispondente
+                        dal primo livello di <code>values</code>. Chi apre il proprio profilo senza poter leggere
+                        i ruoli non riceve <code>values.role</code>, anche alla riapertura dopo un errore.
+                    </li>
+                    <li>
+                        <strong>Visibilità.</strong> In creazione <code>shown</code> esclude i controlli riservati
+                        ai record già salvati. Agisce solo su <code>fields</code>. Un valore leggibile può quindi
+                        restare in <code>values</code> anche quando il controllo è nascosto.
+                    </li>
+                </ol>
+                <p class="text-sm text-slate-600">
+                    <strong>Limite attuale.</strong> Il filtro non esamina <code>values.secondary</code>.
+                    La verifica dei permessi sulle traduzioni è prevista nella
+                    <a href="https://github.com/marcoax/eraCmsRust/issues/257">#257</a>.
+                </p>
+                <figure class="rounded-lg border border-slate-200 bg-white p-4">
+                    <figcaption class="mb-3 text-xs uppercase tracking-wider text-slate-500">
+                        Salvataggio · Dalla richiesta alla transazione
+                    </figcaption>
+                    <div class="overflow-x-auto">
+                        <pre class="mermaid">
+flowchart TD
+  E["POST / PUT"] --> P["prepare_form<br/>trasformazioni dichiarate"]
+  FS["Country e Role<br/>field_spec"] --> P
   P --> V["S::Input<br/>validazione"]
   FS -->|regole| V
   V -->|POST| C["create_record<br/>del modello, con l’Admin User che agisce"]
   V -->|PUT| U["update_from_request<br/>di norma chiama update_record"]
   C --> T["Transazione:<br/>record, traduzioni, relazioni, media"]
   U --> T
-  FV --> TT["translated_title!<br/>Domain Value, Metric, Tag"]
-  FI --> TT
-  T --> TT
+  T --> TT["translated_title!<br/>Domain Value, Metric, Tag"]
   T -->|"Admin User: cambio della propria password"| L["AdminSession::log_in<br/>dopo il commit"]
   classDef deep fill:#0f172a,color:#ffffff,stroke:#0f172a,stroke-width:3px
-  class FP deep
+  class V deep
 </pre>
                     </div>
                 </figure>
                 <ul class="list-disc space-y-1 pl-5">
+                    <li>
+                        <strong>Scrittura dei ruoli.</strong> In Admin User, <code>readable_by</code> e
+                        <code>writable_by</code> usano entrambi <code>can_assign_roles</code>. Solo
+                        <code>su</code> e <code>admin</code> accedono alla creazione. Il server verifica i ruoli
+                        richiesti prima di salvarli e impedisce ad <code>admin</code> di assegnare <code>su</code>.
+                        In modifica, se <code>can_write("role", actor)</code> è falso, il server ignora i ruoli
+                        inviati anche con una PUT diretta e conserva quelli già assegnati.
+                    </li>
                     <li>
                         Le dodici sezioni con un form passano dallo stesso flusso; Newsletter ha solo la lista. <code>create!</code> e <code>update!</code> restano
                         nel modello, così il compilatore controlla le colonne.
