@@ -565,3 +565,80 @@ async fn a_failed_role_sync_rolls_back_the_user_and_previous_memberships(app: Ap
     assert!(saved.has_role(&["admin"]) && !saved.has_role(&["editor"]));
     Ok(())
 }
+
+/// The page every Admin User gets for the edit form of `url`, as the JSON the browser receives.
+async fn edit_page(app: &Application, session: &TestResponse, url: &str) -> String {
+    let page = app.get(url).with_cookies_from(session).await;
+    page.assert_ok();
+    page.text()
+}
+
+#[laravel::test]
+async fn roles_are_shown_with_their_options_and_values_only_to_who_may_assign_them(
+    app: Application,
+) -> laravel::Result<()> {
+    app.seed(seeders::roles).await;
+    let secret = create!(Role::factory() { name: "secret-role", display_name: Some("Secret Role Name") }).await?;
+    let su = Role::su().first_or_fail().await?;
+
+    let (admin, admin_session) = login(&app, "admin").await?;
+    let (member, member_session) = login(&app, "user").await?;
+    member.roles().attach(secret.id).await?;
+    let member_url = format!("/admin-era/edit/adminusers/{}", member.id);
+    let admin_edit = format!("/admin-era/edit/adminusers/{}", admin.id);
+
+    for url in [CREATE, admin_edit.as_str()] {
+        let page = app.get(url).with_cookies_from(&admin_session).await;
+        page.assert_inertia().satisfies("fields", |fields: Vec<Value>| {
+            fields.iter().find(|field| field["key"] == "role").is_some_and(|role| {
+                let labels = role["options"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|option| option["label"].clone());
+                labels.clone().any(|label| label == "Secret Role Name")
+                    && !role["options"].to_string().contains(&format!("\"value\":{}", su.id))
+            })
+        });
+    }
+    app.get(&member_url)
+        .with_cookies_from(&admin_session)
+        .await
+        .assert_inertia()
+        .satisfies("values.role", |ids: Vec<u64>| {
+            ids.contains(&secret.id) && ids.len() == 2
+        });
+
+    // Not even the profile of who holds the role: no control, no options, no stored value, and no `role` key at all.
+    let profile = format!("/admin-era/edit/adminusers/{}", member.id);
+    let page = edit_page(&app, &member_session, &profile).await;
+    assert!(
+        !page.contains("Secret Role Name") && !page.contains("multipleSelect"),
+        "{page}"
+    );
+    app.get(&profile)
+        .with_cookies_from(&member_session)
+        .await
+        .assert_inertia()
+        .satisfies("values", |values: Value| values.get("role").is_none())
+        .satisfies("fields", |fields: Vec<Value>| {
+            fields.iter().all(|field| field["key"] != "role")
+        });
+
+    // A refused save leaves the page as hidden as before, and the roles unchanged.
+    let mut form = user_form(su.id);
+    form["first_name"] = json!("");
+    let refused = authenticated(app.put(&profile), &member_session).json(&form).await;
+    refused.assert_invalid(&["first_name"]);
+    let reopened = app.get(&profile).with_cookies_from(&refused).await;
+    reopened
+        .assert_inertia()
+        .satisfies("values", |values: Value| values.get("role").is_none())
+        .satisfies("fields", |fields: Vec<Value>| {
+            fields.iter().all(|field| field["key"] != "role")
+        });
+    assert!(!reopened.text().contains("Secret Role Name"));
+    let stored = AdminUser::with_roles().find_or_fail(member.id).await?;
+    assert!(stored.has_role(&["user", "secret-role"]) && !stored.is_su());
+    Ok(())
+}

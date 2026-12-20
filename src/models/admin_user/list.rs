@@ -6,11 +6,16 @@ use serde_json::{Value, json};
 use super::{AdminUser, reject_taken_email};
 use crate::admin_form::AdminSection;
 use crate::admin_list::{self, AdminList, CellSave};
+use crate::field_spec::FieldSpec;
 use crate::models::Role;
 
 impl AdminSection for AdminUser {
     const SECTION: &'static str = "adminusers";
     const PAGE_TITLE: &'static str = "Admin";
+
+    fn field_spec() -> FieldSpec {
+        super::field_spec()
+    }
 
     fn id(&self) -> u64 {
         self.id
