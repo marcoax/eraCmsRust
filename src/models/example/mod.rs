@@ -3,8 +3,8 @@ use std::collections::HashSet;
 use super::{
     Article,
     article::lock_article_writes,
-    coordinates::{Latitude, Longitude, parse_coordinate},
-    date_fields::{ClockTime, FormDate, OnOrAfterDate, parse_date, parse_time},
+    coordinates::parse_coordinate,
+    date_fields::{ClockTime, FormDate, parse_date, parse_time},
     media::{CroppedImage, Media, ValidCrop, attachment_rules, delete_unless_kept},
     translated_text::{no_reserved_slug, translated_text},
 };
@@ -84,20 +84,12 @@ pub struct ExampleInput {
     pub example_articles: Vec<u64>,
     #[validate(FormDate)]
     pub date: Option<String>,
-    #[validate(required_with(date_end).message("form.dateRangeIncomplete"), FormDate)]
     pub date_start: Option<String>,
-    #[validate(
-        required_with(date_start).message("form.dateRangeIncomplete"),
-        FormDate,
-        OnOrAfterDate("date_start")
-    )]
     pub date_end: Option<String>,
     #[validate(ClockTime)]
     pub time: Option<String>,
     pub code: Option<String>,
-    #[validate(required_with(lng).message("form.coordinatesIncomplete"), Latitude)]
     pub lat: Option<String>,
-    #[validate(required_with(lat).message("form.coordinatesIncomplete"), Longitude)]
     pub lng: Option<String>,
     #[validate(regex(r"\A#[0-9a-fA-F]{6}\z"))]
     pub color: Option<String>,
@@ -118,9 +110,7 @@ pub struct ExampleInput {
     pub slug: Option<String>,
     pub description_2: Option<String>,
     pub description: Option<String>,
-    #[validate(max_length(255))]
     pub seo_title: Option<String>,
-    #[validate(max_length(255))]
     pub seo_description: Option<String>,
     #[serde(default)]
     pub seo_no_index: bool,
@@ -310,7 +300,10 @@ impl ValidatesRequest for ExampleInput {
         Ok(true)
     }
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
-        attachment_rules(request, rules.field("sort", SORT.rules()))
+        attachment_rules(
+            request,
+            Example::field_spec().rules(rules.field("sort", SORT.rules()), None),
+        )
     }
 }
 

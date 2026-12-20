@@ -87,7 +87,7 @@ Queste decisioni descrivono il risultato atteso. Gli esempi di sintassi sono ill
 3. Il nome del campo determina la chiave di traduzione, per esempio `menu_title` diventa `field.menuTitle`. Il modello può specificare una label diversa.
 4. Ogni tipologia offre validazioni predefinite personalizzabili. Creazione, modifica e scrittura inline autorizzata riusano le stesse regole applicabili. Le eccezioni di dominio restano esplicite.
 5. Il dizionario delle relazioni raccoglie definizioni riutilizzabili e carica le opzioni solo al popolamento.
-6. I gruppi riutilizzabili, per esempio `.group(Fields::seo())`, includono campi con regole e layout propri.
+6. I gruppi riutilizzabili, per esempio `.group(Fields::seo)`, includono campi con regole e layout propri.
 7. Un campo composto coordina più chiavi, anche con regole incrociate. Supporta nomi predefiniti, prefissi per più istanze e nomi personalizzati per singola chiave. Il binding verso il modello resta tipizzato.
 8. Il modello dichiara una sola volta gli attributi traducibili, come `$translatedAttributes` in PHP. La specifica del form ricava `per_locale` da questa dichiarazione. Nome e rappresentazione Rust dell'elenco restano da definire.
 9. Separare traducibilità e obbligatorietà. Per un attributo traducibile, `required()` richiede il valore nella lingua principale del sito e `required_in_each_locale()` lo richiede in ogni lingua configurata. La stessa scelta deve guidare form e validazione server.
@@ -236,7 +236,7 @@ Verificare collisioni anche tra chiavi interne e campi semplici. Provare due int
 ])
 ```
 
-Oggi [FormField](../../src/admin_form/fields.rs) usa `width` e marcatori di inizio, continuazione e fine riga. [AdminForm.tsx](../../resources/js/components/admin/form/AdminForm.tsx) interpreta `rowItem` e `width`. Per realizzare `.span(n)` applicare la larghezza al contenitore della cella. Il solo `width` del controllo lascerebbe fuori l’etichetta. Il builder gestisce apertura e chiusura della riga.
+In [Role](../../src/models/role/form.rs) il builder assegna a ogni cella della riga un identificatore di riga e uno span. [AdminForm.tsx](../../resources/js/components/admin/form/AdminForm.tsx) applica lo span al contenitore con etichetta, controllo, suggerimenti ed errori. Se il server omette una cella, le righe conservano la propria identità. Le sezioni che usano ancora `rowItem` e `width` mantengono il layout precedente.
 
 Usare chiavi di traduzione per `.placeholder()` e `.hint()`. Conservare la precedenza del messaggio del campo sul suggerimento del tipo. Distinguere il testo di aiuto dal tooltip esistente. `.class()` permette una personalizzazione CSS. Per i campi testuali ricavare il vincolo HTML `maxlength` dalla stessa regola di lunghezza usata dal server, evitando due valori indipendenti.
 

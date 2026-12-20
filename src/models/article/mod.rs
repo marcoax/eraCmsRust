@@ -12,6 +12,7 @@ use serde_json::{Map, Value, json};
 
 use super::media::delete_unless_kept;
 use crate::admin_fields::SORT;
+use crate::admin_form::AdminSection;
 use crate::config::admin_path::{AdminPath, RESERVED_PREFIXES};
 use crate::config::website_locales::WebsiteLocales;
 
@@ -105,9 +106,7 @@ pub struct ArticleInput {
     pub slug: Option<String>,
     pub r#abstract: Option<String>,
     pub description: Option<String>,
-    #[validate(max_length(255))]
     pub seo_title: Option<String>,
-    #[validate(max_length(255))]
     pub seo_description: Option<String>,
     #[serde(default)]
     pub seo_no_index: bool,
@@ -268,7 +267,10 @@ impl ValidatesRequest for ArticleInput {
     }
 
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
-        super::media::attachment_rules(request, rules.field("sort", SORT.rules()))
+        super::media::attachment_rules(
+            request,
+            Article::field_spec().rules(rules.field("sort", SORT.rules()), None),
+        )
     }
 }
 

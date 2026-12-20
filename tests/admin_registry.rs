@@ -446,7 +446,7 @@ mod image_only {
     use super::*;
     use app::admin_form::{AdminForm, AdminSection, FormField, media_upload};
     use app::admin_list::{AdminList, Column, ColumnBinding, ListColumns};
-    use app::field_spec::FieldSpec;
+    use app::field_spec::{Field, FieldSpec};
     use app::models::UploadField;
     use laravel::db::Builder;
     use laravel::model::model;
@@ -467,8 +467,10 @@ mod image_only {
 
         fn field_spec() -> FieldSpec {
             FieldSpec::new(Self::SECTION)
-                .add(IMAGE_KEY, UploadField::image)
-                .add("promotion_media_id", |_| UploadField::image("promotions"))
+                .add(Field::upload(IMAGE_KEY, UploadField::image))
+                .add(Field::upload("promotion_media_id", |_| {
+                    UploadField::image("promotions")
+                }))
         }
 
         fn id(&self) -> u64 {

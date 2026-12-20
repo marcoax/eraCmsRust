@@ -1,5 +1,10 @@
+// @vitest-environment jsdom
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { I18nextProvider } from 'react-i18next';
+import { createAdminI18n } from '../../../i18n/admin';
 import { describe, expect, it } from 'vite-plus/test';
-import { firstError } from './AdminForm';
+import AdminForm, { firstError } from './AdminForm';
 import type { FormField, FormTab } from './types';
 
 function field(key: string, perLocale: boolean, tab: FormTab = 'content'): FormField {
@@ -80,4 +85,89 @@ describe('firstError', () => {
             id: 'field-lat',
         });
     });
+});
+
+function renderForm(fields: FormField[], values: Record<string, string> = {}, errors: Record<string, string> = {}) {
+    const form = createElement(AdminForm, {
+        tab: 'content',
+        fields,
+        values,
+        errors,
+        locales: ['en'],
+        active: 'en',
+        onLocaleChange: () => {},
+        onChange: () => {},
+    });
+    const container = document.createElement('div');
+    container.innerHTML = renderToStaticMarkup(createElement(I18nextProvider, { i18n: createAdminI18n() }, form));
+    return container;
+}
+
+describe('explicit rows', () => {
+    it('spans the entire cell including label, hint, input and error', () => {
+        const name = { ...field('name', false), row: 0, span: 6, extraMsg: 'field.datePickerTip' };
+        const other = { ...field('display_name', false), row: 0, span: 6 };
+        const form = renderForm([name, other], {}, { name: 'Invalid name' });
+        const cells = form.querySelectorAll<HTMLElement>('.cssRow > div');
+        expect(cells).toHaveLength(2);
+        expect(cells[0].style.getPropertyValue('--span')).toBe('6');
+        expect(cells[0].querySelector('label[for="field-name"] .extraMsg')).not.toBeNull();
+        expect(cells[0].querySelector('#field-name')?.getAttribute('aria-describedby')).toBe('name-error');
+        expect(cells[0].querySelector('#name-error')?.textContent).toBe('Invalid name');
+        expect(cells[1].querySelector('#field-display_name')).not.toBeNull();
+    });
+
+    it('keeps neighbouring rows separate when their boundary cells are hidden', () => {
+        const cells = [0, 0, 2, 2].map((row, i) => ({ ...field(String(i), false), row, span: 6 }));
+        const form = renderForm([cells[0], cells[3]]);
+        expect(form.querySelectorAll('.cssRow')).toHaveLength(2);
+    });
+
+    it('isolates a default-width cell between two legacy rows', () => {
+        const form = renderForm([
+            { ...field('before', false), rowItem: 'start' },
+            { ...field('inside', false), row: 1 },
+            { ...field('after', false), rowItem: 'stop' },
+        ]);
+        const rows = form.querySelectorAll('.cssRow');
+        expect(rows).toHaveLength(3);
+        expect(rows[1].querySelector('div')?.style.getPropertyValue('--span')).toBe('12');
+    });
+});
+
+it('populates each pair and places errors by its own second key', () => {
+    const fields: FormField[] = [
+        {
+            ...field('booking_date_start', false),
+            kind: 'dateRange',
+            end: 'booking_date_end',
+            endLabel: 'field.dateEnd',
+        },
+        { ...field('valid_from', false), kind: 'dateRange', end: 'valid_until', endLabel: 'field.dateEnd' },
+        { ...field('departure_lat', false), kind: 'coordinates', lng: 'departure_lng' },
+        { ...field('north', false), kind: 'coordinates', lng: 'east' },
+    ];
+    const form = renderForm(
+        fields,
+        {
+            booking_date_start: '01-01-2027',
+            booking_date_end: '02-01-2027',
+            valid_from: '01-04-2027',
+            valid_until: '31-03-2027',
+            departure_lat: '45',
+            departure_lng: '8',
+            north: '40',
+            east: '181',
+        },
+        { valid_until: 'Reversed', east: 'Out of range' },
+    );
+    expect(form.querySelector<HTMLInputElement>('#field-booking_date_end')?.value).toBe('02-01-2027');
+    const end = form.querySelector<HTMLInputElement>('#field-valid_until');
+    expect(end?.value).toBe('31-03-2027');
+    expect(end?.getAttribute('aria-describedby')).toBe('valid_until-error');
+    const maps = form.querySelectorAll('[role="group"]');
+    expect(maps[0].textContent).toContain('45, 8');
+    expect(maps[0].textContent).not.toContain('Out of range');
+    expect(maps[1].textContent).toContain('40, 181');
+    expect(maps[1].querySelector('#east-error')?.textContent).toBe('Out of range');
 });

@@ -14,9 +14,6 @@ const UNSAVED: [&str; 6] = [
     "email",
     "typed_password",
 ];
-/// eraCms PHP `GeoMap` `cssClassElement`.
-const MAP_WIDTH: &str = "col-span-12 sm:col-span-10";
-
 impl AdminSection for Example {
     const SECTION: &'static str = "examples";
     const PAGE_TITLE: &'static str = "Examples";
@@ -100,14 +97,7 @@ impl AdminForm for Example {
                 .required()
                 .per_locale(),
             FormField::new("date", "field.datePicker", FieldKind::Date).tip("field.datePickerTip"),
-            FormField::new(
-                "date_start",
-                "field.dateStart",
-                FieldKind::DateRange {
-                    end: "date_end",
-                    end_label: "field.dateEnd",
-                },
-            ),
+            spec.form_field("date_start"),
             FormField::new("time", "field.timePicker", FieldKind::Time).tip("field.timePickerTip"),
             FormField::new("slug", "field.slug", FieldKind::ClearableInput).per_locale(),
             FormField::new("code", "field.code", FieldKind::CodeGenerator),
@@ -156,7 +146,7 @@ impl AdminForm for Example {
             ),
             FormField::new("link", "field.extUrl", FieldKind::Link),
             FormField::new("color", "field.color", FieldKind::Colour),
-            FormField::new("lat", "field.position", admin_form::coordinates("lng")).width(MAP_WIDTH),
+            spec.form_field("lat"),
             FormField::integer("sort", "field.sort", &super::SORT),
             FormField::new("file_name", "field.fileName", FieldKind::ReadOnly),
             FormField::new(
@@ -167,7 +157,7 @@ impl AdminForm for Example {
             FormField::new("is_active", "field.isActive", FieldKind::Checkbox)
                 .width("col-span-12 md:col-span-2 justify-end"),
         ];
-        fields.extend(admin_form::seo_fields());
+        fields.extend(spec.seo_fields());
         fields.extend(["created_at", "updated_at"].map(|key| {
             FormField::new(
                 key,

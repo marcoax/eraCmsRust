@@ -36,6 +36,11 @@ pub struct FormField {
     pub modal_width: Option<&'static str>,
     /// Whether the field opens, continues or closes a row shared with its neighbours; `None` is a row of its own.
     pub row_item: Option<RowItem>,
+    /// Stable across removal of unreadable cells.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub row: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub span: Option<u8>,
     /// The tab of the form page holding the field, as `section` in the PHP field spec.
     pub tab: FormTab,
     /// The Label key of the tip behind the info icon above the label, as `hint` in the PHP field spec.
@@ -186,6 +191,8 @@ impl FormField {
             width,
             modal_width: width,
             row_item: None,
+            row: None,
+            span: None,
             tab: FormTab::Content,
             tip: None,
             extra_msg: None,
@@ -315,39 +322,4 @@ pub fn coordinates(lng: &'static str) -> FieldKind {
         lng,
         maps_key: laravel::config().section::<GoogleMaps>().browser_key.clone(),
     }
-}
-
-/// The lengths search engines show in full, from eraCms PHP `seotools.lara_setting`.
-const SEO_TITLE_LENGTH: u16 = 65;
-const SEO_DESCRIPTION_LENGTH: u16 = 160;
-const SEO_DESCRIPTION_LINES: u8 = 8;
-
-pub fn seo_fields() -> Vec<FormField> {
-    vec![
-        FormField::new(
-            "seo_title",
-            "seo.title",
-            FieldKind::CountedText {
-                recommended_length: SEO_TITLE_LENGTH,
-                lines: None,
-                hint: "seo.titleHint",
-            },
-        )
-        .per_locale()
-        .in_seo_tab(),
-        FormField::new(
-            "seo_description",
-            "seo.description",
-            FieldKind::CountedText {
-                recommended_length: SEO_DESCRIPTION_LENGTH,
-                lines: Some(SEO_DESCRIPTION_LINES),
-                hint: "seo.descriptionHint",
-            },
-        )
-        .per_locale()
-        .in_seo_tab(),
-        FormField::new("seo_no_index", "seo.noIndex", FieldKind::Switch)
-            .per_locale()
-            .in_seo_tab(),
-    ]
 }
