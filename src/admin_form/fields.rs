@@ -200,7 +200,7 @@ impl FormField {
         }
     }
 
-    pub fn integer(key: &'static str, label: &'static str, field: &IntegerField) -> Self {
+    pub fn integer(key: &'static str, label: impl Into<Cow<'static, str>>, field: &IntegerField) -> Self {
         let kind = FieldKind::Integer {
             min: field.min,
             max: field.max,

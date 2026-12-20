@@ -492,8 +492,8 @@ flowchart LR
   FP --> FI["fields<br/>Field Kind, tab, righe"]
   FV --> E["Edit.tsx + AdminForm.tsx"]
   FI --> E
-  FS["Country::field_spec"] -->|ordine e label| FI
-  FS -->|default checkbox in creazione| FV
+  FS["Country e Role<br/>field_spec"] -->|ordine e label| FI
+  FS -->|default checkbox di Country in creazione| FV
   E -->|POST / PUT| P["prepare_form<br/>trasformazioni dichiarate"]
   FS --> P
   P --> V["S::Input<br/>validazione"]

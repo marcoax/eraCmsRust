@@ -1,15 +1,19 @@
 use laravel::db::Builder;
 use serde::Serialize;
+use serde_json::{Value, json};
 
 use super::{Role, SuRoleProtected};
 use crate::admin_form::AdminSection;
 use crate::admin_list::{self, AdminList};
-
-use serde_json::{Value, json};
+use crate::field_spec::FieldSpec;
 
 impl AdminSection for Role {
     const SECTION: &'static str = "roles";
     const PAGE_TITLE: &'static str = "Role";
+
+    fn field_spec() -> FieldSpec {
+        super::form::field_spec()
+    }
 
     fn id(&self) -> u64 {
         self.id

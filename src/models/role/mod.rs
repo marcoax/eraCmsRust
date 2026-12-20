@@ -3,7 +3,8 @@ use laravel::errors::Status;
 use laravel::model::{Changes, Faker, Hooks, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
-use crate::admin_fields::{IntegerField, RequiredTextField, TextRules, serialize_optional};
+use crate::admin_fields::{IntegerField, RequiredTextField, TextField, serialize_optional};
+use crate::admin_form::AdminSection;
 use laravel::prelude::*;
 use laravel::validation::{Rule, Rules, Sometimes, ValidatesRequest};
 use serde::Serialize;
@@ -30,6 +31,8 @@ pub(crate) const DISPLAY_NAME: RequiredTextField = RequiredTextField {
     required_message: "list.displayNameRequired",
     unique: None,
 };
+
+const DESCRIPTION: TextField = TextField { max_length: Some(255) };
 
 pub(crate) const LEVEL: IntegerField = IntegerField {
     invalid_message: "list.levelInvalid",
@@ -115,7 +118,6 @@ pub struct RoleInput {
     pub name: Option<String>,
     #[serde(serialize_with = "RequiredTextField::serialize")]
     pub display_name: Option<String>,
-    #[validate(max_length(255))]
     #[serde(serialize_with = "serialize_optional")]
     pub description: Sometimes<Option<String>>,
     pub level: Option<i32>,
@@ -128,10 +130,7 @@ impl ValidatesRequest for RoleInput {
 
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
         let current_id = request.route("role").and_then(|id| id.parse().ok());
-        Ok(rules
-            .field("name", NAME.rules_for(current_id))
-            .field("display_name", DISPLAY_NAME.rules())
-            .field("level", LEVEL.rules()))
+        Ok(Role::field_spec().rules(rules, current_id))
     }
 }
 
