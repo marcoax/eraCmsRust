@@ -626,3 +626,26 @@ async fn documents_accept_exactly_2048_kib_and_reject_one_more_byte(app: Applica
     assert_eq!(media_count().await?, 2);
     Ok(())
 }
+
+#[laravel::test]
+async fn an_oversized_word_document_is_refused_as_too_large(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("media")?;
+    let login = logged_in(&app).await?;
+    let mut doc = include_bytes!("fixtures/upload.doc").to_vec();
+    doc.resize(2048 * 1024 + 1, 0);
+    for section in ["articles", "examples"] {
+        let url = format!("/admin-era/media/{section}/doc_media_id");
+        send(
+            &app,
+            &login,
+            &url,
+            Attachment::from_data(doc.clone(), "big.doc".to_owned()),
+        )
+        .await
+        .assert_unprocessable()
+        .assert_json_path("errors.file.0", "media.tooLarge");
+        disk.assert_missing(&format!("docs/{section}/big.doc")).await;
+    }
+    assert_eq!(media_count().await?, 0);
+    Ok(())
+}

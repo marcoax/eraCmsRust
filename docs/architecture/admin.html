@@ -199,8 +199,8 @@ flowchart LR
                                     login, dashboard, media, contenuti Dummy.
                                 </td>
                                 <td class="px-3 py-2">
-                                    <code>media.rs</code> e <code>placeholder_content.rs</code> conoscono modelli
-                                    precisi.
+                                    <code>placeholder_content.rs</code> conosce modelli precisi; <code>media.rs</code>
+                                    risolve il campo dalla <code>FieldSpec</code> registrata.
                                 </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
@@ -545,14 +545,14 @@ flowchart LR
                     <div class="overflow-x-auto">
                         <pre class="mermaid">
 flowchart LR
-  F["POST media"] --> UF["upload_field<br/>media.rs:31"]
+  F["POST media"] --> UF["upload_field<br/>registry + field_spec<br/>media.rs:29"]
   UF --> ST["Media::upload<br/>file, riga, id"]
-  ST --> AR["attachment_rules<br/>media/mod.rs:233"]
-  AR --> VO["validate_attachment_owners<br/>media/mod.rs:285"]
+  ST --> AR["attachment_rules<br/>media/mod.rs:293"]
+  AR --> VO["validate_attachment_owners<br/>media/mod.rs:345"]
   VO --> DK["Record salvato<br/>vecchio file rimosso"]
-  DEL["Record eliminato"] --> LI["delete_attached_media<br/>app.rs:29"]
+  DEL["Record eliminato"] --> LI["delete_attached_media<br/>listeners/mod.rs:14"]
   classDef leak stroke:#dc2626,stroke-width:3px
-  class UF,AR,VO,LI leak
+  class AR,VO,LI leak
 </pre>
                     </div>
                 </figure>

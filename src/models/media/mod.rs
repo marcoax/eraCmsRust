@@ -58,25 +58,31 @@ pub struct UploadField {
 }
 
 impl UploadField {
+    /// Whether the upload's content is an OLE compound file and the field accepts Word documents.
+    pub(crate) fn is_ole_document(&self, file: &UploadedFile) -> bool {
+        file.content_type() == Some("application/x-ole-storage") && self.limits.extensions.contains(&"doc")
+    }
+
     // Laravel inspects only the first 8 KiB. A Word file's OLE directory can be farther into the file.
     pub(crate) async fn is_word_document_in_ole(&self, file: &UploadedFile) -> laravel::Result<bool> {
-        if file.content_type() != Some("application/x-ole-storage")
-            || !self.limits.extensions.contains(&"doc")
-            || file.size() > self.limits.max_kilobytes as u64 * 1024
-        {
+        if !self.is_ole_document(file) || file.size() > self.limits.max_kilobytes as u64 * 1024 {
             return Ok(false);
         }
 
-        let Ok(mut compound) = cfb::CompoundFile::open(Cursor::new(file.bytes().await?)) else {
-            return Ok(false);
-        };
-        let Ok(mut stream) = compound.open_stream("WordDocument") else {
-            return Ok(false);
-        };
+        let bytes = file.bytes().await?;
+        Ok(task::spawn_blocking(move || {
+            let Ok(mut compound) = cfb::CompoundFile::open(Cursor::new(bytes)) else {
+                return false;
+            };
+            let Ok(mut stream) = compound.open_stream("WordDocument") else {
+                return false;
+            };
 
-        // The Word binary file header starts with the FIB identifier 0xA5EC.
-        let mut signature = [0; 2];
-        Ok(stream.read_exact(&mut signature).is_ok() && signature == 0xA5EC_u16.to_le_bytes())
+            // The Word binary file header starts with the FIB identifier 0xA5EC.
+            let mut signature = [0; 2];
+            stream.read_exact(&mut signature).is_ok() && signature == 0xA5EC_u16.to_le_bytes()
+        })
+        .await?)
     }
 
     pub const fn document(folder: &'static str) -> Self {

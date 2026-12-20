@@ -65,8 +65,11 @@ impl ValidatesRequest for MediaUpload {
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
         let field = upload_field(request).await?;
         let limits = field.limits;
+        let over_limit = self.file.size() > limits.max_kilobytes as u64 * 1024;
+        let ole_document = field.is_ole_document(&self.file);
         let mut file = vec![Rule::bail()];
-        if !field.is_word_document_in_ole(&self.file).await? {
+        // A Word document over the limit is still a Word document: the size rule names the error.
+        if !(ole_document && over_limit) && !field.is_word_document_in_ole(&self.file).await? {
             file.push(Rule::mimes(limits.extensions.iter().copied()).message("media.wrongType"));
         }
         file.push(Rule::max_kilobytes(limits.max_kilobytes).message("media.tooLarge"));
