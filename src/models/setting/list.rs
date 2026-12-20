@@ -4,6 +4,7 @@ use serde::Serialize;
 use super::Setting;
 use crate::admin_form::AdminSection;
 use crate::admin_list::{self, AdminList, FilterOption};
+use crate::field_spec::FieldSpec;
 
 use serde_json::{Value, json};
 
@@ -13,6 +14,10 @@ impl AdminSection for Setting {
 
     fn id(&self) -> u64 {
         self.id
+    }
+
+    fn field_spec() -> FieldSpec {
+        super::form::field_spec()
     }
 
     async fn find_with_title(id: u64) -> laravel::Result<Self> {

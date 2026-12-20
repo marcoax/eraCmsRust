@@ -149,6 +149,7 @@ La lista seleziona esplicitamente le colonne. Un campo presente nella specifica 
 Verificare tre casi in [admin_list.rs](../../src/config/admin_list.rs).
 
 - **Country.** Per `iso_code` e `vat` form e lista applicano le stesse regole. La modifica inline richiede ancora un binding tipizzato esplicito, una colonna scrivibile e i permessi previsti da ADR 0003.
+- **Setting.** `domain`, `key`, `value` e `description` sono dichiarati una volta in `FieldSpec`: form, regole e writer inline riusano le stesse costanti. `value` resta facoltativo, diversamente da PHP, come prima della migrazione. Le etichette `list.keyRequired` e `list.keyTaken` sostituiscono i messaggi predefiniti del framework per `key`.
 - **Newsletter.** La lista resta utilizzabile senza implementare `AdminForm`. La presenza di una specifica non abilita rotte di creazione, modifica o upload.
 - **Article.** La colonna `image` può mostrare una miniatura in sola lettura anche se il campo di upload si chiama `image_media_id`. Rifiutare la scrittura inline diretta.
 

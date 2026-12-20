@@ -1,3 +1,4 @@
+use app::admin_form::{AdminSection, FieldKind};
 use app::models::{AdminUser, Setting};
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -8,6 +9,38 @@ const LOGIN: &str = "/admin-era/login";
 const LIST: &str = "/admin-era/list/settings";
 const CREATE: &str = "/admin-era/create/settings";
 const PASSWORD: &str = "Str0ng!Passw0rd";
+
+#[test]
+fn setting_declares_each_field_once_in_one_spec() {
+    let spec = Setting::field_spec();
+    assert_eq!(spec.required_text("domain").unwrap().max_length, Some(255));
+    assert!(spec.required_text("domain").unwrap().unique.is_none());
+    assert!(spec.required_text("key").unwrap().unique.is_some());
+    assert_eq!(spec.text("value").unwrap().max_length, Some(255));
+    assert_eq!(spec.textarea("description").unwrap().max_length, Some(255));
+
+    let fields = spec.form_fields();
+    let shown: Vec<_> = fields
+        .iter()
+        .map(|field| {
+            (
+                field.key,
+                field.label.as_ref(),
+                field.required,
+                matches!(field.kind, FieldKind::Textarea),
+            )
+        })
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            ("domain", "field.domain", true, false),
+            ("key", "field.key", true, false),
+            ("value", "field.value", false, false),
+            ("description", "field.description", false, true),
+        ]
+    );
+}
 
 fn edit(id: u64) -> String {
     format!("/admin-era/edit/settings/{id}")
@@ -365,6 +398,42 @@ async fn domain_and_key_are_required(app: Application) -> laravel::Result<()> {
 
     assert_eq!(Setting::query().count().await?, 0);
 
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_blank_or_taken_key_reports_its_own_message(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+    create!(Setting::factory() { key: "mail_from" }).await?;
+
+    let blank: Vec<_> = filled_in()
+        .into_iter()
+        .map(|(f, v)| (f, if f == "key" { "" } else { v }))
+        .collect();
+    authenticated(app.post(CREATE).from(CREATE), &login)
+        .form(blank)
+        .await
+        .assert_invalid_messages(&[("key", "list.keyRequired")]);
+    authenticated(app.post(CREATE).from(CREATE), &login)
+        .form(filled_in())
+        .await
+        .assert_invalid_messages(&[("key", "list.keyTaken")]);
+
+    assert_eq!(Setting::query().count().await?, 1);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_key_longer_than_255_characters_is_refused_from_the_form(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+    let too_long = "k".repeat(256);
+
+    authenticated(app.post(CREATE).from(CREATE), &login)
+        .form([("domain", "mail"), ("key", too_long.as_str())])
+        .await
+        .assert_redirect_back_with_errors(&["key"]);
+
+    assert_eq!(Setting::query().count().await?, 0);
     Ok(())
 }
 

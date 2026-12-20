@@ -7,6 +7,7 @@ use laravel::validation::Rules;
 enum Field {
     Upload(UploadField),
     RequiredText(RequiredTextField, Option<fn(&str) -> String>),
+    Text(TextField),
     Textarea(TextField),
     Integer(IntegerField),
     Decimal(DecimalField),
@@ -97,6 +98,11 @@ impl FieldSpec {
                 });
             }
         }
+    }
+
+    /// An optional one-line text.
+    pub fn add_text(self, key: &'static str, field: TextField) -> Self {
+        self.insert(key, Field::Text(field))
     }
 
     pub fn add_textarea(self, key: &'static str, field: TextField) -> Self {
@@ -193,6 +199,7 @@ impl FieldSpec {
                 let label = entry.label_or_default();
                 Some(match &entry.field {
                     Field::RequiredText(text, _) => FormField::text(key, label, FieldKind::Input, text),
+                    Field::Text(text) => FormField::text(key, label, FieldKind::Input, text),
                     Field::Textarea(text) => FormField::text(key, label, FieldKind::Textarea, text),
                     Field::Integer(integer) => FormField::integer(key, label, integer),
                     Field::Decimal(decimal) => FormField::decimal(key, label, decimal),
@@ -207,7 +214,7 @@ impl FieldSpec {
         for &DeclaredField { key, ref field, .. } in &self.fields {
             match field {
                 Field::RequiredText(text, _) => rules = rules.field(key, text.rules_for(current_id)),
-                Field::Textarea(text) => rules = rules.field(key, text.rules()),
+                Field::Text(text) | Field::Textarea(text) => rules = rules.field(key, text.rules()),
                 Field::Integer(integer) => rules = rules.field(key, integer.rules()),
                 Field::Decimal(decimal) => rules = rules.field(key, decimal.rules()),
                 Field::Upload(_) | Field::Checkbox(_) | Field::Relation { .. } => {}
@@ -219,6 +226,13 @@ impl FieldSpec {
     pub fn required_text(&self, key: &str) -> Option<&RequiredTextField> {
         match self.find_field(key)? {
             Field::RequiredText(text, _) => Some(text),
+            _ => None,
+        }
+    }
+
+    pub fn text(&self, key: &str) -> Option<&TextField> {
+        match self.find_field(key)? {
+            Field::Text(text) => Some(text),
             _ => None,
         }
     }
