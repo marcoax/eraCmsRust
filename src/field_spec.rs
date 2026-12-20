@@ -528,8 +528,13 @@ impl FieldSpec {
         self
     }
 
+    /// The controls of a form that populates nothing: relations, uploads and crops are left out.
     pub fn form_fields(&self) -> Vec<FormField> {
-        self.form_fields_with([])
+        self.fields
+            .iter()
+            .filter(|entry| !entry.field.is_populated())
+            .filter_map(|entry| self.control(entry, None))
+            .collect()
     }
 
     /// Every control in declaration order, each relation, upload and crop drawn with the Field Kind the form
@@ -722,7 +727,7 @@ mod tests {
         );
         let role = spec.relation_field("role", FieldKind::Input);
         assert_eq!((role.label.as_ref(), role.required), ("field.role", true));
-        assert!(spec.get("role").is_none());
+        assert!(spec.form_fields().is_empty() && spec.get("role").is_none());
     }
 
     #[test]
@@ -749,10 +754,11 @@ mod tests {
 
     #[test]
     #[should_panic(expected = "article_id in banners must be populated")]
-    fn a_relation_without_its_populated_kind_is_refused() {
+    fn a_populating_form_must_populate_every_relation() {
         let _ = FieldSpec::new("banners")
             .add_relation("article_id", false)
-            .form_fields();
+            .add(Field::upload("image_media_id", UploadField::image))
+            .form_fields_with([("image_media_id", FieldKind::Input)]);
     }
 
     #[test]
