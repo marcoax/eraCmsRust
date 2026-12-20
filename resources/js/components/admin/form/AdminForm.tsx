@@ -2,7 +2,7 @@
 // any section's field declaration drawn in rows of a 12-column grid, a label beside each control and its error below it.
 // With more than one Website Locale the per-locale fields go into one panel per locale behind a selector, as
 // AdminFormLanguageSection with admin/inputs/locale_tabs.blade.php and components/admin/LocaleTabs.vue.
-import type { ComponentType, KeyboardEvent } from 'react';
+import type { ComponentType, CSSProperties, KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import CheckboxField from './CheckboxField';
 import ClearableInputField from './ClearableInputField';
@@ -131,12 +131,18 @@ function valueAt(values: AdminFormValues, name: string): FieldValue {
     return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value[nested] ?? null) : null;
 }
 
-/** Fields sharing a row, as the container does: a field opens one unless it continues (`column`) or closes (`stop`) the
- * open one, and closes it unless it opens or continues it. */
 function rowsOf(fields: FormField[]): FormField[][] {
     const rows: FormField[][] = [];
     let open: FormField[] | null = null;
     for (const field of fields) {
+        if (field.row !== undefined) {
+            const previous = rows.at(-1);
+            if (previous?.[0].row === field.row) previous.push(field);
+            else rows.push([field]);
+            open = null;
+            continue;
+        }
+        // Older forms delimit a shared row with start, column and stop.
         if (open === null || (field.rowItem !== 'stop' && field.rowItem !== 'column')) {
             open = [];
             rows.push(open);
@@ -366,7 +372,14 @@ function FieldRows({
     const placedBy = new Map(fields.map((placed) => [placed.field, placed]));
 
     return rowsOf(fields.map((placed) => placed.field)).map((row) => (
-        <div key={placedBy.get(row[0])!.name} className="grid grid-cols-12 gap-x-6 cssRow mb-3">
+        <div
+            key={placedBy.get(row[0])!.name}
+            className={
+                row[0].row === undefined
+                    ? 'grid grid-cols-12 gap-x-6 cssRow mb-3'
+                    : 'grid grid-cols-12 gap-x-6 gap-y-3 items-start cssRow mb-3'
+            }
+        >
             {row.map((field) => {
                 const { name } = placedBy.get(field)!;
                 const { component: Field, labelFor, hint, fullRow, ownsErrors } = FIELD_KINDS[field.kind];
@@ -414,36 +427,59 @@ function FieldRows({
                     />
                 );
 
-                if (fullRow)
-                    return (
-                        <div key={`${name}-control`} className="col-span-12">
-                            {control}
-                            {errorMessage}
-                        </div>
-                    );
-
-                return [
-                    <div key={`${name}-label`} className={LABEL_CLASS}>
-                        {field.tip && tipId && <FieldTip id={tipId} text={String(t(field.tip as 'form.save'))} />}
-                        <label id={`${id}-label`} htmlFor={labelFor ? id : undefined} className="form-label sm:mb-0">
-                            {label}
-                            {field.required && SPACE}
-                            {field.required && <mark aria-hidden="true">{REQUIRED_MARK}</mark>}
-                            {extraMsg && (
-                                <>
-                                    <br />
-                                    <span className="text-[0.875em] extraMsg">
-                                        {inParentheses(t(extraMsg as 'form.save'))}
-                                    </span>
-                                </>
-                            )}
-                        </label>
-                    </div>,
-                    <div key={`${name}-control`} className={field.width ?? CONTROL_CLASS}>
+                const content = fullRow ? (
+                    <div key={`${name}-control`} className="col-span-12">
                         {control}
-                        {!ownsErrors && errorMessage}
-                    </div>,
-                ];
+                        {errorMessage}
+                    </div>
+                ) : (
+                    [
+                        <div
+                            key={`${name}-label`}
+                            className={
+                                field.row === undefined ? LABEL_CLASS : 'col-span-12 md:col-span-4 md:text-right'
+                            }
+                        >
+                            {field.tip && tipId && <FieldTip id={tipId} text={String(t(field.tip as 'form.save'))} />}
+                            <label
+                                id={`${id}-label`}
+                                htmlFor={labelFor ? id : undefined}
+                                className="form-label sm:mb-0"
+                            >
+                                {label}
+                                {field.required && SPACE}
+                                {field.required && <mark aria-hidden="true">{REQUIRED_MARK}</mark>}
+                                {extraMsg && (
+                                    <>
+                                        <br />
+                                        <span className="text-[0.875em] extraMsg">
+                                            {inParentheses(t(extraMsg as 'form.save'))}
+                                        </span>
+                                    </>
+                                )}
+                            </label>
+                        </div>,
+                        <div
+                            key={`${name}-control`}
+                            className={
+                                field.row === undefined ? (field.width ?? CONTROL_CLASS) : 'col-span-12 md:col-span-8'
+                            }
+                        >
+                            {control}
+                            {!ownsErrors && errorMessage}
+                        </div>,
+                    ]
+                );
+                if (field.row === undefined) return content;
+                return (
+                    <div
+                        key={name}
+                        className="col-span-12 grid min-w-0 grid-cols-12 content-start gap-x-3 break-words md:col-span-(--span)"
+                        style={{ '--span': field.span ?? 12 } as CSSProperties}
+                    >
+                        {content}
+                    </div>
+                );
             })}
         </div>
     ));

@@ -497,6 +497,7 @@ sequenceDiagram
 flowchart TD
   FP["GET create / edit · form_page"] --> FI["fields<br/>Controlli, opzioni e anteprime"]
   FP --> FV["form_values<br/>Input di default o da record + extra_values"]
+  FS["FieldSpec · righe, gruppi e campi composti"] --> FI
   FI --> R["FieldSpec.omit_unreadable"]
   FV --> R
   R -->|fields| S["shown · Solo controlli adatti a create o edit"]
@@ -511,7 +512,11 @@ flowchart TD
                     <li>
                         <strong>Dichiarazione.</strong> Il modello registra la chiave della relazione con
                         <code>add_relation</code>. Risolvere la chiave non richiede query sulle opzioni.
-                        In Country e Role la specifica determina anche ordine ed etichette dei campi.
+                        In Country, Role e Setting la specifica determina anche ordine ed etichette dei campi.
+                        In Role ogni cella conserva il numero di riga e lo spazio assegnato anche se una
+                        cella vicina viene omessa. Article ed Example dichiarano lo stesso gruppo SEO.
+                        In Example ogni intervallo e posizione ha un controllo che riserva due chiavi.
+                        Il filtro di lettura le rimuove insieme.
                         In creazione Country vi legge i valori iniziali delle caselle di controllo.
                     </li>
                     <li>
@@ -548,6 +553,7 @@ flowchart TD
   FS["Country, Role e Setting<br/>field_spec"] --> P
   P --> V["S::Input<br/>validazione"]
   FS -->|regole| V
+  G["Article ed Example · SEO nella lingua primaria<br/>Example · intervallo e coordinate"] -->|FieldSpec.rules| V
   V -->|POST| C["create_record<br/>del modello, con l’Admin User che agisce"]
   V -->|PUT| U["update_from_request<br/>di norma chiama update_record"]
   C --> T["Transazione:<br/>record, traduzioni, relazioni, media"]

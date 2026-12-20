@@ -97,7 +97,7 @@ impl AdminForm for Article {
                 .width("col-span-12 md:col-span-2 justify-end")
                 .stop_row(),
         ];
-        fields.extend(admin_form::seo_fields());
+        fields.extend(spec.seo_fields());
         Ok(fields)
     }
 

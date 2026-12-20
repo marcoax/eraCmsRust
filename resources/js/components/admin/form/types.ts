@@ -16,6 +16,9 @@ export type FormField = {
     modalWidth: string | null;
     /** Opens, continues or closes a row shared with its neighbours; `null` is a row of its own. */
     rowItem: 'start' | 'column' | 'stop' | null;
+    /** Explicit grid rows keep their identity when the server omits unreadable fields. */
+    row?: number;
+    span?: number;
     /** The tab of the form page holding the field. */
     tab: FormTab;
     /** Choices for a relation control. */

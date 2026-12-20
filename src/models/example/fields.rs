@@ -1,11 +1,14 @@
 use super::Example;
 
 use crate::admin_form::AdminSection;
-use crate::field_spec::FieldSpec;
+use crate::field_spec::{Coordinates, DateRange, Field, FieldSpec, Fields};
 use crate::models::UploadField;
 
 pub(super) fn field_spec() -> FieldSpec {
     FieldSpec::new(Example::SECTION)
-        .add("image_media_id", UploadField::image)
-        .add("doc_media_id", UploadField::document)
+        .add_date_range(DateRange::new())
+        .add(Field::upload("image_media_id", UploadField::image))
+        .add(Field::upload("doc_media_id", UploadField::document))
+        .add_coordinates(Coordinates::new())
+        .group(Fields::seo)
 }

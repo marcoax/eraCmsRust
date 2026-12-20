@@ -1,11 +1,24 @@
+use std::collections::HashMap;
+
 use crate::admin_fields::{DecimalField, IntegerField, RequiredTextField, TextField, TextRules, TransformedText};
 use crate::admin_form::{FieldKind, FormField};
+use crate::models::coordinates::{Latitude, Longitude};
+use crate::models::date_fields::{FormDate, OnOrAfterDate};
 use crate::models::{AdminUser, UploadField};
 use laravel::str::Str;
-use laravel::validation::Rules;
+use laravel::validation::{Rule, Rules};
 
-enum Field {
-    Upload(UploadField),
+mod compound;
+pub use compound::{Coordinates, DateRange};
+
+enum Definition {
+    Upload(fn(&'static str) -> UploadField),
+    DateRange {
+        end: &'static str,
+    },
+    Coordinates {
+        lng: &'static str,
+    },
     RequiredText(RequiredTextField, Option<fn(&str) -> String>),
     Text(TextField),
     Textarea(TextField),
@@ -18,9 +31,13 @@ enum Field {
     },
 }
 
-struct DeclaredField {
+pub struct Field {
+    row: Option<usize>,
+    span: u8,
+    seo_kind: Option<fn() -> FieldKind>,
+    extra_msg: Option<&'static str>,
     key: &'static str,
-    field: Field,
+    field: Definition,
     label: Option<&'static str>,
     readable_by: fn(&AdminUser) -> bool,
     writable_by: fn(&AdminUser) -> bool,
@@ -30,15 +47,184 @@ fn everyone(_: &AdminUser) -> bool {
     true
 }
 
-impl DeclaredField {
+impl Field {
+    fn new(key: &'static str, field: Definition) -> Self {
+        Self {
+            key,
+            field,
+            row: None,
+            span: 12,
+            label: None,
+            seo_kind: None,
+            extra_msg: None,
+            readable_by: everyone,
+            writable_by: everyone,
+        }
+    }
+
+    fn keys(&self) -> impl Iterator<Item = &'static str> {
+        let second = match self.field {
+            Definition::DateRange { end } => Some(end),
+            Definition::Coordinates { lng } => Some(lng),
+            _ => None,
+        };
+        std::iter::once(self.key).chain(second)
+    }
+
+    pub fn upload(key: &'static str, factory: fn(&'static str) -> UploadField) -> Self {
+        Self::new(key, Definition::Upload(factory))
+    }
+
+    pub fn date_range(range: DateRange) -> Self {
+        Self::new(range.start, Definition::DateRange { end: range.end }).label("field.dateStart")
+    }
+
+    pub fn coordinates(position: Coordinates) -> Self {
+        Self::new(position.lat, Definition::Coordinates { lng: position.lng }).label("field.position")
+    }
+
+    pub fn span(mut self, span: u8) -> Self {
+        assert!((1..=12).contains(&span), "span must be between 1 and 12");
+        self.span = span;
+        self
+    }
+
+    pub fn label(mut self, label: &'static str) -> Self {
+        self.label = Some(label);
+        self
+    }
+
+    pub fn extra_msg(mut self, message: &'static str) -> Self {
+        self.extra_msg = Some(message);
+        self
+    }
+
+    pub fn readable_by(mut self, allowed: fn(&AdminUser) -> bool) -> Self {
+        self.readable_by = allowed;
+        self
+    }
+
+    pub fn writable_by(mut self, allowed: fn(&AdminUser) -> bool) -> Self {
+        self.writable_by = allowed;
+        self
+    }
+
+    pub fn required_text(key: &'static str, field: RequiredTextField) -> Self {
+        Self::new(key, Definition::RequiredText(field, None))
+    }
+
+    pub fn transformed_text(key: &'static str, text: TransformedText) -> Self {
+        Self::new(key, Definition::RequiredText(text.field, Some(text.transform)))
+    }
+
+    /// An optional one-line text.
+    pub fn text(key: &'static str, field: TextField) -> Self {
+        Self::new(key, Definition::Text(field))
+    }
+
+    pub fn textarea(key: &'static str, field: TextField) -> Self {
+        Self::new(key, Definition::Textarea(field))
+    }
+
+    pub fn integer(key: &'static str, field: IntegerField) -> Self {
+        Self::new(key, Definition::Integer(field))
+    }
+
+    pub fn decimal(key: &'static str, field: DecimalField) -> Self {
+        Self::new(key, Definition::Decimal(field))
+    }
+
+    pub fn checkbox(key: &'static str, default: bool) -> Self {
+        Self::new(key, Definition::Checkbox(default))
+    }
+
+    pub fn relation(key: &'static str, required: bool) -> Self {
+        Self::new(key, Definition::Relation { required })
+    }
+
+    fn control(&self) -> Option<FormField> {
+        let key = self.key;
+        let label = self.label_or_default();
+        let mut control = match &self.field {
+            Definition::RequiredText(text, _) => FormField::text(key, label, FieldKind::Input, text),
+            Definition::Text(text) => FormField::text(key, label, FieldKind::Input, text),
+            Definition::Textarea(text) => FormField::text(key, label, FieldKind::Textarea, text),
+            Definition::Integer(integer) => FormField::integer(key, label, integer),
+            Definition::Decimal(decimal) => FormField::decimal(key, label, decimal),
+            Definition::Checkbox(_) => FormField::new(key, label, FieldKind::Checkbox),
+            Definition::DateRange { end } => FormField::new(
+                key,
+                label,
+                FieldKind::DateRange {
+                    end,
+                    end_label: "field.dateEnd",
+                },
+            ),
+            // eraCms PHP `GeoMap` `cssClassElement`.
+            Definition::Coordinates { lng } => {
+                FormField::new(key, label, crate::admin_form::coordinates(lng)).width("col-span-12 sm:col-span-10")
+            }
+            Definition::Upload(_) | Definition::Relation { .. } => return None,
+        };
+        if let Some(kind) = self.seo_kind {
+            control.kind = kind();
+            control = control.per_locale().in_seo_tab();
+        }
+        Some(self.layout(control))
+    }
+
+    fn layout(&self, mut control: FormField) -> FormField {
+        control.extra_msg = self.extra_msg;
+        control.row = self.row;
+        control.span = self.row.map(|_| self.span);
+        control
+    }
+
+    fn seo(mut self, kind: fn() -> FieldKind) -> Self {
+        self.seo_kind = Some(kind);
+        self
+    }
+
     fn label_or_default(&self) -> String {
         self.label
             .map_or_else(|| format!("field.{}", self.key.camel()), String::from)
     }
 }
 
+pub struct Fields;
+
+impl Fields {
+    pub fn seo(spec: FieldSpec) -> FieldSpec {
+        const TEXT: TextField = TextField { max_length: Some(255) };
+        spec.add(
+            Field::text("seo_title", TEXT)
+                .label("seo.title")
+                .seo(|| FieldKind::CountedText {
+                    recommended_length: 65,
+                    lines: None,
+                    hint: "seo.titleHint",
+                }),
+        )
+        .add(
+            Field::textarea("seo_description", TEXT)
+                .label("seo.description")
+                .seo(|| FieldKind::CountedText {
+                    recommended_length: 160,
+                    lines: Some(8),
+                    hint: "seo.descriptionHint",
+                }),
+        )
+        .add(
+            Field::checkbox("seo_no_index", false)
+                .label("seo.noIndex")
+                .seo(|| FieldKind::Switch),
+        )
+    }
+}
+
 pub struct FieldSpec {
-    fields: Vec<DeclaredField>,
+    fields: Vec<Field>,
+    by_key: HashMap<&'static str, usize>,
     section: &'static str,
 }
 
@@ -47,50 +233,83 @@ impl FieldSpec {
         Self {
             section,
             fields: Vec::new(),
+            by_key: HashMap::new(),
         }
     }
 
-    fn insert(mut self, key: &'static str, field: Field) -> Self {
-        assert!(
-            self.find_field(key).is_none(),
-            "duplicate field key {key} in {}",
-            self.section
-        );
-
-        self.fields.push(DeclaredField {
-            key,
-            field,
-            label: None,
-            readable_by: everyone,
-            writable_by: everyone,
-        });
-
+    #[expect(clippy::should_implement_trait, reason = "add follows the field builder vocabulary")]
+    pub fn add(mut self, field: Field) -> Self {
+        for key in field.keys() {
+            assert!(
+                self.by_key.insert(key, self.fields.len()).is_none(),
+                "duplicate field key {key} in {}",
+                self.section
+            );
+        }
+        self.fields.push(field);
         self
     }
 
-    fn find_field(&self, key: &str) -> Option<&Field> {
-        self.fields
-            .iter()
-            .find(|entry| entry.key == key)
-            .map(|entry| &entry.field)
+    pub fn row<const N: usize>(self, fields: [Field; N]) -> Self {
+        let row = self.fields.len();
+        fields.into_iter().fold(self, |spec, mut field| {
+            field.row = Some(row);
+            spec.add(field)
+        })
     }
 
-    pub fn add(self, key: &'static str, factory: fn(&'static str) -> UploadField) -> Self {
-        let field = factory(self.section);
-        self.insert(key, Field::Upload(field))
+    pub fn group(self, apply: impl FnOnce(Self) -> Self) -> Self {
+        apply(self)
+    }
+
+    pub fn add_date_range(self, range: DateRange) -> Self {
+        self.add(Field::date_range(range))
+    }
+
+    pub fn add_coordinates(self, coordinates: Coordinates) -> Self {
+        self.add(Field::coordinates(coordinates))
+    }
+
+    fn find_field(&self, key: &str) -> Option<&Definition> {
+        self.declared(key).map(|entry| &entry.field)
     }
 
     pub fn add_required_text(self, key: &'static str, field: RequiredTextField) -> Self {
-        self.insert(key, Field::RequiredText(field, None))
+        self.add(Field::required_text(key, field))
     }
 
     pub fn add_transformed_text(self, key: &'static str, text: TransformedText) -> Self {
-        self.insert(key, Field::RequiredText(text.field, Some(text.transform)))
+        self.add(Field::transformed_text(key, text))
+    }
+
+    /// An optional one-line text.
+    pub fn add_text(self, key: &'static str, field: TextField) -> Self {
+        self.add(Field::text(key, field))
+    }
+
+    pub fn add_textarea(self, key: &'static str, field: TextField) -> Self {
+        self.add(Field::textarea(key, field))
+    }
+
+    pub fn add_integer(self, key: &'static str, field: IntegerField) -> Self {
+        self.add(Field::integer(key, field))
+    }
+
+    pub fn add_decimal(self, key: &'static str, field: DecimalField) -> Self {
+        self.add(Field::decimal(key, field))
+    }
+
+    pub fn add_checkbox(self, key: &'static str, default: bool) -> Self {
+        self.add(Field::checkbox(key, default))
+    }
+
+    pub fn add_relation(self, key: &'static str, required: bool) -> Self {
+        self.add(Field::relation(key, required))
     }
 
     pub(crate) fn prepare_form(&self, request: &mut laravel::http::Request) {
-        for &DeclaredField { key, ref field, .. } in &self.fields {
-            if let Field::RequiredText(_, Some(transform)) = *field {
+        for &Field { key, ref field, .. } in &self.fields {
+            if let Definition::RequiredText(_, Some(transform)) = *field {
                 request.transform_input(move |input| {
                     if let Some(serde_json::Value::String(text)) = input.get_mut(key) {
                         *text = transform(text);
@@ -100,36 +319,11 @@ impl FieldSpec {
         }
     }
 
-    /// An optional one-line text.
-    pub fn add_text(self, key: &'static str, field: TextField) -> Self {
-        self.insert(key, Field::Text(field))
-    }
-
-    pub fn add_textarea(self, key: &'static str, field: TextField) -> Self {
-        self.insert(key, Field::Textarea(field))
-    }
-
-    pub fn add_integer(self, key: &'static str, field: IntegerField) -> Self {
-        self.insert(key, Field::Integer(field))
-    }
-
-    pub fn add_decimal(self, key: &'static str, field: DecimalField) -> Self {
-        self.insert(key, Field::Decimal(field))
-    }
-
-    pub fn add_checkbox(self, key: &'static str, default: bool) -> Self {
-        self.insert(key, Field::Checkbox(default))
-    }
-
     pub fn checkbox_default(&self, key: &str) -> bool {
         match self.find_field(key) {
-            Some(Field::Checkbox(default)) => *default,
+            Some(Definition::Checkbox(default)) => *default,
             _ => panic!("missing checkbox {key} in {}", self.section),
         }
-    }
-
-    pub fn add_relation(self, key: &'static str, required: bool) -> Self {
-        self.insert(key, Field::Relation { required })
     }
 
     /// Restricts who is shown the last field and its value. The server omits both for anyone else, whatever the layout.
@@ -144,12 +338,12 @@ impl FieldSpec {
         self
     }
 
-    fn last_field(&mut self) -> &mut DeclaredField {
+    fn last_field(&mut self) -> &mut Field {
         self.fields.last_mut().expect("an access rule requires a field")
     }
 
-    fn declared(&self, key: &str) -> Option<&DeclaredField> {
-        self.fields.iter().find(|entry| entry.key == key)
+    fn declared(&self, key: &str) -> Option<&Field> {
+        self.by_key.get(key).map(|&index| &self.fields[index])
     }
 
     /// Whether `actor` may be shown the field and its value. An undeclared key is not restricted.
@@ -167,10 +361,10 @@ impl FieldSpec {
         let Some(entry) = self.declared(key) else {
             panic!("missing relation {key} in {}", self.section)
         };
-        let Field::Relation { required } = entry.field else {
+        let Definition::Relation { required } = entry.field else {
             panic!("{key} is not a relation in {}", self.section)
         };
-        let field = FormField::new(key, entry.label_or_default(), kind);
+        let field = entry.layout(FormField::new(key, entry.label_or_default(), kind));
 
         if required { field.required() } else { field }
     }
@@ -181,7 +375,9 @@ impl FieldSpec {
         for entry in self.fields.iter().filter(|entry| !(entry.readable_by)(actor)) {
             fields.retain(|field| field.key != entry.key);
             if let Some(values) = values.as_object_mut() {
-                values.remove(entry.key);
+                for key in entry.keys() {
+                    values.remove(key);
+                }
             }
         }
     }
@@ -192,32 +388,44 @@ impl FieldSpec {
     }
 
     pub fn form_fields(&self) -> Vec<FormField> {
+        self.fields.iter().filter_map(Field::control).collect()
+    }
+
+    pub fn form_field(&self, key: &str) -> FormField {
+        self.declared(key)
+            .and_then(Field::control)
+            .unwrap_or_else(|| panic!("missing control {key} in {}", self.section))
+    }
+
+    pub fn seo_fields(&self) -> Vec<FormField> {
         self.fields
             .iter()
-            .filter_map(|entry| {
-                let key = entry.key;
-                let label = entry.label_or_default();
-                Some(match &entry.field {
-                    Field::RequiredText(text, _) => FormField::text(key, label, FieldKind::Input, text),
-                    Field::Text(text) => FormField::text(key, label, FieldKind::Input, text),
-                    Field::Textarea(text) => FormField::text(key, label, FieldKind::Textarea, text),
-                    Field::Integer(integer) => FormField::integer(key, label, integer),
-                    Field::Decimal(decimal) => FormField::decimal(key, label, decimal),
-                    Field::Checkbox(_) => FormField::new(key, label, FieldKind::Checkbox),
-                    Field::Upload(_) | Field::Relation { .. } => return None,
-                })
-            })
+            .filter(|entry| entry.seo_kind.is_some())
+            .filter_map(Field::control)
             .collect()
     }
 
     pub fn rules(&self, mut rules: Rules, current_id: Option<u64>) -> Rules {
-        for &DeclaredField { key, ref field, .. } in &self.fields {
+        for &Field { key, ref field, .. } in &self.fields {
             match field {
-                Field::RequiredText(text, _) => rules = rules.field(key, text.rules_for(current_id)),
-                Field::Text(text) | Field::Textarea(text) => rules = rules.field(key, text.rules()),
-                Field::Integer(integer) => rules = rules.field(key, integer.rules()),
-                Field::Decimal(decimal) => rules = rules.field(key, decimal.rules()),
-                Field::Upload(_) | Field::Checkbox(_) | Field::Relation { .. } => {}
+                Definition::RequiredText(text, _) => rules = rules.field(key, text.rules_for(current_id)),
+                Definition::Text(text) | Definition::Textarea(text) => rules = rules.field(key, text.rules()),
+                Definition::Integer(integer) => rules = rules.field(key, integer.rules()),
+                Definition::Decimal(decimal) => rules = rules.field(key, decimal.rules()),
+                Definition::DateRange { end } => {
+                    let paired = |other| Rule::required_with([other]).message("form.dateRangeIncomplete");
+                    rules = rules.field(key, [paired(*end), Rule::custom(FormDate)]).field(
+                        *end,
+                        [paired(key), Rule::custom(FormDate), Rule::custom(OnOrAfterDate(key))],
+                    );
+                }
+                Definition::Coordinates { lng } => {
+                    let paired = |other| Rule::required_with([other]).message("form.coordinatesIncomplete");
+                    rules = rules
+                        .field(key, [paired(*lng), Rule::custom(Latitude)])
+                        .field(*lng, [paired(key), Rule::custom(Longitude)]);
+                }
+                Definition::Upload(_) | Definition::Checkbox(_) | Definition::Relation { .. } => {}
             }
         }
         rules
@@ -225,42 +433,42 @@ impl FieldSpec {
 
     pub fn required_text(&self, key: &str) -> Option<&RequiredTextField> {
         match self.find_field(key)? {
-            Field::RequiredText(text, _) => Some(text),
+            Definition::RequiredText(text, _) => Some(text),
             _ => None,
         }
     }
 
     pub fn text(&self, key: &str) -> Option<&TextField> {
         match self.find_field(key)? {
-            Field::Text(text) => Some(text),
+            Definition::Text(text) => Some(text),
             _ => None,
         }
     }
 
     pub fn textarea(&self, key: &str) -> Option<&TextField> {
         match self.find_field(key)? {
-            Field::Textarea(textarea) => Some(textarea),
+            Definition::Textarea(textarea) => Some(textarea),
             _ => None,
         }
     }
 
     pub fn integer(&self, key: &str) -> Option<&IntegerField> {
         match self.find_field(key)? {
-            Field::Integer(integer) => Some(integer),
+            Definition::Integer(integer) => Some(integer),
             _ => None,
         }
     }
 
     pub fn decimal(&self, key: &str) -> Option<&DecimalField> {
         match self.find_field(key)? {
-            Field::Decimal(decimal) => Some(decimal),
+            Definition::Decimal(decimal) => Some(decimal),
             _ => None,
         }
     }
 
     pub fn get(&self, key: &str) -> Option<UploadField> {
         match self.find_field(key)? {
-            Field::Upload(upload) => Some(*upload),
+            Definition::Upload(upload) => Some(upload(self.section)),
             _ => None,
         }
     }
@@ -268,7 +476,7 @@ impl FieldSpec {
 
 #[cfg(test)]
 mod tests {
-    use super::FieldSpec;
+    use super::{Field, FieldSpec};
     use crate::admin_form::FieldKind;
     use crate::models::{UploadField, country};
 
@@ -301,7 +509,7 @@ mod tests {
     #[test]
     fn a_spec_resolves_an_upload_and_required_text_by_key() {
         let spec = FieldSpec::new("banners")
-            .add("image_media_id", UploadField::image)
+            .add(Field::upload("image_media_id", UploadField::image))
             .add_required_text("name", country::NAME);
 
         assert_eq!(spec.get("image_media_id").unwrap().folder, "banners");
@@ -347,15 +555,15 @@ mod tests {
     #[should_panic(expected = "duplicate field key image_media_id in banners")]
     fn add_refuses_a_duplicate_key() {
         let _ = FieldSpec::new("banners")
-            .add("image_media_id", UploadField::image)
-            .add("image_media_id", UploadField::image);
+            .add(Field::upload("image_media_id", UploadField::image))
+            .add(Field::upload("image_media_id", UploadField::image));
     }
 
     #[test]
     #[should_panic(expected = "duplicate field key name in banners")]
     fn required_text_refuses_a_key_already_used_by_an_upload() {
         let _ = FieldSpec::new("banners")
-            .add("name", UploadField::image)
+            .add(Field::upload("name", UploadField::image))
             .add_required_text("name", country::NAME);
     }
 }

@@ -1409,3 +1409,32 @@ async fn a_failed_relation_write_saves_nothing_of_the_example_and_keeps_its_medi
 
     Ok(())
 }
+
+#[laravel::test]
+async fn only_the_form_can_clear_a_saved_range_by_omitting_both_dates(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let article = Article::factory().create().await?;
+    let example = saved("Existing", &article).await?;
+    for key in ["date_start", "date_end", "lat", "lng", "seo_title"] {
+        authenticated(app.patch(format!("/admin-era/list/examples/{}", example.id)), &login)
+            .form([(key, "1")])
+            .await
+            .assert_forbidden();
+    }
+    authenticated(app.put(edit(example.id)), &login)
+        .json(json!({"title":"Rejected","article_2_id":article.id,"is_active":true,"date_end":"01-02-2028"}))
+        .await
+        .assert_invalid_messages(&[("date_start", "form.dateRangeIncomplete")]);
+    let unchanged = Example::find_or_fail(example.id).await?;
+    assert_eq!(
+        (unchanged.date_start, unchanged.date_end),
+        (example.date_start, example.date_end)
+    );
+    authenticated(app.put(edit(example.id)), &login)
+        .json(json!({"title":"Changed","article_2_id":article.id,"is_active":true}))
+        .await
+        .assert_redirect_to(edit(example.id));
+    let cleared = Example::find_or_fail(example.id).await?;
+    assert_eq!((cleared.date_start, cleared.date_end), (None, None));
+    Ok(())
+}
