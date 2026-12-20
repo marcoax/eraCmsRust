@@ -52,7 +52,7 @@ pub struct SettingInput {
     pub description: Sometimes<Option<String>>,
 }
 
-/// Any Admin User may submit it: the admin routes taking it already require the admin login.
+/// This layer authorizes any logged-in user; the admin route checks the section role.
 impl ValidatesRequest for SettingInput {
     async fn authorize(_request: &Request) -> laravel::Result<bool> {
         Ok(true)
