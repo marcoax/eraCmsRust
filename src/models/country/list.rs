@@ -5,11 +5,16 @@ use serde_json::{Value, json};
 use super::Country;
 use crate::admin_form::AdminSection;
 use crate::admin_list::{self, AdminList};
+use crate::field_spec::FieldSpec;
 use crate::models::AdminUser;
 
 impl AdminSection for Country {
     const SECTION: &'static str = "countries";
     const PAGE_TITLE: &'static str = "Country";
+
+    fn field_spec() -> FieldSpec {
+        super::form::field_spec()
+    }
 
     fn id(&self) -> u64 {
         self.id

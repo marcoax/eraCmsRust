@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use serde::Serialize;
 
 use super::media::{ImageCrop, MediaUpload};
@@ -20,7 +22,7 @@ pub struct FormField {
     #[serde(flatten)]
     pub kind: FieldKind,
     /// The Label key of its caption, translated by the page.
-    pub label: &'static str,
+    pub label: Cow<'static, str>,
     /// Draws the asterisk only: the model's input decides what is required.
     pub required: bool,
     /// Holds text in each Website Locale.
@@ -167,7 +169,7 @@ pub enum RowItem {
 }
 
 impl FormField {
-    pub fn new(key: &'static str, label: &'static str, kind: FieldKind) -> Self {
+    pub fn new(key: &'static str, label: impl Into<Cow<'static, str>>, kind: FieldKind) -> Self {
         let width = match kind {
             FieldKind::Integer { .. } => Some(SORT_WIDTH),
             FieldKind::Decimal { .. } => Some(NUMBER_WIDTH),
@@ -177,7 +179,7 @@ impl FormField {
         Self {
             key,
             kind,
-            label,
+            label: label.into(),
             required: false,
             per_locale: false,
             required_in_secondary: false,
@@ -191,14 +193,14 @@ impl FormField {
         }
     }
 
-    pub fn text<T: TextRules>(key: &'static str, label: &'static str, kind: FieldKind, _: &T) -> Self {
+    pub fn text<T: TextRules>(key: &'static str, label: impl Into<Cow<'static, str>>, kind: FieldKind, _: &T) -> Self {
         Self {
             required: T::REQUIRED,
             ..Self::new(key, label, kind)
         }
     }
 
-    pub fn integer(key: &'static str, label: &'static str, field: &IntegerField) -> Self {
+    pub fn integer(key: &'static str, label: impl Into<Cow<'static, str>>, field: &IntegerField) -> Self {
         let kind = FieldKind::Integer {
             min: field.min,
             max: field.max,
@@ -209,7 +211,7 @@ impl FormField {
         }
     }
 
-    pub fn decimal(key: &'static str, label: &'static str, field: &DecimalField) -> Self {
+    pub fn decimal(key: &'static str, label: impl Into<Cow<'static, str>>, field: &DecimalField) -> Self {
         let kind = FieldKind::Decimal {
             min: field.min,
             step: field.step(),

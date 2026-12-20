@@ -51,7 +51,7 @@ In [Article::fields](../../src/models/article/form.rs), `Article::tree_nodes().a
 
 ### IVA di Country
 
-PHP dichiara `vat` con `NumberObject(required: true)`. In Rust [country::VAT](../../src/models/country/mod.rs) alimenta [FormField::decimal](../../src/models/country/form.rs), le regole dell'input e il writer della colonna. È un precedente da riusare. La sezione decide separatamente se consentire la modifica inline.
+PHP dichiara `vat` con `NumberObject(required: true)`. In Rust [country::VAT](../../src/models/country/mod.rs) alimenta [FieldSpec::form_fields](../../src/field_spec.rs), le regole dell'input e il writer della colonna. È un precedente da riusare. La sezione decide separatamente se consentire la modifica inline.
 
 ### Immagini e documenti
 
@@ -154,7 +154,7 @@ Verificare tre casi in [admin_list.rs](../../src/config/admin_list.rs).
 
 ### Trasformazioni
 
-Oggi [CountryInput](../../src/models/country/mod.rs) usa `#[transform(uppercase)]` per `iso_code` e la [colonna inline](../../src/config/admin_list.rs) usa `UpperCase(country::ISO_CODE)`. La specifica deve permettere di dichiarare la conversione una sola volta, mantenendo separata l'autorizzazione alla scrittura inline. Prevedere trasformazioni standard come `.trim()`, `.uppercase()` e `.lowercase()`, oltre a `.transform(...)` per quelle personalizzate.
+[country::ISO_CODE](../../src/models/country/mod.rs) dichiara `.uppercase()` una volta. La [specifica](../../src/models/country/form.rs) registra il campo con `add_transformed_text`. Il [middleware del form](../../src/routes/admin/sections.rs) applica la conversione prima della validazione di POST e PUT. Il [writer autorizzato](../../src/config/admin_list.rs) usa la stessa definizione per PATCH. Le altre trasformazioni standard restano da introdurre quando necessarie.
 
 Verificare che `it` venga salvato come `IT`. Se un altro record usa già `IT`, inviare `it` deve fallire per unicità in tutti i percorsi abilitati. In modifica il record corrente può conservare il proprio codice. Verificare sempre il valore riletto dal database.
 

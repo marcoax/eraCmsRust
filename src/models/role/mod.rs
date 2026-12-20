@@ -3,40 +3,19 @@ use laravel::errors::Status;
 use laravel::model::{Changes, Faker, Hooks, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
-use crate::admin_fields::{IntegerField, RequiredTextField, TextRules, serialize_optional};
+use crate::admin_fields::{RequiredTextField, serialize_optional};
+use crate::admin_form::AdminSection;
 use laravel::prelude::*;
-use laravel::validation::{Rule, Rules, Sometimes, ValidatesRequest};
+use laravel::validation::{Rules, Sometimes, ValidatesRequest};
 use serde::Serialize;
 
 mod builder;
+mod fields;
 mod form;
 mod list;
 
 pub use builder::RoleBuilder;
-
-pub(crate) const NAME: RequiredTextField = RequiredTextField {
-    max_length: Some(255),
-    required_message: "list.nameRequired",
-    unique: Some(|current_id| {
-        Rule::unique(Role::name)
-            .ignore(current_id)
-            .message("list.nameTaken")
-            .into()
-    }),
-};
-
-pub(crate) const DISPLAY_NAME: RequiredTextField = RequiredTextField {
-    max_length: Some(255),
-    required_message: "list.displayNameRequired",
-    unique: None,
-};
-
-pub(crate) const LEVEL: IntegerField = IntegerField {
-    invalid_message: "list.levelInvalid",
-    max: None,
-    min: Some(1),
-    required: true,
-};
+pub(crate) use fields::{DESCRIPTION, DISPLAY_NAME, LEVEL, NAME};
 
 #[model(hooks)]
 pub struct Role {
@@ -115,7 +94,6 @@ pub struct RoleInput {
     pub name: Option<String>,
     #[serde(serialize_with = "RequiredTextField::serialize")]
     pub display_name: Option<String>,
-    #[validate(max_length(255))]
     #[serde(serialize_with = "serialize_optional")]
     pub description: Sometimes<Option<String>>,
     pub level: Option<i32>,
@@ -128,10 +106,7 @@ impl ValidatesRequest for RoleInput {
 
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
         let current_id = request.route("role").and_then(|id| id.parse().ok());
-        Ok(rules
-            .field("name", NAME.rules_for(current_id))
-            .field("display_name", DISPLAY_NAME.rules())
-            .field("level", LEVEL.rules()))
+        Ok(Role::field_spec().rules(rules, current_id))
     }
 }
 

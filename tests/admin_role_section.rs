@@ -1,5 +1,6 @@
 //! The Roles Admin Section (#144): `su` only, in the Tool Menu after Country, with its list, inline edits and form.
 
+use app::admin_form::AdminSection;
 use app::models::{AdminUser, Domain, Role};
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -10,6 +11,15 @@ const LOGIN: &str = "/admin-era/login";
 const LIST: &str = "/admin-era/list/roles";
 const CREATE: &str = "/admin-era/create/roles";
 const PASSWORD: &str = "Str0ng!Passw0rd";
+
+#[test]
+fn role_declares_its_text_and_level_constraints_in_one_spec() {
+    let spec = Role::field_spec();
+    assert!(spec.required_text("name").unwrap().unique.is_some());
+    assert!(spec.required_text("display_name").unwrap().unique.is_none());
+    assert_eq!(spec.textarea("description").unwrap().max_length, Some(255));
+    assert_eq!(spec.integer("level").unwrap().min, Some(1));
+}
 
 fn edit(id: u64) -> String {
     format!("/admin-era/edit/roles/{id}")
@@ -419,7 +429,15 @@ async fn su_creates_a_role(app: Application) -> laravel::Result<()> {
         .assert_inertia()
         .component("Admin/Edit")
         .equals("section", "roles")
+        .equals("values.name", "")
+        .equals("values.display_name", "")
+        .equals("values.description", Value::Null)
         .equals("values.level", Value::Null)
+        .equals("fields.0.rowItem", "start")
+        .equals("fields.1.rowItem", "stop")
+        .equals("fields.1.label", "field.displayName")
+        .equals("fields.2.kind", "textarea")
+        .equals("fields.2.required", false)
         .equals("fields.3.kind", "integer")
         .equals("fields.3.min", 1)
         .equals("fields.3.required", true)
@@ -521,6 +539,37 @@ async fn a_name_used_by_another_role_is_refused_on_create_and_edit(app: Applicat
 
     assert_eq!(Role::query().count().await?, 3);
     assert_eq!(Role::find_or_fail(other.id).await?.name, "writer");
+    Ok(())
+}
+
+#[laravel::test]
+async fn role_description_accepts_255_characters_and_explicit_null(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+    let role = create!(Role::factory() { name: "editor", description: "Pages", level: 2 }).await?;
+    let url = edit(role.id);
+    let mut input = json!({"name": "editor", "display_name": "Editor", "level": 5, "description": "è".repeat(256)});
+
+    authenticated(app.put(&url).from(&url), &login)
+        .json(input.clone())
+        .await
+        .assert_invalid(&["description"]);
+    let saved = Role::find_or_fail(role.id).await?;
+    assert_eq!(saved.description.as_deref(), Some("Pages"));
+    assert_eq!(saved.level, Some(2));
+
+    for description in [json!("è".repeat(255)), Value::Null] {
+        input["description"] = description.clone();
+        authenticated(app.put(&url).from(&url), &login)
+            .json(input.clone())
+            .await
+            .assert_redirect_to(&url);
+        app.get(&url)
+            .with_cookies_from(&login)
+            .await
+            .assert_inertia()
+            .equals("values.description", description)
+            .equals("values.level", 5);
+    }
     Ok(())
 }
 

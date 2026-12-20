@@ -173,18 +173,29 @@ impl Field for RequiredTextField {
     }
 }
 
-/// A text field saved in upper case from an inline edit, as `#[transform(uppercase)]` does for the form.
-pub struct UpperCase<F>(pub F);
+pub struct TransformedText {
+    pub field: RequiredTextField,
+    pub transform: fn(&str) -> String,
+}
 
-impl<F: Field + Sync> Field for UpperCase<F> {
-    type Output = F::Output;
+impl RequiredTextField {
+    pub const fn uppercase(self) -> TransformedText {
+        TransformedText {
+            field: self,
+            transform: str::to_uppercase,
+        }
+    }
+}
 
-    async fn parse(&self, field: &str, value: Value, current_id: u64) -> laravel::Result<F::Output> {
+impl Field for TransformedText {
+    type Output = String;
+
+    async fn parse(&self, field: &str, value: Value, current_id: u64) -> laravel::Result<String> {
         let value = match value {
-            Value::String(text) => Value::String(text.to_uppercase()),
+            Value::String(text) => Value::String((self.transform)(&text)),
             other => other,
         };
-        self.0.parse(field, value, current_id).await
+        self.field.parse(field, value, current_id).await
     }
 }
 
