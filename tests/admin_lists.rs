@@ -587,6 +587,7 @@ async fn examples_filter_each_relation_exact_sort_and_inclusive_calendar_dates(
         .from(&edit)
         .form([
             ("title", "Beta updated".into()),
+            ("secondary[title]", "Beta aggiornato".into()),
             ("is_active", "1".into()),
             ("article_id", second.to_string()),
             ("article_2_id", first.to_string()),
