@@ -4,7 +4,7 @@ use super::{
     Article,
     article::lock_article_writes,
     coordinates::parse_coordinate,
-    date_fields::{ClockTime, FormDate, parse_date, parse_time},
+    date_fields::{parse_date, parse_time},
     media::{CroppedImage, Media, ValidCrop, attachment_rules, delete_unless_kept},
     translated_text::{no_reserved_slug, translated_fields},
 };
@@ -81,11 +81,9 @@ pub struct ExampleInput {
     pub article_3_id: Option<u64>,
     #[serde(default)]
     pub example_articles: Vec<u64>,
-    #[validate(FormDate)]
     pub date: Option<String>,
     pub date_start: Option<String>,
     pub date_end: Option<String>,
-    #[validate(ClockTime)]
     pub time: Option<String>,
     pub code: Option<String>,
     pub lat: Option<String>,
@@ -299,10 +297,7 @@ impl ValidatesRequest for ExampleInput {
         Ok(true)
     }
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
-        attachment_rules(
-            request,
-            Example::field_spec().rules(rules.field("sort", SORT.rules()), None),
-        )
+        attachment_rules(request, Example::field_spec().rules(rules, None))
     }
 }
 

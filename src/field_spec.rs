@@ -4,7 +4,7 @@ use crate::admin_fields::{DecimalField, IntegerField, RequiredTextField, TextFie
 use crate::admin_form::{FieldKind, FormField};
 use crate::config::website_locales::WebsiteLocales;
 use crate::models::coordinates::{Latitude, Longitude};
-use crate::models::date_fields::{FormDate, OnOrAfterDate};
+use crate::models::date_fields::{ClockTime, FormDate, OnOrAfterDate};
 use crate::models::{AdminUser, UploadField};
 use laravel::str::Str;
 use laravel::validation::{Rule, Rules};
@@ -30,6 +30,19 @@ enum Definition {
     Relation {
         required: bool,
     },
+    Date,
+    Time,
+    /// A cropped image, its stored crop read when the form is populated.
+    ImageCrop,
+    /// A control of a fixed Field Kind whose validation stays in the typed input.
+    Control(fn() -> FieldKind),
+}
+
+impl Definition {
+    /// Whether the control's Field Kind is built when the form is populated, for the record and the actor.
+    fn is_populated(&self) -> bool {
+        matches!(self, Self::Upload(_) | Self::Relation { .. } | Self::ImageCrop)
+    }
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -43,8 +56,12 @@ pub struct Field {
     requirement: Requirement,
     row: Option<usize>,
     span: u8,
-    seo_kind: Option<fn() -> FieldKind>,
+    kind: Option<fn() -> FieldKind>,
+    seo: bool,
     extra_msg: Option<&'static str>,
+    tip: Option<&'static str>,
+    width: Option<&'static str>,
+    saved_record_only: bool,
     key: &'static str,
     field: Definition,
     label: Option<&'static str>,
@@ -65,8 +82,12 @@ impl Field {
             row: None,
             span: 12,
             label: None,
-            seo_kind: None,
+            kind: None,
+            seo: false,
             extra_msg: None,
+            tip: None,
+            width: None,
+            saved_record_only: false,
             readable_by: everyone,
             writable_by: everyone,
         }
@@ -106,6 +127,28 @@ impl Field {
 
     pub fn extra_msg(mut self, message: &'static str) -> Self {
         self.extra_msg = Some(message);
+        self
+    }
+
+    pub fn tip(mut self, tip: &'static str) -> Self {
+        self.tip = Some(tip);
+        self
+    }
+
+    /// The grid width of the control (`cssClassElement`), in place of its Field Kind's.
+    pub fn width(mut self, width: &'static str) -> Self {
+        self.width = Some(width);
+        self
+    }
+
+    pub fn saved_record_only(mut self) -> Self {
+        self.saved_record_only = true;
+        self
+    }
+
+    /// Draws the field with another Field Kind, keeping its definition and rules.
+    pub fn kind(mut self, kind: fn() -> FieldKind) -> Self {
+        self.kind = Some(kind);
         self
     }
 
@@ -163,7 +206,27 @@ impl Field {
         Self::new(key, Definition::Relation { required })
     }
 
-    fn base_control(&self) -> Option<FormField> {
+    /// A date typed or picked as `DD-MM-YYYY`.
+    pub fn date(key: &'static str) -> Self {
+        Self::new(key, Definition::Date)
+    }
+
+    /// Hours and minutes on the 24-hour clock.
+    pub fn time(key: &'static str) -> Self {
+        Self::new(key, Definition::Time)
+    }
+
+    pub fn image_crop(key: &'static str) -> Self {
+        Self::new(key, Definition::ImageCrop)
+    }
+
+    /// A control of a fixed Field Kind whose rules the typed input declares: `required` only draws the asterisk.
+    pub fn control(key: &'static str, kind: fn() -> FieldKind) -> Self {
+        Self::new(key, Definition::Control(kind))
+    }
+
+    /// The control, drawn with the `populated` Field Kind when its definition is built at population.
+    fn base_control(&self, populated: Option<FieldKind>) -> Option<FormField> {
         let key = self.key;
         let label = self.label_or_default();
         let mut control = match &self.field {
@@ -185,10 +248,19 @@ impl Field {
             Definition::Coordinates { lng } => {
                 FormField::new(key, label, crate::admin_form::coordinates(lng)).width("col-span-12 sm:col-span-10")
             }
-            Definition::Upload(_) | Definition::Relation { .. } => return None,
+            Definition::Date => FormField::new(key, label, FieldKind::Date),
+            Definition::Time => FormField::new(key, label, FieldKind::Time),
+            Definition::Control(kind) => FormField::new(key, label, kind()),
+            Definition::Relation { required } => FormField {
+                required: *required,
+                ..FormField::new(key, label, populated?)
+            },
+            Definition::Upload(_) | Definition::ImageCrop => FormField::new(key, label, populated?),
         };
-        if let Some(kind) = self.seo_kind {
+        if let Some(kind) = self.kind {
             control.kind = kind();
+        }
+        if self.seo {
             control = control.in_seo_tab();
         }
         Some(self.layout(control))
@@ -196,14 +268,17 @@ impl Field {
 
     fn layout(&self, mut control: FormField) -> FormField {
         control.extra_msg = self.extra_msg;
+        control.tip = self.tip.or(control.tip);
+        control.width = self.width.or(control.width);
+        control.saved_record_only = self.saved_record_only;
         control.row = self.row;
         control.span = self.row.map(|_| self.span);
         control
     }
 
     fn seo(mut self, kind: fn() -> FieldKind) -> Self {
-        self.seo_kind = Some(kind);
-        self
+        self.seo = true;
+        self.kind(kind)
     }
 
     fn label_or_default(&self) -> String {
@@ -268,8 +343,8 @@ impl FieldSpec {
         self.translated_attributes.contains(&key)
     }
 
-    fn control(&self, entry: &Field) -> Option<FormField> {
-        let mut field = entry.base_control()?;
+    fn control(&self, entry: &Field, populated: Option<FieldKind>) -> Option<FormField> {
+        let mut field = entry.base_control(populated)?;
         field.per_locale = self.is_translatable(entry.key);
         field.required |= entry.requirement != Requirement::Optional;
         field.required_in_secondary = field.per_locale && entry.requirement == Requirement::EachLocale;
@@ -413,12 +488,14 @@ impl FieldSpec {
         let Some(entry) = self.declared(key) else {
             panic!("missing relation {key} in {}", self.section)
         };
-        let Definition::Relation { required } = entry.field else {
-            panic!("{key} is not a relation in {}", self.section)
-        };
-        let field = entry.layout(FormField::new(key, entry.label_or_default(), kind));
-
-        if required { field.required() } else { field }
+        assert!(
+            matches!(entry.field, Definition::Relation { .. }),
+            "{key} is not a relation in {}",
+            self.section
+        );
+        entry
+            .base_control(Some(kind))
+            .expect("a relation is drawn with its populated kind")
     }
 
     /// Marks every translated control of the form, whether FieldSpec or the section's own `fields` laid it out.
@@ -452,20 +529,42 @@ impl FieldSpec {
     }
 
     pub fn form_fields(&self) -> Vec<FormField> {
-        self.fields.iter().filter_map(|entry| self.control(entry)).collect()
+        self.form_fields_with([])
+    }
+
+    /// Every control in declaration order, each relation, upload and crop drawn with the Field Kind the form
+    /// `populated` for the record and the actor.
+    pub fn form_fields_with(&self, populated: impl IntoIterator<Item = (&'static str, FieldKind)>) -> Vec<FormField> {
+        let mut populated: HashMap<_, _> = populated.into_iter().collect();
+        let mut fields = Vec::with_capacity(self.fields.len());
+        for entry in &self.fields {
+            let kind = populated.remove(entry.key);
+            assert_eq!(
+                kind.is_some(),
+                entry.field.is_populated(),
+                "{} in {} must be populated exactly when its definition is built at population",
+                entry.key,
+                self.section
+            );
+            fields.extend(self.control(entry, kind));
+        }
+        if let Some(key) = populated.keys().next() {
+            panic!("populated {key} is not declared in {}", self.section)
+        }
+        fields
     }
 
     pub fn form_field(&self, key: &str) -> FormField {
         self.declared(key)
-            .and_then(|entry| self.control(entry))
+            .and_then(|entry| self.control(entry, None))
             .unwrap_or_else(|| panic!("missing control {key} in {}", self.section))
     }
 
     pub fn seo_fields(&self) -> Vec<FormField> {
         self.fields
             .iter()
-            .filter(|entry| entry.seo_kind.is_some())
-            .filter_map(|entry| self.control(entry))
+            .filter(|entry| entry.seo)
+            .filter_map(|entry| self.control(entry, None))
             .collect()
     }
 
@@ -473,7 +572,9 @@ impl FieldSpec {
         for entry in &self.fields {
             let key = entry.key;
             let field = &entry.field;
-            if entry.requirement != Requirement::Optional && !matches!(field, Definition::RequiredText(..)) {
+            if entry.requirement != Requirement::Optional
+                && !matches!(field, Definition::RequiredText(..) | Definition::Control(_))
+            {
                 rules = rules.field(key, [Rule::required()]);
             }
             if entry.requirement == Requirement::EachLocale
@@ -506,7 +607,13 @@ impl FieldSpec {
                         .field(key, [paired(*lng), Rule::custom(Latitude)])
                         .field(*lng, [paired(key), Rule::custom(Longitude)]);
                 }
-                Definition::Upload(_) | Definition::Checkbox(_) | Definition::Relation { .. } => {}
+                Definition::Date => rules = rules.field(key, [Rule::custom(FormDate)]),
+                Definition::Time => rules = rules.field(key, [Rule::custom(ClockTime)]),
+                Definition::Upload(_)
+                | Definition::Checkbox(_)
+                | Definition::Relation { .. }
+                | Definition::ImageCrop
+                | Definition::Control(_) => {}
             }
         }
         rules
@@ -615,7 +722,51 @@ mod tests {
         );
         let role = spec.relation_field("role", FieldKind::Input);
         assert_eq!((role.label.as_ref(), role.required), ("field.role", true));
-        assert!(spec.form_fields().is_empty() && spec.get("role").is_none());
+        assert!(spec.get("role").is_none());
+    }
+
+    #[test]
+    fn populated_kinds_take_their_declared_place_and_requiredness() {
+        let spec = FieldSpec::new("banners")
+            .add(Field::control("code", || FieldKind::CodeGenerator).required())
+            .add(Field::relation("article_id", true).label("field.article"))
+            .add(Field::image_crop("crop_media_id"))
+            .add(Field::date("date").tip("field.dateTip"))
+            .add(Field::control("created_at", || FieldKind::ReadOnly).saved_record_only());
+
+        let fields = spec.form_fields_with([
+            ("crop_media_id", FieldKind::Input),
+            ("article_id", FieldKind::Select { options: Vec::new() }),
+        ]);
+
+        let keys: Vec<_> = fields.iter().map(|field| field.key).collect();
+        assert_eq!(keys, ["code", "article_id", "crop_media_id", "date", "created_at"]);
+        assert!(fields[0].required && fields[1].required);
+        assert!(matches!(fields[1].kind, FieldKind::Select { .. }));
+        assert_eq!(fields[3].tip, Some("field.dateTip"));
+        assert!(fields[4].saved_record_only);
+    }
+
+    #[test]
+    #[should_panic(expected = "article_id in banners must be populated")]
+    fn a_relation_without_its_populated_kind_is_refused() {
+        let _ = FieldSpec::new("banners")
+            .add_relation("article_id", false)
+            .form_fields();
+    }
+
+    #[test]
+    #[should_panic(expected = "code in banners must be populated")]
+    fn a_populated_kind_for_a_fixed_control_is_refused() {
+        let _ = FieldSpec::new("banners")
+            .add(Field::control("code", || FieldKind::CodeGenerator))
+            .form_fields_with([("code", FieldKind::Input)]);
+    }
+
+    #[test]
+    #[should_panic(expected = "populated title is not declared in banners")]
+    fn a_populated_kind_for_an_undeclared_key_is_refused() {
+        let _ = FieldSpec::new("banners").form_fields_with([("title", FieldKind::Input)]);
     }
 
     #[test]
