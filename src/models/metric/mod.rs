@@ -1,23 +1,16 @@
+pub(crate) use super::translated_text::TITLE;
 use crate::admin_fields::{Field, IntegerField, RequiredTextField, SORT, TextField, TextRules, serialize_optional};
+use crate::admin_form::AdminSection;
 use crate::config::website_locales::WebsiteLocales;
 use laravel::model::{BelongsTo, Faker, HasMany, HasOne, IntoCreate, create, factory, model};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
-use laravel::validation::{InvalidInput, Rules, Sometimes, ValidatesRequest};
+use laravel::validation::{InvalidInput, Rule, Rules, Sometimes, Validate, ValidatesRequest};
 use serde::Serialize;
 use serde_json::Value;
 
-use super::translated_text::Texts;
-use super::translated_title::TitleInput;
-
 mod form;
 mod list;
-
-pub(crate) const TITLE: RequiredTextField = RequiredTextField {
-    max_length: Some(255),
-    required_message: "list.titleRequired",
-    unique: None,
-};
 
 /// A whole number: the column is an integer, where eraCms PHP accepts any number and MySQL rounds it (#202).
 pub(crate) const VALUE: IntegerField = IntegerField {
@@ -60,16 +53,12 @@ pub struct Metric {
     pub translation: HasOne<MetricTranslation>,
 }
 
-#[model]
-pub struct MetricTranslation {
-    pub id: u64,
-    pub metric_id: u64,
-    pub locale: String,
-    pub title: String,
-    pub created_at: Timestamp,
-    pub updated_at: Timestamp,
-    #[belongs_to]
-    pub metric: BelongsTo<Metric>,
+super::translated_text::translated_fields! {
+    record: Metric,
+    translation: MetricTranslation(metric_id, metric),
+    text_input: MetricTextInput,
+    input: MetricInput,
+    text_fields: {},
 }
 
 #[factory(Metric)]
@@ -104,7 +93,7 @@ pub struct MetricInput {
     /// Shown by the form through `extra_values`, never from the record alone.
     #[fill(skip)]
     #[serde(skip_serializing)]
-    pub secondary: Option<TitleInput>,
+    pub secondary: Option<MetricTextInput>,
 }
 
 impl From<&Metric> for MetricInput {
@@ -122,12 +111,6 @@ impl From<&Metric> for MetricInput {
 }
 
 impl MetricInput {
-    fn take_texts<'a>(&mut self, locales: &'a WebsiteLocales) -> laravel::Result<Texts<'a, TitleInput>> {
-        let primary = TITLE.require("title", self.title.take())?;
-
-        Metric::SECONDARY_TITLE.texts(primary, self.secondary.take(), locales)
-    }
-
     fn take_value(&mut self) -> laravel::Result<i32> {
         self.value
             .take()
@@ -141,8 +124,8 @@ impl ValidatesRequest for MetricInput {
     }
 
     async fn rules(&self, _: &Request, rules: Rules) -> laravel::Result<Rules> {
-        Ok(rules
-            .field("title", TITLE.rules())
+        Ok(Metric::field_spec()
+            .rules(rules, None)
             .field("value", VALUE.rules())
             .field("unit", UNIT.rules())
             .field("sort", SORT.rules()))

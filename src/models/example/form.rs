@@ -93,13 +93,14 @@ impl AdminForm for Example {
                 },
             ),
             FormField::new("language", "form.locale", FieldKind::TextSelect { options: languages }),
-            FormField::new("title", "field.title", FieldKind::CopyableInput)
-                .required()
-                .per_locale(),
+            FormField {
+                kind: FieldKind::CopyableInput,
+                ..spec.form_field("title")
+            },
             FormField::new("date", "field.datePicker", FieldKind::Date).tip("field.datePickerTip"),
             spec.form_field("date_start"),
             FormField::new("time", "field.timePicker", FieldKind::Time).tip("field.timePickerTip"),
-            FormField::new("slug", "field.slug", FieldKind::ClearableInput).per_locale(),
+            FormField::new("slug", "field.slug", FieldKind::ClearableInput),
             FormField::new("code", "field.code", FieldKind::CodeGenerator),
             FormField::new("password", "field.password", FieldKind::PasswordGenerator).required(),
             FormField::new("email", "column.email", FieldKind::Email),
@@ -110,8 +111,8 @@ impl AdminForm for Example {
                     min_length: Some(min_length),
                 },
             ),
-            FormField::new("description", "field.description", FieldKind::Textarea).per_locale(),
-            FormField::new("description_2", "field.description2", FieldKind::RichText).per_locale(),
+            FormField::new("description", "field.description", FieldKind::Textarea),
+            FormField::new("description_2", "field.description2", FieldKind::RichText),
             FormField::new(
                 "image_media_id",
                 "field.image",

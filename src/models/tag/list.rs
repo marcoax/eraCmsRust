@@ -1,3 +1,4 @@
+use crate::field_spec::{Field, FieldSpec};
 use laravel::db::Builder;
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -12,17 +13,21 @@ impl AdminSection for Tag {
     const SECTION: &'static str = "tags";
     const PAGE_TITLE: &'static str = "Tags";
 
+    fn field_spec() -> FieldSpec {
+        FieldSpec::translated(Self::SECTION, Self::TRANSLATED_ATTRIBUTES)
+            .add(Field::required_text("title", super::TITLE).required_in_each_locale())
+    }
+
     fn id(&self) -> u64 {
         self.id
     }
 
     async fn find_with_title(id: u64) -> laravel::Result<Self> {
-        Self::query().with(Self::translations).find_or_fail(id).await
+        Self::query().with(Self::translation).find_or_fail(id).await
     }
 
     fn title(&self) -> &str {
-        self.loaded_title_in(&laravel::config().section::<WebsiteLocales>().primary)
-            .unwrap_or_default()
+        &self.translation.title
     }
 
     async fn delete_record(self) -> laravel::Result<()> {
@@ -45,7 +50,7 @@ impl AdminList for Tag {
                 "tag_translations",
                 TagTranslation::tag_id.eq(Self::id) & TagTranslation::locale.eq(primary),
             )
-            .with(Self::translations)
+            .with(Self::translation)
     }
 
     async fn list_page(_: &[Self]) -> laravel::Result<()> {

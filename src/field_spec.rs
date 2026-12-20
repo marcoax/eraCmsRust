@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use crate::admin_fields::{DecimalField, IntegerField, RequiredTextField, TextField, TextRules, TransformedText};
 use crate::admin_form::{FieldKind, FormField};
+use crate::config::website_locales::WebsiteLocales;
 use crate::models::coordinates::{Latitude, Longitude};
 use crate::models::date_fields::{FormDate, OnOrAfterDate};
 use crate::models::{AdminUser, UploadField};
@@ -31,7 +32,15 @@ enum Definition {
     },
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum Requirement {
+    Optional,
+    Primary,
+    EachLocale,
+}
+
 pub struct Field {
+    requirement: Requirement,
     row: Option<usize>,
     span: u8,
     seo_kind: Option<fn() -> FieldKind>,
@@ -52,6 +61,7 @@ impl Field {
         Self {
             key,
             field,
+            requirement: Requirement::Optional,
             row: None,
             span: 12,
             label: None,
@@ -113,6 +123,17 @@ impl Field {
         Self::new(key, Definition::RequiredText(field, None))
     }
 
+    /// A required translation is mandatory only in the Primary Locale by default.
+    pub fn required(mut self) -> Self {
+        self.requirement = Requirement::Primary;
+        self
+    }
+
+    pub fn required_in_each_locale(mut self) -> Self {
+        self.requirement = Requirement::EachLocale;
+        self
+    }
+
     pub fn transformed_text(key: &'static str, text: TransformedText) -> Self {
         Self::new(key, Definition::RequiredText(text.field, Some(text.transform)))
     }
@@ -142,7 +163,7 @@ impl Field {
         Self::new(key, Definition::Relation { required })
     }
 
-    fn control(&self) -> Option<FormField> {
+    fn base_control(&self) -> Option<FormField> {
         let key = self.key;
         let label = self.label_or_default();
         let mut control = match &self.field {
@@ -168,7 +189,7 @@ impl Field {
         };
         if let Some(kind) = self.seo_kind {
             control.kind = kind();
-            control = control.per_locale().in_seo_tab();
+            control = control.in_seo_tab();
         }
         Some(self.layout(control))
     }
@@ -223,6 +244,7 @@ impl Fields {
 }
 
 pub struct FieldSpec {
+    translated_attributes: &'static [&'static str],
     fields: Vec<Field>,
     by_key: HashMap<&'static str, usize>,
     section: &'static str,
@@ -230,11 +252,28 @@ pub struct FieldSpec {
 
 impl FieldSpec {
     pub fn new(section: &'static str) -> Self {
+        Self::translated(section, &[])
+    }
+
+    pub fn translated(section: &'static str, translated_attributes: &'static [&'static str]) -> Self {
         Self {
+            translated_attributes,
             section,
             fields: Vec::new(),
             by_key: HashMap::new(),
         }
+    }
+
+    pub fn is_translatable(&self, key: &str) -> bool {
+        self.translated_attributes.contains(&key)
+    }
+
+    fn control(&self, entry: &Field) -> Option<FormField> {
+        let mut field = entry.base_control()?;
+        field.per_locale = self.is_translatable(entry.key);
+        field.required |= entry.requirement != Requirement::Optional;
+        field.required_in_secondary = field.per_locale && entry.requirement == Requirement::EachLocale;
+        Some(field)
     }
 
     #[expect(clippy::should_implement_trait, reason = "add follows the field builder vocabulary")]
@@ -307,7 +346,20 @@ impl FieldSpec {
         self.add(Field::relation(key, required))
     }
 
+    pub(crate) fn protected_translations(&self, actor: &AdminUser) -> Vec<&'static str> {
+        self.translated_attributes
+            .iter()
+            .copied()
+            .filter(|key| !self.can_write(key, actor))
+            .collect()
+    }
+
     pub(crate) fn prepare_form(&self, request: &mut laravel::http::Request) {
+        if !self.translated_attributes.is_empty() && !laravel::config().section::<WebsiteLocales>().is_multilingual() {
+            request.transform_input(|input| {
+                input.remove("secondary");
+            });
+        }
         for &Field { key, ref field, .. } in &self.fields {
             if let Definition::RequiredText(_, Some(transform)) = *field {
                 request.transform_input(move |input| {
@@ -369,6 +421,13 @@ impl FieldSpec {
         if required { field.required() } else { field }
     }
 
+    /// Marks every translated control of the form, whether FieldSpec or the section's own `fields` laid it out.
+    pub(crate) fn apply_locales(&self, fields: &mut [FormField]) {
+        for field in fields {
+            field.per_locale = self.is_translatable(field.key);
+        }
+    }
+
     /// Drops what `actor` may not read from the form's `fields` and `values`: the control, its options and previews,
     /// and the stored value, on every page including the one after a refused save.
     pub fn omit_unreadable(&self, actor: &AdminUser, fields: &mut Vec<FormField>, values: &mut serde_json::Value) {
@@ -377,6 +436,11 @@ impl FieldSpec {
             if let Some(values) = values.as_object_mut() {
                 for key in entry.keys() {
                     values.remove(key);
+                    if self.is_translatable(key)
+                        && let Some(secondary) = values.get_mut("secondary").and_then(serde_json::Value::as_object_mut)
+                    {
+                        secondary.remove(key);
+                    }
                 }
             }
         }
@@ -388,12 +452,12 @@ impl FieldSpec {
     }
 
     pub fn form_fields(&self) -> Vec<FormField> {
-        self.fields.iter().filter_map(Field::control).collect()
+        self.fields.iter().filter_map(|entry| self.control(entry)).collect()
     }
 
     pub fn form_field(&self, key: &str) -> FormField {
         self.declared(key)
-            .and_then(Field::control)
+            .and_then(|entry| self.control(entry))
             .unwrap_or_else(|| panic!("missing control {key} in {}", self.section))
     }
 
@@ -401,12 +465,29 @@ impl FieldSpec {
         self.fields
             .iter()
             .filter(|entry| entry.seo_kind.is_some())
-            .filter_map(Field::control)
+            .filter_map(|entry| self.control(entry))
             .collect()
     }
 
     pub fn rules(&self, mut rules: Rules, current_id: Option<u64>) -> Rules {
-        for &Field { key, ref field, .. } in &self.fields {
+        for entry in &self.fields {
+            let key = entry.key;
+            let field = &entry.field;
+            if entry.requirement != Requirement::Optional && !matches!(field, Definition::RequiredText(..)) {
+                rules = rules.field(key, [Rule::required()]);
+            }
+            if entry.requirement == Requirement::EachLocale
+                && self.is_translatable(key)
+                && laravel::config().section::<WebsiteLocales>().is_multilingual()
+            {
+                let secondary = format!("secondary.{key}");
+                rules = match field {
+                    Definition::RequiredText(text, _) => {
+                        rules.field(secondary, [Rule::required().message(text.required_message)])
+                    }
+                    _ => rules.field(secondary, [Rule::required()]),
+                };
+            }
             match field {
                 Definition::RequiredText(text, _) => rules = rules.field(key, text.rules_for(current_id)),
                 Definition::Text(text) | Definition::Textarea(text) => rules = rules.field(key, text.rules()),

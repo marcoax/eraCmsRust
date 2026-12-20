@@ -53,20 +53,16 @@ impl AdminForm for Article {
                 admin_form::parent_tree(Article::tree_nodes().await?, article.map(|article| article.id)),
             ),
             FormField::new("color", "field.color", FieldKind::Colour),
-            FormField::new("menu_title", "field.menuTitle", FieldKind::Input).per_locale(),
-            FormField::new("title", "field.title", FieldKind::Input)
-                .required()
-                .per_locale(),
+            FormField::new("menu_title", "field.menuTitle", FieldKind::Input),
+            spec.form_field("title"),
             FormField::new("subtitle", "field.subtitle", FieldKind::Input)
-                .per_locale()
                 .width("col-span-12 md:col-span-4")
                 .start_row(),
             FormField::new("slug", "field.slug", FieldKind::ClearableInput)
-                .per_locale()
                 .stop_row()
                 .width("col-span-12 md:col-span-4"),
-            FormField::new("description", "field.description", FieldKind::RichText).per_locale(),
-            FormField::new("abstract", "field.additional", FieldKind::RichText).per_locale(),
+            FormField::new("description", "field.description", FieldKind::RichText),
+            FormField::new("abstract", "field.additional", FieldKind::RichText),
             FormField::new("link", "field.extUrl", FieldKind::Link),
             FormField::new(
                 "image_media_id",

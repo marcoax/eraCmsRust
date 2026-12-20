@@ -1,13 +1,13 @@
 use crate::admin_fields::{RequiredTextField, SORT, TextRules};
+use crate::admin_form::AdminSection;
 use crate::config::website_locales::WebsiteLocales;
 use laravel::model::{BelongsTo, Faker, HasMany, HasOne, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 mod form;
 mod list;
-use super::translated_text::Texts;
-use super::translated_title::TitleInput;
+
 use laravel::prelude::*;
-use laravel::validation::{Rules, ValidatesRequest};
+use laravel::validation::{Rule, Rules, Validate, ValidatesRequest};
 use serde::Serialize;
 
 pub(crate) const VALUE: RequiredTextField = RequiredTextField {
@@ -33,16 +33,12 @@ pub struct Domain {
     pub translation: HasOne<DomainTranslation>,
 }
 
-#[model]
-pub struct DomainTranslation {
-    pub id: u64,
-    pub domain_id: u64,
-    pub locale: String,
-    pub title: String,
-    pub created_at: Timestamp,
-    pub updated_at: Timestamp,
-    #[belongs_to]
-    pub domain: BelongsTo<Domain>,
+super::translated_text::translated_fields! {
+    record: Domain,
+    translation: DomainTranslation(domain_id, domain),
+    text_input: DomainTextInput,
+    input: DomainInput,
+    text_fields: {},
 }
 
 #[factory(Domain)]
@@ -66,7 +62,6 @@ impl DomainFactory {
 pub struct DomainInput {
     #[validate(required, max_length(100))]
     pub domain: String,
-    #[validate(required, max_length(255))]
     pub title: String,
     #[serde(serialize_with = "RequiredTextField::serialize")]
     pub value: Option<String>,
@@ -74,7 +69,7 @@ pub struct DomainInput {
     pub is_active: bool,
     /// Shown by the form through `extra_values`, never from the record alone.
     #[serde(skip_serializing)]
-    pub secondary: Option<TitleInput>,
+    pub secondary: Option<DomainTextInput>,
 }
 
 impl From<&Domain> for DomainInput {
@@ -91,18 +86,15 @@ impl From<&Domain> for DomainInput {
     }
 }
 
-impl DomainInput {
-    fn take_texts<'a>(&mut self, locales: &'a WebsiteLocales) -> laravel::Result<Texts<'a, TitleInput>> {
-        Domain::SECONDARY_TITLE.texts(std::mem::take(&mut self.title), self.secondary.take(), locales)
-    }
-}
-
 impl ValidatesRequest for DomainInput {
     async fn authorize(_request: &Request) -> laravel::Result<bool> {
         Ok(true)
     }
 
     async fn rules(&self, _request: &Request, rules: Rules) -> laravel::Result<Rules> {
-        Ok(rules.field("value", VALUE.rules()).field("sort", SORT.rules()))
+        Ok(Domain::field_spec()
+            .rules(rules, None)
+            .field("value", VALUE.rules())
+            .field("sort", SORT.rules()))
     }
 }

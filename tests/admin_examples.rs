@@ -21,6 +21,7 @@ async fn logged_in(app: &Application) -> laravel::Result<TestResponse> {
         last_name: "Lovelace",
         email: "ada@example.com",
         password: PASSWORD,
+        locale: "it",
     })
     .await?;
 
@@ -695,6 +696,14 @@ async fn with_a_single_website_locale_the_example_form_has_no_secondary_locale_p
             .equals("locales", json!(["en"]))
             .missing("values.secondary");
     }
+    let article = Article::factory().create().await?;
+    authenticated(app.put(edit(example.id)), &login)
+        .json(json!({"title":"Edited","article_2_id":article.id,"is_active":true,
+            "secondary":{"title":false,"slug":"bad!", "image_media_id": 123}}))
+        .await
+        .assert_redirect();
+    assert_eq!(example.translation_in("en").await?.unwrap().title, "Edited");
+    assert!(example.translation_in("it").await?.is_none());
     Ok(())
 }
 
@@ -1097,6 +1106,7 @@ fn assert_example_field_declarations(fields: &Value) {
         ]
     );
     assert_eq!(field(fields, "title")["perLocale"], true);
+    assert_eq!(field(fields, "image_media_id")["perLocale"], false);
     let crop_field = field(fields, "image_crop_media_id");
     assert_eq!(crop_field["kind"], "imageCrop");
     assert_eq!(crop_field["label"], "field.imageCrop");

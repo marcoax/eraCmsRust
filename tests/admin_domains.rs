@@ -19,6 +19,7 @@ async fn logged_in_as(app: &Application, role: &'static str) -> laravel::Result<
     create!(AdminUser::factory().role(role) {
         email: "ada@example.com",
         password: PASSWORD,
+        locale: "it",
     })
     .await?;
 
@@ -510,5 +511,37 @@ async fn a_failed_title_write_saves_nothing_of_the_domain_value(app: Application
     assert_eq!(title_in(&kept, "en").await?, Some(stored.translation.title.clone()));
     assert_eq!(title_in(&kept, "it").await?, None);
 
+    Ok(())
+}
+
+fn single_website_locale() -> Application {
+    app::testing::configure().with_env("WEBSITE_LOCALES", "en").create()
+}
+
+#[laravel::test(app = single_website_locale)]
+async fn unconfigured_secondary_input_is_ignored_before_decoding(app: Application) -> laravel::Result<()> {
+    let session = logged_in_as(&app, "su").await?;
+    let mut input = json!({"title":"Page","domain":"template","value":"page","is_active":true});
+    input["secondary"] = json!({"title": false});
+    authenticated(app.post(CREATE), &session)
+        .json(input.clone())
+        .await
+        .assert_redirect();
+    let saved = Domain::query().sole().await?;
+    let url = edit(saved.id);
+    input["title"] = json!("Edited");
+    input["secondary"] = json!({"title": "a".repeat(256)});
+    authenticated(app.put(&url), &session)
+        .json(input)
+        .await
+        .assert_redirect_to(&url);
+    app.get(&url)
+        .with_cookies_from(&session)
+        .await
+        .assert_inertia()
+        .equals("locales", json!(["en"]))
+        .equals("values.title", "Edited")
+        .missing("values.secondary");
+    assert_eq!(saved.translations().count().await?, 1);
     Ok(())
 }

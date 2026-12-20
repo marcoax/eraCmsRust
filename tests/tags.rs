@@ -10,7 +10,7 @@ const LOGIN: &str = "/admin-era/login";
 
 async fn login(app: &Application, role: &'static str) -> laravel::Result<TestResponse> {
     let password = "Str0ng!Passw0rd";
-    let user = create!(AdminUser::factory().role(role) { password: password }).await?;
+    let user = create!(AdminUser::factory().role(role) { password: password, locale: "it" }).await?;
     Ok(app
         .post(LOGIN)
         .form([("email", user.email.as_str()), ("password", password)])
@@ -44,12 +44,17 @@ async fn tag_forms_persist_each_required_translation_and_one_shared_slug(app: Ap
             fields.iter().map(|field| &field["key"]).eq(["title", "slug"].iter())
         })
         .equals("fields.0.requiredInSecondary", true)
+        .equals("fields.1.perLocale", false)
         .equals("fields.1.kind", "clearableInput")
-        .equals("values", values("", "", None));
+        .equals(
+            "values",
+            json!({ "title": "", "secondary": { "title": null }, "slug": null }),
+        );
 
     let too_long = "a".repeat(256);
     for (body, field) in [
         (values("", "Titolo", None), "title"),
+        (values("Title", "", None), "secondary.title"),
         (json!({ "title": "Title" }), "secondary.title"),
         (values(&too_long, "Titolo", None), "title"),
         (values("Title", &too_long, None), "secondary.title"),
@@ -62,6 +67,7 @@ async fn tag_forms_persist_each_required_translation_and_one_shared_slug(app: Ap
             .assert_json_structure(json!({ "errors": { (field): [] } }));
     }
     assert!(!Tag::query().exists().await?);
+    app.assert_database_empty("tag_translations").await;
 
     authenticated(app.post(CREATE), &session)
         .json(values("Web Shops", "Negozi", None))
@@ -121,14 +127,32 @@ async fn tag_forms_persist_each_required_translation_and_one_shared_slug(app: Ap
 }
 
 #[laravel::test]
-async fn malformed_primary_tag_title_only_reports_the_decode_error(app: Application) -> laravel::Result<()> {
+async fn the_primary_tag_translation_cannot_be_deleted_alone(_app: Application) -> laravel::Result<()> {
+    let tag = Tag::factory().create().await?;
+    create!(TagTranslation {
+        tag_id: tag.id,
+        locale: "it",
+        title: "Titolo"
+    })
+    .await?;
+    assert!(tag.translation_in("en").await?.unwrap().delete().await.is_err());
+    tag.translation_in("it").await?.unwrap().delete().await?;
+    assert!(tag.translation_in("en").await?.is_some());
+    assert!(tag.translation_in("it").await?.is_none());
+    Ok(())
+}
+
+#[laravel::test]
+async fn malformed_primary_tag_title_reports_the_decode_error_with_the_secondary_length(
+    app: Application,
+) -> laravel::Result<()> {
     let session = login(&app, "user").await?;
     authenticated(app.post(CREATE), &session)
         .json(json!({ "title": false, "secondary": { "title": "a".repeat(256) } }))
         .await
         .assert_unprocessable()
-        .assert_json_structure(json!({ "errors": { "title": [] } }))
-        .assert_json_count_at("errors", 1);
+        .assert_json_structure(json!({ "errors": { "title": [], "secondary.title": [] } }))
+        .assert_json_count_at("errors", 2);
     assert!(!Tag::query().exists().await?);
     Ok(())
 }

@@ -1,3 +1,5 @@
+use crate::field_spec::{Field, FieldSpec};
+use crate::models::translated_text::TITLE;
 use laravel::db::Builder;
 use serde::Serialize;
 
@@ -11,6 +13,10 @@ use serde_json::{Value, json};
 impl AdminSection for Domain {
     const SECTION: &'static str = "domains";
     const PAGE_TITLE: &'static str = "Domain";
+
+    fn field_spec() -> FieldSpec {
+        FieldSpec::translated(Self::SECTION, Self::TRANSLATED_ATTRIBUTES).add(Field::required_text("title", TITLE))
+    }
 
     fn id(&self) -> u64 {
         self.id

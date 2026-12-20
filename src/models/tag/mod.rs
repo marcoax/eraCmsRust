@@ -1,8 +1,10 @@
-use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, model};
+use super::translated_text::TITLE;
+use crate::admin_form::AdminSection;
+use laravel::model::{BelongsTo, Faker, HasMany, HasOne, IntoCreate, create, factory, model};
 use laravel::prelude::*;
 use laravel::str::Str;
 use laravel::time::Timestamp;
-use laravel::validation::{Rules, Sometimes, ValidatesRequest};
+use laravel::validation::{Rule, Rules, Sometimes, Validate, ValidatesRequest};
 use serde::Serialize;
 
 use crate::admin_fields::{RequiredTextField, TextField, TextRules, serialize_optional};
@@ -11,11 +13,6 @@ use crate::config::website_locales::WebsiteLocales;
 mod form;
 mod list;
 
-const TITLE: RequiredTextField = RequiredTextField {
-    max_length: Some(255),
-    required_message: "list.titleRequired",
-    unique: None,
-};
 const SLUG: TextField = TextField { max_length: Some(255) };
 
 #[model]
@@ -26,18 +23,16 @@ pub struct Tag {
     pub updated_at: Timestamp,
     #[has_many]
     pub translations: HasMany<TagTranslation>,
+    #[has_one(filter = TagTranslation::locale.eq(&laravel::config().section::<WebsiteLocales>().primary))]
+    pub translation: HasOne<TagTranslation>,
 }
 
-#[model]
-pub struct TagTranslation {
-    pub id: u64,
-    pub tag_id: u64,
-    pub locale: String,
-    pub title: String,
-    pub created_at: Timestamp,
-    pub updated_at: Timestamp,
-    #[belongs_to]
-    pub tag: BelongsTo<Tag>,
+super::translated_text::translated_fields! {
+    record: Tag,
+    translation: TagTranslation(tag_id, tag),
+    text_input: TagTextInput,
+    input: TagInput,
+    text_fields: {},
 }
 
 #[factory(Tag)]
@@ -48,10 +43,10 @@ impl TagFactory {
         let title = fake.sentence();
         create!(Tag {
             slug: Some(title.ascii().slug()),
-            translations: [TagTranslation {
+            translation: TagTranslation {
                 locale: &laravel::config().section::<WebsiteLocales>().primary,
                 title: title,
-            }],
+            },
         })
     }
 }
@@ -66,21 +61,13 @@ pub struct TagInput {
     pub slug: Sometimes<Option<String>>,
     #[fill(skip)]
     #[serde(skip_serializing)]
-    pub secondary: Option<TagTitleInput>,
-}
-
-/// The Secondary title uses request rules so its length is checked only when that locale is configured.
-#[laravel::input]
-pub struct TagTitleInput {
-    pub title: Option<String>,
+    pub secondary: Option<TagTextInput>,
 }
 
 impl From<&Tag> for TagInput {
     fn from(tag: &Tag) -> Self {
         Self {
-            title: tag
-                .loaded_title_in(&laravel::config().section::<WebsiteLocales>().primary)
-                .map(str::to_owned),
+            title: Some(tag.translation.title.clone()),
             slug: Sometimes::Present(tag.slug.clone()),
             secondary: None,
         }
@@ -93,7 +80,6 @@ impl ValidatesRequest for TagInput {
     }
 
     async fn rules(&self, _: &Request, rules: Rules) -> laravel::Result<Rules> {
-        let rules = rules.field("title", TITLE.rules()).field("slug", SLUG.rules());
-        Ok(Tag::SECONDARY_TITLE.rules(rules))
+        Ok(Tag::field_spec().rules(rules.field("slug", SLUG.rules()), None))
     }
 }

@@ -11,7 +11,7 @@ const LOGIN: &str = "/admin-era/login";
 
 async fn login(app: &Application, role: &'static str) -> laravel::Result<TestResponse> {
     let password = "Str0ng!Passw0rd";
-    let user = create!(AdminUser::factory().role(role) { password: password }).await?;
+    let user = create!(AdminUser::factory().role(role) { password: password, locale: "it" }).await?;
     Ok(app
         .post(LOGIN)
         .form([("email", user.email.as_str()), ("password", password)])
@@ -148,7 +148,7 @@ async fn a_metric_is_created_reopened_and_edited_with_its_translations(app: Appl
         .equals("fields.2.label", "field.unit")
         .equals(
             "values",
-            json!({"title":"","value":null,"unit":null,"sort":null,"is_active":false,"secondary":{"title":""}}),
+            json!({"title":"","value":null,"unit":null,"sort":null,"is_active":false,"secondary":{"title":null}}),
         );
 
     authenticated(app.post(CREATE), &session)
@@ -169,6 +169,19 @@ async fn a_metric_is_created_reopened_and_edited_with_its_translations(app: Appl
         .await
         .assert_inertia()
         .equals("values", body());
+
+    authenticated(app.put(&url), &session)
+        .json(json!({"title":"Sites","value":8,"is_active":true}))
+        .await
+        .assert_redirect_to(&url);
+    assert_eq!(title_in(saved.id, "it").await?.as_deref(), Some("Siti"));
+    authenticated(app.patch(row(saved.id)), &session)
+        .from(LIST)
+        .form([("value", "12")])
+        .await
+        .assert_redirect_to(LIST);
+    assert_eq!(Metric::find_or_fail(saved.id).await?.value, 12);
+    assert_eq!(title_in(saved.id, "it").await?.as_deref(), Some("Siti"));
 
     authenticated(app.put(&url), &session)
         .json(json!({"title":"Sites","value":-7,"unit":null,"is_active":false,"secondary":{"title":""}}))
@@ -444,5 +457,37 @@ async fn metrics_and_their_translations_are_deleted_singly_and_in_bulk(app: Appl
         .assert_redirect_to(LIST);
     app.assert_database_empty("metrics").await;
     app.assert_database_empty("metric_translations").await;
+    Ok(())
+}
+
+fn single_website_locale() -> Application {
+    app::testing::configure().with_env("WEBSITE_LOCALES", "en").create()
+}
+
+#[laravel::test(app = single_website_locale)]
+async fn unconfigured_secondary_input_is_ignored_before_decoding(app: Application) -> laravel::Result<()> {
+    let session = login(&app, "user").await?;
+    let mut input = body();
+    input["secondary"] = json!({"title": false});
+    authenticated(app.post(CREATE), &session)
+        .json(input.clone())
+        .await
+        .assert_redirect();
+    let saved = Metric::query().sole().await?;
+    let url = edit(saved.id);
+    input["title"] = json!("Edited");
+    input["secondary"] = json!({"title": "a".repeat(256)});
+    authenticated(app.put(&url), &session)
+        .json(input)
+        .await
+        .assert_redirect_to(&url);
+    app.get(&url)
+        .with_cookies_from(&session)
+        .await
+        .assert_inertia()
+        .equals("locales", json!(["en"]))
+        .equals("values.title", "Edited")
+        .missing("values.secondary");
+    assert_eq!(saved.translations().count().await?, 1);
     Ok(())
 }
