@@ -33,6 +33,11 @@ async fn upload_field(request: &Request) -> laravel::Result<UploadField> {
         .route("section")
         .and_then(|key| registry.find(key))
         .or_abort(404)?;
+
+    if section.routes.form.is_none() {
+        laravel::abort!(404);
+    }
+
     let spec = (section.routes.field_spec)();
     let field = request.route("field").or_abort(404)?;
 
@@ -58,12 +63,13 @@ impl ValidatesRequest for MediaUpload {
     }
 
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
-        let limits = upload_field(request).await?.limits;
-        let mut file = vec![
-            Rule::bail(),
-            Rule::mimes(limits.extensions.iter().copied()).message("media.wrongType"),
-            Rule::max_kilobytes(limits.max_kilobytes).message("media.tooLarge"),
-        ];
+        let field = upload_field(request).await?;
+        let limits = field.limits;
+        let mut file = vec![Rule::bail()];
+        if !field.is_word_document_in_ole(&self.file).await? {
+            file.push(Rule::mimes(limits.extensions.iter().copied()).message("media.wrongType"));
+        }
+        file.push(Rule::max_kilobytes(limits.max_kilobytes).message("media.tooLarge"));
         if let Some(max_dimension) = limits.max_dimension {
             file.insert(1, Rule::image().message("media.wrongType"));
             file.push(Rule::custom(MaxDimension(max_dimension)));

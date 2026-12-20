@@ -1,4 +1,4 @@
-use std::io::Cursor;
+use std::io::{Cursor, Read};
 use std::path::Path;
 
 use image::ImageReader;
@@ -58,6 +58,27 @@ pub struct UploadField {
 }
 
 impl UploadField {
+    // Laravel inspects only the first 8 KiB. A Word file's OLE directory can be farther into the file.
+    pub(crate) async fn is_word_document_in_ole(&self, file: &UploadedFile) -> laravel::Result<bool> {
+        if file.content_type() != Some("application/x-ole-storage")
+            || !self.limits.extensions.contains(&"doc")
+            || file.size() > self.limits.max_kilobytes as u64 * 1024
+        {
+            return Ok(false);
+        }
+
+        let Ok(mut compound) = cfb::CompoundFile::open(Cursor::new(file.bytes().await?)) else {
+            return Ok(false);
+        };
+        let Ok(mut stream) = compound.open_stream("WordDocument") else {
+            return Ok(false);
+        };
+
+        // The Word binary file header starts with the FIB identifier 0xA5EC.
+        let mut signature = [0; 2];
+        Ok(stream.read_exact(&mut signature).is_ok() && signature == 0xA5EC_u16.to_le_bytes())
+    }
+
     pub const fn document(folder: &'static str) -> Self {
         Self {
             collection: DOCS,
@@ -86,11 +107,16 @@ impl Media {
             Some(_) => image_dimensions(file).await?,
             None => None,
         };
+        let (extension, mime_type) = if field.is_word_document_in_ole(file).await? {
+            ("doc", Some("application/msword"))
+        } else {
+            (file.extension().unwrap_or_default(), file.content_type())
+        };
         let incoming = Incoming {
             client_name: file.client_name(),
-            extension: file.extension().unwrap_or_default(),
+            extension,
             size: file.size(),
-            mime_type: file.content_type(),
+            mime_type,
             dimensions,
             content: Content::Upload(file),
         };

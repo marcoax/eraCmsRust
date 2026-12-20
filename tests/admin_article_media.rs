@@ -553,6 +553,10 @@ async fn assert_document_upload(app: &Application, section: &str, name: &str, by
     let media = Media::find_or_fail(response.json()["id"].as_u64().unwrap()).await?;
     assert_eq!(media.collection_name, "docs");
     assert_eq!(media.file_name, format!("docs/{section}/{name}"));
+    if name.ends_with(".doc") {
+        assert_eq!(media.file_ext, "doc");
+        assert_eq!(media.mime_type.as_deref(), Some("application/msword"));
+    }
     disk.assert_contents(&media.file_name, bytes).await;
     Ok(())
 }
@@ -560,6 +564,25 @@ async fn assert_document_upload(app: &Application, section: &str, name: &str, by
 #[laravel::test]
 async fn articles_accept_zip_documents(app: Application) -> laravel::Result<()> {
     assert_document_upload(&app, "articles", "sample.zip", include_bytes!("fixtures/upload.zip")).await
+}
+
+#[laravel::test]
+async fn a_truncated_word_document_is_refused(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("media")?;
+    let login = logged_in(&app).await?;
+    let header = &include_bytes!("fixtures/upload.doc")[..8192];
+    send(
+        &app,
+        &login,
+        "/admin-era/media/articles/doc_media_id",
+        Attachment::from_data(header.to_vec(), "sample.doc"),
+    )
+    .await
+    .assert_unprocessable()
+    .assert_json_path("errors.file.0", "media.wrongType");
+    assert_eq!(media_count().await?, 0);
+    disk.assert_missing("docs/articles/sample.doc").await;
+    Ok(())
 }
 
 #[laravel::test]
