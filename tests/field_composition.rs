@@ -50,6 +50,26 @@ fn a_mixed_row_and_a_group_keep_their_order_labels_and_defaults() {
 }
 
 #[test]
+fn the_php_address_layout_keeps_three_cells_and_two_cells_in_separate_rows() {
+    const TEXT: TextField = TextField { max_length: Some(255) };
+    let fields = FieldSpec::new("places")
+        .row([
+            Field::text("address", TEXT).span(7),
+            Field::text("street_number", TEXT).span(2),
+            Field::text("zip_code", TEXT).span(3),
+        ])
+        .row([Field::text("city", TEXT).span(7), Field::text("province", TEXT).span(5)])
+        .form_fields();
+    assert_eq!(
+        fields.iter().map(|f| f.span).collect::<Vec<_>>(),
+        [Some(7), Some(2), Some(3), Some(7), Some(5)]
+    );
+    assert!(fields[..3].iter().all(|f| f.row == fields[0].row));
+    assert!(fields[3..].iter().all(|f| f.row == fields[3].row));
+    assert_ne!(fields[0].row, fields[3].row);
+}
+
+#[test]
 #[should_panic(expected = "duplicate field key seo_description")]
 fn a_row_cannot_shadow_a_group_field() {
     FieldSpec::new("pages")
@@ -114,14 +134,15 @@ async fn each_pair_validates_its_own_values_and_reports_the_effective_key(_app: 
     rules.validate(valid.as_object().unwrap()).await.unwrap();
     let invalid = json!({
         "booking_date_start":"11-01-2027", "booking_date_end":"10-01-2027",
-        "stay_date_start":"01-01-2027", "stay_date_end":"02-01-2027",
+        "stay_date_start":"01-01-2027",
         "valid_from":"04-01-2027", "valid_until":"03-01-2027",
         "departure_lat":"45", "arrival_lng":"120"
     });
     let Err(ValidationError::Invalid(errors)) = rules.validate(invalid.as_object().unwrap()).await else {
         panic!("expected pair errors")
     };
-    assert_eq!(errors.errors().len(), 4);
+    assert_eq!(errors.errors().len(), 5);
+    assert_eq!(errors.errors()["stay_date_end"], ["form.dateRangeIncomplete"]);
     for key in ["booking_date_end", "valid_until"] {
         assert_eq!(errors.errors()[key], ["form.dateRangeReversed"]);
     }
