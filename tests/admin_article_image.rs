@@ -144,27 +144,67 @@ async fn an_image_is_stored_in_the_articles_images_folder_with_its_size(app: App
     Ok(())
 }
 
+fn png(width: u32, height: u32, size: usize) -> laravel::Result<Vec<u8>> {
+    let mut png = Cursor::new(Vec::new());
+    RgbImage::new(width, height).write_to(&mut png, ImageFormat::Png)?;
+    let mut bytes = png.into_inner();
+    bytes.resize(size, 0);
+    Ok(bytes)
+}
+
 #[laravel::test]
 async fn an_image_on_the_limit_is_accepted(app: Application) -> laravel::Result<()> {
     let disk = storage::fake("media")?;
     let login = logged_in(&app).await?;
 
-    for section in ["articles", "examples"] {
+    for (section, kilobytes) in [("articles", 2048), ("examples", 1000)] {
         let url = format!("/admin-era/media/{section}/image_media_id");
         for (name, width, height) in [("wide.png", 3000, 1), ("tall.png", 1, 3000)] {
-            let mut png = Cursor::new(Vec::new());
-            RgbImage::new(width, height).write_to(&mut png, ImageFormat::Png)?;
-            let mut bytes = png.into_inner();
-            bytes.resize(2048 * 1024, 0);
+            let bytes = png(width, height, kilobytes * 1024)?;
             let response = send(&app, &login, &url, Attachment::from_data(bytes, name)).await;
             response.assert_ok();
             let media = Media::find_or_fail(response.json()["id"].as_u64().unwrap()).await?;
-            assert_eq!(media.size, 2048 * 1024);
+            assert_eq!(media.size, kilobytes as u64 * 1024);
             assert_eq!((media.width, media.height), (Some(width), Some(height)));
             assert_eq!(media.file_name, format!("images/{section}/{name}"));
             disk.assert_exists(&media.file_name).await;
         }
     }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_example_image_refuses_what_only_the_article_image_accepts(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("media")?;
+    let login = logged_in(&app).await?;
+    let mut jpeg = Cursor::new(Vec::new());
+    RgbImage::new(10, 10).write_to(&mut jpeg, ImageFormat::Jpeg)?;
+    let jpeg = jpeg.into_inner();
+    let over_example = png(10, 10, 1000 * 1024 + 1)?;
+
+    for (file, name) in [
+        (Attachment::from_data(jpeg.clone(), "foto.jpg"), "foto.jpg"),
+        (Attachment::from_data(over_example.clone(), "grande.png"), "grande.png"),
+    ] {
+        send(&app, &login, "/admin-era/media/articles/image_media_id", file)
+            .await
+            .assert_ok();
+        disk.assert_exists(&format!("images/articles/{name}")).await;
+    }
+    for (file, message) in [
+        (Attachment::from_data(jpeg, "foto.jpg"), "media.wrongType"),
+        (Attachment::from_data(over_example, "grande.png"), "media.tooLarge"),
+    ] {
+        send(&app, &login, "/admin-era/media/examples/image_media_id", file)
+            .await
+            .assert_unprocessable()
+            .assert_json_path("errors.file.0", message);
+    }
+    for name in ["foto.jpg", "grande.png"] {
+        disk.assert_missing(&format!("images/examples/{name}")).await;
+    }
+    assert_eq!(Media::query().count().await?, 2);
 
     Ok(())
 }
@@ -535,7 +575,7 @@ async fn a_failed_text_write_saves_nothing_of_the_article_and_keeps_its_media(ap
 }
 
 #[laravel::test]
-async fn article_and_example_store_each_supported_image_format(app: Application) -> laravel::Result<()> {
+async fn articles_store_each_supported_image_format_and_examples_png(app: Application) -> laravel::Result<()> {
     let disk = storage::fake("media")?;
     let login = logged_in(&app).await?;
     for (format, extension) in [
@@ -547,7 +587,12 @@ async fn article_and_example_store_each_supported_image_format(app: Application)
         let mut bytes = Cursor::new(Vec::new());
         RgbImage::new(10, 10).write_to(&mut bytes, format)?;
         let bytes = bytes.into_inner();
-        for section in ["articles", "examples"] {
+        let sections: &[&str] = if extension == "png" {
+            &["articles", "examples"]
+        } else {
+            &["articles"]
+        };
+        for section in sections {
             let url = format!("/admin-era/media/{section}/image_media_id");
             let name = format!("sample.{extension}");
             let response = send(&app, &login, &url, Attachment::from_data(bytes.clone(), name.clone())).await;

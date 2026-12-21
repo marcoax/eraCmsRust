@@ -10,13 +10,28 @@ function escapeHtml(text: string): string {
     return text.replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
 }
 
-/** FilePond's idle label: the `icon` (a Font Awesome name), the drop text and the accepted types. */
-export function dropzoneLabel(drop: string, browse: string, extensions: string[], icon: string): string {
+const KILOBYTES_PER_MEGABYTE = 1024;
+
+/** An upload limit in whole megabytes when it is one, in kilobytes otherwise: 1000 KiB is not shown as 0.98 MB. */
+export function fileSize(kilobytes: number): string {
+    return kilobytes % KILOBYTES_PER_MEGABYTE === 0 ? `${kilobytes / KILOBYTES_PER_MEGABYTE} MB` : `${kilobytes} KB`;
+}
+
+/** FilePond's idle label: the `icon` (a Font Awesome name), the drop text, the accepted types and, when given, the
+ * size limit. eraCms PHP shows the types only. */
+export function dropzoneLabel(
+    drop: string,
+    browse: string,
+    extensions: string[],
+    icon: string,
+    limit?: string,
+): string {
+    const types = [...extensions, ...(limit ? [limit] : [])];
     return `<span class="media-dropzone-label">
         <span class="media-dropzone-icon" aria-hidden="true"><i class="fa-solid ${icon}"></i></span>
         <span class="flex min-w-0 flex-col gap-0.5">
             <span class="font-medium text-foreground">${escapeHtml(drop)} <span class="filepond--label-action">${escapeHtml(browse)}</span></span>
-            <span class="font-mono text-xs uppercase">${escapeHtml(extensions.join(EXTENSION_SEPARATOR))}</span>
+            <span class="font-mono text-xs uppercase">${escapeHtml(types.join(EXTENSION_SEPARATOR))}</span>
         </span>
     </span>`;
 }

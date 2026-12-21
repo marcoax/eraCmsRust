@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use crate::admin_fields::{DecimalField, IntegerField, RequiredTextField, TextField, TextRules, TransformedText};
 use crate::admin_form::{FieldKind, FormField};
+use crate::config::media::UploadLimits;
 use crate::config::website_locales::WebsiteLocales;
 use crate::models::coordinates::{Latitude, Longitude};
 use crate::models::date_fields::{ClockTime, FormDate, OnOrAfterDate};
@@ -11,9 +12,11 @@ use laravel::validation::{Rule, Rules};
 
 mod compound;
 pub use compound::{Coordinates, DateRange};
+mod upload;
+pub use upload::{DocumentUpload, ImageUpload};
 
 enum Definition {
-    Upload(fn(&'static str) -> UploadField),
+    Upload(fn(&'static str) -> UploadField, Option<UploadLimits>),
     DateRange {
         end: &'static str,
     },
@@ -49,7 +52,7 @@ enum Definition {
 impl Definition {
     /// Whether the control's Field Kind is built when the form is populated, for the record and the actor.
     fn is_populated(&self) -> bool {
-        matches!(self, Self::Upload(_) | Self::Relation { .. } | Self::ImageCrop)
+        matches!(self, Self::Upload(..) | Self::Relation { .. } | Self::ImageCrop)
     }
 }
 
@@ -111,7 +114,7 @@ impl Field {
     }
 
     pub fn upload(key: &'static str, factory: fn(&'static str) -> UploadField) -> Self {
-        Self::new(key, Definition::Upload(factory))
+        Self::new(key, Definition::Upload(factory, None))
     }
 
     pub fn date_range(range: DateRange) -> Self {
@@ -296,7 +299,7 @@ impl Field {
                 required: *required,
                 ..FormField::new(key, label, populated?)
             },
-            Definition::Upload(_) | Definition::ImageCrop => FormField::new(key, label, populated?),
+            Definition::Upload(..) | Definition::ImageCrop => FormField::new(key, label, populated?),
         };
         if let Some(kind) = self.kind {
             control.kind = kind();
@@ -393,7 +396,8 @@ impl FieldSpec {
     }
 
     #[expect(clippy::should_implement_trait, reason = "add follows the field builder vocabulary")]
-    pub fn add(mut self, field: Field) -> Self {
+    pub fn add(mut self, field: impl Into<Field>) -> Self {
+        let field = field.into();
         for key in field.keys() {
             assert!(
                 self.by_key.insert(key, self.fields.len()).is_none(),
@@ -662,7 +666,7 @@ impl FieldSpec {
                 Definition::Link => rules = rules.field(key, [Rule::url(["http", "https"]), Rule::max_length(255)]),
                 Definition::Colour => rules = rules.field(key, [pattern(r"\A#[0-9a-fA-F]{6}\z")]),
                 Definition::Slug => rules = rules.field(key, [pattern(r"\A[a-z0-9-]+\z"), Rule::max_length(255)]),
-                Definition::Upload(_)
+                Definition::Upload(..)
                 | Definition::Checkbox(_)
                 | Definition::Relation { .. }
                 | Definition::ImageCrop
@@ -709,7 +713,13 @@ impl FieldSpec {
 
     pub fn get(&self, key: &str) -> Option<UploadField> {
         match self.find_field(key)? {
-            Definition::Upload(upload) => Some(upload(self.section)),
+            Definition::Upload(upload, limits) => {
+                let field = upload(self.section);
+                Some(UploadField {
+                    limits: limits.unwrap_or(field.limits),
+                    ..field
+                })
+            }
             _ => None,
         }
     }

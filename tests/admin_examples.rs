@@ -243,6 +243,41 @@ async fn example_routes_require_an_admin_user(app: Application) -> laravel::Resu
 }
 
 #[laravel::test]
+async fn an_example_can_keep_a_legacy_zip_but_cannot_attach_one_from_articles(app: Application) -> laravel::Result<()> {
+    storage::fake("media")?;
+    let login = logged_in(&app).await?;
+    let article = Article::factory().create().await?;
+    let response = send(
+        &app,
+        &login,
+        "/admin-era/media/articles/doc_media_id",
+        Attachment::from_data(include_bytes!("fixtures/upload.zip").to_vec(), "manual.zip"),
+    )
+    .await;
+    response.assert_ok();
+    let doc = response.json()["id"].as_u64().unwrap();
+    let values = bilingual_form("Sample", article.id, json!({"doc_media_id": doc}));
+    authenticated(app.post(CREATE), &login)
+        .json(&values)
+        .await
+        .assert_invalid(&["doc_media_id"]);
+    assert_eq!(Example::query().count().await?, 0);
+
+    let mut existing = saved("Existing", &article).await?;
+    update!(existing {
+        doc_media_id: Some(doc)
+    })
+    .await?;
+    authenticated(app.put(edit(existing.id)), &login)
+        .json(&values)
+        .await
+        .assert_redirect_to(edit(existing.id))
+        .assert_valid(&["doc_media_id"]);
+    assert_eq!(Example::find_or_fail(existing.id).await?.doc_media_id, Some(doc));
+    Ok(())
+}
+
+#[laravel::test]
 async fn an_example_exclusively_owns_and_removes_its_attachments(app: Application) -> laravel::Result<()> {
     let disk = storage::fake("media")?;
     let login = logged_in(&app).await?;
@@ -1142,24 +1177,13 @@ fn assert_example_field_declarations(fields: &Value) {
     let doc = field(fields, "doc_media_id");
     let base = &laravel::config().app.url;
     assert_eq!(image["uploadUrl"], format!("{base}{UPLOAD}"));
-    assert_eq!(
-        image["accept"],
-        json!(["image/jpeg", "image/png", "image/gif", "image/webp"])
-    );
-    assert_eq!(image["extensions"], json!(["jpeg", "jpg", "png", "gif", "webp"]));
-    assert_eq!(image["maxKilobytes"], 2048);
+    assert_eq!(image["accept"], json!(["image/png"]));
+    assert_eq!(image["extensions"], json!(["png"]));
+    assert_eq!(image["maxKilobytes"], 1000);
     assert_eq!(image["maxDimension"], 3000);
     assert_eq!(doc["uploadUrl"], format!("{base}{DOC_UPLOAD}"));
-    assert_eq!(
-        doc["accept"],
-        json!([
-            "application/pdf",
-            "application/zip",
-            "application/x-zip-compressed",
-            "application/msword"
-        ])
-    );
-    assert_eq!(doc["extensions"], json!(["pdf", "zip", "doc"]));
+    assert_eq!(doc["accept"], json!(["application/pdf"]));
+    assert_eq!(doc["extensions"], json!(["pdf"]));
     assert_eq!(doc["maxKilobytes"], 2048);
     assert_eq!(doc.get("maxDimension"), Some(&Value::Null));
 

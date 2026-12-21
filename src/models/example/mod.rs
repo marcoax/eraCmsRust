@@ -180,7 +180,7 @@ impl Example {
         let saved = db::transaction_with_attempts(3, async |_| {
             lock_article_writes().await?;
             input.validate_articles().await?;
-            super::media::validate_attachment_owners(input.image_media_id, input.doc_media_id, None, id).await?;
+            super::media::validate_attachments::<Self>(input.image_media_id, input.doc_media_id, None, id).await?;
             let example = if let Some(id) = id {
                 let mut record = Example::find_or_fail(id).await?;
                 let old_image = record.image_media_id;

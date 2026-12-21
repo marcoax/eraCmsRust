@@ -591,13 +591,31 @@ async fn articles_accept_doc_documents(app: Application) -> laravel::Result<()> 
 }
 
 #[laravel::test]
-async fn examples_accept_zip_documents(app: Application) -> laravel::Result<()> {
-    assert_document_upload(&app, "examples", "sample.zip", include_bytes!("fixtures/upload.zip")).await
+async fn examples_accept_pdf_documents(app: Application) -> laravel::Result<()> {
+    assert_document_upload(&app, "examples", "sample.pdf", PDF).await
 }
 
 #[laravel::test]
-async fn examples_accept_doc_documents(app: Application) -> laravel::Result<()> {
-    assert_document_upload(&app, "examples", "sample.doc", include_bytes!("fixtures/upload.doc")).await
+async fn examples_refuse_zip_and_doc_documents(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("media")?;
+    let login = logged_in(&app).await?;
+    for (name, bytes) in [
+        ("sample.zip", &include_bytes!("fixtures/upload.zip")[..]),
+        ("sample.doc", &include_bytes!("fixtures/upload.doc")[..]),
+    ] {
+        send(
+            &app,
+            &login,
+            "/admin-era/media/examples/doc_media_id",
+            Attachment::from_data(bytes.to_vec(), name),
+        )
+        .await
+        .assert_unprocessable()
+        .assert_json_path("errors.file.0", "media.wrongType");
+        disk.assert_missing(&format!("docs/examples/{name}")).await;
+    }
+    assert_eq!(media_count().await?, 0);
+    Ok(())
 }
 
 #[laravel::test]
@@ -633,19 +651,11 @@ async fn an_oversized_word_document_is_refused_as_too_large(app: Application) ->
     let login = logged_in(&app).await?;
     let mut doc = include_bytes!("fixtures/upload.doc").to_vec();
     doc.resize(2048 * 1024 + 1, 0);
-    for section in ["articles", "examples"] {
-        let url = format!("/admin-era/media/{section}/doc_media_id");
-        send(
-            &app,
-            &login,
-            &url,
-            Attachment::from_data(doc.clone(), "big.doc".to_owned()),
-        )
+    send(&app, &login, UPLOAD, Attachment::from_data(doc, "big.doc".to_owned()))
         .await
         .assert_unprocessable()
         .assert_json_path("errors.file.0", "media.tooLarge");
-        disk.assert_missing(&format!("docs/{section}/big.doc")).await;
-    }
+    disk.assert_missing("docs/articles/big.doc").await;
     assert_eq!(media_count().await?, 0);
     Ok(())
 }

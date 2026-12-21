@@ -471,6 +471,8 @@ mod image_only {
                 .add(Field::upload("promotion_media_id", |_| {
                     UploadField::image("promotions")
                 }))
+                .add(Field::document("manual_media_id"))
+                .add(Field::document("brochure_media_id").formats(&["pdf"]).max_size(10240))
         }
 
         fn id(&self) -> u64 {
@@ -612,6 +614,57 @@ async fn image_only_section_uses_the_custom_folder_for_the_promotional_image(app
     assert_eq!(media.file_name, "images/promotions/banner.png");
     disk.assert_exists("images/promotions/banner.png").await;
     disk.assert_missing("images/banners/banner.png").await;
+    Ok(())
+}
+
+#[laravel::test(app = image_only::registered)]
+async fn a_brochure_limited_to_10_mib_of_pdf_takes_what_the_default_document_refuses(
+    app: Application,
+) -> laravel::Result<()> {
+    use laravel::http::client::Attachment;
+
+    const PDF: &[u8] = b"%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n";
+    let disk = laravel::storage::fake("media")?;
+    let session = login(&app, "su").await?;
+    let pdf = |size: usize| {
+        let mut pdf = PDF.to_vec();
+        pdf.resize(size, b' ');
+        pdf
+    };
+    let upload = |field: &str, name: &str, bytes: Vec<u8>| {
+        authenticated(app.post(format!("/admin-era/media/banners/{field}")), &session)
+            .header("Accept", "application/json")
+            .attach("file", Attachment::from_data(bytes, name.to_owned()))
+    };
+
+    upload("brochure_media_id", "three.pdf", pdf(3 * 1024 * 1024))
+        .await
+        .assert_ok();
+    upload("brochure_media_id", "limit.pdf", pdf(10240 * 1024))
+        .await
+        .assert_ok();
+    disk.assert_exists("docs/banners/three.pdf").await;
+    disk.assert_exists("docs/banners/limit.pdf").await;
+
+    upload("manual_media_id", "manual.pdf", pdf(3 * 1024 * 1024))
+        .await
+        .assert_unprocessable()
+        .assert_json_path("errors.file.0", "media.tooLarge");
+    upload("brochure_media_id", "over.pdf", pdf(10240 * 1024 + 1))
+        .await
+        .assert_unprocessable()
+        .assert_json_path("errors.file.0", "media.tooLarge");
+    let zip = include_bytes!("fixtures/upload.zip").to_vec();
+    upload("brochure_media_id", "sample.zip", zip.clone())
+        .await
+        .assert_unprocessable()
+        .assert_json_path("errors.file.0", "media.wrongType");
+    upload("manual_media_id", "sample.zip", zip).await.assert_ok();
+
+    for name in ["manual.pdf", "over.pdf"] {
+        disk.assert_missing(&format!("docs/banners/{name}")).await;
+    }
+    assert_eq!(app::models::Media::query().count().await?, 3);
     Ok(())
 }
 

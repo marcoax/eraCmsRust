@@ -200,7 +200,7 @@ impl Article {
 
         db::transaction_with_attempts(3, async |_| {
             lock_article_writes().await?;
-            super::media::validate_attachment_owners(input.image_media_id, input.doc_media_id, None, None).await?;
+            super::media::validate_attachments::<Self>(input.image_media_id, input.doc_media_id, None, None).await?;
             let input = input.clone();
             reject_missing_parent(input.parent_id).await?;
 
@@ -241,7 +241,8 @@ impl Article {
 
         let article = db::transaction_with_attempts(3, async |_| {
             lock_article_writes().await?;
-            super::media::validate_attachment_owners(input.image_media_id, input.doc_media_id, Some(id), None).await?;
+            super::media::validate_attachments::<Self>(input.image_media_id, input.doc_media_id, Some(id), None)
+                .await?;
             let input = input.clone();
             reject_missing_parent(input.parent_id).await?;
 
