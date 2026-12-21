@@ -483,7 +483,7 @@ sequenceDiagram
                 </ul>
                 <h3 id="form" class="font-serif text-xl pt-4">Form</h3>
                 <p class="text-sm text-slate-600">
-                    Flusso verificato su <code>df60bbd</code> per la
+                    Flusso verificato su <code>aa125a2</code> per la
                     <a href="https://github.com/marcoax/eraCmsRust/issues/255">#255</a> ·
                     <code>field_spec</code> (8 test), <code>admin_user_section</code> (19) e
                     <code>admin_article_form</code> (41).
@@ -547,7 +547,7 @@ flowchart TD
                     <div class="overflow-x-auto">
                         <pre class="mermaid">
 flowchart TD
-  E["POST / PUT"] --> P["prepare_form<br/>trasformazioni e rimozione delle chiavi tradotte non scrivibili"]
+  E["POST / PUT"] --> P["prepare_form<br/>trasformazioni e rimozione delle chiavi non scrivibili"]
   FS["field_spec della sezione"] --> P
   P --> V["S::Input<br/>validazione"]
   FS -->|regole| V
@@ -580,8 +580,9 @@ flowchart TD
                         <strong>Scritture non consentite.</strong> Prima della validazione il middleware
                         <code>prepare_form</code> toglie dalla richiesta ogni chiave dichiarata che l'Admin User non
                         può scrivere secondo <code>writable_by</code>, tradotta o no, in entrambe le lingue. L'input
-                        della sezione conserva il valore salvato di una chiave omessa, per esempio con
-                        <code>Sometimes</code>.
+                        della sezione deve conservare il valore salvato di una chiave omessa, per esempio con
+                        <code>Sometimes</code>; dove l'omissione da sola cambierebbe il dato, come <code>role</code>
+                        decodificato in una <code>Vec</code>, il salvataggio controlla anche <code>can_write</code>.
                     </li>
                     <li>
                         Le dodici sezioni con un form passano dallo stesso flusso; Newsletter ha solo la lista. <code>create!</code> e <code>update!</code> restano
@@ -601,7 +602,7 @@ flowchart TD
                     </li>
                     <li>
                         Prima della validazione <code>prepare_form</code> rimuove da entrambi i pannelli le chiavi
-                        tradotte che l’utente non può scrivere, senza rileggere il record. Se la sezione lo consente,
+                        che l’utente non può scrivere, senza rileggere il record. Se la sezione lo consente,
                         svuotare il titolo secondario senza inviare altri contenuti elimina l’intera traduzione,
                         inclusi i valori protetti (<a href="https://github.com/marcoax/eraCmsRust/issues/272">#272</a>).
                         Omettere il titolo conserva quello esistente.

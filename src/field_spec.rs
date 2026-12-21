@@ -466,9 +466,25 @@ impl FieldSpec {
         self.add(Field::relation(key, required))
     }
 
+    /// Drops every key `actor` may not change from the request, both locale panels included.
+    pub(crate) fn drop_protected(&self, actor: &AdminUser, request: &mut laravel::http::Request) {
+        let protected = self.protected_keys(actor);
+        if protected.is_empty() {
+            return;
+        }
+        request.transform_input(move |input| {
+            for &key in &protected {
+                input.remove(key);
+                if let Some(panel) = input.get_mut("secondary").and_then(serde_json::Value::as_object_mut) {
+                    panel.remove(key);
+                }
+            }
+        });
+    }
+
     /// Every key `actor` may not change, each key of a compound field included: the form request drops them before
     /// validation, so the section's input must keep the stored value of an omitted key.
-    pub(crate) fn protected_keys(&self, actor: &AdminUser) -> Vec<&'static str> {
+    fn protected_keys(&self, actor: &AdminUser) -> Vec<&'static str> {
         self.fields
             .iter()
             .filter(|entry| !(entry.writable_by)(actor))

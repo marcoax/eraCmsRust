@@ -8,7 +8,6 @@ use crate::http::handlers::admin::{list_changes, list_selections, lists, section
 use crate::http::middleware::{SectionAccess, require_section_role};
 use crate::models::AdminUser;
 use laravel::auth::Authenticated;
-use serde_json::Value;
 
 pub(crate) fn register_list_routes<S: AdminList>(route: &mut Router, section: &'static ListSection) {
     let list = format!("/list/{}", S::SECTION);
@@ -62,16 +61,6 @@ async fn prepare_form(
 ) -> laravel::Result<Response> {
     let spec = (section.routes.field_spec)();
     spec.prepare_form(&mut request);
-    let protected = spec.protected_keys(&actor);
-    if !protected.is_empty() {
-        request.transform_input(move |input| {
-            for &key in &protected {
-                input.remove(key);
-                if let Some(panel) = input.get_mut("secondary").and_then(Value::as_object_mut) {
-                    panel.remove(key);
-                }
-            }
-        });
-    }
+    spec.drop_protected(&actor, &mut request);
     Ok(next.run(request).await)
 }
