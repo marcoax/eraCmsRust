@@ -5,7 +5,7 @@ use super::fields::FieldKind;
 use crate::config::media as presets;
 use crate::field_spec::FieldSpec;
 use crate::http::handlers::admin::media;
-use crate::models::Media;
+use crate::models::{IMAGES, Media};
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -13,7 +13,7 @@ pub struct ImageCrop {
     /// The key the new crop is posted under.
     pub cropped: &'static str,
     /// What the dropzone lets through, by MIME type.
-    pub accept: &'static [&'static str],
+    pub accept: Vec<&'static str>,
     pub extensions: &'static [&'static str],
     pub cropper: Cropper,
     /// The crop the record holds now.
@@ -45,7 +45,7 @@ pub const SQUARE_CROPPER: Cropper = Cropper {
 pub struct MediaUpload {
     pub upload_url: String,
     /// What the dropzone lets through, by MIME type; the server checks the content against `extensions`.
-    pub accept: &'static [&'static str],
+    pub accept: Vec<&'static str>,
     pub extensions: &'static [&'static str],
     pub max_kilobytes: usize,
     /// The longest side an image may have, in pixels.
@@ -80,16 +80,16 @@ pub async fn media_upload(
 
     let field = MediaUpload {
         upload_url: route!(media::store, section, key)?,
-        accept: upload.limits.accept,
+        accept: upload.limits.accept(),
         extensions: upload.limits.extensions,
         max_kilobytes: upload.limits.max_kilobytes,
         max_dimension: upload.limits.max_dimension,
         stored,
     };
 
-    Ok(match field.max_dimension {
-        Some(_) => FieldKind::ImageUpload(field),
-        None => FieldKind::DocumentUpload(field),
+    Ok(match upload.collection {
+        IMAGES => FieldKind::ImageUpload(field),
+        _ => FieldKind::DocumentUpload(field),
     })
 }
 
@@ -99,7 +99,7 @@ pub async fn image_crop(cropped: &'static str, cropper: Cropper, media_id: Optio
 
     Ok(FieldKind::ImageCrop(ImageCrop {
         cropped,
-        accept: presets::IMAGES.accept,
+        accept: presets::IMAGES.accept(),
         extensions: presets::IMAGES.extensions,
         cropper,
         stored,

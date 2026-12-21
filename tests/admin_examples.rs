@@ -1142,24 +1142,13 @@ fn assert_example_field_declarations(fields: &Value) {
     let doc = field(fields, "doc_media_id");
     let base = &laravel::config().app.url;
     assert_eq!(image["uploadUrl"], format!("{base}{UPLOAD}"));
-    assert_eq!(
-        image["accept"],
-        json!(["image/jpeg", "image/png", "image/gif", "image/webp"])
-    );
-    assert_eq!(image["extensions"], json!(["jpeg", "jpg", "png", "gif", "webp"]));
-    assert_eq!(image["maxKilobytes"], 2048);
+    assert_eq!(image["accept"], json!(["image/png"]));
+    assert_eq!(image["extensions"], json!(["png"]));
+    assert_eq!(image["maxKilobytes"], 1000);
     assert_eq!(image["maxDimension"], 3000);
     assert_eq!(doc["uploadUrl"], format!("{base}{DOC_UPLOAD}"));
-    assert_eq!(
-        doc["accept"],
-        json!([
-            "application/pdf",
-            "application/zip",
-            "application/x-zip-compressed",
-            "application/msword"
-        ])
-    );
-    assert_eq!(doc["extensions"], json!(["pdf", "zip", "doc"]));
+    assert_eq!(doc["accept"], json!(["application/pdf"]));
+    assert_eq!(doc["extensions"], json!(["pdf"]));
     assert_eq!(doc["maxKilobytes"], 2048);
     assert_eq!(doc.get("maxDimension"), Some(&Value::Null));
 

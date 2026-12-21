@@ -14,12 +14,11 @@ import { FilePond, registerPlugin } from 'react-filepond';
 import { useTranslation } from 'react-i18next';
 import { leaveIfSessionEnded } from '../leaveIfSessionEnded';
 import { xsrfToken } from '../xsrfToken';
-import SavedFile, { dropzoneLabel } from './SavedFile';
+import SavedFile, { dropzoneLabel, fileSize } from './SavedFile';
 import type { FieldProps, StoredFile } from './types';
 
 registerPlugin(FilePondPluginFileValidateType, FilePondPluginImagePreview);
 
-const KILOBYTES_PER_MEGABYTE = 1024;
 const UPLOAD_FIELD = 'file';
 const LIST_SEPARATOR = ', ';
 
@@ -50,7 +49,7 @@ export default function MediaUploadField({ field, id, labelId, value, onChange, 
             case 'media.wrongType':
                 return t('media.wrongType', { extensions: extensions.join(LIST_SEPARATOR) });
             case 'media.tooLarge':
-                return t('media.tooLarge', { megabytes: maxKilobytes / KILOBYTES_PER_MEGABYTE });
+                return t('media.tooLarge', { size: fileSize(maxKilobytes) });
             case 'media.tooWide':
                 return t('media.tooWide', { pixels: field.maxDimension ?? 0 });
             default:
@@ -135,7 +134,13 @@ export default function MediaUploadField({ field, id, labelId, value, onChange, 
         if (!uploaded.current) onChange(null);
     }
 
-    const dropLabel = dropzoneLabel(t('media.drop'), t('media.browse'), extensions, 'fa-cloud-arrow-up');
+    const dropLabel = dropzoneLabel(
+        t('media.drop'),
+        t('media.browse'),
+        extensions,
+        'fa-cloud-arrow-up',
+        t('media.maxSize', { size: fileSize(maxKilobytes) }),
+    );
 
     return (
         <div className={`media-field${invalid ? ' border-destructive' : ''}`}>
