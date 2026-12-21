@@ -3,10 +3,9 @@
 
 use crate::admin_fields::{BooleanField, SortField};
 use crate::admin_list::{
-    ActionAvailability, Actions, CellWriter, Column, ColumnKind, Direction, FilterKind, ListColumns, ListSection, SORT,
+    ActionAvailability, Actions, Column, ColumnKind, Direction, FilterKind, ListColumns, ListSection, SORT,
     SearchField, SectionMenu, SectionRoutes, TopBar, cell_writer, list_columns,
 };
-use crate::models::admin_user;
 use crate::models::{
     AdminUser, Article, ArticleTranslation, Country, Domain, Example, Metric, Newsletter, Role, Setting, Social, State,
     Tag, Widget,
@@ -248,40 +247,6 @@ pub const ROLES: ListSection = ListSection {
     default_page_size: DEFAULT_PAGE_SIZE,
     roles: &["su"],
 };
-
-list_columns!(
-    AdminUser,
-    Column::new("id", "column.id", ColumnKind::Text)
-        .orderable(|d| d.of(AdminUser::id))
-        .read_only(),
-    Column::new("roles", "column.roles", ColumnKind::Relation).read_only(),
-    Column::new("email", "column.email", ColumnKind::Editable)
-        .orderable(|d| d.of(AdminUser::email))
-        .writable(&CellWriter {
-            target: "email",
-            field: admin_user::Email,
-            save: AdminUser::save_email
-        }),
-    Column::new("first_name", "column.firstName", ColumnKind::Editable)
-        .orderable(|d| d.of(AdminUser::first_name))
-        .writable(&cell_writer!(AdminUser, first_name, admin_user::FIRST_NAME)),
-    Column::new("last_name", "column.lastName", ColumnKind::Editable)
-        .orderable(|d| d.of(AdminUser::last_name))
-        .writable(&cell_writer!(AdminUser, last_name, admin_user::LAST_NAME)),
-    Column::new("is_active", "column.isActive", ColumnKind::Boolean)
-        .orderable(|d| d.of(AdminUser::is_active))
-        .writable(&CellWriter {
-            target: "is_active",
-            field: BooleanField,
-            save: AdminUser::save_active
-        }),
-    Column::new("created_at", "column.createdAt", ColumnKind::Date)
-        .orderable(|d| d.of(AdminUser::created_at))
-        .read_only(),
-    Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
-        .orderable(|d| d.of(AdminUser::updated_at))
-        .read_only(),
-);
 
 pub const ADMIN_USERS: ListSection = ListSection {
     routes: SectionRoutes::with_form::<AdminUser>(),

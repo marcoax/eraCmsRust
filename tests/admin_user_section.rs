@@ -345,19 +345,19 @@ async fn admins_create_reopen_and_edit_users_with_roles(app: Application) -> lar
                 .iter()
                 .map(|field| {
                     let text = |key: &str| field[key].as_str().unwrap_or_default().to_owned();
-                    (text("key"), text("kind"), text("label"), text("rowItem"))
+                    (text("key"), text("kind"), text("label"), field["row"].as_u64())
                 })
                 .eq([
-                    ("first_name", "input", "column.firstName", "start"),
-                    ("last_name", "input", "column.lastName", "stop"),
-                    ("role", "multipleSelect", "field.role", ""),
-                    ("email", "email", "column.email", ""),
-                    ("locale", "textSelect", "form.locale", ""),
-                    ("password", "password", "field.password", ""),
-                    ("password_confirmation", "password", "field.passwordConfirmation", ""),
-                    ("is_active", "checkbox", "field.isActive", ""),
+                    ("first_name", "input", "column.firstName", Some(0)),
+                    ("last_name", "input", "column.lastName", Some(0)),
+                    ("role", "multipleSelect", "field.role", None),
+                    ("email", "email", "column.email", None),
+                    ("locale", "textSelect", "form.locale", None),
+                    ("password", "password", "field.password", None),
+                    ("password_confirmation", "password", "field.passwordConfirmation", None),
+                    ("is_active", "checkbox", "field.isActive", None),
                 ]
-                .map(|(key, kind, label, row)| (key.into(), kind.into(), label.into(), row.into())))
+                .map(|(key, kind, label, row)| (key.into(), kind.into(), label.into(), row)))
         })
         .has_count("fields.2.options", 2)
         .equals("fields.2.options.1.label", "Editor")
@@ -640,5 +640,125 @@ async fn roles_are_shown_with_their_options_and_values_only_to_who_may_assign_th
     assert!(!reopened.text().contains("Secret Role Name"));
     let stored = AdminUser::with_roles().find_or_fail(member.id).await?;
     assert!(stored.has_role(&["user", "secret-role"]) && !stored.is_su());
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_admin_user_form_draws_the_php_field_spec_and_keeps_its_rules(app: Application) -> laravel::Result<()> {
+    let (admin, session) = login(&app, "admin").await?;
+    let (member, member_session) = login(&app, "user").await?;
+    let roles = Role::query().order_by(Role::name.asc()).get().await?;
+    let options: Vec<Value> = roles
+        .iter()
+        .map(|role| json!({"value": role.id, "label": role.name}))
+        .collect();
+    let field = |key: &str, kind: &str, label: &str, required: bool| {
+        json!({
+            "key": key, "kind": kind, "label": label, "required": required, "perLocale": false,
+            "width": null, "modalWidth": null, "rowItem": null, "tab": "content",
+        })
+    };
+    let with = |mut field: Value, extra: Value| {
+        field
+            .as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        field
+    };
+    let name = |key, label| with(field(key, "input", label, true), json!({"row": 0, "span": 6}));
+    let fields = |is_new: bool| {
+        vec![
+            name("first_name", "column.firstName"),
+            name("last_name", "column.lastName"),
+            with(
+                field("role", "multipleSelect", "field.role", true),
+                json!({"options": options}),
+            ),
+            field("email", "email", "column.email", true),
+            with(
+                field("locale", "textSelect", "form.locale", true),
+                json!({"options": [{"value": "en", "label": "English"}, {"value": "it", "label": "Italiano"}]}),
+            ),
+            with(
+                field("password", "password", "field.password", is_new),
+                json!({"minLength": 10}),
+            ),
+            with(
+                field(
+                    "password_confirmation",
+                    "password",
+                    "field.passwordConfirmation",
+                    is_new,
+                ),
+                json!({"minLength": null}),
+            ),
+            field("is_active", "checkbox", "field.isActive", false),
+        ]
+    };
+    let edit = format!("/admin-era/edit/adminusers/{}", admin.id);
+    let profile = format!("/admin-era/edit/adminusers/{}", member.id);
+    let mut own_fields = fields(false);
+    own_fields.remove(2);
+    for (url, session, expected) in [
+        (CREATE, &session, fields(true)),
+        (&edit, &session, fields(false)),
+        (&profile, &member_session, own_fields),
+    ] {
+        app.get(url)
+            .with_cookies_from(session)
+            .await
+            .assert_inertia()
+            .equals("fields", json!(expected));
+    }
+    app.get(CREATE).with_cookies_from(&session).await.assert_inertia().equals(
+        "values",
+        json!({"first_name": null, "last_name": null, "role": [], "email": null, "locale": null, "is_active": false}),
+    );
+
+    let long = "a".repeat(256);
+    let long_email = format!("{long}@example.org");
+    let too_long = |field: &str| format!("The {field} field must not be greater than 255 characters.");
+    let refused = [
+        ("first_name", json!(""), "list.firstNameRequired".to_owned()),
+        ("first_name", json!(long), too_long("first name")),
+        ("last_name", json!(" "), "list.lastNameRequired".to_owned()),
+        ("last_name", json!(long), too_long("last name")),
+        ("role", json!([]), "form.invalidRoles".to_owned()),
+        ("role", json!([999999]), "form.invalidRoles".to_owned()),
+        ("email", json!(""), "list.emailInvalid".to_owned()),
+        ("email", json!("invalid"), "list.emailInvalid".to_owned()),
+        ("email", json!(long_email), "list.emailInvalid".to_owned()),
+        ("email", json!(admin.email.to_uppercase()), "list.emailTaken".to_owned()),
+        ("locale", json!(""), "form.invalidLocale".to_owned()),
+        ("locale", json!("fr"), "form.invalidLocale".to_owned()),
+    ];
+    for (field, value, message) in refused {
+        for request in [app.post(CREATE), app.put(&profile)] {
+            let mut form = user_form(roles[0].id);
+            form[field] = value.clone();
+            authenticated(request, &session)
+                .json(form)
+                .await
+                .assert_invalid_messages(&[(field, message.as_str())]);
+        }
+    }
+    let mut form = user_form(roles[0].id);
+    form["password"] = json!("");
+    form["password_confirmation"] = json!("");
+    authenticated(app.post(CREATE), &session)
+        .json(form)
+        .await
+        .assert_invalid_messages(&[("password", "form.passwordRequired")]);
+    for (value, message) in [
+        ("invalid", "list.emailInvalid"),
+        (long_email.as_str(), "list.emailInvalid"),
+    ] {
+        authenticated(app.patch(format!("{LIST}/{}", member.id)).from(LIST), &session)
+            .form([("email", value)])
+            .await
+            .assert_invalid_messages(&[("email", message)]);
+    }
+    assert_eq!(AdminUser::query().count().await?, 2);
+    assert_eq!(AdminUser::find_or_fail(member.id).await?.email, member.email);
     Ok(())
 }

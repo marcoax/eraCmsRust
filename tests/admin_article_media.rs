@@ -667,8 +667,7 @@ const SU_DOCUMENT: ListSection = {
     let mut section = ARTICLES;
     section.routes.field_spec = || {
         FieldSpec::translated(Article::SECTION, Article::TRANSLATED_ATTRIBUTES)
-            .add(Field::upload("doc_media_id", UploadField::document))
-            .readable_by(AdminUser::is_su)
+            .add(Field::upload("doc_media_id", UploadField::document).readable_by(AdminUser::is_su))
     };
     section
 };

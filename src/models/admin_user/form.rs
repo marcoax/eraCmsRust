@@ -4,9 +4,8 @@ use laravel::model::{create, update};
 use laravel::validation::InvalidInput;
 use serde_json::{Map, Value, json};
 
-use super::{ADMIN_LOCALES, AdminUser, AdminUserInput, FIRST_NAME, LAST_NAME, reject_taken_email};
+use super::{AdminUser, AdminUserInput, reject_taken_email};
 use crate::admin_form::{AdminForm, AdminSection, FieldKind, FormField, RelationOption};
-use crate::config::password_policy::PasswordPolicy;
 use crate::http::guards::{AdminSession, AdminSessionEnded};
 use crate::models::{Role, RoleBuilder};
 
@@ -15,40 +14,21 @@ impl AdminForm for AdminUser {
 
     async fn fields(record: Option<&Self>, actor: &AdminUser) -> laravel::Result<Vec<FormField>> {
         let spec = Self::field_spec();
-        let locales = ADMIN_LOCALES
-            .map(|(value, label)| RelationOption {
-                value: value.to_owned(),
-                label: label.to_owned(),
-            })
-            .to_vec();
-        let password = |key, label, min_length| {
-            let field = FormField::new(key, label, FieldKind::Password { min_length });
-            if record.is_none() { field.required() } else { field }
+        let options = if spec.can_read("role", actor) {
+            role_options(actor).await?
+        } else {
+            Vec::new()
         };
-        let min_length = laravel::config().section::<PasswordPolicy>().required_length();
-        let mut fields = vec![
-            FormField::text("first_name", "column.firstName", FieldKind::Input, &FIRST_NAME).start_row(),
-            FormField::text("last_name", "column.lastName", FieldKind::Input, &LAST_NAME).stop_row(),
-            FormField::new("email", "column.email", FieldKind::Email).required(),
-            FormField::new("locale", "form.locale", FieldKind::TextSelect { options: locales }).required(),
-            password("password", "field.password", Some(min_length)),
-            password("password_confirmation", "field.passwordConfirmation", None),
-            FormField::new("is_active", "field.isActive", FieldKind::Checkbox),
-        ];
-        if spec.can_read("role", actor) {
-            let options = Role::query()
-                .assignable_by(actor)
-                .order_by(Role::name.asc())
-                .get()
-                .await?
-                .into_iter()
-                .map(|role| RelationOption {
-                    value: role.id,
-                    label: role.display_name.unwrap_or(role.name),
-                })
-                .collect();
-            fields.insert(2, spec.relation_field("role", FieldKind::MultipleSelect { options }));
+        let mut fields = spec.form_fields_with([("role", FieldKind::MultipleSelect { options })]);
+        if record.is_none() {
+            for password in fields
+                .iter_mut()
+                .filter(|field| matches!(field.kind, FieldKind::Password { .. }))
+            {
+                password.required = true;
+            }
         }
+
         Ok(fields)
     }
 
@@ -102,6 +82,20 @@ impl AdminForm for AdminUser {
         }
         Ok(())
     }
+}
+
+async fn role_options(actor: &AdminUser) -> laravel::Result<Vec<RelationOption<u64>>> {
+    Ok(Role::query()
+        .assignable_by(actor)
+        .order_by(Role::name.asc())
+        .get()
+        .await?
+        .into_iter()
+        .map(|role| RelationOption {
+            value: role.id,
+            label: role.display_name.unwrap_or(role.name),
+        })
+        .collect())
 }
 
 impl AdminUser {
