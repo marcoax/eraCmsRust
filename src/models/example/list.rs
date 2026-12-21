@@ -6,7 +6,10 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::{Example, ExampleTranslation};
-use crate::admin_list::{self, AdminList, FilterOption, Suggestion, Thumbnails};
+use crate::admin_fields::SortField;
+use crate::admin_list::{
+    self, AdminList, Column, ColumnKind, FilterOption, SORT, Suggestion, Thumbnails, cell_writer, list_columns,
+};
 use crate::config::website_locales::WebsiteLocales;
 use crate::models::ArticleTranslation;
 
@@ -174,3 +177,47 @@ impl Example {
             .collect())
     }
 }
+
+list_columns!(
+    Example,
+    Column::new("id", "column.id", ColumnKind::Text)
+        .orderable(|direction| direction.of(Example::id))
+        .read_only(),
+    Column::new("date", "column.date", ColumnKind::Date)
+        .orderable(|direction| direction.of(Example::date))
+        .read_only(),
+    Column::new("article", "column.article", ColumnKind::Relation).read_only(),
+    Column::new("article_2", "column.article2", ColumnKind::Relation)
+        .roles(&["su", "admin"])
+        .read_only(),
+    Column::new("image", "column.image", ColumnKind::Image).read_only(),
+    Column::new("title", "column.title", ColumnKind::Text)
+        .orderable(|direction| direction.of(ExampleTranslation::title))
+        .read_only(),
+    Column::new("slug", "column.slug", ColumnKind::Text)
+        .orderable(|direction| direction.of(ExampleTranslation::slug))
+        .read_only(),
+    Column::new("is_active", "column.isActive", ColumnKind::Boolean)
+        .orderable(|direction| direction.of(Example::is_active))
+        .read_only(),
+    SORT.orderable(|direction| direction.of(Example::sort))
+        .writable(&cell_writer!(Example, sort, SortField)),
+    Column::new("readonly", "column.readonly", ColumnKind::Readonly)
+        .field("title")
+        .orderable(|direction| direction.of(ExampleTranslation::title))
+        .read_only(),
+    Column::new("custom", "column.custom", ColumnKind::Custom)
+        .field("title")
+        .orderable(|direction| direction.of(ExampleTranslation::title))
+        .class("w-3/12")
+        .read_only(),
+    Column::new("color", "column.color", ColumnKind::Color)
+        .orderable(|direction| direction.of(Example::color))
+        .read_only(),
+    Column::new("created_at", "column.createdAt", ColumnKind::Date)
+        .orderable(|direction| direction.of(Example::created_at))
+        .read_only(),
+    Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
+        .orderable(|direction| direction.of(Example::updated_at))
+        .read_only(),
+);

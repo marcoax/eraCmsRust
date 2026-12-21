@@ -4,22 +4,18 @@
 use crate::admin_fields::{BooleanField, SortField};
 use crate::admin_list::{
     ActionAvailability, Actions, CellWriter, Column, ColumnKind, Direction, FilterKind, ListColumns, ListSection,
-    MobileRole, SearchField, SectionMenu, SectionRoutes, TopBar, cell_writer, list_columns,
+    MobileRole, SORT, SearchField, SectionMenu, SectionRoutes, TopBar, cell_writer, list_columns,
 };
 use crate::models::{
-    AdminUser, Article, ArticleTranslation, Country, Domain, DomainTranslation, Example, ExampleTranslation, Metric,
-    MetricTranslation, Newsletter, Role, Setting, Social, State, Tag, TagTranslation, Widget, WidgetTranslation,
+    AdminUser, Article, ArticleTranslation, Country, Domain, DomainTranslation, Example, Metric, MetricTranslation,
+    Newsletter, Role, Setting, Social, State, Tag, TagTranslation, Widget, WidgetTranslation,
 };
 use crate::models::{admin_user, domain, metric, role, setting, social, state};
 
 /// PHP `item_per_pages`.
 const DEFAULT_PAGE_SIZE: u64 = 25;
 const PAGE_SIZES: &[u64] = &[5, 25, 50, 100, 250, 500];
-/// `option.php` `sort.list-class`.
-const SORT_CLASS: &str = "w-20";
 const ACTIVE_OPTIONS: &[(&str, &str)] = &[("0", "list.no"), ("1", "list.yes")];
-
-const SORT: Column = Column::new("sort", "column.sort", ColumnKind::Editable).class(SORT_CLASS);
 
 pub const SECTIONS: &[&ListSection] = &[
     &ARTICLES,
@@ -122,50 +118,6 @@ pub const ARTICLES: ListSection = ListSection {
     default_page_size: DEFAULT_PAGE_SIZE,
     roles: &["su", "admin", "user"],
 };
-
-list_columns!(
-    Example,
-    Column::new("id", "column.id", ColumnKind::Text)
-        .orderable(|direction| direction.of(Example::id))
-        .read_only(),
-    Column::new("date", "column.date", ColumnKind::Date)
-        .orderable(|direction| direction.of(Example::date))
-        .read_only(),
-    Column::new("article", "column.article", ColumnKind::Relation).read_only(),
-    Column::new("article_2", "column.article2", ColumnKind::Relation)
-        .roles(&["su", "admin"])
-        .read_only(),
-    Column::new("image", "column.image", ColumnKind::Image).read_only(),
-    Column::new("title", "column.title", ColumnKind::Text)
-        .orderable(|direction| direction.of(ExampleTranslation::title))
-        .read_only(),
-    Column::new("slug", "column.slug", ColumnKind::Text)
-        .orderable(|direction| direction.of(ExampleTranslation::slug))
-        .read_only(),
-    Column::new("is_active", "column.isActive", ColumnKind::Boolean)
-        .orderable(|direction| direction.of(Example::is_active))
-        .read_only(),
-    SORT.orderable(|direction| direction.of(Example::sort))
-        .writable(&cell_writer!(Example, sort, SortField)),
-    Column::new("readonly", "column.readonly", ColumnKind::Readonly)
-        .field("title")
-        .orderable(|direction| direction.of(ExampleTranslation::title))
-        .read_only(),
-    Column::new("custom", "column.custom", ColumnKind::Custom)
-        .field("title")
-        .orderable(|direction| direction.of(ExampleTranslation::title))
-        .class("w-3/12")
-        .read_only(),
-    Column::new("color", "column.color", ColumnKind::Color)
-        .orderable(|direction| direction.of(Example::color))
-        .read_only(),
-    Column::new("created_at", "column.createdAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(Example::created_at))
-        .read_only(),
-    Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(Example::updated_at))
-        .read_only(),
-);
 
 /// Unlike PHP, Example sorts by its own translations and displays a formatted date.
 pub const EXAMPLES: ListSection = ListSection {
