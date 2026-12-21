@@ -1,30 +1,47 @@
 ---
 name: eracms-rust-migrate-model
-description: Plan and, after approval, migrate one existing eraCmsRust Admin Section under issue 262. Use for model layout, FieldSpec adoption and legacy form paths. For new sections use eracms-rust-admin-module.
+description: Migrate one existing eraCmsRust Admin Section under issue #262 (Model layout, Field constructors, old form rows), planning first and editing after approval. New sections use eracms-rust-admin-module.
 ---
 
 # Migrate one existing Admin Section
 
-Invoke as `$eracms-rust-migrate-model Country`. Respond in the user's language. Resolve the model or section key against `SECTIONS` in `src/config/admin_list.rs`. Ask for a single target if ambiguous. If asked only for a prompt, return a model-specific prompt with the current scope and approval checkpoint, then stop.
+Invoke as `/eracms-rust-migrate-model Country` (Codex: `$eracms-rust-migrate-model Country`). Resolve the name against `SECTIONS` in `src/config/admin_list.rs`; ask for one target when it matches several. Asked only for a prompt, return a model-specific prompt carrying the current scope and the approval checkpoint, then stop.
 
-## Establish what remains, read-only
+The goal is **the box**: the section's line in the "Adoption by section" checklist of [#262](https://github.com/marcoax/eraCmsRust/issues/262), tickable when the section has its [Model layout](../../../docs/agents/model-layout.md), its form declared only with `.add(Field::…)` (no `add_*`, no `start_row`/`in_row`/`stop_row`), and its media ids on the shared path of #236 where it has media. One PR per model takes the section as far toward the box as its dependencies allow. Filters stay in #287.
 
-1. Read `AGENTS.md`, [Extending Admin Sections](../../../docs/agents/admin-sections.md), the [adoption matrix](../../../docs/architecture/admin.html#adozione) and relevant local architecture reviews. Check [Model layout](../../../docs/agents/model-layout.md), [ADR 0004](../../../docs/adr/0004-model-field-specification.md), [field decisions](../../../docs/architecture/admin-fields.md) and `CODING_STANDARDS.md`.
-2. Read [#262](https://github.com/marcoax/eraCmsRust/issues/262), its comments and the model's open and merged PRs. Compare the checklist and matrix with the current branch, working tree and main. Report conflicting or unavailable evidence. Distinguish work present only on a branch from work merged into main. If already complete, show the evidence and stop. If a PR covers the work, identify it and any remaining gap before proposing changes.
-3. Inspect the model, registry, callers and tests. Check layout, remaining `add_*` wrappers, old row composition and media ownership separately. Follow the ticket's current scope. Track filters under #287 and media ID lifecycle under #236. Defer only dependent changes. A completed layout alone may leave the section open.
+## 1. Establish what remains, read-only
 
-## Review and propose
+Read [Model layout](../../../docs/agents/model-layout.md), [Extending Admin Sections](../../../docs/agents/admin-sections.md), the [adoption matrix](../../../docs/architecture/admin.html#adozione) and `CODING_STANDARDS.md`. Read #262, its comments and the model's open and merged PRs, then compare them with `main`, the current branch and the working tree, keeping branch-only work apart from merged work.
 
-- Trace applicable form, inline and direct writes using [PHP parity](../../../docs/agents/php-parity.md). Compare rendering, authorization, normalization, validation, persistence and side effects. Preserve approved departures. For list-only sections skip form work.
-- Apply `codebase-design` when available. Describe what callers must know (Interface), what the model hides (Depth), and which decisions are repeated. Distinguish a repeated rule from two typed bindings using one rule. Check Locality against a real second section and list the files a second use would change. Flag missing shared capabilities separately.
-- Present a concise plan with current status, evidence by file, proposed changes and reasons, exceptions, affected files and targeted tests. Separate required adoption work from optional improvements and behavior changes.
+Inspect `src/models/<model>/`, its registry entry, callers and tests, and record each of these with its file:
 
-**Wait for approval of the plan before editing, branching or publishing.** A request for analysis or a prompt ends here. Honor any explicit scope and permissions already given.
+- every row of the Model layout table that the model does not yet satisfy, including a missing `field_spec()` (the form then builds `FormField`s by hand and the input declares its own rules);
+- every `add_*` call and old row;
+- media ownership;
+- every shared item whose last caller is this model.
 
-## Implement the approved scope
+Done when each box condition is marked met or open with its evidence. If all are met, show the evidence and stop; if an open PR covers the work, name it and any gap left.
 
-- Recheck branch, working tree and upstream progress. Use a dedicated branch from updated main unless directed otherwise. Preserve unrelated work. Keep one model per PR.
-- Follow the migration steps in Model layout. Preserve registry entries, public imports, typed writes, permissions, visible behavior, labels and factory values. Use `.add(Field::…)` for applicable legacy builders. Keep shared paths until the last caller is gone. Check all callers before any approved cleanup, including the React renderer for legacy rows.
-- Update the model's row and second-use evidence in the architecture map. Record remaining dependencies explicitly. Keep the issue checklist and matrix as the progress records.
-- Run relevant project checks and behavior tests. Cover applicable create, reopen, update, rejected writes, omitted versus cleared values, inline authorization and unchanged siblings. Verify rendered layout against PHP when rows change. Report skipped checks and reasons.
-- Report the tested revision, diff, second-use files, exceptions and remaining work. Commit, push or open a PR only when authorized. Include that evidence and `Refs #262` in the PR. Leave the umbrella issue open. Merge and tracker edits require their own authorization.
+## 2. Plan
+
+Trace the form, inline and direct writes against eraCms PHP following [PHP parity](../../../docs/agents/php-parity.md): rendering, authorization, normalization, validation, persistence and side effects. List-only sections skip the form. Use `codebase-design` to name what callers must know and which rule each typed binding reuses.
+
+Present the plan: status per box condition, changes by file with their reason, exceptions, the **second use** (the files outside `src/models/<model>/` the change touches, each with why), shared items to remove, and the tests that will prove it. Keep adoption work apart from optional improvements and behaviour changes.
+
+**Wait for approval of the plan before editing, branching or publishing.** A request for analysis or a prompt ends here.
+
+## 3. Implement
+
+Work on a dedicated branch from updated `main` unless told otherwise. Follow "Moving a model to this layout" in Model layout; it holds the per-file rules, including the cases a model brings with it (creating `field_spec()`, a rule the spec cannot express, checkbox defaults, factory re-exports).
+
+When the form or the input starts reading `field_spec()`, prove it **identical**: compare every `FormField` (key, label, kind, `required`, width, row, tip) and every rule with its message against the code it replaces. Remove a shared item only when the plan named it and a search shows no caller left, the React renderer included for old rows.
+
+Cover with tests the create, reopen, update, rejected writes, omitted versus cleared values, inline authorization and unchanged siblings that the section supports. When rows change, compare the rendered form with PHP using `running-the-app`. Run the checks of `.vite-hooks/pre-commit` and the full `cargo test`.
+
+Done when the tests and checks pass on a named revision and every planned change is either made or reported as skipped with its reason.
+
+## 4. Record and hand off
+
+Update the model's row in the [adoption matrix](../../../docs/architecture/admin.html#adozione) and add its "Secondo uso di <Model>" paragraph: the files outside the model, the shared change if any, the exceptions. The matrix is the one record of which sections are done; other docs point to it.
+
+Report the tested revision, the diff, the second use, exceptions and what keeps the box open. Commit, push and open the PR only when authorized, with the evidence and `Refs #262`. Tick the box only after the merge and with authorization; leave #262 open.

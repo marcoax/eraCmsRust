@@ -17,7 +17,7 @@ The model lives in `src/models/<model>/`. Each file exists only when it has cont
 | `list.rs` | `impl AdminSection` (section key, page title, `field_spec()` delegating to `super::fields::field_spec()`, id, title, deletion, attached media), then the list's page data and `#[laravel::query]` filters struct, `impl AdminList` (query, filters, cells, selection) and its helpers, and last the section's columns with `list_columns!`, whose writable cells reuse the constants of `fields.rs`. |
 | `builder.rs` | Typed query extensions of the model (PHP `#[UseEloquentBuilder]`), such as `RoleBuilder`. |
 | `translation.rs` | Code specific to the translation model, when it outgrows `mod.rs`. The translated attributes stay declared in `mod.rs`. |
-| `factory.rs` | The `#[factory]` struct, its `definition` and its states (PHP `#[UseFactory]`, `database/factories/`). `mod.rs` re-exports it with `pub use factory::<Model>Factory`. |
+| `factory.rs` | The `#[factory]` struct, its `definition` and its states (PHP `#[UseFactory]`, `database/factories/`). `mod.rs` re-exports it only when code outside the model names it, as `newsletter/mod.rs` does with `NewsletterFactory`; `Country::factory()` needs no re-export. |
 
 Keep existing domain modules, such as `article/placeholder_content.rs`.
 
@@ -36,13 +36,20 @@ Opening `mod.rs` shows what the model is. Never reduce it to a list of `mod` and
 Every model follows the same steps, one model per PR, with no change in behaviour, labels or factory values:
 
 1. Move its `list_columns!` from `src/config/admin_list.rs` to the end of `list.rs`, and drop the imports the registry no longer uses.
-2. Move `impl AdminSection` to `list.rs` and `field_spec()` to `fields.rs`, creating `fields.rs` when the model has none.
-3. Move the input, its `From<&Model>` and `ValidatesRequest` to `input.rs`, and the factory to `factory.rs`.
-4. Re-export from `mod.rs` every symbol callers imported before, and nothing more.
-5. Update the model's row in the [adoption table](../architecture/admin.html#adozione) with the second-use diff.
+2. Move `impl AdminSection` to `list.rs` and `field_spec()` to `fields.rs`. A model without `field_spec()`, whose form builds `FormField`s by hand and whose input declares its own rules, gets one in `fields.rs`; `form.rs` and `input.rs` then read it, with `form_fields_with` for fields populated at request time, such as a relation's options.
+3. Declare every field with `.add(Field::…)` or `.row([…])`, in place of `add_*` and of `start_row`, `in_row` and `stop_row`.
+4. Move the input, its `From<&Model>` and `ValidatesRequest` to `input.rs`, and the factory to `factory.rs`.
+5. Re-export from `mod.rs` every symbol callers imported before, and nothing more.
+6. Update the model's row in the [adoption matrix](../architecture/admin.html#adozione) and add its second-use paragraph.
 
-Filters, the old form paths (`start_row`, `FieldSpec::add_*`) and media ids move in their own issues.
+Media ids wait for [#236](https://github.com/marcoax/eraCmsRust/issues/236) and filters for [#287](https://github.com/marcoax/eraCmsRust/issues/287).
 
-## Reference models and migration
+### Cases a model brings
 
-Country (`src/models/country/`), Newsletter (`src/models/newsletter/`, list only, no input), Example, Role and State follow this layout. Example still saves through `Example::save_form` in `mod.rs` rather than `form.rs`, until its media ids move to the shared path in [#236](https://github.com/marcoax/eraCmsRust/issues/236). The other sections move to it in [#262](https://github.com/marcoax/eraCmsRust/issues/262).
+- **A rule the spec cannot express** stays next to the spec's rules in `input.rs`, appended to the same field: `Rules::field` adds to the rules a field already has. State appends the `exists` of its Country to `Field::required_relation`. Name the missing capability in the PR.
+- **Checkbox defaults** come from the spec: the input's `Default` reads `Model::field_spec().checkbox_default(key)`, as `CountryInput` does, so the default lives only in `fields.rs`.
+- **A shared item whose last caller was this model** is removed in the same PR, after a search shows no caller left, as #289 did with `RequiredRelationField::rules`.
+
+## Which sections are done
+
+The [adoption matrix](../architecture/admin.html#adozione) records each section's state and its exceptions, and the checklist of [#262](https://github.com/marcoax/eraCmsRust/issues/262) mirrors it. Country is the reference for a form section and Newsletter for a list-only one.

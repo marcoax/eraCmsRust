@@ -119,7 +119,7 @@ Struttura prevista per una sezione completa come Article, resa obbligatoria da [
 | `translation.rs` | Codice della traduzione quando supera `mod.rs`. Gli attributi traducibili (`translated_fields!`) restano dichiarati in `mod.rs`, come `$translatedAttributes` in PHP. |
 | `factory.rs` | Factory, valori generati e configurazioni dei dati di prova. |
 
-Country e Newsletter seguono questa struttura dalla #260, Example, Role e State dalla #262: colonne nel proprio `list.rs`, factory in `factory.rs`, input in `input.rs` per Country, Example, Role e State. Il contenuto e l’ordine di ogni file e i passi della migrazione sono in [Model layout](../agents/model-layout.md). [AGENTS.md](../../AGENTS.md) e la skill `eracms-rust-admin-module` rimandano a [Model layout](../agents/model-layout.md). Le altre sezioni, Article compresa, migrano nella #262, una PR per modello, preservando import pubblici e valori della factory.
+Il contenuto e l’ordine di ogni file e i passi della migrazione sono in [Model layout](../agents/model-layout.md); lo stato di ogni sezione è nella [matrice di adozione](admin.html#adozione) della mappa, una PR per modello nella #262. [AGENTS.md](../../AGENTS.md) e la skill `eracms-rust-admin-module` rimandano a Model layout.
 
 ### Query condivise e specifiche del modello
 

@@ -20,7 +20,7 @@ impl Default for StateInput {
         Self {
             country_id: None,
             title: None,
-            is_active: true,
+            is_active: State::field_spec().checkbox_default("is_active"),
         }
     }
 }
