@@ -159,6 +159,8 @@ async fn the_sample_content_is_connected_on_the_website_and_in_the_admin(app: Ap
     assert_eq!(related.len(), 4);
     assert!(example.article_id.is_some_and(|id| related.contains(&id)));
     let (main, second) = (example.article_id, example.article_2_id);
+    let (image, document) = (example.image_media_id, example.doc_media_id);
+    assert!(image.is_some() && document.is_some());
     app.get(format!("/admin-era/edit/examples/{}", example.id))
         .with_cookies_from(&login)
         .await
@@ -166,6 +168,8 @@ async fn the_sample_content_is_connected_on_the_website_and_in_the_admin(app: Ap
         .assert_inertia()
         .equals("values.article_id", main)
         .equals("values.article_2_id", second)
+        .equals("values.image_media_id", image)
+        .equals("values.doc_media_id", document)
         .satisfies("values.example_articles", move |ids: Vec<u64>| {
             ids.into_iter().collect::<HashSet<_>>() == related
         });
