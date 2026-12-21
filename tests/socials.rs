@@ -1,4 +1,4 @@
-use app::models::{AdminUser, Social};
+use app::models::{AdminUser, Social, SortedBuilder};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
@@ -395,5 +395,27 @@ async fn socials_are_deleted_singly_and_in_bulk(app: Application) -> laravel::Re
         .await
         .assert_redirect_to(LIST);
     app.assert_database_empty("socials").await;
+    Ok(())
+}
+
+#[laravel::test]
+async fn sorted_socials_are_the_active_ones_by_position_with_a_missing_one_first(
+    _app: Application,
+) -> laravel::Result<()> {
+    let second = create!(Social::factory() { sort: Some(2), is_active: true }).await?;
+    let unpositioned = create!(Social::factory() { sort: None, is_active: true }).await?;
+    let first = create!(Social::factory() { sort: Some(1), is_active: true }).await?;
+    create!(Social::factory() { sort: Some(0), is_active: false }).await?;
+
+    let ids: Vec<u64> = Social::query()
+        .sorted()
+        .get()
+        .await?
+        .iter()
+        .map(|social| social.id)
+        .collect();
+
+    assert_eq!(ids, [unpositioned.id, first.id, second.id]);
+
     Ok(())
 }

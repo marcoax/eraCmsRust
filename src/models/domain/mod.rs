@@ -3,12 +3,15 @@ use crate::admin_form::AdminSection;
 use crate::config::website_locales::WebsiteLocales;
 use laravel::model::{BelongsTo, Faker, HasMany, HasOne, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
+mod builder;
 mod form;
 mod list;
 
 use laravel::prelude::*;
 use laravel::validation::{Rule, Rules, Validate, ValidatesRequest};
 use serde::Serialize;
+
+pub use builder::DomainBuilder;
 
 pub(crate) const VALUE: RequiredTextField = RequiredTextField {
     max_length: None,

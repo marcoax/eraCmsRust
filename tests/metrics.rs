@@ -1,4 +1,4 @@
-use app::models::{AdminUser, Metric, MetricTranslation};
+use app::models::{AdminUser, Metric, MetricTranslation, SortedBuilder};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
@@ -494,5 +494,27 @@ async fn unconfigured_secondary_input_is_ignored_before_decoding(app: Applicatio
         .equals("values.title", "Edited")
         .missing("values.secondary");
     assert_eq!(saved.translations().count().await?, 1);
+    Ok(())
+}
+
+#[laravel::test]
+async fn sorted_metrics_are_the_active_ones_by_position_with_a_missing_one_first(
+    _app: Application,
+) -> laravel::Result<()> {
+    let second = create!(Metric::factory() { sort: Some(2), is_active: true }).await?;
+    let unpositioned = create!(Metric::factory() { sort: None, is_active: true }).await?;
+    let first = create!(Metric::factory() { sort: Some(1), is_active: true }).await?;
+    create!(Metric::factory() { sort: Some(0), is_active: false }).await?;
+
+    let ids: Vec<u64> = Metric::query()
+        .sorted()
+        .get()
+        .await?
+        .iter()
+        .map(|metric| metric.id)
+        .collect();
+
+    assert_eq!(ids, [unpositioned.id, first.id, second.id]);
+
     Ok(())
 }
