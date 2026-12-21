@@ -19,7 +19,7 @@ mod tag;
 mod translated_text;
 mod widget;
 pub use country::Country;
-pub use domain::{Domain, DomainFactory, DomainTranslation};
+pub use domain::{Domain, DomainBuilder, DomainFactory, DomainTranslation};
 pub use example::{Example, ExampleFactory, ExampleInput, ExampleTextInput, ExampleTranslation};
 pub use metric::{Metric, MetricFactory, MetricTranslation};
 pub use newsletter::{Newsletter, NewsletterFactory};

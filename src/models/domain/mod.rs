@@ -11,6 +11,8 @@ use laravel::prelude::*;
 use laravel::validation::{Rule, Rules, Validate, ValidatesRequest};
 use serde::Serialize;
 
+pub use builder::DomainBuilder;
+
 pub(crate) const VALUE: RequiredTextField = RequiredTextField {
     max_length: None,
     required_message: "list.valueRequired",

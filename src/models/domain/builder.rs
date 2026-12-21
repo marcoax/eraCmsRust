@@ -10,9 +10,13 @@ impl HasActiveStatus for Domain {
     }
 }
 
-impl Domain {
+pub trait DomainBuilder {
     /// The active values of one Domain, as eraCms PHP `DomainBuilder::byDomain()`.
-    pub fn by_domain(domain: &str) -> Builder<Domain> {
-        Domain::query().filter(Domain::domain.eq(domain)).active()
+    fn by_domain(self, domain: &str) -> Self;
+}
+
+impl DomainBuilder for Builder<Domain> {
+    fn by_domain(self, domain: &str) -> Self {
+        self.filter(Domain::domain.eq(domain)).active()
     }
 }
