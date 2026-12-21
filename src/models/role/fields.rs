@@ -3,6 +3,8 @@ use laravel::validation::Rule;
 
 use super::Role;
 use crate::admin_fields::{IntegerField, RequiredTextField, TextField};
+use crate::admin_form::AdminSection;
+use crate::field_spec::{Field, FieldSpec};
 
 pub(crate) const NAME: RequiredTextField = RequiredTextField {
     max_length: Some(255),
@@ -29,3 +31,13 @@ pub(crate) const LEVEL: IntegerField = IntegerField {
     min: Some(1),
     required: true,
 };
+
+pub(super) fn field_spec() -> FieldSpec {
+    FieldSpec::new(Role::SECTION)
+        .row([
+            Field::required_text("name", NAME).span(6),
+            Field::required_text("display_name", DISPLAY_NAME).span(6),
+        ])
+        .add(Field::textarea("description", DESCRIPTION))
+        .add(Field::integer("level", LEVEL))
+}

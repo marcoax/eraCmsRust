@@ -1,21 +1,19 @@
 use laravel::db::Builder;
 use laravel::errors::Status;
-use laravel::model::{Changes, Faker, Hooks, IntoCreate, create, factory, model};
+use laravel::model::{Changes, Hooks, model};
 use laravel::time::Timestamp;
 
-use crate::admin_fields::{RequiredTextField, serialize_optional};
-use crate::admin_form::AdminSection;
-use laravel::prelude::*;
-use laravel::validation::{Rules, Sometimes, ValidatesRequest};
-use serde::Serialize;
-
 mod builder;
+mod factory;
 mod fields;
 mod form;
+mod input;
 mod list;
 
 pub use builder::RoleBuilder;
-pub(crate) use fields::{DESCRIPTION, DISPLAY_NAME, LEVEL, NAME};
+pub use factory::RoleFactory;
+pub(crate) use fields::{DISPLAY_NAME, LEVEL, NAME};
+pub use input::RoleInput;
 
 #[model(hooks)]
 pub struct Role {
@@ -70,53 +68,5 @@ impl Hooks for Role {
         }
 
         Ok(())
-    }
-}
-
-#[factory(Role)]
-pub struct RoleFactory;
-
-impl RoleFactory {
-    fn definition(fake: &mut Faker) -> impl IntoCreate<Role> {
-        create!(Role {
-            name: fake.unique().slug(),
-            display_name: fake.word(),
-            level: fake.number(1..=10),
-        })
-    }
-}
-
-#[laravel::input(fills = Role)]
-#[derive(Debug, Default, Clone, Serialize)]
-pub struct RoleInput {
-    #[fill(skip)]
-    #[serde(serialize_with = "RequiredTextField::serialize")]
-    pub name: Option<String>,
-    #[serde(serialize_with = "RequiredTextField::serialize")]
-    pub display_name: Option<String>,
-    #[serde(serialize_with = "serialize_optional")]
-    pub description: Sometimes<Option<String>>,
-    pub level: Option<i32>,
-}
-
-impl ValidatesRequest for RoleInput {
-    async fn authorize(_request: &Request) -> laravel::Result<bool> {
-        Ok(true)
-    }
-
-    async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
-        let current_id = request.route("role").and_then(|id| id.parse().ok());
-        Ok(Role::field_spec().rules(rules, current_id))
-    }
-}
-
-impl From<&Role> for RoleInput {
-    fn from(role: &Role) -> Self {
-        Self {
-            name: Some(role.name.clone()),
-            display_name: role.display_name.clone(),
-            level: role.level,
-            description: Sometimes::Present(role.description.clone()),
-        }
     }
 }

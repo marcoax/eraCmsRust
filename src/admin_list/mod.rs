@@ -17,8 +17,8 @@ use serde_json::Value;
 
 pub use actions::{ActionAvailability, Actions};
 pub use columns::{
-    CellSave, CellWriter, Column, ColumnBinding, ColumnKind, Direction, ListColumns, ListSort, MobileRole, Thumbnails,
-    calendar_date, date,
+    CellSave, CellWriter, Column, ColumnBinding, ColumnKind, Direction, ListColumns, ListSort, MobileRole, SORT,
+    Thumbnails, calendar_date, date,
 };
 pub(crate) use columns::{cell_writer, list_columns};
 pub use filters::{FilterKind, FilterOption, SearchField, Suggestion, Suggestions};

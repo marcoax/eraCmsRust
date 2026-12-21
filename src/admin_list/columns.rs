@@ -269,6 +269,12 @@ impl Column {
     }
 }
 
+/// PHP `option.php` `sort.list-class`.
+const SORT_CLASS: &str = "w-20";
+
+/// The editable `sort` column of a list: a section adds its ordering and writer.
+pub const SORT: Column = Column::new("sort", "column.sort", ColumnKind::Editable).class(SORT_CLASS);
+
 impl MobileRole {
     /// PHP `ListMobileRole::forColumn` for a column without its own `mobile`.
     const fn default_for(key: &str, kind: ColumnKind) -> Self {

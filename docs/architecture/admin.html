@@ -131,7 +131,7 @@ flowchart LR
                                     <code>src/<wbr />config/<wbr />admin_list.rs</code>
                                 </td>
                                 <td class="px-3 py-2">
-                                    Il registro definisce ruoli, menu, filtri, azioni, ordinamento e route. Le colonne sono qui, salvo Country e Newsletter che le dichiarano nel proprio <code>list.rs</code> (#260).
+                                    Il registro definisce ruoli, menu, filtri, azioni, ordinamento e route. Le colonne sono qui, salvo Country, Newsletter, Example e Role che le dichiarano nel proprio <code>list.rs</code> (#260, #262).
                                 </td>
                                 <td class="px-3 py-2">Unico elenco delle sezioni.</td>
                             </tr>
@@ -1325,6 +1325,51 @@ flowchart LR
                         </tbody>
                     </table>
                 </div>
+                <h3 id="adozione" class="font-serif text-xl pt-4">Adozione per sezione (#262)</h3>
+                <p>
+                    Una riga per voce di <code>SECTIONS</code>, una PR per modello. Il layout segue
+                    <a href="../agents/model-layout.md">Model layout</a>. I percorsi vecchi
+                    (<code>FormField::start_row</code>, <code>in_row</code>, <code>stop_row</code> e
+                    <code>FieldSpec::add_*</code>) si rimuovono dopo l’ultimo chiamante, insieme al ramo
+                    <code>rowItem</code> di <code>AdminForm.tsx</code>. Gli ID dei media aspettano la
+                    <a href="https://github.com/marcoax/eraCmsRust/issues/236">#236</a>.
+                </p>
+                <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+                    <table class="w-full min-w-[760px] text-sm">
+                        <thead class="bg-slate-100 text-slate-700">
+                            <tr><th class="px-3 py-2 text-left font-semibold" style="width: 12%">Sezione</th><th class="px-3 py-2 text-left font-semibold" style="width: 26%">Layout per modello</th><th class="px-3 py-2 text-left font-semibold" style="width: 10%">Righe <code>start_row</code></th><th class="px-3 py-2 text-left font-semibold" style="width: 20%"><code>FieldSpec::add_*</code></th><th class="px-3 py-2 text-left font-semibold" style="width: 16%">Media (#236)</th><th class="px-3 py-2 text-left font-semibold" style="width: 16%">Stato</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Article</td><td class="px-3 py-2">colonne nel registro, factory e input in <code>mod.rs</code></td><td class="px-3 py-2">sì</td><td class="px-3 py-2"><code>add_relation</code></td><td class="px-3 py-2">sì</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900">da fare</span></td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Newsletter</td><td class="px-3 py-2">fatto (#260), solo lista</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Example</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">sì: ID locali in <code>save_form</code> e <code>attachment_rules</code></td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-amber-100 text-amber-900">media in attesa della #236</span></td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Domain</td><td class="px-3 py-2">colonne nel registro, factory e input in <code>mod.rs</code>, nessun <code>fields.rs</code></td><td class="px-3 py-2">sì</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900">da fare</span></td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Setting</td><td class="px-3 py-2">colonne nel registro, factory e input in <code>mod.rs</code></td><td class="px-3 py-2">no</td><td class="px-3 py-2"><code>add_required_text</code>, <code>add_text</code>, <code>add_textarea</code></td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900">da fare</span></td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Role</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Admin User</td><td class="px-3 py-2">colonne nel registro, factory e input in <code>mod.rs</code>, nessun <code>fields.rs</code></td><td class="px-3 py-2">sì</td><td class="px-3 py-2"><code>add_relation</code></td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900">da fare</span></td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Country</td><td class="px-3 py-2">fatto (#260)</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><code>add_checkbox</code>, <code>add_decimal</code>, <code>add_required_text</code>, <code>add_transformed_text</code></td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-amber-100 text-amber-900">restano gli <code>add_*</code></span></td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">State</td><td class="px-3 py-2">colonne nel registro, factory e input in <code>mod.rs</code>, nessun <code>fields.rs</code></td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900">da fare</span></td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Social</td><td class="px-3 py-2">colonne nel registro, factory e input in <code>mod.rs</code>, nessun <code>fields.rs</code></td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">sì, form senza upload</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900">da fare</span></td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Metric</td><td class="px-3 py-2">colonne nel registro, factory e input in <code>mod.rs</code>, nessun <code>fields.rs</code></td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900">da fare</span></td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Tag</td><td class="px-3 py-2">colonne nel registro, factory e input in <code>mod.rs</code>, nessun <code>fields.rs</code></td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900">da fare</span></td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Widget</td><td class="px-3 py-2">colonne nel registro, factory e input in <code>mod.rs</code>, nessun <code>fields.rs</code></td><td class="px-3 py-2">sì</td><td class="px-3 py-2">no</td><td class="px-3 py-2">sì, form senza upload</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900">da fare</span></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p>
+                    Secondo uso di Example: cambiano solo <code>src/models/example/</code> e il registro, da cui esce
+                    il blocco delle colonne. L’unica modifica condivisa porta la colonna <code>SORT</code> dal
+                    registro ad <code>admin_list</code>, perché la usano anche Article, Domain, Social, Metric e
+                    Widget. Nessun ramo per nome di modello, nessun cambiamento di comportamento.
+                </p>
+                <p>
+                    Secondo uso di Role: cambiano solo <code>src/models/role/</code> e il registro, da cui escono il
+                    blocco delle colonne e l’import del modulo <code>role</code>. <code>field_spec()</code> passa da
+                    <code>form.rs</code> a <code>fields.rs</code>; per lo stesso flusso, l’<code>impl AdminSection</code>
+                    di Example passa da <code>form.rs</code> a <code>list.rs</code>. Nessuna modifica condivisa: le
+                    colonne usano <code>Column</code>, <code>cell_writer!</code> e <code>list_columns!</code> già
+                    esportati da <code>admin_list</code>. Nessun cambiamento di comportamento o di etichette.
+                </p>
                 <h3 class="font-serif text-xl pt-4">Riferimenti storici</h3>
                 <p>
                     La <a href="../agents/admin-http-baseline.md">baseline HTTP</a> precede la migrazione

@@ -2,7 +2,6 @@ use serde_json::{Map, Value, json};
 
 use super::{Article, Example, ExampleInput};
 use crate::admin_form::{self, AdminForm, AdminSection, FieldKind, FormField, RelationOption};
-use crate::field_spec::FieldSpec;
 
 /// The fields that show a Field Kind without a column to save it in.
 const UNSAVED: [&str; 6] = [
@@ -13,37 +12,6 @@ const UNSAVED: [&str; 6] = [
     "email",
     "typed_password",
 ];
-impl AdminSection for Example {
-    const SECTION: &'static str = "examples";
-    const PAGE_TITLE: &'static str = "Examples";
-
-    fn field_spec() -> FieldSpec {
-        super::fields::field_spec()
-    }
-
-    fn id(&self) -> u64 {
-        self.id
-    }
-
-    async fn find_with_title(id: u64) -> laravel::Result<Self> {
-        Example::query().with(Example::translation).find_or_fail(id).await
-    }
-
-    fn title(&self) -> &str {
-        &self.translation.title
-    }
-
-    fn attached_media(&self) -> Vec<u64> {
-        [self.image_media_id, self.doc_media_id, self.image_crop_media_id]
-            .into_iter()
-            .flatten()
-            .collect()
-    }
-
-    async fn delete_record(self) -> laravel::Result<()> {
-        self.delete().await
-    }
-}
 
 impl AdminForm for Example {
     type Input = ExampleInput;
