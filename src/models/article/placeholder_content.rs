@@ -161,9 +161,9 @@ impl Article {
             };
             Self::compose(ArticleInput {
                 title: value_or_none(text.title).expect("generated text has a title"),
-                subtitle: value_or_none(text.subtitle),
-                description: value_or_none(text.description),
-                r#abstract: value_or_none(text.r#abstract),
+                subtitle: text.subtitle,
+                description: text.description,
+                r#abstract: text.r#abstract,
                 secondary,
                 is_active: false,
                 ..Default::default()

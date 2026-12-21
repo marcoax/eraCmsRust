@@ -1,4 +1,4 @@
-use app::models::{AdminUser, Article, ArticleInput};
+use app::models::{AdminUser, Article, ArticleInput, sent};
 use laravel::db;
 use laravel::model::create;
 use laravel::testing::TestResponse;
@@ -109,7 +109,7 @@ async fn the_list_shows_the_columns_of_each_article(app: Application) -> laravel
     let login = logged_in(&app).await?;
     app.travel_to("2026-03-04T10:00:00Z".parse::<Timestamp>()?);
     let company = Article::compose(ArticleInput {
-        slug: Some("azienda".into()),
+        slug: sent("azienda"),
         is_active: true,
         ..article("Azienda", 0)
     })
@@ -228,7 +228,7 @@ async fn each_filter_narrows_the_list_and_the_total(app: Application) -> laravel
     .await?;
     Article::compose(under(&company, "Sedi", 2)).await?;
     Article::compose(ArticleInput {
-        slug: Some("storie-di-clienti".into()),
+        slug: sent("storie-di-clienti"),
         ..article("Clienti", 2)
     })
     .await?;
@@ -280,21 +280,21 @@ async fn each_sortable_column_sorts_both_ways(app: Application) -> laravel::Resu
     let login = logged_in(&app).await?;
     app.travel_to("2026-01-01T00:00:00Z".parse::<Timestamp>()?);
     let first = Article::compose(ArticleInput {
-        slug: Some("c-slug".into()),
+        slug: sent("c-slug"),
         is_active: true,
         ..article("Beta", 5)
     })
     .await?;
     app.travel_to("2026-01-02T00:00:00Z".parse::<Timestamp>()?);
     Article::compose(ArticleInput {
-        slug: Some("a-slug".into()),
+        slug: sent("a-slug"),
         top_menu: Some(false),
         ..article("Gamma", 9)
     })
     .await?;
     app.travel_to("2026-01-03T00:00:00Z".parse::<Timestamp>()?);
     Article::compose(ArticleInput {
-        slug: Some("b-slug".into()),
+        slug: sent("b-slug"),
         ..article("Alfa", 1)
     })
     .await?;
@@ -431,7 +431,7 @@ async fn the_menu_switch_does_not_publish_the_article(app: Application) -> larav
 async fn the_switch_publishes_and_unpublishes_an_article_and_the_home_follows(app: Application) -> laravel::Result<()> {
     let login = logged_in(&app).await?;
     let home = Article::compose(ArticleInput {
-        slug: Some("home".into()),
+        slug: sent("home"),
         ..article("Benvenuti", 0)
     })
     .await?;

@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use app::models::{
     AdminUser, Article, ArticleInput, ArticleTextInput, ArticleTranslation, Example, ExampleInput, ExampleTextInput,
+    sent,
 };
 use laravel::db;
 use laravel::http::client::Attachment;
@@ -519,7 +520,7 @@ async fn the_examples_list_reads_by_title_then_sort_then_id_and_filters_by_title
         ExampleInput {
             title: Some("Zeta".into()),
             article_2_id: Some(article.id),
-            slug: Some("aaa".into()),
+            slug: sent("aaa"),
             ..Default::default()
         },
     )

@@ -81,7 +81,7 @@ pub async fn home_article() -> laravel::Result<()> {
     };
 
     Article::compose(ArticleInput {
-        slug: Some(HOME_SLUG.into()),
+        slug: Present(Some(HOME_SLUG.into())),
         title: HOME_TITLE.into(),
         secondary,
         ..Default::default()

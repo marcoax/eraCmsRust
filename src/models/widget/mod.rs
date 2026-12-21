@@ -68,26 +68,33 @@ pub struct WidgetInput {
     pub date_end: Sometimes<Option<String>>,
     #[validate(required.message("list.titleRequired"), max_length(255))]
     pub title: String,
+    #[serde(serialize_with = "serialize_optional")]
     #[validate(max_length(255))]
-    pub subtitle: Option<String>,
+    pub subtitle: Sometimes<Option<String>>,
+    #[serde(serialize_with = "serialize_optional")]
     #[validate(max_length(255))]
-    pub btn_title: Option<String>,
-    pub description: Option<String>,
+    pub btn_title: Sometimes<Option<String>>,
+    #[serde(serialize_with = "serialize_optional")]
+    pub description: Sometimes<Option<String>>,
     #[serde(serialize_with = "serialize_optional")]
     #[validate(max_length(255))]
     pub icon: Sometimes<Option<String>>,
+    #[serde(serialize_with = "serialize_optional")]
     #[validate(max_length(255))]
-    pub link: Option<String>,
+    pub link: Sometimes<Option<String>>,
     pub is_one_time: bool,
     pub is_active: bool,
     #[serde(serialize_with = "serialize_optional")]
     pub sort: Sometimes<Option<i32>>,
+    #[serde(serialize_with = "serialize_optional")]
     #[validate(regex(r"\A[a-z0-9-]+\z"), max_length(255))]
-    pub slug: Option<String>,
+    pub slug: Sometimes<Option<String>>,
+    #[serde(serialize_with = "serialize_optional")]
     #[validate(max_length(255))]
-    pub seo_title: Option<String>,
+    pub seo_title: Sometimes<Option<String>>,
+    #[serde(serialize_with = "serialize_optional")]
     #[validate(max_length(255))]
-    pub seo_description: Option<String>,
+    pub seo_description: Sometimes<Option<String>>,
     #[serde(default)]
     pub seo_no_index: bool,
     /// Shown by the form through `extra_values`, never from the record alone.

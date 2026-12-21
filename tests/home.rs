@@ -1,14 +1,14 @@
-use app::models::{Article, ArticleInput, ArticleTextInput};
+use app::models::{Article, ArticleInput, ArticleTextInput, sent};
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 use laravel::validation::Sometimes::Present;
 
 fn home_text() -> ArticleInput {
     ArticleInput {
-        slug: Some("home".into()),
+        slug: sent("home"),
         title: "Benvenuti".into(),
-        subtitle: Some("Il sito di prova".into()),
-        description: Some("<p>Un testo <strong>formattato</strong>.</p>".into()),
+        subtitle: sent("Il sito di prova"),
+        description: sent("<p>Un testo <strong>formattato</strong>.</p>"),
         ..Default::default()
     }
 }
@@ -42,7 +42,7 @@ async fn the_home_shows_the_published_home_article(app: Application) -> laravel:
 #[laravel::test]
 async fn the_home_does_not_receive_a_subtitle_the_article_lacks(app: Application) -> laravel::Result<()> {
     Article::compose(published(ArticleInput {
-        subtitle: None,
+        subtitle: Present(None),
         ..home_text()
     }))
     .await?;
@@ -60,7 +60,7 @@ async fn the_home_does_not_receive_a_subtitle_the_article_lacks(app: Application
 #[laravel::test]
 async fn the_home_does_not_receive_a_blank_subtitle(app: Application) -> laravel::Result<()> {
     Article::compose(published(ArticleInput {
-        subtitle: Some("  ".into()),
+        subtitle: sent("  "),
         ..home_text()
     }))
     .await?;
@@ -132,7 +132,7 @@ async fn an_unpublished_home_article_shows_coming_soon(app: Application) -> lara
 #[laravel::test]
 async fn a_published_article_with_another_slug_is_not_the_home(app: Application) -> laravel::Result<()> {
     Article::compose(published(ArticleInput {
-        slug: Some("chi-siamo".into()),
+        slug: sent("chi-siamo"),
         ..home_text()
     }))
     .await?;
@@ -170,11 +170,11 @@ async fn the_home_receives_no_article_field_beyond_title_subtitle_and_descriptio
     app: Application,
 ) -> laravel::Result<()> {
     Article::compose(published(ArticleInput {
-        menu_title: Some("Inizio".into()),
-        r#abstract: Some("<p>In breve</p>".into()),
-        color: Some("#1e90ff".into()),
-        link: Some("https://example.com".into()),
-        video: Some("https://example.com/video".into()),
+        menu_title: sent("Inizio"),
+        r#abstract: sent("<p>In breve</p>"),
+        color: sent("#1e90ff"),
+        link: sent("https://example.com"),
+        video: sent("https://example.com/video"),
         ..home_text()
     }))
     .await?;
@@ -200,7 +200,7 @@ async fn an_address_that_does_not_exist_is_not_found(app: Application) -> larave
 #[laravel::test]
 async fn the_home_does_not_receive_a_description_the_article_lacks(app: Application) -> laravel::Result<()> {
     Article::compose(published(ArticleInput {
-        description: None,
+        description: Present(None),
         ..home_text()
     }))
     .await?;
@@ -217,7 +217,7 @@ async fn the_home_does_not_receive_a_description_the_article_lacks(app: Applicat
 #[laravel::test]
 async fn the_home_does_not_receive_a_blank_description(app: Application) -> laravel::Result<()> {
     Article::compose(published(ArticleInput {
-        description: Some("  ".into()),
+        description: sent("  "),
         ..home_text()
     }))
     .await?;
@@ -246,7 +246,7 @@ async fn each_home_uses_the_published_article_with_home_slug_in_its_website_loca
     }))
     .await?;
     Article::compose(published(ArticleInput {
-        slug: Some("another-page".into()),
+        slug: sent("another-page"),
         title: "Another page".into(),
         secondary: Some(ArticleTextInput {
             title: Present(Some("Benvenuti".into())),

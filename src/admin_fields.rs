@@ -376,6 +376,14 @@ pub fn serialize_optional<T: Serialize, S: Serializer>(
     field.present().serialize(serializer)
 }
 
+/// The value to store for an optional field: the stored one when the request left it out.
+pub fn resolve_optional<T>(field: Sometimes<Option<T>>, stored: Option<T>) -> Option<T> {
+    match field {
+        Sometimes::Missing => stored,
+        Sometimes::Present(value) => value,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{DecimalField, Field};

@@ -11,7 +11,7 @@ use super::{
 use crate::models::coordinates::coordinate_text;
 use crate::models::date_fields::{date_text, time_text};
 use crate::{
-    admin_fields::{RequiredTextField, SORT},
+    admin_fields::{RequiredTextField, SORT, resolve_optional, serialize_optional},
     admin_form::AdminSection,
     config::website_locales::WebsiteLocales,
 };
@@ -25,7 +25,7 @@ use laravel::time::{
     Timestamp,
     civil::{Date, Time},
 };
-use laravel::validation::{InvalidInput, Rule, Rules, Validate, ValidatesRequest};
+use laravel::validation::{InvalidInput, Rule, Rules, Sometimes, Validate, ValidatesRequest};
 use serde::Serialize;
 
 mod fields;
@@ -88,11 +88,14 @@ pub struct ExampleInput {
     pub date_start: Option<String>,
     pub date_end: Option<String>,
     pub time: Option<String>,
-    pub code: Option<String>,
+    #[serde(serialize_with = "serialize_optional")]
+    pub code: Sometimes<Option<String>>,
     pub lat: Option<String>,
     pub lng: Option<String>,
-    pub color: Option<String>,
-    pub link: Option<String>,
+    #[serde(serialize_with = "serialize_optional")]
+    pub color: Sometimes<Option<String>>,
+    #[serde(serialize_with = "serialize_optional")]
+    pub link: Sometimes<Option<String>>,
     pub image_media_id: Option<u64>,
     pub doc_media_id: Option<u64>,
     /// The cropped image the Example keeps: only its own, or none.
@@ -104,16 +107,31 @@ pub struct ExampleInput {
     pub is_active: bool,
     #[serde(serialize_with = "RequiredTextField::serialize")]
     pub title: Option<String>,
-    pub slug: Option<String>,
-    pub description_2: Option<String>,
-    pub description: Option<String>,
-    pub seo_title: Option<String>,
-    pub seo_description: Option<String>,
+    #[serde(serialize_with = "serialize_optional")]
+    pub slug: Sometimes<Option<String>>,
+    #[serde(serialize_with = "serialize_optional")]
+    pub description_2: Sometimes<Option<String>>,
+    #[serde(serialize_with = "serialize_optional")]
+    pub description: Sometimes<Option<String>>,
+    #[serde(serialize_with = "serialize_optional")]
+    pub seo_title: Sometimes<Option<String>>,
+    #[serde(serialize_with = "serialize_optional")]
+    pub seo_description: Sometimes<Option<String>>,
     #[serde(default)]
     pub seo_no_index: bool,
     /// Shown by the form through `extra_values`.
     #[serde(skip_serializing)]
     pub secondary: Option<ExampleTextInput>,
+}
+
+impl ExampleInput {
+    /// An input with only its title, for code that builds one outside a request.
+    pub fn titled(title: &str) -> Self {
+        Self {
+            title: Some(title.into()),
+            ..Self::default()
+        }
+    }
 }
 
 impl From<&Example> for ExampleInput {
@@ -127,11 +145,11 @@ impl From<&Example> for ExampleInput {
             date_start: date_text(example.date_start),
             date_end: date_text(example.date_end),
             time: time_text(example.time),
-            code: example.code.clone(),
+            code: Sometimes::Present(example.code.clone()),
             lat: coordinate_text(example.lat.as_ref()),
             lng: coordinate_text(example.lng.as_ref()),
-            color: example.color.clone(),
-            link: example.link.clone(),
+            color: Sometimes::Present(example.color.clone()),
+            link: Sometimes::Present(example.link.clone()),
             image_media_id: example.image_media_id,
             doc_media_id: example.doc_media_id,
             image_crop_media_id: example.image_crop_media_id,
@@ -181,9 +199,9 @@ impl Example {
                     time: time,
                     lat: lat.clone(),
                     lng: lng.clone(),
-                    code: input.code.clone(),
-                    color: input.color.clone(),
-                    link: input.link.clone(),
+                    code: resolve_optional(input.code.clone(), record.code.clone()),
+                    color: resolve_optional(input.color.clone(), record.color.clone()),
+                    link: resolve_optional(input.link.clone(), record.link.clone()),
                     image_media_id: input.image_media_id,
                     doc_media_id: input.doc_media_id,
                     image_crop_media_id: image_crop_media_id,
@@ -218,9 +236,9 @@ impl Example {
                     time: time,
                     lat: lat.clone(),
                     lng: lng.clone(),
-                    code: input.code.clone(),
-                    color: input.color.clone(),
-                    link: input.link.clone(),
+                    code: resolve_optional(input.code.clone(), None),
+                    color: resolve_optional(input.color.clone(), None),
+                    link: resolve_optional(input.link.clone(), None),
                     image_media_id: input.image_media_id,
                     doc_media_id: input.doc_media_id,
                     image_crop_media_id: image_crop_media_id,

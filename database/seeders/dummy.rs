@@ -246,10 +246,10 @@ impl Page {
         let primary = self.text(&locales.primary).article_text();
 
         ArticleInput {
-            slug: value_or_none(primary.slug),
+            slug: primary.slug,
             title: value_or_none(primary.title).unwrap_or_default(),
-            subtitle: value_or_none(primary.subtitle),
-            description: value_or_none(primary.description),
+            subtitle: primary.subtitle,
+            description: primary.description,
             secondary: locales.secondary().map(|locale| self.text(locale).article_text()),
             ..Default::default()
         }
@@ -301,15 +301,15 @@ async fn sample_example(about: &Article, getting_started: &Article, others: &[&A
         time: Some("10:30".into()),
         lat: Some("45.612310".into()),
         lng: Some("9.694187".into()),
-        color: Some("#3b486c".into()),
+        color: Present(Some("#3b486c".into())),
         image_media_id: Some(image.id),
         doc_media_id: Some(document.id),
         sort: Some(10),
         is_active: true,
         title: value_or_none(primary.title),
-        slug: value_or_none(primary.slug),
-        description: value_or_none(primary.description),
-        description_2: value_or_none(primary.description_2),
+        slug: primary.slug,
+        description: primary.description,
+        description_2: primary.description_2,
         secondary: locales.secondary().map(example_text),
         ..Default::default()
     };

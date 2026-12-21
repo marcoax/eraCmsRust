@@ -1,15 +1,8 @@
-use app::models::{Article, ArticleHasChildren, ArticleInput, ArticleTextInput, ArticleTranslation};
+use app::models::{Article, ArticleHasChildren, ArticleInput, ArticleTextInput, ArticleTranslation, sent};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::validation::Sometimes::Present;
 use laravel::validation::{InvalidInput, Validate};
-
-fn titled(title: &str) -> ArticleInput {
-    ArticleInput {
-        title: title.into(),
-        ..Default::default()
-    }
-}
 
 fn rejections<T: std::fmt::Debug>(result: laravel::Result<T>) -> Vec<(String, Vec<String>)> {
     let error = result.expect_err("the input should be rejected");
@@ -30,7 +23,7 @@ fn rejected_fields<T: std::fmt::Debug>(result: laravel::Result<T>) -> Vec<String
 
 #[laravel::test]
 async fn an_article_created_with_only_a_title_has_its_english_translation(_app: Application) -> laravel::Result<()> {
-    let created = Article::compose(titled("Chi siamo")).await?;
+    let created = Article::compose(ArticleInput::titled("Chi siamo")).await?;
 
     let article = Article::with_translation().find_or_fail(created.id).await?;
 
@@ -43,7 +36,7 @@ async fn an_article_created_with_only_a_title_has_its_english_translation(_app: 
 
 #[laravel::test]
 async fn an_article_without_a_title_is_rejected_and_nothing_is_saved(app: Application) {
-    let result = Article::compose(titled("")).await;
+    let result = Article::compose(ArticleInput::titled("")).await;
 
     assert_eq!(rejected_fields(result), ["title"]);
     app.assert_database_empty("articles").await;
@@ -61,10 +54,10 @@ fn secondary_text(title: &str, slug: Option<&str>) -> ArticleTextInput {
 #[laravel::test]
 async fn article_input_reports_primary_and_other_validation_errors_together(app: Application) {
     let input = ArticleInput {
-        color: Some("red".into()),
-        slug: Some("Invalid slug".into()),
+        color: sent("red"),
+        slug: sent("Invalid slug"),
         secondary: Some(secondary_text("", Some("Non valido"))),
-        ..titled("")
+        ..ArticleInput::titled("")
     };
     let expected = ["color", "secondary.slug", "secondary.title", "slug", "title"];
 
@@ -95,7 +88,7 @@ async fn the_secondary_locale_text_does_not_replace_required_primary_text(app: A
 
 #[laravel::test]
 async fn the_article_writer_can_add_and_revise_secondary_locale_text(app: Application) -> laravel::Result<()> {
-    let mut article = Article::compose(titled("English text")).await?;
+    let mut article = Article::compose(ArticleInput::titled("English text")).await?;
     assert!(article.translation_in("it").await?.is_none());
 
     article
@@ -104,7 +97,7 @@ async fn the_article_writer_can_add_and_revise_secondary_locale_text(app: Applic
                 r#abstract: Present(Some("<p>In breve</p><script>discarded()</script>".into())),
                 ..secondary_text("Caffè e tè", None)
             }),
-            ..titled("English text")
+            ..ArticleInput::titled("English text")
         })
         .await?;
     let added = article
@@ -121,10 +114,10 @@ async fn the_article_writer_can_add_and_revise_secondary_locale_text(app: Applic
                 description: Present(Some("<p>Nuovo testo</p><script>discarded()</script>".into())),
                 ..secondary_text("Testo rivisto", Some("caffe-e-te"))
             }),
-            ..titled("English text")
+            ..ArticleInput::titled("English text")
         })
         .await?;
-    article.revise(titled("Updated English text")).await?;
+    article.revise(ArticleInput::titled("Updated English text")).await?;
 
     let revised = article
         .translation_in("it")
@@ -142,7 +135,7 @@ async fn the_article_writer_can_add_and_revise_secondary_locale_text(app: Applic
 async fn slug_generation_and_uniqueness_are_scoped_to_the_text_locale(app: Application) -> laravel::Result<()> {
     let article = Article::compose(ArticleInput {
         secondary: Some(secondary_text("Shared", None)),
-        ..titled("Shared")
+        ..ArticleInput::titled("Shared")
     })
     .await?;
     for locale in ["en", "it"] {
@@ -155,7 +148,7 @@ async fn slug_generation_and_uniqueness_are_scoped_to_the_text_locale(app: Appli
 
     let mut other = Article::compose(ArticleInput {
         secondary: Some(secondary_text("Shared", None)),
-        ..titled("Another English title")
+        ..ArticleInput::titled("Another English title")
     })
     .await?;
     assert_eq!(
@@ -167,7 +160,7 @@ async fn slug_generation_and_uniqueness_are_scoped_to_the_text_locale(app: Appli
         .revise(ArticleInput {
             is_active: true,
             secondary: Some(secondary_text("Same Italian slug", Some("shared"))),
-            ..titled("Must not be saved")
+            ..ArticleInput::titled("Must not be saved")
         })
         .await;
     assert_eq!(rejected_fields(conflict), ["secondary.slug"]);
@@ -203,7 +196,7 @@ async fn the_secondary_locale_has_the_same_title_and_slug_rules(app: Application
     ] {
         let result = Article::compose(ArticleInput {
             secondary: Some(text),
-            ..titled("English text")
+            ..ArticleInput::titled("English text")
         })
         .await;
         assert_eq!(rejected_fields(result), [field]);
@@ -222,7 +215,7 @@ fn primary_italian() -> Application {
 async fn the_configured_primary_locale_is_written_and_cannot_be_deleted(app: Application) -> laravel::Result<()> {
     let article = Article::compose(ArticleInput {
         secondary: Some(secondary_text("English text", None)),
-        ..titled("Testo italiano")
+        ..ArticleInput::titled("Testo italiano")
     })
     .await?;
     let article = Article::with_translation().find_or_fail(article.id).await?;
@@ -244,7 +237,7 @@ fn no_secondary_locale() -> Application {
 async fn the_article_writer_rejects_secondary_text_when_no_secondary_locale_is_configured(app: Application) {
     let result = Article::compose(ArticleInput {
         secondary: Some(secondary_text("Testo italiano", None)),
-        ..titled("English text")
+        ..ArticleInput::titled("English text")
     })
     .await;
     assert_eq!(rejected_fields(result), ["secondary"]);
@@ -253,9 +246,9 @@ async fn the_article_writer_rejects_secondary_text_when_no_secondary_locale_is_c
 
 #[laravel::test]
 async fn a_title_may_be_at_most_255_characters(_app: Application) -> laravel::Result<()> {
-    Article::compose(titled(&"a".repeat(255))).await?;
+    Article::compose(ArticleInput::titled(&"a".repeat(255))).await?;
 
-    let result = Article::compose(titled(&"a".repeat(256))).await;
+    let result = Article::compose(ArticleInput::titled(&"a".repeat(256))).await;
 
     assert_eq!(rejected_fields(result), ["title"]);
 
@@ -265,8 +258,8 @@ async fn a_title_may_be_at_most_255_characters(_app: Application) -> laravel::Re
 #[laravel::test]
 async fn a_color_is_accepted_only_as_rrggbb(_app: Application) -> laravel::Result<()> {
     let colored = |color: &str| ArticleInput {
-        color: Some(color.into()),
-        ..titled("Chi siamo")
+        color: sent(color),
+        ..ArticleInput::titled("Chi siamo")
     };
 
     let article = Article::compose(colored("#1E90ff")).await?;
@@ -293,8 +286,8 @@ const INCOMPLETE_OR_UNSAFE_ADDRESSES: [&str; 6] = [
 #[laravel::test]
 async fn a_link_is_accepted_only_as_a_complete_http_address(_app: Application) -> laravel::Result<()> {
     let linked = |link: &str| ArticleInput {
-        link: Some(link.into()),
-        ..titled("Chi siamo")
+        link: sent(link),
+        ..ArticleInput::titled("Chi siamo")
     };
 
     for link in ["http://example.com", "https://example.com/chi-siamo?x=1"] {
@@ -315,8 +308,8 @@ async fn a_link_is_accepted_only_as_a_complete_http_address(_app: Application) -
 #[laravel::test]
 async fn a_video_is_accepted_only_as_a_complete_http_address(_app: Application) -> laravel::Result<()> {
     let with_video = |video: &str| ArticleInput {
-        video: Some(video.into()),
-        ..titled("Chi siamo")
+        video: sent(video),
+        ..ArticleInput::titled("Chi siamo")
     };
 
     for video in ["http://example.com/v.mp4", "https://example.com/watch?v=abc"] {
@@ -338,10 +331,10 @@ async fn a_video_is_accepted_only_as_a_complete_http_address(_app: Application) 
 async fn revising_without_a_menu_choice_keeps_the_saved_setting(_app: Application) -> laravel::Result<()> {
     let mut article = Article::compose(ArticleInput {
         top_menu: Some(false),
-        ..titled("Storia")
+        ..ArticleInput::titled("Storia")
     })
     .await?;
-    article.revise(titled("La nostra storia")).await?;
+    article.revise(ArticleInput::titled("La nostra storia")).await?;
     assert!(!Article::find_or_fail(article.id).await?.top_menu);
     Ok(())
 }
@@ -350,7 +343,7 @@ async fn revising_without_a_menu_choice_keeps_the_saved_setting(_app: Applicatio
 async fn a_sort_is_accepted_only_from_zero_upwards(_app: Application) -> laravel::Result<()> {
     let sorted = |sort: i32| ArticleInput {
         sort: Some(sort),
-        ..titled("Chi siamo")
+        ..ArticleInput::titled("Chi siamo")
     };
 
     assert_eq!(Article::compose(sorted(0)).await?.sort, 0);
@@ -365,8 +358,8 @@ async fn a_sort_is_accepted_only_from_zero_upwards(_app: Application) -> laravel
 
 fn with_slug(title: &str, slug: &str) -> ArticleInput {
     ArticleInput {
-        slug: Some(slug.into()),
-        ..titled(title)
+        slug: sent(slug),
+        ..ArticleInput::titled(title)
     }
 }
 
@@ -389,7 +382,7 @@ async fn slug_of(article: &Article) -> laravel::Result<Option<String>> {
 
 #[laravel::test]
 async fn an_article_created_without_a_slug_gets_one_from_its_title(_app: Application) -> laravel::Result<()> {
-    let article = Article::compose(titled("Chi siamo")).await?;
+    let article = Article::compose(ArticleInput::titled("Chi siamo")).await?;
 
     assert_eq!(slug_of(&article).await?.as_deref(), Some("chi-siamo"));
 
@@ -415,7 +408,7 @@ async fn a_generated_slug_has_only_lowercase_letters_digits_and_single_hyphens(
     ];
 
     for (title, slug) in titles {
-        let article = Article::compose(titled(title)).await?;
+        let article = Article::compose(ArticleInput::titled(title)).await?;
 
         assert_eq!(slug_of(&article).await?.as_deref(), Some(slug), "{title}");
     }
@@ -425,9 +418,9 @@ async fn a_generated_slug_has_only_lowercase_letters_digits_and_single_hyphens(
 
 #[laravel::test]
 async fn articles_with_the_same_title_get_numbered_slugs(_app: Application) -> laravel::Result<()> {
-    let first = Article::compose(titled("Chi siamo")).await?;
-    let second = Article::compose(titled("Chi siamo")).await?;
-    let third = Article::compose(titled("Chi siamo")).await?;
+    let first = Article::compose(ArticleInput::titled("Chi siamo")).await?;
+    let second = Article::compose(ArticleInput::titled("Chi siamo")).await?;
+    let third = Article::compose(ArticleInput::titled("Chi siamo")).await?;
 
     assert_eq!(slug_of(&first).await?.as_deref(), Some("chi-siamo"));
     assert_eq!(slug_of(&second).await?.as_deref(), Some("chi-siamo-2"));
@@ -438,10 +431,10 @@ async fn articles_with_the_same_title_get_numbered_slugs(_app: Application) -> l
 
 #[laravel::test]
 async fn a_generated_slug_skips_a_number_taken_by_a_slug_written_by_hand(_app: Application) -> laravel::Result<()> {
-    Article::compose(titled("Chi siamo")).await?;
+    Article::compose(ArticleInput::titled("Chi siamo")).await?;
     Article::compose(with_slug("La nostra storia", "chi-siamo-2")).await?;
 
-    let article = Article::compose(titled("Chi siamo")).await?;
+    let article = Article::compose(ArticleInput::titled("Chi siamo")).await?;
 
     assert_eq!(slug_of(&article).await?.as_deref(), Some("chi-siamo-3"));
 
@@ -454,8 +447,8 @@ async fn articles_with_the_same_255_character_title_get_distinct_slugs_that_fit(
 ) -> laravel::Result<()> {
     let title = "a".repeat(255);
 
-    let first = Article::compose(titled(&title)).await?;
-    let second = Article::compose(titled(&title)).await?;
+    let first = Article::compose(ArticleInput::titled(&title)).await?;
+    let second = Article::compose(ArticleInput::titled(&title)).await?;
 
     assert_eq!(slug_of(&first).await?, Some(title.clone()));
     assert_eq!(slug_of(&second).await?, Some(format!("{}-2", "a".repeat(253))));
@@ -469,8 +462,8 @@ async fn a_slug_shortened_to_fit_its_number_does_not_end_its_base_with_a_hyphen(
 ) -> laravel::Result<()> {
     let title = format!("{} bc", "a".repeat(252));
 
-    Article::compose(titled(&title)).await?;
-    let second = Article::compose(titled(&title)).await?;
+    Article::compose(ArticleInput::titled(&title)).await?;
+    let second = Article::compose(ArticleInput::titled(&title)).await?;
 
     assert_eq!(slug_of(&second).await?, Some(format!("{}-2", "a".repeat(252))));
 
@@ -479,7 +472,7 @@ async fn a_slug_shortened_to_fit_its_number_does_not_end_its_base_with_a_hyphen(
 
 #[laravel::test]
 async fn revising_the_title_with_the_same_slug_keeps_the_slug(_app: Application) -> laravel::Result<()> {
-    let mut article = Article::compose(titled("Chi siamo")).await?;
+    let mut article = Article::compose(ArticleInput::titled("Chi siamo")).await?;
 
     article.revise(with_slug("La nostra storia", "chi-siamo")).await?;
 
@@ -492,17 +485,18 @@ async fn revising_the_title_with_the_same_slug_keeps_the_slug(_app: Application)
 async fn revising_with_a_blank_slug_generates_it_again_from_the_current_title(
     _app: Application,
 ) -> laravel::Result<()> {
-    Article::compose(titled("La nostra storia")).await?;
+    Article::compose(ArticleInput::titled("La nostra storia")).await?;
     let mut article = Article::compose(ArticleInput {
         secondary: Some(secondary_text("Chi siamo", None)),
-        ..titled("Chi siamo")
+        ..ArticleInput::titled("Chi siamo")
     })
     .await?;
 
     article
         .revise(ArticleInput {
+            slug: Present(None),
             secondary: Some(secondary_text("Chi siamo oggi", Some(" "))),
-            ..titled("La nostra storia")
+            ..ArticleInput::titled("La nostra storia")
         })
         .await?;
     assert_eq!(slug_of(&article).await?.as_deref(), Some("la-nostra-storia-2"));
@@ -527,7 +521,7 @@ async fn revising_with_an_entirely_empty_secondary_locale_text_deletes_it(app: A
             description: Present(Some("<p>Testo</p>".into())),
             ..secondary_text("Chi siamo", Some("chi-siamo"))
         }),
-        ..titled("About us")
+        ..ArticleInput::titled("About us")
     })
     .await?;
 
@@ -561,7 +555,7 @@ async fn revising_with_an_entirely_empty_secondary_locale_text_deletes_it(app: A
 async fn revising_without_any_secondary_locale_text_keeps_it(app: Application) -> laravel::Result<()> {
     let mut article = Article::compose(ArticleInput {
         secondary: Some(secondary_text("Chi siamo", Some("chi-siamo"))),
-        ..titled("About us")
+        ..ArticleInput::titled("About us")
     })
     .await?;
 
@@ -580,7 +574,7 @@ async fn an_entirely_empty_secondary_locale_text_creates_no_text_in_that_locale(
 ) -> laravel::Result<()> {
     let article = Article::compose(ArticleInput {
         secondary: Some(ArticleTextInput::default()),
-        ..titled("About us")
+        ..ArticleInput::titled("About us")
     })
     .await?;
 
@@ -605,7 +599,7 @@ async fn a_slug_written_by_hand_is_saved_as_it_is(_app: Application) -> laravel:
 async fn a_slug_written_by_hand_is_rejected_outside_lowercase_letters_digits_and_hyphens(
     _app: Application,
 ) -> laravel::Result<()> {
-    let mut article = Article::compose(titled("Contatti")).await?;
+    let mut article = Article::compose(ArticleInput::titled("Contatti")).await?;
 
     for slug in [
         "Chi-Siamo",
@@ -630,8 +624,8 @@ async fn a_slug_written_by_hand_is_rejected_outside_lowercase_letters_digits_and
 
 #[laravel::test]
 async fn a_slug_written_by_hand_is_rejected_when_another_article_has_it(_app: Application) -> laravel::Result<()> {
-    Article::compose(titled("Chi siamo")).await?;
-    let mut contacts = Article::compose(titled("Contatti")).await?;
+    Article::compose(ArticleInput::titled("Chi siamo")).await?;
+    let mut contacts = Article::compose(ArticleInput::titled("Contatti")).await?;
 
     let result = Article::compose(with_slug("Chi siamo, di nuovo", "chi-siamo")).await;
     assert_eq!(rejected_fields(result), ["slug"]);
@@ -648,7 +642,7 @@ async fn a_slug_written_by_hand_is_rejected_when_another_article_has_it(_app: Ap
 async fn a_slug_that_another_website_address_owns_is_rejected_or_never_generated(
     _app: Application,
 ) -> laravel::Result<()> {
-    let mut contacts = Article::compose(titled("Contatti")).await?;
+    let mut contacts = Article::compose(ArticleInput::titled("Contatti")).await?;
 
     for slug in ["admin-era", "up", "api", "build", "storage", "broadcasting"] {
         let result = Article::compose(with_slug("Chi siamo", slug)).await;
@@ -659,15 +653,15 @@ async fn a_slug_that_another_website_address_owns_is_rejected_or_never_generated
 
         let result = Article::compose(ArticleInput {
             secondary: Some(secondary_text("Testo italiano", Some(slug))),
-            ..titled("English text")
+            ..ArticleInput::titled("English text")
         })
         .await;
         assert_eq!(rejected_fields(result), ["secondary.slug"], "secondary {slug:?}");
     }
     assert_eq!(slug_of(&contacts).await?.as_deref(), Some("contatti"));
 
-    let up = Article::compose(titled("Up")).await?;
-    let admin = Article::compose(titled("Admin Era")).await?;
+    let up = Article::compose(ArticleInput::titled("Up")).await?;
+    let admin = Article::compose(ArticleInput::titled("Admin Era")).await?;
     assert_eq!(slug_of(&up).await?.as_deref(), Some("up-2"));
     assert_eq!(slug_of(&admin).await?.as_deref(), Some("admin-era-2"));
 
@@ -676,8 +670,8 @@ async fn a_slug_that_another_website_address_owns_is_rejected_or_never_generated
 
 #[laravel::test]
 async fn retrying_a_revision_after_a_duplicate_slug_publishes_the_article(_app: Application) -> laravel::Result<()> {
-    Article::compose(titled("Chi siamo")).await?;
-    let mut article = Article::compose(titled("Bozza")).await?;
+    Article::compose(ArticleInput::titled("Chi siamo")).await?;
+    let mut article = Article::compose(ArticleInput::titled("Bozza")).await?;
 
     let result = article
         .revise(ArticleInput {
@@ -705,7 +699,7 @@ async fn retrying_a_revision_after_a_duplicate_slug_publishes_the_article(_app: 
 
 #[laravel::test]
 async fn revising_an_article_with_its_own_slug_is_accepted(_app: Application) -> laravel::Result<()> {
-    let mut article = Article::compose(titled("Chi siamo")).await?;
+    let mut article = Article::compose(ArticleInput::titled("Chi siamo")).await?;
 
     article.revise(with_slug("La nostra storia", "chi-siamo")).await?;
 
@@ -719,7 +713,7 @@ async fn revising_an_article_with_its_own_slug_is_accepted(_app: Application) ->
 #[laravel::test]
 async fn a_title_with_no_usable_characters_asks_for_a_slug(app: Application) -> laravel::Result<()> {
     for title in ["!!!", "«» — …", "???  ///"] {
-        let result = Article::compose(titled(title)).await;
+        let result = Article::compose(ArticleInput::titled(title)).await;
 
         assert_eq!(
             rejections(result),
@@ -754,13 +748,13 @@ async fn a_failed_translation_leaves_no_article_behind(app: Application) -> lara
 
 #[laravel::test]
 async fn revising_an_article_changes_it_and_its_translation_together(_app: Application) -> laravel::Result<()> {
-    let mut article = Article::compose(titled("Chi siamo")).await?;
+    let mut article = Article::compose(ArticleInput::titled("Chi siamo")).await?;
 
     article
         .revise(ArticleInput {
-            color: Some("#112233".into()),
-            subtitle: Some("Dal 1990".into()),
-            ..titled("La nostra storia")
+            color: sent("#112233"),
+            subtitle: sent("Dal 1990"),
+            ..ArticleInput::titled("La nostra storia")
         })
         .await?;
 
@@ -775,10 +769,10 @@ async fn revising_an_article_changes_it_and_its_translation_together(_app: Appli
 
 #[laravel::test]
 async fn only_published_articles_are_read_as_published(_app: Application) -> laravel::Result<()> {
-    Article::compose(titled("Bozza")).await?;
+    Article::compose(ArticleInput::titled("Bozza")).await?;
     Article::compose(ArticleInput {
         is_active: true,
-        ..titled("Chi siamo")
+        ..ArticleInput::titled("Chi siamo")
     })
     .await?;
 
@@ -795,7 +789,7 @@ async fn only_published_articles_are_read_as_published(_app: Application) -> lar
 
 #[laravel::test]
 async fn an_article_cannot_have_two_translations_in_the_same_language(app: Application) -> laravel::Result<()> {
-    let article = Article::compose(titled("Chi siamo")).await?;
+    let article = Article::compose(ArticleInput::titled("Chi siamo")).await?;
 
     let second: laravel::Result<ArticleTranslation> = laravel::db::transaction(async |_| {
         create!(article.translations() { locale: "en", title: "Chi siamo, di nuovo" }).await
@@ -810,7 +804,7 @@ async fn an_article_cannot_have_two_translations_in_the_same_language(app: Appli
 
 #[laravel::test]
 async fn deleting_an_article_removes_its_translation(app: Application) -> laravel::Result<()> {
-    let article = Article::compose(titled("Chi siamo")).await?;
+    let article = Article::compose(ArticleInput::titled("Chi siamo")).await?;
 
     article.delete().await?;
 
@@ -822,7 +816,7 @@ async fn deleting_an_article_removes_its_translation(app: Application) -> larave
 
 #[laravel::test]
 async fn the_english_translation_cannot_be_deleted_on_its_own(app: Application) -> laravel::Result<()> {
-    let created = Article::compose(titled("Chi siamo")).await?;
+    let created = Article::compose(ArticleInput::titled("Chi siamo")).await?;
     let article = Article::with_translation().find_or_fail(created.id).await?;
     let translation: ArticleTranslation = (*article.translation).clone();
 
@@ -867,7 +861,7 @@ async fn the_factory_can_create_a_published_article(_app: Application) -> larave
 fn under(parent: &Article, title: &str) -> ArticleInput {
     ArticleInput {
         parent_id: Some(parent.id),
-        ..titled(title)
+        ..ArticleInput::titled(title)
     }
 }
 
@@ -882,8 +876,8 @@ async fn child_titles(parent: Option<&Article>) -> laravel::Result<Vec<String>> 
 
 #[laravel::test]
 async fn an_article_created_under_a_parent_is_among_its_children(_app: Application) -> laravel::Result<()> {
-    let company = Article::compose(titled("Azienda")).await?;
-    let products = Article::compose(titled("Prodotti")).await?;
+    let company = Article::compose(ArticleInput::titled("Azienda")).await?;
+    let products = Article::compose(ArticleInput::titled("Prodotti")).await?;
     Article::compose(under(&company, "Chi siamo")).await?;
     Article::compose(under(&products, "Catalogo")).await?;
 
@@ -895,10 +889,10 @@ async fn an_article_created_under_a_parent_is_among_its_children(_app: Applicati
 
 #[laravel::test]
 async fn a_parent_that_does_not_exist_is_rejected(app: Application) -> laravel::Result<()> {
-    let mut article = Article::compose(titled("Chi siamo")).await?;
+    let mut article = Article::compose(ArticleInput::titled("Chi siamo")).await?;
     let under_nobody = |title: &str| ArticleInput {
         parent_id: Some(article.id + 1000),
-        ..titled(title)
+        ..ArticleInput::titled(title)
     };
 
     let result = Article::compose(under_nobody("Contatti")).await;
@@ -915,7 +909,7 @@ async fn a_parent_that_does_not_exist_is_rejected(app: Application) -> laravel::
 
 #[laravel::test]
 async fn an_article_cannot_sit_under_itself_or_one_of_its_descendants(_app: Application) -> laravel::Result<()> {
-    let mut company = Article::compose(titled("Azienda")).await?;
+    let mut company = Article::compose(ArticleInput::titled("Azienda")).await?;
     let history = Article::compose(under(&company, "Storia")).await?;
     let founders = Article::compose(under(&history, "Fondatori")).await?;
 
@@ -934,8 +928,8 @@ async fn an_article_cannot_sit_under_itself_or_one_of_its_descendants(_app: Appl
 
 #[laravel::test]
 async fn an_article_can_move_to_another_branch(_app: Application) -> laravel::Result<()> {
-    let company = Article::compose(titled("Azienda")).await?;
-    let products = Article::compose(titled("Prodotti")).await?;
+    let company = Article::compose(ArticleInput::titled("Azienda")).await?;
+    let products = Article::compose(ArticleInput::titled("Prodotti")).await?;
     let history = Article::compose(under(&company, "Storia")).await?;
     let mut founders = Article::compose(under(&history, "Fondatori")).await?;
 
@@ -953,7 +947,7 @@ async fn an_article_can_move_to_another_branch(_app: Application) -> laravel::Re
 
 #[laravel::test]
 async fn an_article_with_children_cannot_be_deleted(_app: Application) -> laravel::Result<()> {
-    let company = Article::compose(titled("Azienda")).await?;
+    let company = Article::compose(ArticleInput::titled("Azienda")).await?;
     Article::compose(under(&company, "Storia")).await?;
 
     let error = company
@@ -974,7 +968,7 @@ async fn an_article_with_children_cannot_be_deleted(_app: Application) -> larave
 
 #[laravel::test]
 async fn an_article_without_children_can_be_deleted(_app: Application) -> laravel::Result<()> {
-    let company = Article::compose(titled("Azienda")).await?;
+    let company = Article::compose(ArticleInput::titled("Azienda")).await?;
     let history = Article::compose(under(&company, "Storia")).await?;
 
     history.delete().await?;
@@ -990,13 +984,13 @@ fn sorted_under(parent: Option<&Article>, title: &str, sort: i32) -> ArticleInpu
     ArticleInput {
         parent_id: parent.map(|parent| parent.id),
         sort: Some(sort),
-        ..titled(title)
+        ..ArticleInput::titled(title)
     }
 }
 
 #[laravel::test]
 async fn a_new_article_goes_after_the_last_of_its_siblings(_app: Application) -> laravel::Result<()> {
-    let company = Article::compose(titled("Azienda")).await?;
+    let company = Article::compose(ArticleInput::titled("Azienda")).await?;
 
     assert_eq!(Article::compose(under(&company, "Storia")).await?.sort, 0);
     assert_eq!(Article::compose(under(&company, "Sedi")).await?.sort, 1);
@@ -1014,7 +1008,7 @@ async fn a_new_article_goes_after_the_last_of_its_siblings(_app: Application) ->
 async fn automatic_sort_reports_when_siblings_have_no_larger_value(app: Application) -> laravel::Result<()> {
     Article::compose(sorted_under(None, "Ultimo posto", i32::MAX)).await?;
 
-    let result = Article::compose(titled("Nuovo Article")).await;
+    let result = Article::compose(ArticleInput::titled("Nuovo Article")).await;
 
     assert_eq!(rejected_fields(result), ["sort"]);
     app.assert_database_count("articles", 1).await;
@@ -1024,8 +1018,8 @@ async fn automatic_sort_reports_when_siblings_have_no_larger_value(app: Applicat
 
 #[laravel::test]
 async fn children_of_another_parent_do_not_affect_the_sort(_app: Application) -> laravel::Result<()> {
-    let company = Article::compose(titled("Azienda")).await?;
-    let products = Article::compose(titled("Prodotti")).await?;
+    let company = Article::compose(ArticleInput::titled("Azienda")).await?;
+    let products = Article::compose(ArticleInput::titled("Prodotti")).await?;
     Article::compose(sorted_under(Some(&company), "Storia", 5)).await?;
     let offices = Article::compose(under(&company, "Sedi")).await?;
 
@@ -1039,22 +1033,22 @@ async fn children_of_another_parent_do_not_affect_the_sort(_app: Application) ->
 
 #[laravel::test]
 async fn articles_without_a_parent_are_sorted_among_themselves(_app: Application) -> laravel::Result<()> {
-    let company = Article::compose(titled("Azienda")).await?;
+    let company = Article::compose(ArticleInput::titled("Azienda")).await?;
     Article::compose(sorted_under(Some(&company), "Storia", 20)).await?;
 
     assert_eq!(company.sort, 0);
-    assert_eq!(Article::compose(titled("Prodotti")).await?.sort, 1);
+    assert_eq!(Article::compose(ArticleInput::titled("Prodotti")).await?.sort, 1);
 
     Article::compose(sorted_under(None, "Contatti", 7)).await?;
 
-    assert_eq!(Article::compose(titled("Notizie")).await?.sort, 8);
+    assert_eq!(Article::compose(ArticleInput::titled("Notizie")).await?.sort, 8);
 
     Ok(())
 }
 
 #[laravel::test]
 async fn children_are_read_by_sort_and_then_in_order_of_creation(_app: Application) -> laravel::Result<()> {
-    let company = Article::compose(titled("Azienda")).await?;
+    let company = Article::compose(ArticleInput::titled("Azienda")).await?;
 
     for parent in [Some(&company), None] {
         Article::compose(sorted_under(parent, "Terzo", 30)).await?;
@@ -1072,8 +1066,8 @@ async fn children_are_read_by_sort_and_then_in_order_of_creation(_app: Applicati
 
 fn described(description: &str) -> ArticleInput {
     ArticleInput {
-        description: Some(description.into()),
-        ..titled("Chi siamo")
+        description: sent(description),
+        ..ArticleInput::titled("Chi siamo")
     }
 }
 
@@ -1173,8 +1167,8 @@ async fn formatted_text_is_saved_as_it_is(_app: Application) -> laravel::Result<
 #[laravel::test]
 async fn the_abstract_is_cleaned_like_the_description(_app: Application) -> laravel::Result<()> {
     let created = Article::compose(ArticleInput {
-        r#abstract: Some(r#"<p onclick="alert(1)">In breve</p><script>alert(1)</script>"#.into()),
-        ..titled("Chi siamo")
+        r#abstract: sent(r#"<p onclick="alert(1)">In breve</p><script>alert(1)</script>"#),
+        ..ArticleInput::titled("Chi siamo")
     })
     .await?;
 
@@ -1189,9 +1183,9 @@ async fn the_abstract_is_cleaned_like_the_description(_app: Application) -> lara
 async fn the_titles_are_plain_text_saved_as_they_are_written(_app: Application) -> laravel::Result<()> {
     let written = ArticleInput {
         title: "<b>Chi</b> siamo <script>alert(1)</script>".into(),
-        menu_title: Some(r#"<a href="javascript:alert(1)">Chi siamo</a>"#.into()),
-        subtitle: Some(r#"<p onclick="alert(1)">Dal 1980</p>"#.into()),
-        slug: Some("chi-siamo".into()),
+        menu_title: sent(r#"<a href="javascript:alert(1)">Chi siamo</a>"#),
+        subtitle: sent(r#"<p onclick="alert(1)">Dal 1980</p>"#),
+        slug: sent("chi-siamo"),
         ..Default::default()
     };
     let mut created = Article::compose(written.clone()).await?;
@@ -1199,13 +1193,19 @@ async fn the_titles_are_plain_text_saved_as_they_are_written(_app: Application) 
     let article = Article::with_translation().find_or_fail(created.id).await?;
 
     assert_eq!(article.translation.title, written.title);
-    assert_eq!(article.translation.menu_title, written.menu_title);
-    assert_eq!(article.translation.subtitle, written.subtitle);
+    assert_eq!(
+        article.translation.menu_title.as_deref(),
+        written.menu_title.present().and_then(Option::as_deref)
+    );
+    assert_eq!(
+        article.translation.subtitle.as_deref(),
+        written.subtitle.present().and_then(Option::as_deref)
+    );
 
     let rewritten = ArticleInput {
         title: r#"<i>Dove</i> siamo <iframe src="https://example.com/"></iframe>"#.into(),
-        menu_title: Some(r#"<img src="x" onerror="alert(1)">Dove siamo"#.into()),
-        subtitle: Some(r#"<p style="position:fixed">Dal 1990</p>"#.into()),
+        menu_title: sent(r#"<img src="x" onerror="alert(1)">Dove siamo"#),
+        subtitle: sent(r#"<p style="position:fixed">Dal 1990</p>"#),
         ..written
     };
     created.revise(rewritten.clone()).await?;
@@ -1213,8 +1213,14 @@ async fn the_titles_are_plain_text_saved_as_they_are_written(_app: Application) 
     let article = Article::with_translation().find_or_fail(created.id).await?;
 
     assert_eq!(article.translation.title, rewritten.title);
-    assert_eq!(article.translation.menu_title, rewritten.menu_title);
-    assert_eq!(article.translation.subtitle, rewritten.subtitle);
+    assert_eq!(
+        article.translation.menu_title.as_deref(),
+        rewritten.menu_title.present().and_then(Option::as_deref)
+    );
+    assert_eq!(
+        article.translation.subtitle.as_deref(),
+        rewritten.subtitle.present().and_then(Option::as_deref)
+    );
 
     Ok(())
 }
@@ -1234,7 +1240,7 @@ async fn revising_an_article_cleans_its_abstract_and_description(_app: Applicati
 
     article
         .revise(ArticleInput {
-            r#abstract: Some(r#"<p style="position:fixed">In breve</p>"#.into()),
+            r#abstract: sent(r#"<p style="position:fixed">In breve</p>"#),
             ..described(r#"<p>Bentornati</p><script>alert(1)</script><a href="javascript:alert(1)">Scopri</a>"#)
         })
         .await?;
@@ -1254,15 +1260,15 @@ async fn revising_an_article_cleans_its_abstract_and_description(_app: Applicati
 async fn saving_cleaned_text_again_does_not_change_it(_app: Application) -> laravel::Result<()> {
     let written = format!(r#"{FORMATTED_TEXT}<a href="https://example.com/" onclick="alert(1)">Sito</a>"#);
     let mut article = Article::compose(ArticleInput {
-        r#abstract: Some(written.clone()),
+        r#abstract: Present(Some(written.clone())),
         ..described(&written)
     })
     .await?;
     let cleaned = Article::with_translation().find_or_fail(article.id).await?.translation;
     let cleaned_again = |title: &str| ArticleInput {
-        r#abstract: cleaned.r#abstract.clone(),
-        description: cleaned.description.clone(),
-        ..titled(title)
+        r#abstract: Present(cleaned.r#abstract.clone()),
+        description: Present(cleaned.description.clone()),
+        ..ArticleInput::titled(title)
     };
 
     // An update where nothing changed runs no hook, so the title changes...

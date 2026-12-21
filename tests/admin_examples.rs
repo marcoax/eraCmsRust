@@ -1,4 +1,6 @@
-use app::models::{AdminUser, Article, ArticleInput, ArticleTextInput, Example, ExampleInput, ExampleTextInput, Media};
+use app::models::{
+    AdminUser, Article, ArticleInput, ArticleTextInput, Example, ExampleInput, ExampleTextInput, Media, sent,
+};
 use laravel::db;
 use laravel::http::client::Attachment;
 use laravel::model::{create, update};
@@ -207,7 +209,7 @@ async fn the_example_form_saves_localized_text_and_an_optional_url(app: Applicat
         .equals("rows.1.cells.8.column", "sort")
         .equals("rows.1.cells.8.value", 1);
     authenticated(app.put(edit(example.id)), &login)
-        .json(json!({"title": "Revised", "secondary": {"title": "Titolo"},"slug":"un-esempio","is_active":false,"article_2_id":article.id}))
+        .json(json!({"title": "Revised", "secondary": {"title": "Titolo"},"slug":"un-esempio","link":"","is_active":false,"article_2_id":article.id}))
         .await
         .assert_redirect_to(edit(example.id));
     app.get(edit(example.id))
@@ -1518,5 +1520,68 @@ async fn every_declared_rule_reports_its_error_in_the_same_submission(app: Appli
         .await
         .assert_invalid(&["title", "article_2_id", "link", "color", "slug", "date", "time"]);
     assert_eq!(Example::query().count().await?, 0);
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_update_keeps_the_omitted_fields_and_clears_the_empty_ones(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let article = Article::factory().create().await?;
+    let example = Example::save_form(
+        None,
+        ExampleInput {
+            code: sent("A1"),
+            color: sent("#00ff00"),
+            link: sent("https://example.com"),
+            slug: sent("sample"),
+            description: sent("<p>Testo</p>"),
+            article_2_id: Some(article.id),
+            ..ExampleInput::titled("Sample")
+        },
+    )
+    .await?;
+    let url = edit(example.id);
+    let keep =
+        json!({ "title": "Sample", "secondary": { "title": "Titolo" }, "article_2_id": article.id, "is_active": true });
+
+    authenticated(app.put(&url).from(&url).json(keep.clone()), &login)
+        .await
+        .assert_redirect_to(&url);
+    let kept = (
+        Example::find_or_fail(example.id).await?,
+        example.translation_in("en").await?.unwrap(),
+    );
+    assert_eq!(
+        (kept.0.code.as_deref(), kept.0.color.as_deref(), kept.0.link.as_deref()),
+        (Some("A1"), Some("#00ff00"), Some("https://example.com"))
+    );
+    assert_eq!(
+        (kept.1.slug.as_deref(), kept.1.description.as_deref()),
+        (Some("sample"), Some("<p>Testo</p>"))
+    );
+
+    let mut clear = keep;
+    clear["color"] = json!("");
+    clear["description"] = json!("");
+    authenticated(app.put(&url).from(&url).json(clear), &login)
+        .await
+        .assert_redirect_to(&url);
+    let cleared = (
+        Example::find_or_fail(example.id).await?,
+        example.translation_in("en").await?.unwrap(),
+    );
+    assert_eq!(
+        (
+            cleared.0.code.as_deref(),
+            cleared.0.color.as_deref(),
+            cleared.0.link.as_deref()
+        ),
+        (Some("A1"), None, Some("https://example.com"))
+    );
+    assert_eq!(
+        (cleared.1.slug.as_deref(), cleared.1.description.as_deref()),
+        (Some("sample"), None)
+    );
+
     Ok(())
 }

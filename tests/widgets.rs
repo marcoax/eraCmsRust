@@ -465,6 +465,7 @@ async fn the_widget_form_declares_its_fields_creates_and_reopens_both_locales(ap
     authenticated(
         app.put(&url).json(json!({
             "title": "Revised",
+            "btn_title": "",
             "is_one_time": false,
             "is_active": false,
             "secondary": { "title": "Rivisto", "subtitle": "" }
@@ -504,7 +505,14 @@ async fn the_widget_form_declares_its_fields_creates_and_reopens_both_locales(ap
             en.description.as_deref(),
             en.link.as_deref()
         ),
-        ("Revised", None, None, None, None)
+        (
+            "Revised",
+            Some("Demo"),
+            None,
+            Some("<p>Hello <strong>there</strong></p>"),
+            Some("5")
+        ),
+        "an omitted Primary Locale field keeps its text and an empty one clears it"
     );
     let it = revised.translation_in("it").await?.unwrap();
     assert_eq!(it.title, "Rivisto");
@@ -983,5 +991,42 @@ async fn translated_access_applies_to_both_panels_after_errors_and_direct_writes
     let texts = created.translations().get().await?;
     assert_eq!(texts.len(), 2);
     assert!(texts.iter().all(|text| text.btn_title.is_none()));
+    Ok(())
+}
+
+#[laravel::test(app = restricted_button_title)]
+async fn a_protected_translated_key_is_neither_written_nor_cleared_in_either_panel(
+    app: Application,
+) -> laravel::Result<()> {
+    let su = login(&app, "su").await?;
+    authenticated(app.post(CREATE), &su)
+        .json(payload())
+        .await
+        .assert_redirect();
+    let saved = Widget::query().sole().await?;
+    let url = edit(saved.id);
+    let session = login(&app, "user").await?;
+
+    let mut input = payload();
+    input["btn_title"] = json!("");
+    input["secondary"]["btn_title"] = json!(null);
+    authenticated(app.put(&url), &session)
+        .json(input)
+        .await
+        .assert_redirect_to(&url);
+    let en = saved.translation_in("en").await?.unwrap();
+    let it = saved.translation_in("it").await?.unwrap();
+    assert_eq!(en.btn_title.as_deref(), Some("Discover"));
+    assert_eq!(it.btn_title.as_deref(), Some("Scopri"));
+
+    // The user emptied the panel: the Secondary Locale text goes, protected value included, as in eraCms PHP.
+    let mut blanked = payload();
+    blanked["secondary"] = json!({ "title": "", "subtitle": "", "description": "", "link": "" });
+    authenticated(app.put(&url), &session)
+        .json(blanked)
+        .await
+        .assert_redirect_to(&url);
+    assert!(saved.translation_in("it").await?.is_none());
+
     Ok(())
 }

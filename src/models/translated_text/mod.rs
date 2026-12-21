@@ -18,7 +18,7 @@ pub(crate) const TITLE: crate::admin_fields::RequiredTextField = crate::admin_fi
 /// The same identifiers bind the translation columns, locale input and form values.
 /// The slug and SEO group is present only on translation tables with those columns.
 ///
-/// The section's own input declares the Primary Locale text fields itself, with the rules `text_fields` gives them:
+/// The section's own input declares the Primary Locale text fields itself, as `Sometimes` like the Secondary Locale's, with the rules `text_fields` gives them:
 /// Laravel's Validate derive takes every field type of an input from the same place, so they cannot come from here.
 macro_rules! translated_fields {
     (
@@ -85,11 +85,11 @@ macro_rules! translated_fields {
                 use laravel::validation::Sometimes::Present;
                 let primary = $text_input {
                     title: Present(std::mem::take(&mut self.title).into()),
-                    $($field: Present(self.$field.take()),)*
+                    $($field: std::mem::take(&mut self.$field),)*
                     $(
-                        $slug: Present(self.$slug.take()),
-                        seo_title: Present(self.seo_title.take()),
-                        seo_description: Present(self.seo_description.take()),
+                        $slug: std::mem::take(&mut self.$slug),
+                        seo_title: std::mem::take(&mut self.seo_title),
+                        seo_description: std::mem::take(&mut self.seo_description),
                         seo_no_index: Present(self.seo_no_index),
                     )?
                 };
@@ -273,6 +273,11 @@ pub const fn attribute_key(identifier: &'static str) -> &'static str {
         [b'r', b'#', ..] => identifier.split_at(2).1,
         _ => identifier,
     }
+}
+
+/// A text field the request sends, for inputs built outside a request.
+pub fn sent(text: &str) -> Sometimes<Option<String>> {
+    Sometimes::Present(Some(text.into()))
 }
 
 /// The value a field sends; one the request leaves out holds none.
