@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use app::models::{AdminUser, Article, ArticleInput, ArticleTranslation};
+use app::models::{AdminUser, Article, ArticleInput, ArticleTranslation, sent};
 use laravel::db;
 use laravel::model::create;
 use laravel::testing::{TestResponse, prelude::*};
@@ -159,7 +159,7 @@ async fn missing_italian_pool_uses_fallback_and_slug_suffixes_are_local(app: App
     let login = login(&app, "su").await?;
     Article::compose(ArticleInput {
         title: "Existing".into(),
-        slug: Some("lorem-ipsum-harbour".into()),
+        slug: sent("lorem-ipsum-harbour"),
         ..Default::default()
     })
     .await?;

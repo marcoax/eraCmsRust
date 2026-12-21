@@ -4,14 +4,13 @@ use super::{
     Article,
     article::lock_article_writes,
     coordinates::parse_coordinate,
-    date_fields::{parse_date, parse_time},
+    date_fields::{date_text, parse_date, parse_optional, parse_time, time_text},
     media::{CroppedImage, Media, ValidCrop, attachment_rules, delete_unless_kept},
     translated_text::{no_reserved_slug, translated_fields},
 };
 use crate::models::coordinates::coordinate_text;
-use crate::models::date_fields::{date_text, time_text};
 use crate::{
-    admin_fields::{RequiredTextField, SORT},
+    admin_fields::{RequiredTextField, SORT, resolve_optional, serialize_optional},
     admin_form::AdminSection,
     config::website_locales::WebsiteLocales,
 };
@@ -25,7 +24,7 @@ use laravel::time::{
     Timestamp,
     civil::{Date, Time},
 };
-use laravel::validation::{InvalidInput, Rule, Rules, Validate, ValidatesRequest};
+use laravel::validation::{InvalidInput, Rule, Rules, Sometimes, Validate, ValidatesRequest};
 use serde::Serialize;
 
 mod fields;
@@ -84,15 +83,20 @@ pub struct ExampleInput {
     pub article_3_id: Option<u64>,
     #[serde(default)]
     pub example_articles: Vec<u64>,
-    pub date: Option<String>,
+    #[serde(serialize_with = "serialize_optional")]
+    pub date: Sometimes<Option<String>>,
     pub date_start: Option<String>,
     pub date_end: Option<String>,
-    pub time: Option<String>,
-    pub code: Option<String>,
+    #[serde(serialize_with = "serialize_optional")]
+    pub time: Sometimes<Option<String>>,
+    #[serde(serialize_with = "serialize_optional")]
+    pub code: Sometimes<Option<String>>,
     pub lat: Option<String>,
     pub lng: Option<String>,
-    pub color: Option<String>,
-    pub link: Option<String>,
+    #[serde(serialize_with = "serialize_optional")]
+    pub color: Sometimes<Option<String>>,
+    #[serde(serialize_with = "serialize_optional")]
+    pub link: Sometimes<Option<String>>,
     pub image_media_id: Option<u64>,
     pub doc_media_id: Option<u64>,
     /// The cropped image the Example keeps: only its own, or none.
@@ -104,16 +108,31 @@ pub struct ExampleInput {
     pub is_active: bool,
     #[serde(serialize_with = "RequiredTextField::serialize")]
     pub title: Option<String>,
-    pub slug: Option<String>,
-    pub description_2: Option<String>,
-    pub description: Option<String>,
-    pub seo_title: Option<String>,
-    pub seo_description: Option<String>,
-    #[serde(default)]
-    pub seo_no_index: bool,
+    #[serde(serialize_with = "serialize_optional")]
+    pub slug: Sometimes<Option<String>>,
+    #[serde(serialize_with = "serialize_optional")]
+    pub description_2: Sometimes<Option<String>>,
+    #[serde(serialize_with = "serialize_optional")]
+    pub description: Sometimes<Option<String>>,
+    #[serde(serialize_with = "serialize_optional")]
+    pub seo_title: Sometimes<Option<String>>,
+    #[serde(serialize_with = "serialize_optional")]
+    pub seo_description: Sometimes<Option<String>>,
+    #[serde(skip_serializing)]
+    pub seo_no_index: Sometimes<bool>,
     /// Shown by the form through `extra_values`.
     #[serde(skip_serializing)]
     pub secondary: Option<ExampleTextInput>,
+}
+
+impl ExampleInput {
+    /// An input with only its title, for code that builds one outside a request.
+    pub fn titled(title: &str) -> Self {
+        Self {
+            title: Some(title.into()),
+            ..Self::default()
+        }
+    }
 }
 
 impl From<&Example> for ExampleInput {
@@ -123,15 +142,15 @@ impl From<&Example> for ExampleInput {
             article_id: example.article_id,
             article_2_id: example.article_2_id,
             article_3_id: example.article_3_id,
-            date: date_text(example.date),
+            date: Sometimes::Present(date_text(example.date)),
             date_start: date_text(example.date_start),
             date_end: date_text(example.date_end),
-            time: time_text(example.time),
-            code: example.code.clone(),
+            time: Sometimes::Present(time_text(example.time)),
+            code: Sometimes::Present(example.code.clone()),
             lat: coordinate_text(example.lat.as_ref()),
             lng: coordinate_text(example.lng.as_ref()),
-            color: example.color.clone(),
-            link: example.link.clone(),
+            color: Sometimes::Present(example.color.clone()),
+            link: Sometimes::Present(example.link.clone()),
             image_media_id: example.image_media_id,
             doc_media_id: example.doc_media_id,
             image_crop_media_id: example.image_crop_media_id,
@@ -147,10 +166,10 @@ impl Example {
         SORT.validate("sort", input.sort).await?;
         let config = laravel::config();
         let texts = input.take_validated_texts(config.section::<WebsiteLocales>()).await?;
-        let date = parse_date(input.date.as_deref())?;
+        let date = parse_optional(&input.date, parse_date)?;
         let date_start = parse_date(input.date_start.as_deref())?;
         let date_end = parse_date(input.date_end.as_deref())?;
-        let time = parse_time(input.time.as_deref())?;
+        let time = parse_optional(&input.time, parse_time)?;
         let lat = parse_coordinate(input.lat.as_deref())?;
         let lng = parse_coordinate(input.lng.as_deref())?;
         let cropped = match input.image_crop.as_deref().and_then(CroppedImage::of_image) {
@@ -175,15 +194,15 @@ impl Example {
                     article_id: input.article_id,
                     article_2_id: input.article_2_id,
                     article_3_id: input.article_3_id,
-                    date: date,
+                    date: resolve_optional(date, record.date),
                     date_start: date_start,
                     date_end: date_end,
-                    time: time,
+                    time: resolve_optional(time, record.time),
                     lat: lat.clone(),
                     lng: lng.clone(),
-                    code: input.code.clone(),
-                    color: input.color.clone(),
-                    link: input.link.clone(),
+                    code: resolve_optional(input.code.clone(), record.code.clone()),
+                    color: resolve_optional(input.color.clone(), record.color.clone()),
+                    link: resolve_optional(input.link.clone(), record.link.clone()),
                     image_media_id: input.image_media_id,
                     doc_media_id: input.doc_media_id,
                     image_crop_media_id: image_crop_media_id,
@@ -212,15 +231,15 @@ impl Example {
                     article_id: input.article_id,
                     article_2_id: input.article_2_id,
                     article_3_id: input.article_3_id,
-                    date: date,
+                    date: resolve_optional(date, None),
                     date_start: date_start,
                     date_end: date_end,
-                    time: time,
+                    time: resolve_optional(time, None),
                     lat: lat.clone(),
                     lng: lng.clone(),
-                    code: input.code.clone(),
-                    color: input.color.clone(),
-                    link: input.link.clone(),
+                    code: resolve_optional(input.code.clone(), None),
+                    color: resolve_optional(input.color.clone(), None),
+                    link: resolve_optional(input.link.clone(), None),
                     image_media_id: input.image_media_id,
                     doc_media_id: input.doc_media_id,
                     image_crop_media_id: image_crop_media_id,

@@ -2,7 +2,6 @@
 //! port offers.
 //! No Setting or Domain Value is here, because no feature reads one yet.
 
-use crate::models::value_or_none;
 use laravel::db::seeder;
 use laravel::model::create;
 use laravel::validation::Sometimes::Present;
@@ -13,7 +12,8 @@ use super::{HOME_TITLE, refuse_production, skeleton};
 use crate::config::website_locales::WebsiteLocales;
 use crate::models::{
     Article, ArticleInput, ArticleTextInput, ArticleTranslation, Example, ExampleInput, ExampleTextInput, HOME_SLUG,
-    Media, Metric, MetricTranslation, Social, Tag, TagTranslation, UploadField, Widget, WidgetTranslation,
+    Media, Metric, MetricTranslation, Social, Tag, TagTranslation, UploadField, Widget, WidgetTranslation, sent,
+    value_or_none,
 };
 use laravel::time::civil::date;
 
@@ -243,15 +243,15 @@ impl Page {
     fn article_input(&self) -> ArticleInput {
         let config = laravel::config();
         let locales = config.section::<WebsiteLocales>();
-        let primary = self.text(&locales.primary).article_text();
+        let primary = self.text(&locales.primary);
+        let text = primary.article_text();
 
         ArticleInput {
-            slug: value_or_none(primary.slug),
-            title: value_or_none(primary.title).unwrap_or_default(),
-            subtitle: value_or_none(primary.subtitle),
-            description: value_or_none(primary.description),
+            slug: text.slug,
+            subtitle: text.subtitle,
+            description: text.description,
             secondary: locales.secondary().map(|locale| self.text(locale).article_text()),
-            ..Default::default()
+            ..ArticleInput::titled(primary.title)
         }
     }
 }
@@ -259,10 +259,10 @@ impl Page {
 impl Text {
     fn article_text(&self) -> ArticleTextInput {
         ArticleTextInput {
-            slug: Present(Some(self.slug.into())),
-            title: Present(Some(self.title.into())),
+            slug: sent(self.slug),
+            title: sent(self.title),
             subtitle: Present((!self.subtitle.is_empty()).then(|| self.subtitle.into())),
-            description: Present(Some(self.description.into())),
+            description: sent(self.description),
             ..Default::default()
         }
     }
@@ -286,6 +286,7 @@ async fn sample_example(about: &Article, getting_started: &Article, others: &[&A
     let config = laravel::config();
     let locales = config.section::<WebsiteLocales>();
     let primary = example_text(&locales.primary);
+    let title = value_or_none(primary.title).expect("sample text has a title");
 
     let input = ExampleInput {
         article_id: Some(about.id),
@@ -295,23 +296,22 @@ async fn sample_example(about: &Article, getting_started: &Article, others: &[&A
             .chain(others)
             .map(|article| article.id)
             .collect(),
-        date: Some("03-06-2026".into()),
+        date: sent("03-06-2026"),
         date_start: Some("26-06-2026".into()),
         date_end: Some("30-06-2026".into()),
-        time: Some("10:30".into()),
+        time: sent("10:30"),
         lat: Some("45.612310".into()),
         lng: Some("9.694187".into()),
-        color: Some("#3b486c".into()),
+        color: sent("#3b486c"),
         image_media_id: Some(image.id),
         doc_media_id: Some(document.id),
         sort: Some(10),
         is_active: true,
-        title: value_or_none(primary.title),
-        slug: value_or_none(primary.slug),
-        description: value_or_none(primary.description),
-        description_2: value_or_none(primary.description_2),
+        slug: primary.slug,
+        description: primary.description,
+        description_2: primary.description_2,
         secondary: locales.secondary().map(example_text),
-        ..Default::default()
+        ..ExampleInput::titled(&title)
     };
     Example::save_form(None, input).await?;
 
@@ -336,10 +336,10 @@ fn example_text(locale: &str) -> ExampleTextInput {
     };
 
     ExampleTextInput {
-        slug: Present(Some(slug.into())),
-        title: Present(Some(title.into())),
-        description: Present(Some(description.into())),
-        description_2: Present(Some(description_2.into())),
+        slug: sent(slug),
+        title: sent(title),
+        description: sent(description),
+        description_2: sent(description_2),
         ..Default::default()
     }
 }

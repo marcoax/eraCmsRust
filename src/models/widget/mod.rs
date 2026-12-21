@@ -1,8 +1,8 @@
 use super::{
-    date_fields::{FormDate, date_text, parse_date},
+    date_fields::{FormDate, date_text, parse_date, parse_optional},
     translated_text::{TITLE, drop_blank, translated_fields},
 };
-use crate::admin_fields::{SORT, serialize_optional};
+use crate::admin_fields::{SORT, resolve_optional, serialize_optional};
 use crate::admin_form::AdminSection;
 use crate::config::website_locales::WebsiteLocales;
 use laravel::db;
@@ -68,28 +68,35 @@ pub struct WidgetInput {
     pub date_end: Sometimes<Option<String>>,
     #[validate(required.message("list.titleRequired"), max_length(255))]
     pub title: String,
+    #[serde(serialize_with = "serialize_optional")]
     #[validate(max_length(255))]
-    pub subtitle: Option<String>,
+    pub subtitle: Sometimes<Option<String>>,
+    #[serde(serialize_with = "serialize_optional")]
     #[validate(max_length(255))]
-    pub btn_title: Option<String>,
-    pub description: Option<String>,
+    pub btn_title: Sometimes<Option<String>>,
+    #[serde(serialize_with = "serialize_optional")]
+    pub description: Sometimes<Option<String>>,
     #[serde(serialize_with = "serialize_optional")]
     #[validate(max_length(255))]
     pub icon: Sometimes<Option<String>>,
+    #[serde(serialize_with = "serialize_optional")]
     #[validate(max_length(255))]
-    pub link: Option<String>,
+    pub link: Sometimes<Option<String>>,
     pub is_one_time: bool,
     pub is_active: bool,
     #[serde(serialize_with = "serialize_optional")]
     pub sort: Sometimes<Option<i32>>,
+    #[serde(serialize_with = "serialize_optional")]
     #[validate(regex(r"\A[a-z0-9-]+\z"), max_length(255))]
-    pub slug: Option<String>,
+    pub slug: Sometimes<Option<String>>,
+    #[serde(serialize_with = "serialize_optional")]
     #[validate(max_length(255))]
-    pub seo_title: Option<String>,
+    pub seo_title: Sometimes<Option<String>>,
+    #[serde(serialize_with = "serialize_optional")]
     #[validate(max_length(255))]
-    pub seo_description: Option<String>,
-    #[serde(default)]
-    pub seo_no_index: bool,
+    pub seo_description: Sometimes<Option<String>>,
+    #[serde(skip_serializing)]
+    pub seo_no_index: Sometimes<bool>,
     /// Shown by the form through `extra_values`, never from the record alone.
     #[serde(skip_serializing)]
     pub secondary: Option<WidgetTextInput>,
@@ -142,8 +149,8 @@ impl Widget {
         let config = laravel::config();
         let texts = input.take_validated_texts(config.section::<WebsiteLocales>()).await?;
         let code = input.code;
-        let date_start = input.date_start;
-        let date_end = input.date_end;
+        let date_start = parse_optional(&input.date_start, parse_date)?;
+        let date_end = parse_optional(&input.date_end, parse_date)?;
         let icon = input.icon;
         let is_one_time = input.is_one_time;
         let is_active = input.is_active;
@@ -158,8 +165,8 @@ impl Widget {
                     } else {
                         record.code.clone()
                     };
-                    let date_start = resolve_date(date_start, record.date_start)?;
-                    let date_end = resolve_date(date_end, record.date_end)?;
+                    let date_start = resolve_optional(date_start, record.date_start);
+                    let date_end = resolve_optional(date_end, record.date_end);
                     let icon = resolve_text(icon, record.icon.clone());
                     let sort = resolve_sort(sort, record.sort).await?;
                     update!(record {
@@ -177,8 +184,8 @@ impl Widget {
                 }
                 None => {
                     let code = resolve_text(code, None);
-                    let date_start = resolve_date(date_start, None)?;
-                    let date_end = resolve_date(date_end, None)?;
+                    let date_start = resolve_optional(date_start, None);
+                    let date_end = resolve_optional(date_end, None);
                     let icon = resolve_text(icon, None);
                     let sort = resolve_sort(sort, None).await?;
                     create!(Widget {
@@ -206,13 +213,6 @@ fn resolve_text(input: Sometimes<Option<String>>, current: Option<String>) -> Op
     match input {
         Sometimes::Missing => current,
         Sometimes::Present(value) => drop_blank(value),
-    }
-}
-
-fn resolve_date(input: Sometimes<Option<String>>, current: Option<Date>) -> laravel::Result<Option<Date>> {
-    match input {
-        Sometimes::Missing => Ok(current),
-        Sometimes::Present(value) => parse_date(drop_blank(value).as_deref()),
     }
 }
 

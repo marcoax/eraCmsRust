@@ -6,11 +6,11 @@ use laravel::model::{
     BelongsTo, Changes, Draft, Faker, HasMany, HasOne, Hooks, IntoCreate, create, factory, model, update,
 };
 use laravel::time::Timestamp;
-use laravel::validation::{InvalidInput, Rule, Rules, Validate, ValidatesRequest};
+use laravel::validation::{InvalidInput, Rule, Rules, Sometimes, Validate, ValidatesRequest};
 use serde::Serialize;
 
 use super::media::delete_unless_kept;
-use crate::admin_fields::SORT;
+use crate::admin_fields::{SORT, resolve_optional, serialize_optional};
 use crate::admin_form::AdminSection;
 use crate::config::admin_path::{AdminPath, RESERVED_PREFIXES};
 use crate::config::website_locales::WebsiteLocales;
@@ -70,7 +70,8 @@ translated_fields! {
 
 /// What `Article::compose` and `Article::revise` take: the Article's own fields and its required Primary Locale text, plus optional Secondary Locale text.
 ///
-/// A `slug` left as `None` (or blank) is generated from the title by both `compose` and `revise`; `sort` left as `None` is filled in by `compose` and kept by `revise`.
+/// An omitted `slug` is generated on create and kept on update. Sending a blank slug regenerates it from the title.
+/// A `sort` left as `None` is filled in by `compose` and kept by `revise`.
 /// `parent_id: None` moves an Article to the root.
 /// `secondary: None` leaves any Secondary Locale text unchanged on `revise`, and a field the panel leaves out keeps its stored value.
 /// A panel whose sent fields are all empty, its title among them, removes the translation on `revise`.
@@ -85,12 +86,15 @@ pub struct ArticleInput {
     /// The form never writes or shows it.
     #[serde(skip_serializing)]
     pub template_id: Option<u64>,
+    #[serde(serialize_with = "serialize_optional")]
     #[validate(regex(r"\A#[0-9a-fA-F]{6}\z"))]
-    pub color: Option<String>,
+    pub color: Sometimes<Option<String>>,
+    #[serde(serialize_with = "serialize_optional")]
     #[validate(url, max_length(255))]
-    pub link: Option<String>,
+    pub link: Sometimes<Option<String>>,
+    #[serde(serialize_with = "serialize_optional")]
     #[validate(url, max_length(255))]
-    pub video: Option<String>,
+    pub video: Sometimes<Option<String>>,
     pub image_media_id: Option<u64>,
     pub doc_media_id: Option<u64>,
     pub sort: Option<i32>,
@@ -98,21 +102,38 @@ pub struct ArticleInput {
     pub is_active: bool,
     #[validate(required, max_length(255))]
     pub title: String,
+    #[serde(serialize_with = "serialize_optional")]
     #[validate(max_length(255))]
-    pub menu_title: Option<String>,
+    pub menu_title: Sometimes<Option<String>>,
+    #[serde(serialize_with = "serialize_optional")]
     #[validate(max_length(255))]
-    pub subtitle: Option<String>,
+    pub subtitle: Sometimes<Option<String>>,
+    #[serde(serialize_with = "serialize_optional")]
     #[validate(regex(r"\A[a-z0-9-]+\z"), max_length(255))]
-    pub slug: Option<String>,
-    pub r#abstract: Option<String>,
-    pub description: Option<String>,
-    pub seo_title: Option<String>,
-    pub seo_description: Option<String>,
-    #[serde(default)]
-    pub seo_no_index: bool,
+    pub slug: Sometimes<Option<String>>,
+    #[serde(serialize_with = "serialize_optional")]
+    pub r#abstract: Sometimes<Option<String>>,
+    #[serde(serialize_with = "serialize_optional")]
+    pub description: Sometimes<Option<String>>,
+    #[serde(serialize_with = "serialize_optional")]
+    pub seo_title: Sometimes<Option<String>>,
+    #[serde(serialize_with = "serialize_optional")]
+    pub seo_description: Sometimes<Option<String>>,
+    #[serde(skip_serializing)]
+    pub seo_no_index: Sometimes<bool>,
     /// Shown by the form through `extra_values`.
     #[serde(skip_serializing)]
     pub secondary: Option<ArticleTextInput>,
+}
+
+impl ArticleInput {
+    /// An input with only its title, for code that builds one outside a request.
+    pub fn titled(title: &str) -> Self {
+        Self {
+            title: title.into(),
+            ..Self::default()
+        }
+    }
 }
 
 impl From<&Article> for ArticleInput {
@@ -120,9 +141,9 @@ impl From<&Article> for ArticleInput {
     fn from(article: &Article) -> Self {
         Self {
             parent_id: article.parent_id,
-            color: article.color.clone(),
-            link: article.link.clone(),
-            video: article.video.clone(),
+            color: Sometimes::Present(article.color.clone()),
+            link: Sometimes::Present(article.link.clone()),
+            video: Sometimes::Present(article.video.clone()),
             image_media_id: article.image_media_id,
             doc_media_id: article.doc_media_id,
             sort: Some(article.sort),
@@ -188,9 +209,9 @@ impl Article {
             let article = create!(Article {
                 parent_id: input.parent_id,
                 template_id: input.template_id,
-                color: input.color,
-                link: input.link,
-                video: input.video,
+                color: resolve_optional(input.color, None),
+                link: resolve_optional(input.link, None),
+                video: resolve_optional(input.video, None),
                 image_media_id: input.image_media_id,
                 doc_media_id: input.doc_media_id,
                 sort: sort,
@@ -236,9 +257,9 @@ impl Article {
             update!(article {
                 parent_id: input.parent_id,
                 template_id: input.template_id,
-                color: input.color,
-                link: input.link,
-                video: input.video,
+                color: resolve_optional(input.color, article.color.clone()),
+                link: resolve_optional(input.link, article.link.clone()),
+                video: resolve_optional(input.video, article.video.clone()),
                 image_media_id: input.image_media_id,
                 doc_media_id: input.doc_media_id,
                 sort: sort,

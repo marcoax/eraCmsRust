@@ -2,7 +2,7 @@
 //! `DateObject` (`d-m-Y`) and `TimePickerObject` (`H:i`) give their pickers, validated here and parsed on save.
 
 use laravel::time::civil::{Date, Time};
-use laravel::validation::{Field, RuleError, ValidationRule};
+use laravel::validation::{Field, RuleError, Sometimes, ValidationRule};
 
 /// `DD-MM-YYYY`.
 const DATE_FORMAT: &str = "%d-%m-%Y";
@@ -45,6 +45,16 @@ impl ValidationRule for ClockTime {
             Some(text) if time_from(text).is_none() => Err(field.reject("form.invalidTime")),
             _ => Ok(()),
         }
+    }
+}
+
+pub fn parse_optional<T>(
+    input: &Sometimes<Option<String>>,
+    parse: fn(Option<&str>) -> laravel::Result<Option<T>>,
+) -> laravel::Result<Sometimes<Option<T>>> {
+    match input {
+        Sometimes::Missing => Ok(Sometimes::Missing),
+        Sometimes::Present(value) => Ok(Sometimes::Present(parse(super::drop_blank(value.as_deref()))?)),
     }
 }
 

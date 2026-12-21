@@ -34,6 +34,7 @@ pub use article::{
 };
 pub use media::{CroppedImage, DOCS, IMAGES, Media, UploadField, ValidCrop, image_dimensions, render_variant};
 pub use role::{Role, RoleBuilder, RoleFactory};
+pub use translated_text::sent;
 pub(crate) use translated_text::{drop_blank, value_or_none};
 pub use user::{User, UserFactory};
 

@@ -1,4 +1,4 @@
-use app::models::{Article, ArticleInput, ArticleTextInput};
+use app::models::{Article, ArticleInput, ArticleTextInput, sent};
 use laravel::model::update;
 use laravel::testing::prelude::*;
 use laravel::validation::Sometimes::Present;
@@ -6,12 +6,12 @@ use laravel::validation::Sometimes::Present;
 fn about_us() -> ArticleInput {
     ArticleInput {
         is_active: true,
-        slug: Some("about-us".into()),
+        slug: sent("about-us"),
         title: "About us".into(),
-        menu_title: Some("Who we are".into()),
-        subtitle: Some("Since 1990".into()),
-        r#abstract: Some("<p>In <em>short</em></p>".into()),
-        description: Some("<p>Our <strong>story</strong></p><script>alert(1)</script>".into()),
+        menu_title: sent("Who we are"),
+        subtitle: sent("Since 1990"),
+        r#abstract: sent("<p>In <em>short</em></p>"),
+        description: sent("<p>Our <strong>story</strong></p><script>alert(1)</script>"),
         ..Default::default()
     }
 }
@@ -55,10 +55,10 @@ async fn a_published_article_shows_its_page_with_its_sanitized_text(app: Applica
 #[laravel::test]
 async fn the_page_does_not_receive_blank_or_missing_text(app: Application) -> laravel::Result<()> {
     Article::compose(ArticleInput {
-        menu_title: None,
-        subtitle: Some("  ".into()),
-        r#abstract: None,
-        description: Some(" ".into()),
+        menu_title: Present(None),
+        subtitle: sent("  "),
+        r#abstract: Present(None),
+        description: sent(" "),
         ..about_us()
     })
     .await?;
@@ -141,7 +141,7 @@ async fn an_article_that_is_not_published_is_not_found(app: Application) -> lara
 async fn an_unknown_slug_is_not_found_and_the_home_keeps_its_own_address(app: Application) -> laravel::Result<()> {
     Article::compose(ArticleInput {
         is_active: true,
-        slug: Some("home".into()),
+        slug: sent("home"),
         title: "Welcome".into(),
         ..Default::default()
     })
@@ -177,7 +177,7 @@ async fn the_breadcrumb_passes_through_a_parent_with_a_page_in_the_website_local
     Article::compose(ArticleInput {
         is_active: true,
         parent_id: Some(company.id),
-        slug: Some("history".into()),
+        slug: sent("history"),
         title: "History".into(),
         secondary: italian("Storia", "storia"),
         ..Default::default()
@@ -209,7 +209,7 @@ async fn the_breadcrumb_skips_a_parent_without_a_page(app: Application) -> larav
     .await?;
     let home = Article::compose(ArticleInput {
         is_active: true,
-        slug: Some("home".into()),
+        slug: sent("home"),
         title: "Welcome".into(),
         ..Default::default()
     })
@@ -218,7 +218,7 @@ async fn the_breadcrumb_skips_a_parent_without_a_page(app: Application) -> larav
         Article::compose(ArticleInput {
             is_active: true,
             parent_id: Some(parent),
-            slug: Some(slug.into()),
+            slug: sent(slug),
             title: slug.into(),
             ..Default::default()
         })
@@ -245,7 +245,7 @@ async fn the_breadcrumb_skips_a_published_parent_without_text_in_the_website_loc
     Article::compose(ArticleInput {
         is_active: true,
         parent_id: Some(company.id),
-        slug: Some("history".into()),
+        slug: sent("history"),
         title: "History".into(),
         secondary: italian("Storia", "storia"),
         ..Default::default()
@@ -275,7 +275,7 @@ async fn the_language_links_lead_to_the_same_article_in_each_website_locale(app:
     .await?;
     Article::compose(ArticleInput {
         is_active: true,
-        slug: Some("chi-siamo".into()),
+        slug: sent("chi-siamo"),
         title: "Another page".into(),
         ..Default::default()
     })
@@ -324,7 +324,7 @@ fn only_italian() -> Application {
 #[laravel::test(app = only_italian)]
 async fn a_single_website_locale_serves_the_page_without_a_locale_prefix(app: Application) -> laravel::Result<()> {
     Article::compose(ArticleInput {
-        slug: Some("chi-siamo".into()),
+        slug: sent("chi-siamo"),
         title: "Chi siamo".into(),
         ..about_us()
     })
@@ -346,7 +346,7 @@ async fn a_single_website_locale_serves_the_page_without_a_locale_prefix(app: Ap
 #[laravel::test(app = only_italian)]
 async fn a_single_website_locale_keeps_serving_the_public_files(app: Application) -> laravel::Result<()> {
     Article::compose(ArticleInput {
-        slug: Some("chi-siamo".into()),
+        slug: sent("chi-siamo"),
         title: "Chi siamo".into(),
         ..about_us()
     })
@@ -378,7 +378,7 @@ async fn with_a_single_website_locale_a_percent_encoded_address_leads_to_the_art
     app: Application,
 ) -> laravel::Result<()> {
     Article::compose(ArticleInput {
-        slug: Some("chi-siamo".into()),
+        slug: sent("chi-siamo"),
         title: "Chi siamo".into(),
         ..about_us()
     })

@@ -530,7 +530,8 @@ flowchart TD
                     <li>
                         <strong>Lettura.</strong> Per ogni campo vietato, <code>omit_unreadable</code> rimuove il
                         controllo con le sue opzioni e anteprime da <code>fields</code> e la chiave corrispondente
-                        dal primo livello di <code>values</code>. Chi apre il proprio profilo senza poter leggere
+                        da <code>values</code> e, se tradotta, da <code>values.secondary</code>.
+                        Chi apre il proprio profilo senza poter leggere
                         i ruoli non riceve <code>values.role</code>, anche alla riapertura dopo un errore.
                     </li>
                     <li>
@@ -539,11 +540,6 @@ flowchart TD
                         restare in <code>values</code> anche quando il controllo è nascosto.
                     </li>
                 </ol>
-                <p class="text-sm text-slate-600">
-                    <strong>Limite attuale.</strong> Il filtro non esamina <code>values.secondary</code>.
-                    La verifica dei permessi sulle traduzioni è prevista nella
-                    <a href="https://github.com/marcoax/eraCmsRust/issues/257">#257</a>.
-                </p>
                 <figure class="rounded-lg border border-slate-200 bg-white p-4">
                     <figcaption class="mb-3 text-xs uppercase tracking-wider text-slate-500">
                         Salvataggio · Dalla richiesta alla transazione
@@ -551,8 +547,8 @@ flowchart TD
                     <div class="overflow-x-auto">
                         <pre class="mermaid">
 flowchart TD
-  E["POST / PUT"] --> P["prepare_form<br/>trasformazioni dichiarate"]
-  FS["Country, Role e Setting<br/>field_spec"] --> P
+  E["POST / PUT"] --> P["prepare_form<br/>trasformazioni e rimozione delle chiavi tradotte non scrivibili"]
+  FS["field_spec della sezione"] --> P
   P --> V["S::Input<br/>validazione"]
   FS -->|regole| V
   G["Article · SEO nella lingua primaria<br/>Example · regole dei campi dichiarati, incluso il titolo in ogni lingua"] -->|FieldSpec.rules| V
@@ -561,7 +557,10 @@ flowchart TD
   C --> T["Transazione:<br/>record, traduzioni, relazioni, media"]
   U --> T
   T --> TT["translated_fields!<br/>Domain Value, Metric, Tag, Article, Example, Widget"]
-  TT --> ST["Secondary Locale<br/>Sometimes conserva i campi omessi"]
+  TT --> ST["Entrambe le lingue<br/>Sometimes conserva i campi opzionali omessi"]
+  ST --> D{"Titolo secondario svuotato<br/>e nessun altro contenuto inviato?"}
+  D -->|Sì, se consentito| R["Elimina la traduzione secondaria"]
+  D -->|No| W["Salva i campi inviati"]
   T -->|"Admin User: cambio della propria password"| L["AdminSession::log_in<br/>dopo il commit"]
   classDef deep fill:#0f172a,color:#ffffff,stroke:#0f172a,stroke-width:3px
   class V deep
@@ -589,10 +588,21 @@ flowchart TD
                         prima della validazione. Metric aggiorna il titolo primario anche dalla lista.
                     </li>
                     <li>
-                        Nel pannello secondario <code>Sometimes</code> conserva i campi omessi. Svuotare un campo
-                        opzionale cancella il suo valore. Svuotare esplicitamente il titolo senza inviare altri
-                        contenuti elimina la traduzione se la sezione lo consente. Nella lingua primaria di Article
-                        ed Example un campo testuale opzionale omesso viene ancora cancellato.
+                        In Article, Example e Widget i campi tradotti opzionali omessi restano invariati in entrambe
+                        le lingue, compreso <code>seo_no_index</code>. Un testo inviato vuoto si cancella.
+                        Article ed Example rigenerano lo slug dal titolo quando lo ricevono vuoto.
+                    </li>
+                    <li>
+                        Prima della validazione <code>prepare_form</code> rimuove da entrambi i pannelli le chiavi
+                        tradotte che l’utente non può scrivere, senza rileggere il record. Se la sezione lo consente,
+                        svuotare il titolo secondario senza inviare altri contenuti elimina l’intera traduzione,
+                        inclusi i valori protetti (<a href="https://github.com/marcoax/eraCmsRust/issues/272">#272</a>).
+                        Omettere il titolo conserva quello esistente.
+                    </li>
+                    <li>
+                        La stessa distinzione tra omissione e svuotamento vale per colore, link e video in Article
+                        e per codice, colore, link, data e ora in Example. L’intervallo di date di Example ha una
+                        regola propria. Omettere entrambi gli estremi cancella l’intervallo.
                     </li>
                     <li>
                         I tab sono due, <code>Content</code> e <code>Seo</code>. <code>modalWidth</code> è già
@@ -1664,14 +1674,6 @@ flowchart LR
                                 </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
-                                <td class="px-3 py-2">Article ed Example: campo opzionale omesso, cancellato</td>
-                                <td class="px-3 py-2">Conservato da <code>castSubmittedFields</code></td>
-                                <td class="px-3 py-2">
-                                    <code>models/<wbr />{article,example}/<wbr />mod.rs</code>, PR
-                                    <a href="https://github.com/marcoax/eraCmsRust/issues/162">#162</a>
-                                </td>
-                            </tr>
-                            <tr class="border-t border-slate-200 align-top">
                                 <td class="px-3 py-2">Solo Role richiede il ruolo di sezione anche in POST create</td>
                                 <td class="px-3 py-2"><code>AdminStoreRole</code> ammette <code>su</code> ovunque</td>
                                 <td class="px-3 py-2"><code>store_requires_section_role</code></td>
@@ -1936,11 +1938,6 @@ flowchart LR
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/60">#60</a>
                                 </td>
                                 <td class="px-3 py-2">Copia</td>
-                            </tr>
-                            <tr class="border-t border-slate-200 align-top">
-                                <td class="px-3 py-2">Article ed Example devono conservare i campi omessi come PHP?</td>
-                                <td class="px-3 py-2">Nessuna issue trovata</td>
-                                <td class="px-3 py-2">Client diretti e futura API</td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
                                 <td class="px-3 py-2">Il filtro data con un solo estremo deve seguire PHP?</td>

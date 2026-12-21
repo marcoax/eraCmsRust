@@ -1,4 +1,4 @@
-use app::models::{AdminUser, Article, ArticleInput, ArticleTextInput};
+use app::models::{AdminUser, Article, ArticleInput, ArticleTextInput, sent};
 use laravel::model::{create, update};
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -309,15 +309,15 @@ async fn the_edit_page_shows_the_saved_values(app: Application) -> laravel::Resu
     let company = Article::compose(article("Azienda", 0)).await?;
     let history = Article::compose(ArticleInput {
         parent_id: Some(company.id),
-        color: Some("#00ff00".into()),
-        link: Some("https://example.com".into()),
-        video: Some("https://youtu.be/abc".into()),
+        color: sent("#00ff00"),
+        link: sent("https://example.com"),
+        video: sent("https://youtu.be/abc"),
         is_active: true,
-        menu_title: Some("Storia breve".into()),
-        subtitle: Some("Dal 1990".into()),
-        slug: Some("storia".into()),
-        description: Some("<p>Testo <strong>in grassetto</strong></p>".into()),
-        r#abstract: Some("<ul><li>Uno</li></ul>".into()),
+        menu_title: sent("Storia breve"),
+        subtitle: sent("Dal 1990"),
+        slug: sent("storia"),
+        description: sent("<p>Testo <strong>in grassetto</strong></p>"),
+        r#abstract: sent("<ul><li>Uno</li></ul>"),
         ..article("Storia", 4)
     })
     .await?;
@@ -452,7 +452,7 @@ async fn update_saves_and_stays_on_the_edit_page_with_the_notice(app: Applicatio
     let company = Article::compose(article("Azienda", 0)).await?;
     let history = Article::compose(ArticleInput {
         parent_id: Some(company.id),
-        description: Some("<p>Testo</p>".into()),
+        description: sent("<p>Testo</p>"),
         ..article("Storia", 4)
     })
     .await?;
@@ -967,7 +967,7 @@ async fn a_cyclic_parent_posted_anyway_is_refused_on_the_parent_field(app: Appli
 /// About us, with its text in the Secondary Locale as well.
 async fn bilingual() -> laravel::Result<Article> {
     Article::compose(ArticleInput {
-        slug: Some("about-us".into()),
+        slug: sent("about-us"),
         secondary: Some(ArticleTextInput {
             title: Present(Some("Chi siamo".into())),
             menu_title: Present(Some("Noi".into())),
@@ -1447,7 +1447,7 @@ async fn the_page_preview_opens_the_website_page_of_an_article_other_than_home(
     let login = logged_in(&app).await?;
     let about = Article::compose(ArticleInput {
         is_active: true,
-        slug: Some("chi-siamo".into()),
+        slug: sent("chi-siamo"),
         ..article("Chi siamo", 0)
     })
     .await?;
@@ -1474,7 +1474,7 @@ async fn the_page_preview_of_the_home_opens_the_home(app: Application) -> larave
     let login = logged_in(&app).await?;
     let home = Article::compose(ArticleInput {
         is_active: true,
-        slug: Some("home".into()),
+        slug: sent("home"),
         ..article("Benvenuti", 0)
     })
     .await?;
@@ -1502,7 +1502,7 @@ async fn with_a_single_website_locale_the_page_preview_opens_the_page_without_a_
     let login = logged_in(&app).await?;
     let about = Article::compose(ArticleInput {
         is_active: true,
-        slug: Some("about-us".into()),
+        slug: sent("about-us"),
         ..article("About us", 0)
     })
     .await?;
@@ -1566,7 +1566,7 @@ async fn with_a_single_website_locale_a_slug_owned_by_another_address_is_refused
 async fn saved_with_the_reserved_slug_up() -> laravel::Result<Article> {
     let article = Article::compose(ArticleInput {
         is_active: true,
-        slug: Some("legacy".into()),
+        slug: sent("legacy"),
         ..article("Health", 0)
     })
     .await?;
@@ -1856,6 +1856,117 @@ async fn secondary_seo_fields_require_a_translation_title(app: Application) -> l
         .assert_redirect_back_with_errors(&["secondary.seo_no_index"]);
 
     app.assert_database_count("articles", 0).await;
+
+    Ok(())
+}
+
+async fn put_json(app: &Application, login: &TestResponse, id: u64, body: Value) {
+    app.put(edit(id))
+        .from(&edit(id))
+        .with_cookies_from(login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+        .json(body)
+        .await
+        .assert_redirect_to(edit(id));
+}
+
+#[laravel::test]
+async fn an_update_keeps_the_omitted_fields_and_clears_the_empty_ones(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let page = Article::compose(ArticleInput {
+        color: sent("#00ff00"),
+        link: sent("https://example.com"),
+        video: sent("https://youtu.be/abc"),
+        menu_title: sent("Storia breve"),
+        subtitle: sent("Dal 1990"),
+        slug: sent("indirizzo-personalizzato"),
+        seo_no_index: Present(true),
+        description: sent("<p>Testo</p>"),
+        is_active: true,
+        ..ArticleInput::titled("Storia")
+    })
+    .await?;
+
+    assert!(page.translation_in("en").await?.unwrap().seo_no_index);
+    put_json(
+        &app,
+        &login,
+        page.id,
+        serde_json::json!({ "title": "Nuova storia", "is_active": true }),
+    )
+    .await;
+    let kept = Article::with_translation().find_or_fail(page.id).await?;
+    assert_eq!(
+        (kept.color.as_deref(), kept.link.as_deref(), kept.video.as_deref()),
+        (
+            Some("#00ff00"),
+            Some("https://example.com"),
+            Some("https://youtu.be/abc")
+        )
+    );
+    let text = &*kept.translation;
+    assert!(text.seo_no_index);
+    assert_eq!(
+        (
+            text.menu_title.as_deref(),
+            text.subtitle.as_deref(),
+            text.slug.as_deref(),
+            text.description.as_deref()
+        ),
+        (
+            Some("Storia breve"),
+            Some("Dal 1990"),
+            Some("indirizzo-personalizzato"),
+            Some("<p>Testo</p>")
+        )
+    );
+
+    put_json(
+        &app,
+        &login,
+        page.id,
+        serde_json::json!({ "title": "Nuova storia", "is_active": true, "color": "", "video": "", "subtitle": "", "slug": "", "seo_no_index": false }),
+    )
+    .await;
+    let cleared = Article::with_translation().find_or_fail(page.id).await?;
+    assert_eq!(
+        (
+            cleared.color.as_deref(),
+            cleared.link.as_deref(),
+            cleared.video.as_deref()
+        ),
+        (None, Some("https://example.com"), None)
+    );
+    let text = &*cleared.translation;
+    assert!(!text.seo_no_index);
+    assert_eq!(
+        (
+            text.menu_title.as_deref(),
+            text.subtitle.as_deref(),
+            text.slug.as_deref()
+        ),
+        (Some("Storia breve"), None, Some("nuova-storia"))
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_created_article_leaves_the_omitted_optional_fields_empty(_app: Application) -> laravel::Result<()> {
+    let page = Article::compose(ArticleInput::titled("Storia")).await?;
+    let page = Article::with_translation().find_or_fail(page.id).await?;
+    let text = &*page.translation;
+
+    assert_eq!((page.color, page.link, page.video), (None, None, None));
+    assert_eq!(
+        (
+            text.menu_title.as_deref(),
+            text.subtitle.as_deref(),
+            text.description.as_deref()
+        ),
+        (None, None, None)
+    );
+    assert_eq!(text.slug.as_deref(), Some("storia"));
 
     Ok(())
 }
