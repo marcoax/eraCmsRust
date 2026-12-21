@@ -350,12 +350,110 @@ async fn domain_primary_title_and_value_are_required(app: Application) -> larave
         let form: Vec<_> = filled_in().into_iter().filter(|(key, _)| *key != missing).collect();
         let response = authenticated(app.post(CREATE).from(CREATE), &login).form(form).await;
         response.assert_redirect_back_with_errors(&[missing]);
-        if missing == "value" {
-            response.assert_invalid_messages(&[(missing, "list.valueRequired")]);
+        let message = match missing {
+            "domain" => Some("list.domainRequired"),
+            "value" => Some("list.valueRequired"),
+            _ => None,
+        };
+        if let Some(message) = message {
+            response.assert_invalid_messages(&[(missing, message)]);
         }
     }
 
     assert_eq!(Domain::query().count().await?, 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_missing_domain_is_reported_with_the_other_errors(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+    let form: Vec<_> = filled_in()
+        .into_iter()
+        .filter(|(key, _)| !matches!(*key, "domain" | "value"))
+        .collect();
+
+    authenticated(app.post(CREATE).from(CREATE), &login)
+        .form(form)
+        .await
+        .assert_invalid_messages(&[("domain", "list.domainRequired"), ("value", "list.valueRequired")]);
+    assert_eq!(Domain::query().count().await?, 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_domain_longer_than_its_column_is_refused(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+    let saved = create!(Domain::factory() { domain: "template", value: "old" }).await?;
+    let long = "d".repeat(101);
+    let form = |domain: &str| {
+        filled_in()
+            .into_iter()
+            .map(|(key, value)| (key, if key == "domain" { domain } else { value }.to_string()))
+            .collect::<Vec<_>>()
+    };
+
+    authenticated(app.post(CREATE).from(CREATE), &login)
+        .form(form(&long))
+        .await
+        .assert_invalid(&["domain"]);
+    authenticated(app.put(edit(saved.id)).from(&edit(saved.id)), &login)
+        .form(form(&long))
+        .await
+        .assert_invalid(&["domain"]);
+    assert_eq!(Domain::query().count().await?, 1);
+    assert_eq!(Domain::find_or_fail(saved.id).await?.domain, "template");
+
+    authenticated(app.post(CREATE).from(CREATE), &login)
+        .form(form(&"d".repeat(100)))
+        .await;
+    assert_eq!(Domain::query().count().await?, 2);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_domain_form_draws_the_php_field_spec(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+
+    app.get(CREATE)
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("values.domain", "")
+        .satisfies("fields", |fields: Vec<serde_json::Value>| {
+            let drawn: Vec<_> = fields
+                .iter()
+                .map(|field| {
+                    json!([
+                        field["key"],
+                        field["label"],
+                        field["kind"],
+                        field["required"],
+                        field["width"],
+                        field["rowItem"],
+                        field.get("row"),
+                    ])
+                })
+                .collect();
+            drawn
+                == [
+                    json!(["domain", "field.domain", "input", true, null, null, null]),
+                    json!(["title", "field.title", "input", true, null, null, null]),
+                    json!(["value", "field.value", "input", true, null, null, null]),
+                    json!([
+                        "sort",
+                        "field.sort",
+                        "integer",
+                        false,
+                        "col-span-4 sm:col-span-2 lg:col-span-1",
+                        null,
+                        null
+                    ]),
+                    json!(["is_active", "field.isActive", "checkbox", false, null, null, null]),
+                ]
+        });
 
     Ok(())
 }

@@ -472,9 +472,8 @@ sequenceDiagram
                         <a href="https://github.com/marcoax/eraCmsRust/issues/146">#146</a>.
                     </li>
                     <li>
-                        Le regole per <code>domain</code> e <code>title</code> di Domain e alcune regole di Article
-                        restano in <code>#[validate]</code>; l’asterisco <code>.required()</code> si dichiara
-                        a parte e può divergere.
+                        Alcune regole di Article restano in <code>#[validate]</code>; l’asterisco
+                        <code>.required()</code> si dichiara a parte e può divergere.
                     </li>
                     <li>
                         In React, <code>cells.tsx:92</code> sceglie la textarea dal nome di campo
@@ -1343,7 +1342,7 @@ flowchart LR
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Article</td><td class="px-3 py-2">colonne nel registro, factory e input in <code>mod.rs</code></td><td class="px-3 py-2">sì</td><td class="px-3 py-2"><code>add_relation</code></td><td class="px-3 py-2">sì</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900">da fare</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Newsletter</td><td class="px-3 py-2">fatto (#260), solo lista</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Example</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">sì: ID locali in <code>save_form</code> e <code>attachment_rules</code></td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-amber-100 text-amber-900">media in attesa della #236</span></td></tr>
-                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Domain</td><td class="px-3 py-2">colonne nel registro, factory e input in <code>mod.rs</code>, nessun <code>fields.rs</code></td><td class="px-3 py-2">sì</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900">da fare</span></td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Domain</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Setting</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Role</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Admin User</td><td class="px-3 py-2">colonne nel registro, factory e input in <code>mod.rs</code>, nessun <code>fields.rs</code></td><td class="px-3 py-2">sì</td><td class="px-3 py-2"><code>add_relation</code></td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900">da fare</span></td></tr>
@@ -1389,6 +1388,18 @@ flowchart LR
                     che <code>Field::required_relation</code> non dichiara. Campi, etichette e messaggi restano
                     identici. Unica modifica condivisa: esce <code>RequiredRelationField::rules</code>, che aveva
                     State come ultimo chiamante.
+                </p>
+                <p>
+                    Secondo uso di Domain: cambiano solo <code>src/models/domain/</code> e il registro, da cui escono il
+                    blocco delle colonne e gli import di <code>DomainTranslation</code> e del modulo
+                    <code>domain</code>. Il nuovo <code>fields.rs</code> raccoglie <code>DOMAIN</code>,
+                    <code>VALUE</code> e la <code>field_spec()</code> completa, letta dal form con
+                    <code>form_fields()</code> e da <code>DomainInput</code> per tutte le regole; la modifica inline di
+                    <code>value</code> riusa <code>VALUE</code>. Nessuna modifica condivisa. Due cambiamenti voluti:
+                    <code>domain</code> esce da <code>#[validate]</code>, quindi un dominio mancante riporta
+                    <code>list.domainRequired</code> insieme agli altri errori; <code>sort</code> e
+                    <code>is_active</code> tornano su righe separate come in PHP <code>Domain.php</code>, annullando la
+                    riga comune scelta in #141.
                 </p>
                 <p>
                     Come State, Country usa <code>Field::required_text</code> e <code>Field::checkbox</code>
@@ -1686,18 +1697,6 @@ flowchart LR
                                 <td class="px-3 py-2">La colonna è NOT NULL: meglio un errore di campo</td>
                                 <td class="px-3 py-2">
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/131">#131</a>
-                                </td>
-                            </tr>
-                            <tr class="border-t border-slate-200 align-top">
-                                <td class="px-3 py-2">
-                                    Domain: <code>sort</code> e <code>is_active</code> sulla stessa riga
-                                </td>
-                                <td class="px-3 py-2">Righe separate</td>
-                                <td class="px-3 py-2">
-                                    Decisione del maintainer. <strong>Motivo non documentato.</strong>
-                                </td>
-                                <td class="px-3 py-2">
-                                    PR <a href="https://github.com/marcoax/eraCmsRust/issues/141">#141</a>
                                 </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
