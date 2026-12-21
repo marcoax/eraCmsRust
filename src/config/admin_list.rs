@@ -10,7 +10,7 @@ use crate::models::{
     AdminUser, Article, ArticleTranslation, Country, Domain, DomainTranslation, Example, Metric, MetricTranslation,
     Newsletter, Role, Setting, Social, State, Tag, TagTranslation, Widget, WidgetTranslation,
 };
-use crate::models::{admin_user, domain, metric, setting, social, state};
+use crate::models::{admin_user, domain, metric, setting, social};
 
 /// PHP `item_per_pages`.
 const DEFAULT_PAGE_SIZE: u64 = 25;
@@ -380,26 +380,6 @@ pub const COUNTRIES: ListSection = ListSection {
     default_page_size: DEFAULT_PAGE_SIZE,
     roles: &["su"],
 };
-
-list_columns!(
-    State,
-    Column::new("id", "column.id", ColumnKind::Text)
-        .orderable(|direction| direction.of(State::id))
-        .read_only(),
-    Column::new("country", "column.country", ColumnKind::Relation).read_only(),
-    Column::new("title", "column.title", ColumnKind::Editable)
-        .orderable(|direction| direction.of(State::title))
-        .writable(&cell_writer!(State, title, state::TITLE)),
-    Column::new("is_active", "column.isActive", ColumnKind::Boolean)
-        .orderable(|direction| direction.of(State::is_active))
-        .writable(&cell_writer!(State, is_active, BooleanField)),
-    Column::new("created_at", "column.createdAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(State::created_at))
-        .read_only(),
-    Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(State::updated_at))
-        .read_only(),
-);
 
 pub const STATES: ListSection = ListSection {
     routes: SectionRoutes::with_form::<State>(),

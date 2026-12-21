@@ -1,7 +1,7 @@
 use laravel::model::{create, update};
 
 use super::{COUNTRY, State, StateInput, TITLE};
-use crate::admin_form::{AdminForm, FieldKind, FormField, RelationOption};
+use crate::admin_form::{AdminForm, AdminSection, FieldKind, FormField, RelationOption};
 use crate::models::{AdminUser, Country};
 
 impl AdminForm for State {
@@ -18,11 +18,7 @@ impl AdminForm for State {
                 label: country.name,
             })
             .collect();
-        Ok(vec![
-            FormField::new(COUNTRY.name, "field.country", FieldKind::Select { options }).required(),
-            FormField::text("title", "field.name", FieldKind::Input, &TITLE),
-            FormField::new("is_active", "field.isActive", FieldKind::Checkbox),
-        ])
+        Ok(Self::field_spec().form_fields_with([(COUNTRY.name, FieldKind::Select { options })]))
     }
 
     async fn create_record(input: StateInput, _: &AdminUser) -> laravel::Result<Self> {
