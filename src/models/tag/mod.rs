@@ -1,19 +1,17 @@
-use super::translated_text::TITLE;
-use crate::admin_form::AdminSection;
-use laravel::model::{BelongsTo, Faker, HasMany, HasOne, IntoCreate, create, factory, model};
-use laravel::prelude::*;
-use laravel::str::Str;
+use laravel::model::{BelongsTo, HasMany, HasOne, model};
 use laravel::time::Timestamp;
-use laravel::validation::{Rule, Rules, Sometimes, Validate, ValidatesRequest};
-use serde::Serialize;
+use laravel::validation::{Rule, Validate};
 
-use crate::admin_fields::{RequiredTextField, TextField, TextRules, serialize_optional};
 use crate::config::website_locales::WebsiteLocales;
 
+mod factory;
+mod fields;
 mod form;
+mod input;
 mod list;
 
-const SLUG: TextField = TextField { max_length: Some(255) };
+pub use factory::TagFactory;
+pub use input::TagInput;
 
 #[model]
 pub struct Tag {
@@ -33,53 +31,4 @@ super::translated_text::translated_fields! {
     text_input: TagTextInput,
     input: TagInput,
     text_fields: {},
-}
-
-#[factory(Tag)]
-pub struct TagFactory;
-
-impl TagFactory {
-    fn definition(fake: &mut Faker) -> impl IntoCreate<Tag> {
-        let title = fake.sentence();
-        create!(Tag {
-            slug: Some(title.ascii().slug()),
-            translation: TagTranslation {
-                locale: &laravel::config().section::<WebsiteLocales>().primary,
-                title: title,
-            },
-        })
-    }
-}
-
-#[laravel::input(fills = Tag)]
-#[derive(Default, Serialize)]
-pub struct TagInput {
-    #[fill(skip)]
-    #[serde(serialize_with = "RequiredTextField::serialize")]
-    pub title: Option<String>,
-    #[serde(serialize_with = "serialize_optional")]
-    pub slug: Sometimes<Option<String>>,
-    #[fill(skip)]
-    #[serde(skip_serializing)]
-    pub secondary: Option<TagTextInput>,
-}
-
-impl From<&Tag> for TagInput {
-    fn from(tag: &Tag) -> Self {
-        Self {
-            title: Some(tag.translation.title.clone()),
-            slug: Sometimes::Present(tag.slug.clone()),
-            secondary: None,
-        }
-    }
-}
-
-impl ValidatesRequest for TagInput {
-    async fn authorize(_: &Request) -> laravel::Result<bool> {
-        Ok(true)
-    }
-
-    async fn rules(&self, _: &Request, rules: Rules) -> laravel::Result<Rules> {
-        Ok(Tag::field_spec().rules(rules.field("slug", SLUG.rules()), None))
-    }
 }
