@@ -1,6 +1,8 @@
+use app::admin_form::AdminSection;
 use app::admin_list::{ActionAvailability, Actions, ListSection};
 use app::config::admin_list::ARTICLES;
-use app::models::{AdminUser, Article, ArticleInput, Media};
+use app::field_spec::{Field, FieldSpec};
+use app::models::{AdminUser, Article, ArticleInput, Media, UploadField};
 use laravel::http::client::Attachment;
 use laravel::model::create;
 use laravel::storage;
@@ -657,5 +659,51 @@ async fn an_oversized_word_document_is_refused_as_too_large(app: Application) ->
         .assert_json_path("errors.file.0", "media.tooLarge");
     disk.assert_missing("docs/articles/big.doc").await;
     assert_eq!(media_count().await?, 0);
+    Ok(())
+}
+
+/// Only `su` may read the document field: the form page of anyone else must not show its stored file.
+const SU_DOCUMENT: ListSection = {
+    let mut section = ARTICLES;
+    section.routes.field_spec = || {
+        FieldSpec::translated(Article::SECTION, Article::TRANSLATED_ATTRIBUTES)
+            .add(Field::upload("doc_media_id", UploadField::document))
+            .readable_by(AdminUser::is_su)
+    };
+    section
+};
+
+fn su_document() -> Application {
+    app::testing::with_sections(&[&SU_DOCUMENT]).create()
+}
+
+#[laravel::test(app = su_document)]
+async fn an_unreadable_upload_hides_its_stored_file_preview(app: Application) -> laravel::Result<()> {
+    storage::fake("media")?;
+    let su = logged_in(&app).await?;
+    let doc = upload(&app, &su, "riservato.pdf").await;
+    let url = edit(article_with(Some(doc)).await?.id);
+    create!(AdminUser::factory().role("admin") { email: "admin@example.com", password: PASSWORD }).await?;
+    let admin = app
+        .post(LOGIN)
+        .from(LOGIN)
+        .form([("email", "admin@example.com"), ("password", PASSWORD)])
+        .await;
+
+    app.get(&url)
+        .with_cookies_from(&su)
+        .await
+        .assert_inertia()
+        .equals("values.doc_media_id", doc)
+        .satisfies("fields", |fields: Vec<Value>| {
+            doc_field(&fields)["stored"]["name"] == "riservato.pdf"
+        });
+    let page = app.get(&url).with_cookies_from(&admin).await;
+    assert!(!page.text().contains("riservato.pdf"), "{}", page.text());
+    page.assert_inertia()
+        .missing("values.doc_media_id")
+        .satisfies("fields", |fields: Vec<Value>| {
+            fields.iter().all(|field| field["key"] != "doc_media_id")
+        });
     Ok(())
 }

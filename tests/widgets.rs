@@ -934,23 +934,25 @@ async fn unconfigured_secondary_input_is_ignored_before_decoding(app: Applicatio
     Ok(())
 }
 
+fn widgets_with(spec: fn() -> app::field_spec::FieldSpec) -> Application {
+    use app::admin_list::{ActionAvailability, ListSection};
+    use app::config::admin_list::WIDGETS;
+    let mut section = WIDGETS;
+    section.actions.create = ActionAvailability::Enabled;
+    section.routes.field_spec = spec;
+    let section: &'static ListSection = Box::leak(Box::new(section));
+    app::testing::with_sections(Box::leak(Box::new([section]))).create()
+}
+
 fn restricted_button_title() -> Application {
     use app::admin_fields::TextField;
     use app::admin_form::AdminSection;
-    use app::admin_list::{ActionAvailability, ListSection};
-    use app::config::admin_list::WIDGETS;
-    const RESTRICTED: ListSection = {
-        let mut section = WIDGETS;
-        section.actions.create = ActionAvailability::Enabled;
-        section.routes.field_spec = || {
-            Widget::field_spec()
-                .add_text("btn_title", TextField { max_length: Some(255) })
-                .readable_by(AdminUser::is_su)
-                .writable_by(AdminUser::is_su)
-        };
-        section
-    };
-    app::testing::with_sections(&[&RESTRICTED]).create()
+    widgets_with(|| {
+        Widget::field_spec()
+            .add_text("btn_title", TextField { max_length: Some(255) })
+            .readable_by(AdminUser::is_su)
+            .writable_by(AdminUser::is_su)
+    })
 }
 
 #[laravel::test(app = restricted_button_title)]
@@ -1046,5 +1048,158 @@ async fn a_protected_translated_key_is_neither_written_nor_cleared_in_either_pan
         .assert_redirect_to(&url);
     assert!(saved.translation_in("it").await?.is_none());
 
+    Ok(())
+}
+
+#[laravel::test(app = restricted_button_title)]
+async fn a_restricted_field_is_on_the_create_form_only_for_who_may_read_it(app: Application) -> laravel::Result<()> {
+    for (role, shown) in [("su", true), ("user", false)] {
+        let session = login(&app, role).await?;
+        app.get(CREATE)
+            .with_cookies_from(&session)
+            .await
+            .assert_inertia()
+            .satisfies("fields", |fields: Vec<Value>| {
+                fields.iter().any(|field| field["key"] == "btn_title") == shown
+            })
+            .satisfies("values", |values: Value| values.get("btn_title").is_some() == shown);
+    }
+    Ok(())
+}
+
+fn su_writes_button_title() -> Application {
+    use app::admin_fields::TextField;
+    use app::admin_form::AdminSection;
+    widgets_with(|| {
+        Widget::field_spec()
+            .add_text("btn_title", TextField { max_length: Some(255) })
+            .writable_by(AdminUser::is_su)
+    })
+}
+
+#[laravel::test(app = su_writes_button_title)]
+async fn a_read_only_field_is_shown_but_a_direct_write_keeps_it(app: Application) -> laravel::Result<()> {
+    let su = login(&app, "su").await?;
+    authenticated(app.post(CREATE), &su)
+        .json(payload())
+        .await
+        .assert_redirect();
+    let url = edit(Widget::query().sole().await?.id);
+    let session = login(&app, "user").await?;
+    app.get(&url)
+        .with_cookies_from(&session)
+        .await
+        .assert_inertia()
+        .satisfies("fields", |fields: Vec<Value>| {
+            fields.iter().any(|field| field["key"] == "btn_title")
+        })
+        .equals("values.btn_title", "Discover")
+        .equals("values.secondary.btn_title", "Scopri");
+
+    let mut input = payload();
+    input["btn_title"] = json!("Forged");
+    input["secondary"]["btn_title"] = json!("Falso");
+    input["title"] = json!("Updated");
+    authenticated(app.put(&url), &session)
+        .json(input)
+        .await
+        .assert_redirect_to(&url);
+    app.get(&url)
+        .with_cookies_from(&su)
+        .await
+        .assert_inertia()
+        .equals("values.title", "Updated")
+        .equals("values.btn_title", "Discover")
+        .equals("values.secondary.btn_title", "Scopri");
+    Ok(())
+}
+
+fn su_writes_icon() -> Application {
+    use app::admin_fields::TextField;
+    use app::admin_form::AdminSection;
+    widgets_with(|| {
+        Widget::field_spec()
+            .add_text("icon", TextField { max_length: Some(255) })
+            .writable_by(AdminUser::is_su)
+    })
+}
+
+#[laravel::test(app = su_writes_icon)]
+async fn a_field_only_su_may_write_keeps_its_value_against_direct_writes(app: Application) -> laravel::Result<()> {
+    let session = login(&app, "user").await?;
+    let mut input = payload();
+    input["icon"] = json!("forged");
+    authenticated(app.post(CREATE), &session)
+        .json(input.clone())
+        .await
+        .assert_redirect();
+    let created = Widget::query().sole().await?;
+    assert_eq!(created.icon, None);
+
+    let su = login(&app, "su").await?;
+    let url = edit(created.id);
+    input["icon"] = json!("gift");
+    authenticated(app.put(&url), &su)
+        .json(input.clone())
+        .await
+        .assert_redirect_to(&url);
+    input["icon"] = json!("forged");
+    input["title"] = json!("Updated");
+    authenticated(app.put(&url), &session)
+        .json(input)
+        .await
+        .assert_redirect_to(&url);
+    assert_eq!(Widget::find_or_fail(created.id).await?.icon.as_deref(), Some("gift"));
+    app.get(&url)
+        .with_cookies_from(&su)
+        .await
+        .assert_inertia()
+        .equals("values.title", "Updated");
+    Ok(())
+}
+
+fn su_writes_dates() -> Application {
+    use app::admin_form::AdminSection;
+    use app::field_spec::DateRange;
+    widgets_with(|| {
+        Widget::field_spec()
+            .add_date_range(DateRange::new())
+            .writable_by(AdminUser::is_su)
+    })
+}
+
+#[laravel::test(app = su_writes_dates)]
+async fn a_compound_field_only_su_may_write_keeps_both_keys_against_direct_writes(
+    app: Application,
+) -> laravel::Result<()> {
+    let su = login(&app, "su").await?;
+    authenticated(app.post(CREATE), &su)
+        .json(payload())
+        .await
+        .assert_redirect();
+    let saved = Widget::query().sole().await?;
+    assert_eq!(
+        saved.date_start.map(|date| date.to_string()).as_deref(),
+        Some("2026-08-14")
+    );
+    let session = login(&app, "user").await?;
+    let mut input = payload();
+    input["date_start"] = json!("01-01-2026");
+    input["date_end"] = json!("02-01-2026");
+    input["title"] = json!("Updated");
+    authenticated(app.put(edit(saved.id)), &session)
+        .json(input)
+        .await
+        .assert_redirect_to(edit(saved.id));
+    let stored = Widget::find_or_fail(saved.id).await?;
+    assert_eq!(
+        stored.date_start.map(|date| date.to_string()).as_deref(),
+        Some("2026-08-14")
+    );
+    assert_eq!(
+        stored.date_end.map(|date| date.to_string()).as_deref(),
+        Some("2026-08-20")
+    );
+    assert_eq!(stored.translation_in("en").await?.unwrap().title, "Updated");
     Ok(())
 }
