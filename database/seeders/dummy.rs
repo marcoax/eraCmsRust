@@ -304,7 +304,7 @@ async fn sample_example(about: &Article, getting_started: &Article, others: &[&A
         doc_media_id: Some(document.id),
         sort: Some(10),
         is_active: true,
-        title: primary.title.unwrap_or_default(),
+        title: primary.title,
         slug: primary.slug,
         description: primary.description,
         description_2: primary.description_2,

@@ -63,7 +63,7 @@ impl Section {
                 Example::save_form(
                     None,
                     ExampleInput {
-                        title: title.into(),
+                        title: Some(title.into()),
                         article_2_id: Some(article.id),
                         sort: Some(sort),
                         ..Default::default()
@@ -299,7 +299,7 @@ async fn custom_titles_follow_the_primary_locale_whoever_is_looking(app: Applica
         Example::save_form(
             None,
             ExampleInput {
-                title: italian.into(),
+                title: Some(italian.into()),
                 article_2_id: Some(article.id),
                 secondary: english.map(|title| ExampleTextInput {
                     title: Some(title.into()),
@@ -516,7 +516,7 @@ async fn the_examples_list_reads_by_title_then_sort_then_id_and_filters_by_title
     Example::save_form(
         None,
         ExampleInput {
-            title: "Zeta".into(),
+            title: Some("Zeta".into()),
             article_2_id: Some(article.id),
             slug: Some("aaa".into()),
             ..Default::default()
@@ -545,7 +545,7 @@ async fn examples_filter_each_relation_exact_sort_and_inclusive_calendar_dates(
         Example::save_form(
             None,
             ExampleInput {
-                title: title.into(),
+                title: Some(title.into()),
                 date: Some(day.into()),
                 sort: Some(sort),
                 article_id: Some(article_id),
@@ -587,6 +587,7 @@ async fn examples_filter_each_relation_exact_sort_and_inclusive_calendar_dates(
         .from(&edit)
         .form([
             ("title", "Beta updated".into()),
+            ("secondary[title]", "Beta aggiornato".into()),
             ("is_active", "1".into()),
             ("article_id", second.to_string()),
             ("article_2_id", first.to_string()),

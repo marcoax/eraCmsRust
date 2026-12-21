@@ -2,7 +2,6 @@ use serde_json::{Map, Value, json};
 
 use super::{Article, Example, ExampleInput};
 use crate::admin_form::{self, AdminForm, AdminSection, FieldKind, FormField, RelationOption};
-use crate::config::password_policy::PasswordPolicy;
 use crate::field_spec::FieldSpec;
 
 /// The fields that show a Field Kind without a column to save it in.
@@ -61,72 +60,34 @@ impl AdminForm for Example {
             })
             .collect();
         let tree = admin_form::parent_tree(nodes, None);
-        let languages = [("en", "English"), ("it", "Italiano")]
-            .map(|(value, label)| RelationOption {
-                value: value.to_owned(),
-                label: label.to_owned(),
-            })
-            .to_vec();
-        let min_length = laravel::config().section::<PasswordPolicy>().required_length();
-        let mut fields = vec![
-            FormField::new(
+        let upload =
+            async |key, media_id: Option<u64>| admin_form::media_upload(Example::SECTION, key, &spec, media_id).await;
+        let populated = [
+            (
                 "article_id",
-                "field.articleRelation",
                 FieldKind::Select {
                     options: options.clone(),
                 },
             ),
-            FormField::new(
+            (
                 "article_2_id",
-                "field.searchableArticleRelation",
                 FieldKind::SearchableSelect {
                     options: options.clone(),
                 },
-            )
-            .required(),
-            FormField::new("article_3_id", "field.articleRelationTree", tree),
-            FormField::new(
+            ),
+            ("article_3_id", tree),
+            (
                 "multiple_articles",
-                "field.articleRelationMultiple",
                 FieldKind::MultipleSelect {
                     options: options.clone(),
                 },
             ),
-            FormField::new("language", "form.locale", FieldKind::TextSelect { options: languages }),
-            FormField {
-                kind: FieldKind::CopyableInput,
-                ..spec.form_field("title")
-            },
-            FormField::new("date", "field.datePicker", FieldKind::Date).tip("field.datePickerTip"),
-            spec.form_field("date_start"),
-            FormField::new("time", "field.timePicker", FieldKind::Time).tip("field.timePickerTip"),
-            FormField::new("slug", "field.slug", FieldKind::ClearableInput),
-            FormField::new("code", "field.code", FieldKind::CodeGenerator),
-            FormField::new("password", "field.password", FieldKind::PasswordGenerator).required(),
-            FormField::new("email", "column.email", FieldKind::Email),
-            FormField::new(
-                "typed_password",
-                "field.typedPassword",
-                FieldKind::Password {
-                    min_length: Some(min_length),
-                },
-            ),
-            FormField::new("description", "field.description", FieldKind::Textarea),
-            FormField::new("description_2", "field.description2", FieldKind::RichText),
-            FormField::new(
+            (
                 "image_media_id",
-                "field.image",
-                admin_form::media_upload(
-                    Example::SECTION,
-                    "image_media_id",
-                    &spec,
-                    example.and_then(|example| example.image_media_id),
-                )
-                .await?,
+                upload("image_media_id", example.and_then(|example| example.image_media_id)).await?,
             ),
-            FormField::new(
+            (
                 "image_crop_media_id",
-                "field.imageCrop",
                 admin_form::image_crop(
                     "image_crop",
                     admin_form::SQUARE_CROPPER,
@@ -134,44 +95,13 @@ impl AdminForm for Example {
                 )
                 .await?,
             ),
-            FormField::new(
+            (
                 "doc_media_id",
-                "field.doc",
-                admin_form::media_upload(
-                    Example::SECTION,
-                    "doc_media_id",
-                    &spec,
-                    example.and_then(|example| example.doc_media_id),
-                )
-                .await?,
+                upload("doc_media_id", example.and_then(|example| example.doc_media_id)).await?,
             ),
-            FormField::new("link", "field.extUrl", FieldKind::Link),
-            FormField::new("color", "field.color", FieldKind::Colour),
-            spec.form_field("lat"),
-            FormField::integer("sort", "field.sort", &super::SORT),
-            FormField::new("file_name", "field.fileName", FieldKind::ReadOnly),
-            FormField::new(
-                "example_articles",
-                "field.articleRelationCheckboxes",
-                FieldKind::RelationCheckboxes { options },
-            ),
-            FormField::new("is_active", "field.isActive", FieldKind::Checkbox)
-                .width("col-span-12 md:col-span-2 justify-end"),
+            ("example_articles", FieldKind::RelationCheckboxes { options }),
         ];
-        fields.extend(spec.seo_fields());
-        fields.extend(["created_at", "updated_at"].map(|key| {
-            FormField::new(
-                key,
-                if key == "created_at" {
-                    "column.createdAt"
-                } else {
-                    "column.updatedAt"
-                },
-                FieldKind::ReadOnly,
-            )
-            .saved_record_only()
-        }));
-        Ok(fields)
+        Ok(spec.form_fields_with(populated))
     }
 
     /// The per-locale fields come from the translated text block, and the checked Articles from their relation. A new
@@ -198,7 +128,10 @@ impl AdminForm for Example {
                 values.insert("updated_at".into(), json!(example.updated_at.to_string()));
             }
             None => {
-                values.insert("is_active".into(), json!(true));
+                values.insert(
+                    "is_active".into(),
+                    json!(Self::field_spec().checkbox_default("is_active")),
+                );
             }
         }
 

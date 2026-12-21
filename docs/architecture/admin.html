@@ -472,8 +472,8 @@ sequenceDiagram
                         <a href="https://github.com/marcoax/eraCmsRust/issues/146">#146</a>.
                     </li>
                     <li>
-                        Le regole di Domain <code>domain</code> e <code>title</code>, Article
-                        ed Example restano in <code>#[validate]</code>; l’asterisco <code>.required()</code> si dichiara
+                        Le regole per <code>domain</code> e <code>title</code> di Domain e alcune regole di Article
+                        restano in <code>#[validate]</code>; l’asterisco <code>.required()</code> si dichiara
                         a parte e può divergere.
                     </li>
                     <li>
@@ -512,7 +512,7 @@ flowchart TD
                     <li>
                         <strong>Dichiarazione.</strong> Il modello registra la chiave della relazione con
                         <code>add_relation</code>. Risolvere la chiave non richiede query sulle opzioni.
-                        In Country, Role e Setting la specifica determina anche ordine ed etichette dei campi.
+                        In Country, Role, Setting ed Example la specifica determina anche ordine ed etichette dei campi.
                         In Role ogni cella conserva il numero di riga e lo spazio assegnato anche se una
                         cella vicina viene omessa. Article ed Example dichiarano lo stesso gruppo SEO.
                         In Example ogni intervallo e posizione ha un controllo che riserva due chiavi.
@@ -524,6 +524,8 @@ flowchart TD
                         <code>parent_id</code> in base al record. Admin User interroga i ruoli assegnabili solo se
                         <code>can_read("role", actor)</code> lo consente. In modifica, <code>extra_values</code>
                         legge separatamente gli ID dei ruoli già assegnati.
+                        Example passa relazioni, allegati e ritaglio a <code>form_fields_with</code>, che li
+                        integra nell’ordine dichiarato insieme ai campi statici e al gruppo SEO.
                     </li>
                     <li>
                         <strong>Lettura.</strong> Per ogni campo vietato, <code>omit_unreadable</code> rimuove il
@@ -553,7 +555,7 @@ flowchart TD
   FS["Country, Role e Setting<br/>field_spec"] --> P
   P --> V["S::Input<br/>validazione"]
   FS -->|regole| V
-  G["Article ed Example · SEO nella lingua primaria<br/>Example · intervallo e coordinate"] -->|FieldSpec.rules| V
+  G["Article · SEO nella lingua primaria<br/>Example · regole dei campi dichiarati, incluso il titolo in ogni lingua"] -->|FieldSpec.rules| V
   V -->|POST| C["create_record<br/>del modello, con l’Admin User che agisce"]
   V -->|PUT| U["update_from_request<br/>di norma chiama update_record"]
   C --> T["Transazione:<br/>record, traduzioni, relazioni, media"]
@@ -581,7 +583,7 @@ flowchart TD
                     <li>
                         <code>translated_fields!</code> genera i binding tipizzati e <code>TRANSLATED_ATTRIBUTES</code>.
                         <code>FieldSpec</code> usa queste chiavi per i pannelli e i permessi in entrambe le lingue.
-                        <code>required()</code> vale nella lingua primaria del sito. Solo Tag usa
+                        <code>required()</code> vale nella lingua primaria del sito. Tag ed Example usano
                         <code>required_in_each_locale()</code>. Il middleware scarta il pannello non configurato
                         prima della validazione. Metric aggiorna il titolo primario anche dalla lista.
                     </li>
