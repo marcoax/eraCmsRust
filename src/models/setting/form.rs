@@ -1,16 +1,7 @@
 use laravel::model::{create, update};
 
-use super::{DESCRIPTION, DOMAIN, KEY, Setting, SettingInput, VALUE};
+use super::{DOMAIN, KEY, Setting, SettingInput};
 use crate::admin_form::{AdminForm, AdminSection, FormField};
-use crate::field_spec::FieldSpec;
-
-pub(super) fn field_spec() -> FieldSpec {
-    FieldSpec::new(Setting::SECTION)
-        .add_required_text("domain", DOMAIN)
-        .add_required_text("key", KEY)
-        .add_text("value", VALUE)
-        .add_textarea("description", DESCRIPTION)
-}
 
 impl AdminForm for Setting {
     type Input = SettingInput;
