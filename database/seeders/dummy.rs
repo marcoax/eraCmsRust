@@ -9,6 +9,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::{HOME_TITLE, refuse_production, skeleton};
+use crate::admin_form::AdminSection;
 use crate::config::website_locales::WebsiteLocales;
 use crate::models::{
     Article, ArticleInput, ArticleTextInput, ArticleTranslation, Example, ExampleInput, ExampleTextInput, HOME_SLUG,
@@ -269,18 +270,19 @@ impl Text {
 }
 
 async fn sample_example(about: &Article, getting_started: &Article, others: &[&Article]) -> laravel::Result<()> {
+    let spec = Example::field_spec();
     let image = Media::store_bytes(
-        "sample-lake.jpg",
-        include_bytes!("media/sample-lake.jpg"),
-        "image/jpeg",
-        UploadField::image("examples"),
+        "sample-lake.png",
+        include_bytes!("media/sample-lake.png"),
+        "image/png",
+        spec.get("image_media_id").expect("Example's image field"),
     )
     .await?;
     let document = Media::store_bytes(
         "sample-example-document.pdf",
         include_bytes!("media/sample-example-document.pdf"),
         "application/pdf",
-        UploadField::document("examples"),
+        spec.get("doc_media_id").expect("Example's document field"),
     )
     .await?;
     let config = laravel::config();
