@@ -1348,8 +1348,8 @@ flowchart LR
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Admin User</td><td class="px-3 py-2">colonne nel registro, factory e input in <code>mod.rs</code>, nessun <code>fields.rs</code></td><td class="px-3 py-2">sì</td><td class="px-3 py-2"><code>add_relation</code></td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900">da fare</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Country</td><td class="px-3 py-2">fatto (#260)</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">State</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
-                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Social</td><td class="px-3 py-2">colonne nel registro, factory e input in <code>mod.rs</code>, nessun <code>fields.rs</code></td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">sì, form senza upload</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900">da fare</span></td></tr>
-                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Metric</td><td class="px-3 py-2">colonne nel registro, factory e input in <code>mod.rs</code>, nessun <code>fields.rs</code></td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900">da fare</span></td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Social</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">sì, form senza upload</td><td class="px-3 py-2">media in attesa della #236</td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Metric</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Tag</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Widget</td><td class="px-3 py-2">colonne nel registro, factory e input in <code>mod.rs</code>, nessun <code>fields.rs</code></td><td class="px-3 py-2">sì</td><td class="px-3 py-2">no</td><td class="px-3 py-2">sì, form senza upload</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900">da fare</span></td></tr>
                         </tbody>
@@ -1411,6 +1411,24 @@ flowchart LR
                     <code>Field::slug</code> non si usa perché la sua regola <code>[a-z0-9-]+</code> rifiuterebbe uno
                     slug come <code>My_Custom</code>, che Tag mette in minuscolo e accetta. Il campo
                     <code>description</code> di PHP <code>Tag.php</code> non ha colonna nel database e resta fuori.
+                </p>
+                <p>
+                    Secondo uso di Metric: cambiano solo <code>src/models/metric/</code> e il registro, da cui escono il
+                    blocco delle colonne e gli import di <code>MetricTranslation</code> e del modulo <code>metric</code>.
+                    Il nuovo <code>fields.rs</code> raccoglie <code>VALUE</code>, <code>UNIT</code>,
+                    <code>ValueField</code> e la larghezza di <code>value</code>; la <code>field_spec()</code>, che prima
+                    dichiarava solo il titolo, ora dichiara tutti e cinque i campi con <code>Field::…</code>. Il form la
+                    legge con <code>form_fields()</code> e <code>MetricInput</code> ne prende tutte le regole. Campi,
+                    etichette, larghezze e messaggi restano identici. Nessuna modifica condivisa, nessuna eccezione.
+                    Secondo uso di Social: cambiano solo <code>src/models/social/</code> e il registro, da cui escono il
+                    blocco delle colonne e l’import del modulo <code>social</code>. Il nuovo <code>fields.rs</code>
+                    raccoglie <code>TITLE</code>, <code>LINK</code>, <code>ICON</code> e una <code>field_spec()</code>
+                    che prima non esisteva: il form la legge con <code>form_fields()</code> e <code>SocialInput</code> ne
+                    prende le regole. Campi, etichette e messaggi restano identici. Nessuna modifica condivisa. Eccezione:
+                    lo spec non ha una regex per un testo obbligatorio, quindi l’icona si dichiara con
+                    <code>Field::required_text</code> (obbligatoria, massimo 64) e <code>SocialInput</code> aggiunge
+                    <code>bail</code> e <code>ICON_PATTERN</code>, le stesse regole della modifica inline. Resta aperto
+                    l’upload di <code>image_media_id</code>, che aspetta la #236.
                 </p>
                 <p>
                     Come State, Country usa <code>Field::required_text</code> e <code>Field::checkbox</code>

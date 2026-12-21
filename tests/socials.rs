@@ -417,3 +417,56 @@ async fn sorted_socials_are_the_active_ones_by_position_with_a_missing_one_first
 
     Ok(())
 }
+
+#[laravel::test]
+async fn the_social_form_draws_the_php_field_spec_and_keeps_its_icon_rule(app: Application) -> laravel::Result<()> {
+    let session = login(&app, "user").await?;
+    let social = Social::factory().create().await?;
+    let edit = format!("/admin-era/edit/socials/{}", social.id);
+    let expected = json!([
+        {
+            "key": "title", "kind": "input", "label": "field.title", "required": true, "perLocale": false,
+            "width": null, "modalWidth": null, "rowItem": null, "tab": "content",
+        },
+        {
+            "key": "icon", "kind": "input", "label": "field.socialIcon", "required": true, "perLocale": false,
+            "width": null, "modalWidth": null, "rowItem": null, "tab": "content",
+        },
+        {
+            "key": "link", "kind": "input", "label": "field.socialLink", "required": true, "perLocale": false,
+            "width": null, "modalWidth": null, "rowItem": null, "tab": "content",
+        },
+        {
+            "key": "sort", "kind": "integer", "min": 0, "max": null, "label": "field.sort", "required": false, "perLocale": false,
+            "width": "col-span-4 sm:col-span-2 lg:col-span-1", "modalWidth": "col-span-4 sm:col-span-2 lg:col-span-1", "rowItem": null, "tab": "content",
+        },
+        {
+            "key": "is_active", "kind": "checkbox", "label": "field.isActive", "required": false, "perLocale": false,
+            "width": null, "modalWidth": null, "rowItem": null, "tab": "content",
+        },
+    ]);
+    for url in [CREATE, edit.as_str()] {
+        app.get(url)
+            .with_cookies_from(&session)
+            .await
+            .assert_inertia()
+            .equals("fields", expected.clone());
+    }
+    let too_long_and_invalid = "a-".repeat(40);
+    for (icon, errors) in [
+        ("", ["list.iconRequired"]),
+        (
+            too_long_and_invalid.as_str(),
+            ["The icon field must not be greater than 64 characters."],
+        ),
+        ("fa-solid fa-user", ["list.iconInvalid"]),
+    ] {
+        authenticated(app.put(&edit).from(&edit), &session)
+            .json(body(icon))
+            .await
+            .assert_status(422)
+            .assert_json_path("errors.icon", errors);
+    }
+    assert_eq!(Social::find_or_fail(social.id).await?.icon, social.icon);
+    Ok(())
+}

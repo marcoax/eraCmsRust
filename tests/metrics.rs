@@ -518,3 +518,41 @@ async fn sorted_metrics_are_the_active_ones_by_position_with_a_missing_one_first
 
     Ok(())
 }
+
+#[laravel::test]
+async fn the_metric_form_draws_the_php_field_spec(app: Application) -> laravel::Result<()> {
+    let session = login(&app, "user").await?;
+    let metric = Metric::factory().create().await?;
+    let expected = json!([
+        {
+            "key": "title", "kind": "input", "label": "field.title", "required": true, "perLocale": true,
+            "width": null, "modalWidth": null, "rowItem": null, "tab": "content",
+        },
+        {
+            "key": "value", "kind": "integer", "min": null, "max": null, "label": "field.value", "required": true,
+            "perLocale": false, "width": "col-span-12 md:col-span-2",
+            "modalWidth": "col-span-4 sm:col-span-2 lg:col-span-1", "rowItem": null, "tab": "content",
+        },
+        {
+            "key": "unit", "kind": "input", "label": "field.unit", "required": false, "perLocale": false,
+            "width": null, "modalWidth": null, "rowItem": null, "tab": "content",
+        },
+        {
+            "key": "sort", "kind": "integer", "min": 0, "max": null, "label": "field.sort", "required": false,
+            "perLocale": false, "width": "col-span-4 sm:col-span-2 lg:col-span-1",
+            "modalWidth": "col-span-4 sm:col-span-2 lg:col-span-1", "rowItem": null, "tab": "content",
+        },
+        {
+            "key": "is_active", "kind": "checkbox", "label": "field.isActive", "required": false, "perLocale": false,
+            "width": null, "modalWidth": null, "rowItem": null, "tab": "content",
+        },
+    ]);
+    for url in [CREATE.to_string(), edit(metric.id)] {
+        app.get(&url)
+            .with_cookies_from(&session)
+            .await
+            .assert_inertia()
+            .equals("fields", expected.clone());
+    }
+    Ok(())
+}
