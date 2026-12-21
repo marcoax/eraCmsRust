@@ -8,7 +8,7 @@ use crate::admin_list::{
 };
 use crate::models::{
     AdminUser, Article, ArticleTranslation, Country, Domain, Example, Metric, MetricTranslation, Newsletter, Role,
-    Setting, Social, State, Tag, TagTranslation, Widget, WidgetTranslation,
+    Setting, Social, State, Tag, Widget, WidgetTranslation,
 };
 use crate::models::{admin_user, metric, social};
 
@@ -464,25 +464,6 @@ pub const NEWSLETTERS: ListSection = ListSection {
     default_page_size: DEFAULT_PAGE_SIZE,
     roles: &["su", "admin"],
 };
-
-list_columns!(
-    Tag,
-    Column::new("id", "column.id", ColumnKind::Text)
-        .orderable(|direction| direction.of(Tag::id))
-        .read_only(),
-    Column::new("title", "column.title", ColumnKind::Text)
-        .orderable(|direction| direction.of(TagTranslation::title))
-        .read_only(),
-    Column::new("slug", "column.slug", ColumnKind::Text)
-        .orderable(|direction| direction.of(Tag::slug))
-        .read_only(),
-    Column::new("created_at", "column.createdAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(Tag::created_at))
-        .read_only(),
-    Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(Tag::updated_at))
-        .read_only(),
-);
 
 pub const TAGS: ListSection = ListSection {
     routes: SectionRoutes::with_form::<Tag>(),

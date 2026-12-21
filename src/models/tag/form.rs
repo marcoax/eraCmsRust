@@ -3,21 +3,18 @@ use laravel::model::{create, update};
 use laravel::validation::Sometimes;
 use serde_json::{Map, Value};
 
-use super::{SLUG, TITLE, Tag, TagInput};
-use crate::admin_form::{AdminForm, AdminSection, FieldKind, FormField};
+use super::{Tag, TagInput};
+use crate::admin_form::{AdminForm, AdminSection, FormField};
 use crate::config::website_locales::WebsiteLocales;
 use crate::models::AdminUser;
 use crate::models::slug::{available_slug, slug_from_title};
-use crate::models::translated_text::{drop_blank, reject_taken_slug};
+use crate::models::translated_text::{TITLE, drop_blank, reject_taken_slug};
 
 impl AdminForm for Tag {
     type Input = TagInput;
 
     async fn fields(_: Option<&Self>, _: &AdminUser) -> laravel::Result<Vec<FormField>> {
-        Ok(vec![
-            Self::field_spec().form_field("title"),
-            FormField::text("slug", "field.slug", FieldKind::ClearableInput, &SLUG),
-        ])
+        Ok(Self::field_spec().form_fields())
     }
 
     async fn extra_values(tag: Option<&Self>) -> laravel::Result<Map<String, Value>> {

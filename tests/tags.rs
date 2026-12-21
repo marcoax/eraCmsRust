@@ -344,3 +344,47 @@ async fn tag_actions_deny_anonymous_requests_and_admin_users_without_a_section_r
     assert_eq!(Tag::query().sole().await?.id, tag.id);
     Ok(())
 }
+
+#[laravel::test]
+async fn the_tag_form_draws_the_php_field_spec_and_keeps_its_slug_rule(app: Application) -> laravel::Result<()> {
+    let session = login(&app, "admin").await?;
+    let tag = Tag::factory().create().await?;
+    let expected = json!([
+        {
+            "key": "title", "kind": "input", "label": "field.title", "required": true, "perLocale": true,
+            "requiredInSecondary": true, "width": null, "modalWidth": null, "rowItem": null, "tab": "content",
+        },
+        {
+            "key": "slug", "kind": "clearableInput", "label": "field.slug", "required": false, "perLocale": false,
+            "width": null, "modalWidth": null, "rowItem": null, "tab": "content",
+        },
+    ]);
+    for url in [CREATE.to_string(), edit(tag.id)] {
+        app.get(&url)
+            .with_cookies_from(&session)
+            .await
+            .assert_inertia()
+            .equals("fields", expected.clone());
+    }
+
+    authenticated(app.post(CREATE).from(CREATE), &session)
+        .form([
+            ("title", "Title"),
+            ("secondary[title]", "Titolo"),
+            ("slug", &"a".repeat(256)),
+        ])
+        .await
+        .assert_invalid_messages(&[("slug", "The slug field must not be greater than 255 characters.")]);
+    authenticated(app.put(edit(tag.id)).from(&edit(tag.id)), &session)
+        .form([
+            ("title", "Title"),
+            ("secondary[title]", "Titolo"),
+            ("slug", &"a".repeat(256)),
+        ])
+        .await
+        .assert_invalid_messages(&[("slug", "The slug field must not be greater than 255 characters.")]);
+    let unchanged = Tag::find_or_fail(tag.id).await?;
+    assert_eq!(unchanged.slug, tag.slug);
+    assert_eq!(Tag::query().count().await?, 1);
+    Ok(())
+}

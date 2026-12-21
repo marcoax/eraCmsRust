@@ -1350,7 +1350,7 @@ flowchart LR
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">State</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Social</td><td class="px-3 py-2">colonne nel registro, factory e input in <code>mod.rs</code>, nessun <code>fields.rs</code></td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">sì, form senza upload</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900">da fare</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Metric</td><td class="px-3 py-2">colonne nel registro, factory e input in <code>mod.rs</code>, nessun <code>fields.rs</code></td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900">da fare</span></td></tr>
-                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Tag</td><td class="px-3 py-2">colonne nel registro, factory e input in <code>mod.rs</code>, nessun <code>fields.rs</code></td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900">da fare</span></td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Tag</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Widget</td><td class="px-3 py-2">colonne nel registro, factory e input in <code>mod.rs</code>, nessun <code>fields.rs</code></td><td class="px-3 py-2">sì</td><td class="px-3 py-2">no</td><td class="px-3 py-2">sì, form senza upload</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900">da fare</span></td></tr>
                         </tbody>
                     </table>
@@ -1400,6 +1400,17 @@ flowchart LR
                     <code>list.domainRequired</code> insieme agli altri errori; <code>sort</code> e
                     <code>is_active</code> tornano su righe separate come in PHP <code>Domain.php</code>, annullando la
                     riga comune scelta in #141.
+                </p>
+                <p>
+                    Secondo uso di Tag: cambiano solo <code>src/models/tag/</code> e il registro, da cui escono il
+                    blocco delle colonne e l’import di <code>TagTranslation</code>. Il nuovo <code>fields.rs</code>
+                    raccoglie <code>SLUG</code> e la <code>field_spec()</code>, che ora dichiara anche lo slug con
+                    <code>Field::text</code> ridisegnato come <code>ClearableInput</code>: il form la legge con
+                    <code>form_fields()</code> e <code>TagInput</code> non dichiara più a parte le regole dello slug.
+                    Campi, etichette e messaggi restano identici. Nessuna modifica condivisa. Eccezione:
+                    <code>Field::slug</code> non si usa perché la sua regola <code>[a-z0-9-]+</code> rifiuterebbe uno
+                    slug come <code>My_Custom</code>, che Tag mette in minuscolo e accetta. Il campo
+                    <code>description</code> di PHP <code>Tag.php</code> non ha colonna nel database e resta fuori.
                 </p>
                 <p>
                     Come State, Country usa <code>Field::required_text</code> e <code>Field::checkbox</code>

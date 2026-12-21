@@ -1,12 +1,12 @@
-use crate::field_spec::{Field, FieldSpec};
 use laravel::db::Builder;
 use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::{Tag, TagTranslation};
 use crate::admin_form::AdminSection;
-use crate::admin_list::{self, AdminList};
+use crate::admin_list::{self, AdminList, Column, ColumnKind, list_columns};
 use crate::config::website_locales::WebsiteLocales;
+use crate::field_spec::FieldSpec;
 use crate::models::AdminUser;
 
 impl AdminSection for Tag {
@@ -14,8 +14,7 @@ impl AdminSection for Tag {
     const PAGE_TITLE: &'static str = "Tags";
 
     fn field_spec() -> FieldSpec {
-        FieldSpec::translated(Self::SECTION, Self::TRANSLATED_ATTRIBUTES)
-            .add(Field::required_text("title", super::TITLE).required_in_each_locale())
+        super::fields::field_spec()
     }
 
     fn id(&self) -> u64 {
@@ -76,3 +75,22 @@ impl AdminList for Tag {
         Self::query().filter(Self::id.is_in(ids)).get().await
     }
 }
+
+list_columns!(
+    Tag,
+    Column::new("id", "column.id", ColumnKind::Text)
+        .orderable(|direction| direction.of(Tag::id))
+        .read_only(),
+    Column::new("title", "column.title", ColumnKind::Text)
+        .orderable(|direction| direction.of(TagTranslation::title))
+        .read_only(),
+    Column::new("slug", "column.slug", ColumnKind::Text)
+        .orderable(|direction| direction.of(Tag::slug))
+        .read_only(),
+    Column::new("created_at", "column.createdAt", ColumnKind::Date)
+        .orderable(|direction| direction.of(Tag::created_at))
+        .read_only(),
+    Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
+        .orderable(|direction| direction.of(Tag::updated_at))
+        .read_only(),
+);
