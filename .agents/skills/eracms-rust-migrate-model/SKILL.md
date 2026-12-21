@@ -1,17 +1,25 @@
 ---
 name: eracms-rust-migrate-model
-description: Migrate one existing eraCmsRust Admin Section under issue #262 (Model layout, Field constructors, old form rows), planning first and editing after approval. New sections use eracms-rust-admin-module.
+description: "Migrate an existing eraCmsRust Admin Section to the Model layout under issue #262 (Field constructors, old form rows), or close its box after the merge. New sections use eracms-rust-admin-module."
 ---
 
-# Migrate one existing Admin Section
+# Migrate an existing Admin Section
 
-Invoke as `/eracms-rust-migrate-model Country` (Codex: `$eracms-rust-migrate-model Country`). Resolve the name against `SECTIONS` in `src/config/admin_list.rs`; ask for one target when it matches several. Asked only for a prompt, return a model-specific prompt carrying the current scope and the approval checkpoint, then stop.
+Invoke as `/eracms-rust-migrate-model Country` (Codex: `$eracms-rust-migrate-model Country`). Resolve the name against `SECTIONS` in `src/config/admin_list.rs`; ask which one when it matches several. When the PR is already merged, go to step 5. Asked only for a prompt, return a model-specific prompt carrying the current scope and the approval checkpoint, then stop.
 
-The goal is **the box**: the section's line in the "Adoption by section" checklist of [#262](https://github.com/marcoax/eraCmsRust/issues/262), tickable when the section has its [Model layout](../../../docs/agents/model-layout.md), its form declared only with `.add(Field::…)` (no `add_*`, no `start_row`/`in_row`/`stop_row`), and its media ids on the shared path of #236 where it has media. One PR per model takes the section as far toward the box as its dependencies allow. Filters stay in #287.
+The goal is **the box**: the section's line in the "Adoption by section" checklist of [#262](https://github.com/marcoax/eraCmsRust/issues/262), tickable when the section has its [Model layout](../../../docs/agents/model-layout.md), its form declared only with `.add(Field::…)` (no `add_*`, no `start_row`/`in_row`/`stop_row`), and its media ids on the shared path of #236 where it has media. Each PR takes its section as far toward the box as its dependencies allow. One PR per model, unless the approved plan groups several small ones: then one branch, one commit per model and one final full check. Filters stay in #287.
 
 ## 1. Establish what remains, read-only
 
-Read [Model layout](../../../docs/agents/model-layout.md), [Extending Admin Sections](../../../docs/agents/admin-sections.md), the [adoption matrix](../../../docs/architecture/admin.html#adozione) and `CODING_STANDARDS.md`. Read #262, its comments and the model's open and merged PRs, then compare them with `main`, the current branch and the working tree, keeping branch-only work apart from merged work.
+Read these, and widen only when one leaves a question open:
+
+- [Model layout](../../../docs/agents/model-layout.md), and in [Extending Admin Sections](../../../docs/agents/admin-sections.md) everything up to "Registration and access", "Opting a section into the form flow" and "Departures from PHP";
+- the adoption matrix: `grep -n 'id="adozione"' docs/architecture/admin.html`, then from that line to the end of its section;
+- the box: `gh issue view 262 --json body -q .body`, then its comments and the model's open and merged PRs;
+- the rules and the model's row in [PHP parity](../../../docs/agents/php-parity.md);
+- one migrated sibling as the pattern: Domain for a translated form, State for a relation, Social for a rule the spec cannot express, Widget for `.row([…])` and read-only fields, Newsletter for a list only.
+
+Compare what they say with `main`, the current branch and the working tree, keeping branch-only work apart from merged work.
 
 Inspect `src/models/<model>/`, its registry entry, callers and tests, and record each of these with its file:
 
@@ -24,24 +32,41 @@ Done when each box condition is marked met or open with its evidence. If all are
 
 ## 2. Plan
 
-Trace the form, inline and direct writes against eraCms PHP following [PHP parity](../../../docs/agents/php-parity.md): rendering, authorization, normalization, validation, persistence and side effects. List-only sections skip the form. Use `codebase-design` to name what callers must know and which rule each typed binding reuses.
+Trace the form, inline and direct writes against eraCms PHP: rendering, authorization, normalization, validation, persistence and side effects. List-only sections skip the form. List every PHP rule the Rust form lacks; PHP settles what it should do.
 
-Present the plan: status per box condition, changes by file with their reason, exceptions, the **second use** (the files outside `src/models/<model>/` the change touches, each with why), shared items to remove, and the tests that will prove it. Keep adoption work apart from optional improvements and behaviour changes.
+Present the plan: status per box condition, changes by file with their reason, exceptions, the **second use** (the files outside `src/models/<model>/` the change touches, each with why), shared items to remove, the tests that will prove it, and the PR grouping when there are several models. Keep adoption work apart from optional improvements and behaviour changes.
 
 **Wait for approval of the plan before editing, branching or publishing.** A request for analysis or a prompt ends here.
 
 ## 3. Implement
 
-Work on a dedicated branch from updated `main` unless told otherwise. Follow "Moving a model to this layout" in Model layout; it holds the per-file rules, including the cases a model brings with it (creating `field_spec()`, a rule the spec cannot express, checkbox defaults, factory re-exports).
+Work on a dedicated branch from updated `main` unless told otherwise. When `git status` shows changes that are not yours, work in a new `git worktree`, so the tests cover only this change: copy `.env` across without printing it and symlink `node_modules`.
 
-When the form or the input starts reading `field_spec()`, prove it **identical**: compare every `FormField` (key, label, kind, `required`, width, row, tip) and every rule with its message against the code it replaces. Remove a shared item only when the plan named it and a search shows no caller left, the React renderer included for old rows.
+**Pin the baseline first.** Before touching `src/`, write the test that asserts the form's whole `fields` JSON, on create and edit, and the messages of its rejected writes; `the_tag_form_draws_the_php_field_spec_and_keeps_its_slug_rule` in `tests/tags.rs` is the pattern. It must be green on the unmodified code. A list-only section pins its columns and cells instead.
 
-Cover with tests the create, reopen, update, rejected writes, omitted versus cleared values, inline authorization and unchanged siblings that the section supports. When rows change, compare the rendered form with PHP using `running-the-app`. Run the checks of `.vite-hooks/pre-commit` and the full `cargo test`.
+Then follow "Moving a model to this layout" in Model layout; it holds the per-file rules, including the cases a model brings with it (creating `field_spec()`, a rule the spec cannot express, checkbox defaults, factory re-exports).
 
-Done when the tests and checks pass on a named revision and every planned change is either made or reported as skipped with its reason.
+The baseline stays green, unedited, through the migration: that is the proof that every field and rule is **identical**. Edit an expectation only for what the plan named, and report it: a behaviour change, or the row and width keys when an old row becomes `.row([…])`. Remove a shared item only when the plan named it and a search shows no caller left, the React renderer included for old rows.
+
+Cover with tests the create, reopen, update, rejected writes, omitted versus cleared values, inline authorization and unchanged siblings that the section supports. When rows change, compare the form rendered through `running-the-app` with PHP: side by side when the maintainer has given a PHP login, otherwise against the PHP source, saying so in the PR.
+
+Use `cargo test --test <file>` while working. On the final tree run the checks of `.vite-hooks/pre-commit`, then the full suite once, reading counts and failures from its log: `cargo test --no-fail-fast > /tmp/<model>-test.log 2>&1`. CI skips `cargo test` on pull requests, so this run is the only Rust test evidence: put its counts and revision in the PR.
+
+Done when the baseline, the full suite and the checks pass on a named revision and every planned change is either made or reported as skipped with its reason.
 
 ## 4. Record and hand off
 
 Update the model's row in the [adoption matrix](../../../docs/architecture/admin.html#adozione) and add its "Secondo uso di <Model>" paragraph: the files outside the model, the shared change if any, the exceptions. The matrix is the one record of which sections are done; other docs point to it.
 
-Report the tested revision, the diff, the second use, exceptions and what keeps the box open. Commit, push and open the PR only when authorized, with the evidence and `Refs #262`. Tick the box only after the merge and with authorization; leave #262 open.
+Report the tested revision, the diff, the second use, exceptions and what keeps the box open. Commit, push and open the PR only when authorized, with the evidence and `Refs #262`.
+
+## 5. After the merge
+
+Ask once for authorization covering all of these, then do them:
+
+1. Confirm the merge and its commit with `gh pr view <N> --json state,mergeCommit`.
+2. Fetch the #262 body again and edit only the model's line, naming what is done, the PR and the commit. Tick it when every box condition is met; otherwise leave it open and name what it waits for, as Widget's line does.
+3. Fast-forward local `main`.
+4. Remove the branch and worktree this migration created, once `git status` there is clean.
+
+Done when the line in #262, the matrix row and `main` agree. #262 itself stays open.
