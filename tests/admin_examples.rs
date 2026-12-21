@@ -15,6 +15,14 @@ const DOC_UPLOAD: &str = "/admin-era/media/examples/doc_media_id";
 const PASSWORD: &str = "Str0ng!Passw0rd";
 const PDF: &[u8] = b"%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n";
 
+fn bilingual_form(title: &str, article_id: u64, mut fields: Value) -> Value {
+    fields["title"] = json!(title);
+    fields["secondary"] = json!({"title": "Titolo"});
+    fields["article_2_id"] = json!(article_id);
+    fields["is_active"] = json!(true);
+    fields
+}
+
 async fn logged_in(app: &Application) -> laravel::Result<TestResponse> {
     create!(AdminUser::factory().su() {
         first_name: "Ada",
@@ -238,7 +246,7 @@ async fn an_example_exclusively_owns_and_removes_its_attachments(app: Applicatio
     let article = Article::factory().create().await?;
     let image = upload(&app, &login, "first.png").await;
     let doc = upload_doc(&app, &login).await;
-    let values = json!({"title": "Sample", "secondary": {"title": "Titolo"},"is_active":true,"image_media_id":image,"doc_media_id":doc,"article_2_id":article.id});
+    let values = bilingual_form("Sample", article.id, json!({"image_media_id":image,"doc_media_id":doc}));
     authenticated(app.post(CREATE), &login)
         .json(&values)
         .await
@@ -267,7 +275,11 @@ async fn an_example_exclusively_owns_and_removes_its_attachments(app: Applicatio
     let second = upload(&app, &login, "second.png").await;
     let second_doc = upload_doc(&app, &login).await;
     let doc_path = Media::find_or_fail(second_doc).await?.file_name;
-    let replaced = json!({"title": "Sample", "secondary": {"title": "Titolo"},"is_active":true,"image_media_id":second,"doc_media_id":second_doc,"article_2_id":article.id});
+    let replaced = bilingual_form(
+        "Sample",
+        article.id,
+        json!({"image_media_id":second,"doc_media_id":second_doc}),
+    );
     authenticated(app.put(edit(record.id)), &login)
         .json(&replaced)
         .await
@@ -277,14 +289,18 @@ async fn an_example_exclusively_owns_and_removes_its_attachments(app: Applicatio
     disk.assert_missing("docs/examples/scheda.pdf").await;
     assert!(Media::find(image).await?.is_none() && Media::find(doc).await?.is_none());
     authenticated(app.put(edit(record.id)), &login)
-        .json(json!({"title": "Sample", "secondary": {"title": "Titolo"},"is_active":true,"article_2_id":article.id}))
+        .json(bilingual_form("Sample", article.id, json!({})))
         .await
         .assert_redirect();
     disk.assert_missing("images/examples/second.png").await;
     disk.assert_missing(&doc_path).await;
     let third = upload(&app, &login, "third.png").await;
     let third_doc = upload_doc(&app, &login).await;
-    let last = json!({"title": "Last", "secondary": {"title": "Titolo"},"is_active":true,"image_media_id":third,"doc_media_id":third_doc,"article_2_id":article.id});
+    let last = bilingual_form(
+        "Last",
+        article.id,
+        json!({"image_media_id":third,"doc_media_id":third_doc}),
+    );
     authenticated(app.post("/admin-era/create/articles"), &login)
         .json(&last)
         .await
@@ -297,7 +313,11 @@ async fn an_example_exclusively_owns_and_removes_its_attachments(app: Applicatio
     let final_doc = upload_doc(&app, &login).await;
     let final_path = Media::find_or_fail(final_doc).await?.file_name;
     authenticated(app.put(edit(record.id)), &login)
-        .json(json!({"title": "Final", "secondary": {"title": "Titolo"},"is_active":true,"image_media_id":final_image,"doc_media_id":final_doc,"article_2_id":article.id}))
+        .json(bilingual_form(
+            "Final",
+            article.id,
+            json!({"image_media_id":final_image,"doc_media_id":final_doc}),
+        ))
         .await
         .assert_redirect();
     authenticated(app.delete(format!("{LIST}/{}", record.id)), &login)
@@ -581,11 +601,19 @@ async fn a_bilingual_example_is_refused_without_a_secondary_title_and_keeps_its_
             (CREATE.to_owned(), app.post(CREATE)),
             (edit(example.id), app.put(edit(example.id))),
         ] {
+            let mut input = with_secondary_panel(&example, panel);
+            input.push(("sort", "42".into()));
             authenticated(request, &login)
                 .from(&url)
-                .form(with_secondary_panel(&example, panel))
+                .form(input)
                 .await
-                .assert_redirect_back_with_errors(&["secondary.title"]);
+                .assert_redirect_back_with_errors(&["secondary.title"])
+                .assert_invalid_messages(&[("secondary.title", "list.titleRequired")]);
+
+            let stored = Example::find_or_fail(example.id).await?;
+            assert_eq!(stored.sort, example.sort);
+            assert_eq!(stored.is_active, example.is_active);
+            assert_eq!(stored.translation_in("en").await?.unwrap().title, "About us");
         }
     }
     let kept = example.translation_in("it").await?.expect("Secondary Locale text kept");
@@ -716,6 +744,14 @@ async fn with_a_single_website_locale_the_example_form_has_no_secondary_locale_p
         .assert_redirect();
     assert_eq!(example.translation_in("en").await?.unwrap().title, "Edited");
     assert!(example.translation_in("it").await?.is_none());
+
+    let created = Example::query()
+        .filter(Example::id.ne(example.id))
+        .first_or_fail()
+        .await?;
+    assert_eq!(created.translation_in("en").await?.unwrap().title, "Created");
+    assert!(created.translation_in("it").await?.is_none());
+    app.assert_database_count("example_translations", 2).await;
     Ok(())
 }
 
@@ -758,10 +794,11 @@ async fn the_example_form_saves_shows_and_clears_its_dates_and_time(app: Applica
     assert_eq!(range["required"], false);
 
     authenticated(app.post(CREATE), &login)
-        .json(
-            json!({"title": "Dated", "secondary": {"title": "Titolo"}, "article_2_id": article.id, "is_active": true,
-            "date": "29-02-2028", "date_start": "10-01-2027", "date_end": "10-01-2027", "time": "00:00"}),
-        )
+        .json(bilingual_form(
+            "Dated",
+            article.id,
+            json!({"date": "29-02-2028", "date_start": "10-01-2027", "date_end": "10-01-2027", "time": "00:00"}),
+        ))
         .await
         .assert_redirect();
     let example = Example::query().first_or_fail().await?;
@@ -777,10 +814,11 @@ async fn the_example_form_saves_shows_and_clears_its_dates_and_time(app: Applica
         .equals("values.time", "00:00");
 
     authenticated(app.put(edit(example.id)), &login)
-        .json(
-            json!({"title": "Dated", "secondary": {"title": "Titolo"}, "article_2_id": article.id, "is_active": true,
-            "date": "31-12-2026", "date_start": "01-01-2027", "date_end": "31-01-2027", "time": "23:59"}),
-        )
+        .json(bilingual_form(
+            "Dated",
+            article.id,
+            json!({"date": "31-12-2026", "date_start": "01-01-2027", "date_end": "31-01-2027", "time": "23:59"}),
+        ))
         .await
         .assert_redirect();
     app.get(edit(example.id))
@@ -793,10 +831,11 @@ async fn the_example_form_saves_shows_and_clears_its_dates_and_time(app: Applica
         .equals("values.time", "23:59");
 
     authenticated(app.put(edit(example.id)), &login)
-        .json(
-            json!({"title": "Dated", "secondary": {"title": "Titolo"}, "article_2_id": article.id, "is_active": true,
-            "date": "", "date_start": "", "date_end": "", "time": ""}),
-        )
+        .json(bilingual_form(
+            "Dated",
+            article.id,
+            json!({"date": "", "date_start": "", "date_end": "", "time": ""}),
+        ))
         .await
         .assert_redirect();
     let cleared = Example::find_or_fail(example.id).await?;
@@ -829,8 +868,11 @@ async fn an_incomplete_reversed_or_impossible_date_range_is_refused_and_keeps_th
             ["date", "date_start", "date_end"].as_slice(),
         ),
     ] {
-        let form = json!({"title": "Unsaved", "secondary": {"title": "Titolo"}, "article_2_id": article.id, "is_active": true,
-            "date": date, "date_start": date_start, "date_end": date_end});
+        let form = bilingual_form(
+            "Unsaved",
+            article.id,
+            json!({"date": date, "date_start": date_start, "date_end": date_end}),
+        );
         authenticated(app.post(CREATE), &login)
             .json(&form)
             .await
@@ -861,7 +903,7 @@ async fn the_example_time_takes_only_hours_and_minutes_of_the_24_hour_clock(app:
     let url = edit(example.id);
     for time in ["24:00", "23:60", "9:05", "12:30:00", "12:30Z", "12:30+01:00", "noon"] {
         authenticated(app.put(&url), &login)
-            .json(json!({"title": "Existing", "secondary": {"title": "Titolo"}, "article_2_id": article.id, "is_active": true, "time": time}))
+            .json(bilingual_form("Existing", article.id, json!({"time": time})))
             .await
             .assert_invalid(&["time"]);
     }
@@ -872,7 +914,7 @@ async fn the_example_time_takes_only_hours_and_minutes_of_the_24_hour_clock(app:
         .equals("values.time", "09:05");
     for time in ["00:00", "23:59"] {
         authenticated(app.put(&url), &login)
-            .json(json!({"title": "Existing", "secondary": {"title": "Titolo"}, "article_2_id": article.id, "is_active": true, "time": time}))
+            .json(bilingual_form("Existing", article.id, json!({"time": time})))
             .await
             .assert_redirect();
         app.get(&url)
@@ -920,10 +962,11 @@ async fn the_example_form_saves_shows_and_clears_its_coordinates(app: Applicatio
     assert_eq!(map["width"], "col-span-12 sm:col-span-10");
 
     authenticated(app.post(CREATE), &login)
-        .json(
-            json!({"title": "Placed", "secondary": {"title": "Titolo"}, "article_2_id": article.id, "is_active": true,
-            "lat": "45.6951822", "lng": "9.6714131"}),
-        )
+        .json(bilingual_form(
+            "Placed",
+            article.id,
+            json!({"lat": "45.6951822", "lng": "9.6714131"}),
+        ))
         .await
         .assert_redirect();
     let example = Example::query().first_or_fail().await?;
@@ -943,7 +986,7 @@ async fn the_example_form_saves_shows_and_clears_its_coordinates(app: Applicatio
         ("12.5", "-7", "12.5000000", "-7.0000000"),
     ] {
         authenticated(app.put(&url), &login)
-            .json(json!({"title": "Placed", "secondary": {"title": "Titolo"}, "article_2_id": article.id, "is_active": true, "lat": lat, "lng": lng}))
+            .json(bilingual_form("Placed", article.id, json!({"lat": lat, "lng": lng})))
             .await
             .assert_redirect();
         app.get(&url)
@@ -956,13 +999,15 @@ async fn the_example_form_saves_shows_and_clears_its_coordinates(app: Applicatio
 
     for cleared in [json!(null), json!("")] {
         authenticated(app.put(&url), &login)
-            .json(json!({"title": "Placed", "secondary": {"title": "Titolo"}, "article_2_id": article.id, "is_active": true,
-                "lat": "1", "lng": "2"}))
+            .json(bilingual_form("Placed", article.id, json!({"lat": "1", "lng": "2"})))
             .await
             .assert_redirect();
         authenticated(app.put(&url), &login)
-            .json(json!({"title": "Placed", "secondary": {"title": "Titolo"}, "article_2_id": article.id, "is_active": true,
-                "lat": cleared, "lng": cleared}))
+            .json(bilingual_form(
+                "Placed",
+                article.id,
+                json!({"lat": cleared, "lng": cleared}),
+            ))
             .await
             .assert_redirect();
         assert_eq!(position(&Example::find_or_fail(example.id).await?), (None, None));
@@ -979,10 +1024,11 @@ async fn partial_malformed_or_out_of_range_coordinates_are_refused_and_keep_the_
     let example = saved("Existing", &article).await?;
     let url = edit(example.id);
     authenticated(app.put(&url), &login)
-        .json(
-            json!({"title": "Existing", "secondary": {"title": "Titolo"}, "article_2_id": article.id, "is_active": true,
-            "lat": "-12.3456789", "lng": "0"}),
-        )
+        .json(bilingual_form(
+            "Existing",
+            article.id,
+            json!({"lat": "-12.3456789", "lng": "0"}),
+        ))
         .await
         .assert_redirect();
     let kept = position(&Example::find_or_fail(example.id).await?);
@@ -1001,7 +1047,7 @@ async fn partial_malformed_or_out_of_range_coordinates_are_refused_and_keep_the_
         (json!(".5"), json!("1,5"), ["lat", "lng"].as_slice()),
         (json!(45.5), json!(true), ["lat", "lng"].as_slice()),
     ] {
-        let form = json!({"title": "Unsaved", "secondary": {"title": "Titolo"}, "article_2_id": article.id, "is_active": true, "lat": lat, "lng": lng});
+        let form = bilingual_form("Unsaved", article.id, json!({"lat": lat, "lng": lng}));
         authenticated(app.post(CREATE), &login)
             .json(&form)
             .await
@@ -1028,15 +1074,7 @@ async fn partial_malformed_or_out_of_range_coordinates_are_refused_and_keep_the_
 async fn example_codes_can_be_reused_edited_and_cleared(app: Application) -> laravel::Result<()> {
     let login = logged_in(&app).await?;
     let article = Article::factory().create().await?;
-    let values = |title: &str, code: &str| {
-        json!({
-            "title": title,
-            "secondary": {"title": "Titolo"},
-            "article_2_id": article.id,
-            "is_active": true,
-            "code": code,
-        })
-    };
+    let values = |title: &str, code: &str| bilingual_form(title, article.id, json!({"code": code}));
     for title in ["First", "Second"] {
         authenticated(app.post(CREATE), &login)
             .json(values(title, "AbcDefGhij"))
@@ -1161,13 +1199,13 @@ async fn the_example_form_declares_the_copyable_title_password_crop_and_file_nam
         .equals("values.file_name", Value::Null);
 
     authenticated(app.post(CREATE), &login)
-        .json(json!({"title": "Cropped", "secondary": {"title": "Titolo"},
-            "article_2_id": article.id,
-            "is_active": true,
-            "password": "Xy7!abcdefghijk",
+        .json(bilingual_form(
+            "Cropped",
+            article.id,
+            json!({"password": "Xy7!abcdefghijk",
             "file_name": "ignored.txt",
-            "image_crop": crop("ritratto.png", 400, 400),
-        }))
+            "image_crop": crop("ritratto.png", 400, 400)}),
+        ))
         .await
         .assert_redirect();
     let example = Example::query().first_or_fail().await?;
@@ -1199,12 +1237,12 @@ async fn an_example_saves_replaces_and_clears_its_cropped_image(app: Application
     let login = logged_in(&app).await?;
     let article = Article::factory().create().await?;
     let values = |crop: Value, kept: Value| {
-        json!({"title": "Cropped", "secondary": {"title": "Titolo"},
-            "article_2_id": article.id,
-            "is_active": true,
-            "image_crop": crop,
-            "image_crop_media_id": kept,
-        })
+        bilingual_form(
+            "Cropped",
+            article.id,
+            json!({"image_crop": crop,
+            "image_crop_media_id": kept}),
+        )
     };
     authenticated(app.post(CREATE), &login)
         .json(values(json!(crop("first%20photo.png", 400, 400)), Value::Null))
@@ -1259,12 +1297,12 @@ async fn a_forged_crop_or_a_foreign_media_is_refused_and_keeps_the_stored_crop(
     let login = logged_in(&app).await?;
     let article = Article::factory().create().await?;
     let values = |crop: Value, kept: Value| {
-        json!({"title": "Cropped", "secondary": {"title": "Titolo"},
-            "article_2_id": article.id,
-            "is_active": true,
-            "image_crop": crop,
-            "image_crop_media_id": kept,
-        })
+        bilingual_form(
+            "Cropped",
+            article.id,
+            json!({"image_crop": crop,
+            "image_crop_media_id": kept}),
+        )
     };
     authenticated(app.post(CREATE), &login)
         .json(values(json!(crop("kept.png", 400, 400)), Value::Null))
@@ -1309,11 +1347,11 @@ async fn cropped_media_is_reserved_for_the_crop_field(app: Application) -> larav
     let login = logged_in(&app).await?;
     let article = Article::factory().create().await?;
     authenticated(app.post(CREATE), &login)
-        .json(json!({"title": "Cropped", "secondary": {"title": "Titolo"},
-            "article_2_id": article.id,
-            "is_active": true,
-            "image_crop": crop("reserved.png", 400, 400),
-        }))
+        .json(bilingual_form(
+            "Cropped",
+            article.id,
+            json!({"image_crop": crop("reserved.png", 400, 400)}),
+        ))
         .await
         .assert_redirect();
     let example = Example::query().first_or_fail().await?;
@@ -1323,12 +1361,12 @@ async fn cropped_media_is_reserved_for_the_crop_field(app: Application) -> larav
             collection_name: collection
         })
         .await?;
-        let values = json!({"title": "Cropped", "secondary": {"title": "Titolo"},
-            "article_2_id": article.id,
-            "is_active": true,
-            "image_media_id": media.id,
-            "image_crop_media_id": media.id,
-        });
+        let values = bilingual_form(
+            "Cropped",
+            article.id,
+            json!({"image_media_id": media.id,
+            "image_crop_media_id": media.id}),
+        );
         authenticated(app.put(edit(example.id)), &login)
             .json(&values)
             .await
@@ -1350,13 +1388,7 @@ async fn the_new_crop_survives_a_cleanup_error_after_commit(app: Application) ->
     let disk = storage::fake("media")?;
     let login = logged_in(&app).await?;
     let article = Article::factory().create().await?;
-    let values = |name| {
-        json!({"title": "Cropped", "secondary": {"title": "Titolo"},
-            "article_2_id": article.id,
-            "is_active": true,
-            "image_crop": crop(name, 400, 400),
-        })
-    };
+    let values = |name| bilingual_form("Cropped", article.id, json!({"image_crop": crop(name, 400, 400)}));
     authenticated(app.post(CREATE), &login)
         .json(values("old.png"))
         .await
@@ -1447,7 +1479,7 @@ async fn only_the_form_can_clear_a_saved_range_by_omitting_both_dates(app: Appli
             .assert_forbidden();
     }
     authenticated(app.put(edit(example.id)), &login)
-        .json(json!({"title": "Rejected", "secondary": {"title": "Titolo"},"article_2_id":article.id,"is_active":true,"date_end":"01-02-2028"}))
+        .json(bilingual_form("Rejected", article.id, json!({"date_end":"01-02-2028"})))
         .await
         .assert_invalid_messages(&[("date_start", "form.dateRangeIncomplete")]);
     let unchanged = Example::find_or_fail(example.id).await?;
@@ -1456,7 +1488,7 @@ async fn only_the_form_can_clear_a_saved_range_by_omitting_both_dates(app: Appli
         (example.date_start, example.date_end)
     );
     authenticated(app.put(edit(example.id)), &login)
-        .json(json!({"title": "Changed", "secondary": {"title": "Titolo"},"article_2_id":article.id,"is_active":true}))
+        .json(bilingual_form("Changed", article.id, json!({})))
         .await
         .assert_redirect_to(edit(example.id));
     let cleared = Example::find_or_fail(example.id).await?;

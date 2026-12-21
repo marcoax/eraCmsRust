@@ -6,7 +6,6 @@ use crate::field_spec::{Coordinates, DateRange, Field, FieldSpec, Fields};
 use crate::models::UploadField;
 use crate::models::translated_text::TITLE;
 
-/// The order and Field Kinds of eraCms PHP `Example::getFieldSpec()`.
 pub(super) fn field_spec() -> FieldSpec {
     FieldSpec::translated(Example::SECTION, Example::TRANSLATED_ATTRIBUTES)
         .add(Field::relation("article_id", false).label("field.articleRelation"))
