@@ -251,13 +251,6 @@ impl FormField {
         Self { tip: Some(tip), ..self }
     }
 
-    pub fn extra_msg(self, extra_msg: &'static str) -> Self {
-        Self {
-            extra_msg: Some(extra_msg),
-            ..self
-        }
-    }
-
     pub fn width(self, width: &'static str) -> Self {
         Self {
             width: Some(width),

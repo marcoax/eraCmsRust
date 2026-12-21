@@ -309,6 +309,7 @@
         "unsavedChanges": "Ci sono modifiche non salvate. Uscire dalla pagina?",
         "seo": "SEO",
         "invalidDate": "Inserisci una data valida come GG-MM-AAAA.",
+        "invalidPageLink": "Inserisci un URL completo (http o https) o l’id di un articolo esistente.",
         "invalidTime": "Inserisci un orario come HH:mm, da 00:00 a 23:59.",
         "dateRangeIncomplete": "Inserisci entrambe le date dell’intervallo, o nessuna.",
         "dateRangeReversed": "La data finale non può precedere la data iniziale.",

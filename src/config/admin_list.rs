@@ -9,7 +9,7 @@ use crate::admin_list::{
 use crate::models::admin_user;
 use crate::models::{
     AdminUser, Article, ArticleTranslation, Country, Domain, Example, Metric, Newsletter, Role, Setting, Social, State,
-    Tag, Widget, WidgetTranslation,
+    Tag, Widget,
 };
 
 /// PHP `item_per_pages`.
@@ -415,31 +415,6 @@ pub const TAGS: ListSection = ListSection {
     default_page_size: DEFAULT_PAGE_SIZE,
     roles: &["su", "admin", "user"],
 };
-
-list_columns!(
-    Widget,
-    Column::new("id", "column.id", ColumnKind::Text)
-        .orderable(|direction| direction.of(Widget::id))
-        .read_only(),
-    Column::new("image", "column.image", ColumnKind::Image).read_only(),
-    Column::new("code", "column.code", ColumnKind::Text)
-        .orderable(|direction| direction.nulls_lowest_text(Widget::code))
-        .read_only(),
-    Column::new("title", "column.title", ColumnKind::Text)
-        .orderable(|direction| direction.of(WidgetTranslation::title))
-        .read_only(),
-    Column::new("date_start", "column.dateStart", ColumnKind::Date)
-        .orderable(|direction| direction.nulls_lowest_date(Widget::date_start))
-        .read_only(),
-    Column::new("date_end", "column.dateEnd", ColumnKind::Date)
-        .orderable(|direction| direction.nulls_lowest_date(Widget::date_end))
-        .read_only(),
-    Column::new("is_active", "column.isActive", ColumnKind::Boolean)
-        .orderable(|direction| direction.of(Widget::is_active))
-        .writable(&cell_writer!(Widget, is_active, BooleanField)),
-    SORT.orderable(|direction| direction.nulls_lowest_int(Widget::sort))
-        .writable(&cell_writer!(Widget, sort, SortField)),
-);
 
 /// PHP shows Widgets in the Cms group on the dashboard; create, copy and delete are `su` only.
 pub const WIDGETS: ListSection = ListSection {
