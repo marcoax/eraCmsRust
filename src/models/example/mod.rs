@@ -10,7 +10,11 @@ use super::{
 };
 use crate::models::coordinates::coordinate_text;
 use crate::models::date_fields::{date_text, time_text};
-use crate::{admin_fields::SORT, admin_form::AdminSection, config::website_locales::WebsiteLocales};
+use crate::{
+    admin_fields::{RequiredTextField, SORT},
+    admin_form::AdminSection,
+    config::website_locales::WebsiteLocales,
+};
 use laravel::db;
 use laravel::http::Request;
 use laravel::model::{
@@ -76,7 +80,6 @@ translated_fields! {
 #[derive(Debug, Default, Clone, Serialize)]
 pub struct ExampleInput {
     pub article_id: Option<u64>,
-    #[validate(required.message("Choose an Article."))]
     pub article_2_id: Option<u64>,
     pub article_3_id: Option<u64>,
     #[serde(default)]
@@ -88,9 +91,7 @@ pub struct ExampleInput {
     pub code: Option<String>,
     pub lat: Option<String>,
     pub lng: Option<String>,
-    #[validate(regex(r"\A#[0-9a-fA-F]{6}\z"))]
     pub color: Option<String>,
-    #[validate(url, max_length(255))]
     pub link: Option<String>,
     pub image_media_id: Option<u64>,
     pub doc_media_id: Option<u64>,
@@ -101,9 +102,8 @@ pub struct ExampleInput {
     pub image_crop: Option<String>,
     pub sort: Option<i32>,
     pub is_active: bool,
-    #[validate(required, max_length(255))]
-    pub title: String,
-    #[validate(regex(r"\A[a-z0-9-]+\z"), max_length(255))]
+    #[serde(serialize_with = "RequiredTextField::serialize")]
+    pub title: Option<String>,
     pub slug: Option<String>,
     pub description_2: Option<String>,
     pub description: Option<String>,

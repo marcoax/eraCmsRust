@@ -29,12 +29,20 @@ enum Definition {
     /// A relation's identity and requiredness. Its options and values are read when the form is populated.
     Relation {
         required: bool,
+        /// Refuses a missing relation with this message. Without it the section checks the relation itself.
+        missing_message: Option<&'static str>,
     },
     Date,
     Time,
     /// A cropped image, its stored crop read when the form is populated.
     ImageCrop,
-    /// A control of a fixed Field Kind whose validation stays in the typed input.
+    /// An absolute `http` or `https` address.
+    Link,
+    /// A `#RRGGBB` colour.
+    Colour,
+    /// Lowercase letters, digits and hyphens.
+    Slug,
+    /// A control of a fixed Field Kind with no rules.
     Control(fn() -> FieldKind),
 }
 
@@ -203,7 +211,24 @@ impl Field {
     }
 
     pub fn relation(key: &'static str, required: bool) -> Self {
-        Self::new(key, Definition::Relation { required })
+        Self::new(
+            key,
+            Definition::Relation {
+                required,
+                missing_message: None,
+            },
+        )
+    }
+
+    /// A relation the rules refuse when missing, with `message`.
+    pub fn required_relation(key: &'static str, message: &'static str) -> Self {
+        Self::new(
+            key,
+            Definition::Relation {
+                required: true,
+                missing_message: Some(message),
+            },
+        )
     }
 
     /// A date typed or picked as `DD-MM-YYYY`.
@@ -220,7 +245,20 @@ impl Field {
         Self::new(key, Definition::ImageCrop)
     }
 
-    /// A control of a fixed Field Kind whose rules the typed input declares: `required` only draws the asterisk.
+    pub fn link(key: &'static str) -> Self {
+        Self::new(key, Definition::Link)
+    }
+
+    pub fn colour(key: &'static str) -> Self {
+        Self::new(key, Definition::Colour)
+    }
+
+    pub fn slug(key: &'static str) -> Self {
+        Self::new(key, Definition::Slug)
+    }
+
+    /// A control of a fixed Field Kind with no rules, such as a value the form shows but never saves: `required` only
+    /// draws the asterisk.
     pub fn control(key: &'static str, kind: fn() -> FieldKind) -> Self {
         Self::new(key, Definition::Control(kind))
     }
@@ -250,8 +288,11 @@ impl Field {
             }
             Definition::Date => FormField::new(key, label, FieldKind::Date),
             Definition::Time => FormField::new(key, label, FieldKind::Time),
+            Definition::Link => FormField::new(key, label, FieldKind::Link),
+            Definition::Colour => FormField::new(key, label, FieldKind::Colour),
+            Definition::Slug => FormField::new(key, label, FieldKind::ClearableInput),
             Definition::Control(kind) => FormField::new(key, label, kind()),
-            Definition::Relation { required } => FormField {
+            Definition::Relation { required, .. } => FormField {
                 required: *required,
                 ..FormField::new(key, label, populated?)
             },
@@ -612,8 +653,15 @@ impl FieldSpec {
                         .field(key, [paired(*lng), Rule::custom(Latitude)])
                         .field(*lng, [paired(key), Rule::custom(Longitude)]);
                 }
+                Definition::Relation {
+                    missing_message: Some(message),
+                    ..
+                } => rules = rules.field(key, [Rule::required().message(*message)]),
                 Definition::Date => rules = rules.field(key, [Rule::custom(FormDate)]),
                 Definition::Time => rules = rules.field(key, [Rule::custom(ClockTime)]),
+                Definition::Link => rules = rules.field(key, [Rule::url(["http", "https"]), Rule::max_length(255)]),
+                Definition::Colour => rules = rules.field(key, [pattern(r"\A#[0-9a-fA-F]{6}\z")]),
+                Definition::Slug => rules = rules.field(key, [pattern(r"\A[a-z0-9-]+\z"), Rule::max_length(255)]),
                 Definition::Upload(_)
                 | Definition::Checkbox(_)
                 | Definition::Relation { .. }
@@ -665,6 +713,10 @@ impl FieldSpec {
             _ => None,
         }
     }
+}
+
+fn pattern(regex: &str) -> Rule {
+    Rule::regex(regex).expect("a valid field pattern")
 }
 
 #[cfg(test)]

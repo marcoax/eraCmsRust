@@ -78,7 +78,7 @@ async fn example_sort_is_optional_and_accepts_zero_but_not_negative_values(app: 
     let example = Example::save_form(
         None,
         ExampleInput {
-            title: "Sample".into(),
+            title: Some("Sample".into()),
             article_2_id: Some(article.id),
             sort: Some(7),
             ..Default::default()
@@ -430,7 +430,7 @@ async fn invalid_example_article_relations_leave_the_record_and_pivot_untouched(
     let example = Example::save_form(
         None,
         ExampleInput {
-            title: "Existing".into(),
+            title: Some("Existing".into()),
             article_id: Some(article.id),
             article_2_id: Some(article.id),
             article_3_id: Some(article.id),
@@ -488,7 +488,7 @@ async fn deleting_a_referenced_article_clears_the_example_relations_and_requires
     let example = Example::save_form(
         None,
         ExampleInput {
-            title: "Referring Example".into(),
+            title: Some("Referring Example".into()),
             article_id: Some(article.id),
             article_2_id: Some(article.id),
             article_3_id: Some(article.id),
@@ -534,7 +534,7 @@ async fn bilingual() -> laravel::Result<Example> {
     Example::save_form(
         None,
         ExampleInput {
-            title: "About us".into(),
+            title: Some("About us".into()),
             article_2_id: Some(article.id),
             secondary: Some(ExampleTextInput {
                 title: Some("Chi siamo".into()),
@@ -723,7 +723,7 @@ async fn saved(title: &str, article: &Article) -> laravel::Result<Example> {
     Example::save_form(
         None,
         ExampleInput {
-            title: title.into(),
+            title: Some(title.into()),
             article_2_id: Some(article.id),
             date: Some("29-02-2028".into()),
             date_start: Some("01-03-2028".into()),
@@ -1461,5 +1461,19 @@ async fn only_the_form_can_clear_a_saved_range_by_omitting_both_dates(app: Appli
         .assert_redirect_to(edit(example.id));
     let cleared = Example::find_or_fail(example.id).await?;
     assert_eq!((cleared.date_start, cleared.date_end), (None, None));
+    Ok(())
+}
+
+#[laravel::test]
+async fn every_declared_rule_reports_its_error_in_the_same_submission(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    authenticated(app.post(CREATE), &login)
+        .json(
+            json!({"is_active": true, "link": "invalid", "color": "red", "slug": "Not A Slug",
+            "date": "2026-13-45", "time": "25:00"}),
+        )
+        .await
+        .assert_invalid(&["title", "article_2_id", "link", "color", "slug", "date", "time"]);
+    assert_eq!(Example::query().count().await?, 0);
     Ok(())
 }
