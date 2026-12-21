@@ -577,6 +577,13 @@ flowchart TD
                         inviati anche con una PUT diretta e conserva quelli già assegnati.
                     </li>
                     <li>
+                        <strong>Scritture non consentite.</strong> Prima della validazione il middleware
+                        <code>prepare_form</code> toglie dalla richiesta ogni chiave dichiarata che l'Admin User non
+                        può scrivere secondo <code>writable_by</code>, tradotta o no, in entrambe le lingue. L'input
+                        della sezione conserva il valore salvato di una chiave omessa, per esempio con
+                        <code>Sometimes</code>.
+                    </li>
+                    <li>
                         Le dodici sezioni con un form passano dallo stesso flusso; Newsletter ha solo la lista. <code>create!</code> e <code>update!</code> restano
                         nel modello, così il compilatore controlla le colonne.
                     </li>

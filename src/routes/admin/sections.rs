@@ -62,7 +62,7 @@ async fn prepare_form(
 ) -> laravel::Result<Response> {
     let spec = (section.routes.field_spec)();
     spec.prepare_form(&mut request);
-    let protected = spec.protected_translations(&actor);
+    let protected = spec.protected_keys(&actor);
     if !protected.is_empty() {
         request.transform_input(move |input| {
             for &key in &protected {

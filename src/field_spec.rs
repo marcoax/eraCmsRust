@@ -466,11 +466,13 @@ impl FieldSpec {
         self.add(Field::relation(key, required))
     }
 
-    pub(crate) fn protected_translations(&self, actor: &AdminUser) -> Vec<&'static str> {
-        self.translated_attributes
+    /// Every key `actor` may not change, each key of a compound field included: the form request drops them before
+    /// validation, so the section's input must keep the stored value of an omitted key.
+    pub(crate) fn protected_keys(&self, actor: &AdminUser) -> Vec<&'static str> {
+        self.fields
             .iter()
-            .copied()
-            .filter(|key| !self.can_write(key, actor))
+            .filter(|entry| !(entry.writable_by)(actor))
+            .flat_map(Field::keys)
             .collect()
     }
 
