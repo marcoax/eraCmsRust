@@ -7,10 +7,10 @@ use crate::admin_list::{
     SearchField, SectionMenu, SectionRoutes, TopBar, cell_writer, list_columns,
 };
 use crate::models::{
-    AdminUser, Article, ArticleTranslation, Country, Domain, DomainTranslation, Example, Metric, MetricTranslation,
-    Newsletter, Role, Setting, Social, State, Tag, TagTranslation, Widget, WidgetTranslation,
+    AdminUser, Article, ArticleTranslation, Country, Domain, Example, Metric, MetricTranslation, Newsletter, Role,
+    Setting, Social, State, Tag, TagTranslation, Widget, WidgetTranslation,
 };
-use crate::models::{admin_user, domain, metric, social};
+use crate::models::{admin_user, metric, social};
 
 /// PHP `item_per_pages`.
 const DEFAULT_PAGE_SIZE: u64 = 25;
@@ -188,31 +188,6 @@ pub const EXAMPLES: ListSection = ListSection {
     default_page_size: DEFAULT_PAGE_SIZE,
     roles: &["su"],
 };
-
-list_columns!(
-    Domain,
-    Column::new("id", "column.id", ColumnKind::Text)
-        .orderable(|direction| direction.of(Domain::id))
-        .read_only(),
-    Column::new("domain", "column.domain", ColumnKind::Text)
-        .orderable(|direction| direction.of(Domain::domain))
-        .read_only(),
-    Column::new("title", "column.title", ColumnKind::Text)
-        .orderable(|direction| direction.of(DomainTranslation::title))
-        .read_only(),
-    Column::new("value", "column.value", ColumnKind::Editable).writable(&cell_writer!(Domain, value, domain::VALUE)),
-    Column::new("is_active", "column.isActive", ColumnKind::Boolean)
-        .orderable(|direction| direction.of(Domain::is_active))
-        .writable(&cell_writer!(Domain, is_active, BooleanField)),
-    SORT.orderable(|direction| direction.of(Domain::sort))
-        .writable(&cell_writer!(Domain, sort, SortField)),
-    Column::new("created_at", "column.createdAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(Domain::created_at))
-        .read_only(),
-    Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(Domain::updated_at))
-        .read_only(),
-);
 
 pub const DOMAINS: ListSection = ListSection {
     routes: SectionRoutes::with_form::<Domain>(),
