@@ -90,8 +90,9 @@ async fn prepare_form(
     Ok(next.run(request).await)
 }
 
-// Primary Locale writes replace missing values. In the Secondary Locale, protected content must
-// participate in the blank-panel check so clearing visible fields cannot delete it.
+// A protected key goes back in with its stored value. The Primary Locale write replaces every field, so a dropped key
+// would be cleared. In the Secondary Locale panel a dropped key would not count, so clearing the visible fields would
+// make the panel blank and remove the translation with its protected value.
 fn restore(input: &mut serde_json::Map<String, Value>, key: &str, stored: &Value) {
     match stored.get(key) {
         Some(value) => {

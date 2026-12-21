@@ -2,7 +2,7 @@
 //! port offers.
 //! No Setting or Domain Value is here, because no feature reads one yet.
 
-use crate::models::submitted_text;
+use crate::models::value_or_none;
 use laravel::db::seeder;
 use laravel::model::create;
 use laravel::validation::Sometimes::Present;
@@ -246,10 +246,10 @@ impl Page {
         let primary = self.text(&locales.primary).article_text();
 
         ArticleInput {
-            slug: submitted_text(primary.slug),
-            title: submitted_text(primary.title).unwrap_or_default(),
-            subtitle: submitted_text(primary.subtitle),
-            description: submitted_text(primary.description),
+            slug: value_or_none(primary.slug),
+            title: value_or_none(primary.title).unwrap_or_default(),
+            subtitle: value_or_none(primary.subtitle),
+            description: value_or_none(primary.description),
             secondary: locales.secondary().map(|locale| self.text(locale).article_text()),
             ..Default::default()
         }
@@ -306,10 +306,10 @@ async fn sample_example(about: &Article, getting_started: &Article, others: &[&A
         doc_media_id: Some(document.id),
         sort: Some(10),
         is_active: true,
-        title: submitted_text(primary.title),
-        slug: submitted_text(primary.slug),
-        description: submitted_text(primary.description),
-        description_2: submitted_text(primary.description_2),
+        title: value_or_none(primary.title),
+        slug: value_or_none(primary.slug),
+        description: value_or_none(primary.description),
+        description_2: value_or_none(primary.description_2),
         secondary: locales.secondary().map(example_text),
         ..Default::default()
     };

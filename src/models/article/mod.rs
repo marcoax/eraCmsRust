@@ -6,7 +6,7 @@ use laravel::model::{
     BelongsTo, Changes, Draft, Faker, HasMany, HasOne, Hooks, IntoCreate, create, factory, model, update,
 };
 use laravel::time::Timestamp;
-use laravel::validation::{InvalidInput, Rule, Rules, Sometimes, Validate, ValidatesRequest};
+use laravel::validation::{InvalidInput, Rule, Rules, Validate, ValidatesRequest};
 use serde::Serialize;
 
 use super::media::delete_unless_kept;
@@ -72,7 +72,8 @@ translated_fields! {
 ///
 /// A `slug` left as `None` (or blank) is generated from the title by both `compose` and `revise`; `sort` left as `None` is filled in by `compose` and kept by `revise`.
 /// `parent_id: None` moves an Article to the root.
-/// `secondary: None` leaves any Secondary Locale text unchanged on `revise`, as does omitting all its fields. Clearing the title with no other submitted content removes the translation.
+/// `secondary: None` leaves any Secondary Locale text unchanged on `revise`, and a field the panel leaves out keeps its stored value.
+/// A panel whose sent fields are all empty, its title among them, removes the translation on `revise`.
 ///
 /// Validation reports Article, Primary Locale, and Secondary Locale field errors together.
 /// `image_media_id: None` and `doc_media_id: None` remove the Article's image and document; replacing or removing

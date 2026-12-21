@@ -62,19 +62,19 @@ macro_rules! translated_fields {
                 ]).copied()),
                 max_length(255)
             )]
-            pub title: Sometimes<Option<String>>,
+            pub title: laravel::validation::Sometimes<Option<String>>,
             $(
                 $(#[$rule])*
-                pub $field: Sometimes<Option<String>>,
+                pub $field: laravel::validation::Sometimes<Option<String>>,
             )*
             $(
             #[validate(regex(r"\A[a-z0-9-]+\z"), max_length(255))]
-            pub $slug: Sometimes<Option<String>>,
+            pub $slug: laravel::validation::Sometimes<Option<String>>,
             #[validate(max_length(255))]
-            pub seo_title: Sometimes<Option<String>>,
+            pub seo_title: laravel::validation::Sometimes<Option<String>>,
             #[validate(max_length(255))]
-            pub seo_description: Sometimes<Option<String>>,
-            pub seo_no_index: Sometimes<bool>,
+            pub seo_description: laravel::validation::Sometimes<Option<String>>,
+            pub seo_no_index: laravel::validation::Sometimes<bool>,
             )?
         }
 
@@ -106,7 +106,7 @@ macro_rules! translated_fields {
 
             $(fn excludes_from_search_engines(&self) -> bool {
                 let Self { $slug: _, seo_no_index, .. } = self;
-                matches!(seo_no_index, Sometimes::Present(true))
+                matches!(seo_no_index, laravel::validation::Sometimes::Present(true))
             })?
         }
 
@@ -122,12 +122,12 @@ macro_rules! translated_fields {
 
             /// Runs in the caller's transaction, so the record and its texts are saved together or not at all.
             async fn save_texts(&self, texts: &$crate::models::translated_text::Texts<'_, $text_input>) -> laravel::Result<()> {
-                use $crate::models::translated_text::LocaleText;
+                use $crate::models::translated_text::{LocaleText, is_primary};
                 for (locale, text) in &texts.written {
                     let translation = self.translation_in(locale).await?;
-                    // An omitted title keeps an existing translation alive even when all submitted fields are empty.
+                    // An omitted title stands for the stored one, so the panel still has a title and is not blank.
                     let keeps_title = text.title.is_missing() && translation.is_some();
-                    if *locale != texts.primary && !keeps_title && text.is_blank() {
+                    if !is_primary(locale) && !keeps_title && text.is_blank() {
                         if text.excludes_from_search_engines() {
                             return Err($crate::models::translated_text::missing_seo_title());
                         }
@@ -167,18 +167,18 @@ macro_rules! translated_fields {
                 mut text: $text_input,
                 translation: Option<Self>,
             ) -> laravel::Result<()> {
-                use $crate::models::translated_text::TITLE;
+                use $crate::models::translated_text::{TITLE, title_field};
+                use laravel::validation::Sometimes;
                 let own = translation.as_ref();
                 let title = match std::mem::take(&mut text.title) {
                     Sometimes::Missing => own.map(|row| row.title.clone()),
                     Sometimes::Present(title) => title,
                 };
-                let field = if locale == laravel::config().section::<WebsiteLocales>().primary { "title" } else { "secondary.title" };
-                let title = TITLE.require(field, title)?;
+                let title = TITLE.require(title_field(locale), title)?;
                 $(
                     let slug_field = $crate::models::translated_text::slug_field(locale);
                     if own.is_none() || !text.$slug.is_missing() {
-                        let given = $crate::models::submitted_text(std::mem::take(&mut text.$slug));
+                        let given = $crate::models::translated_text::value_or_none(std::mem::take(&mut text.$slug));
                         let reserved_slug: Option<fn(&str) -> bool> = $reserved_slug;
                         let $slug = match reserved_slug {
                             Some(is_reserved) => Some(
@@ -275,7 +275,8 @@ pub const fn attribute_key(identifier: &'static str) -> &'static str {
     }
 }
 
-pub(crate) fn submitted_text(field: Sometimes<Option<String>>) -> Option<String> {
+/// The value a field sends; one the request leaves out holds none.
+pub(crate) fn value_or_none<T>(field: Sometimes<Option<T>>) -> Option<T> {
     match field {
         Sometimes::Missing => None,
         Sometimes::Present(value) => value,
@@ -284,17 +285,23 @@ pub(crate) fn submitted_text(field: Sometimes<Option<String>>) -> Option<String>
 
 /// One locale's text as the form submits it.
 pub(crate) trait LocaleText {
+    /// Every field the text sends is empty: a field it leaves out does not count.
     fn is_blank(&self) -> bool;
     fn excludes_from_search_engines(&self) -> bool {
         false
     }
 }
 
+/// The texts an input writes, each with its locale.
 pub(crate) struct Texts<'a, T> {
-    pub primary: &'a str,
     pub written: Vec<(&'a str, T)>,
 }
 
+/// The Primary Locale text and, when the input carries the panel, the Secondary Locale one.
+///
+/// `save_texts` applies the Secondary Locale panel rules: an omitted panel or field keeps what is stored, a panel
+/// whose sent fields are all empty, its title among them, removes the translation, and the SEO exclusion alone needs
+/// a title.
 pub(crate) fn texts<T: LocaleText>(
     primary: T,
     secondary: Option<T>,
@@ -310,10 +317,7 @@ pub(crate) fn texts<T: LocaleText>(
                 .into());
         }
     }
-    Ok(Texts {
-        primary: &locales.primary,
-        written,
-    })
+    Ok(Texts { written })
 }
 
 pub(crate) fn missing_seo_title() -> laravel::Error {
@@ -322,13 +326,18 @@ pub(crate) fn missing_seo_title() -> laravel::Error {
         .into()
 }
 
+pub(crate) fn is_primary(locale: &str) -> bool {
+    locale == laravel::config().section::<WebsiteLocales>().primary
+}
+
+/// The form field a locale's title error is reported on.
+pub(crate) fn title_field(locale: &str) -> &'static str {
+    if is_primary(locale) { "title" } else { "secondary.title" }
+}
+
 /// The form field a locale's slug error is reported on.
 pub(crate) fn slug_field(locale: &str) -> &'static str {
-    if locale == laravel::config().section::<WebsiteLocales>().primary {
-        "slug"
-    } else {
-        "secondary.slug"
-    }
+    if is_primary(locale) { "slug" } else { "secondary.slug" }
 }
 
 /// The slug given, or one generated from the title when blank: free in its locale and never a reserved one.

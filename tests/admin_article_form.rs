@@ -1082,6 +1082,36 @@ async fn partial_secondary_panels_keep_omitted_article_fields_and_clear_only_sub
 }
 
 #[laravel::test]
+async fn a_secondary_panel_that_omits_the_title_and_empties_the_rest_keeps_the_translation(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let about = bilingual().await?;
+    let mut input = filled_in();
+    input.extend(
+        EMPTY_SECONDARY_PANEL
+            .into_iter()
+            .skip(1)
+            .map(|(name, value)| (name, value.to_owned())),
+    );
+
+    app.put(edit(about.id))
+        .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+        .form(input)
+        .await
+        .assert_redirect_to(absolute(&edit(about.id)));
+
+    let kept = about.translation_in("it").await?.unwrap();
+    assert_eq!(kept.title, "Chi siamo");
+    assert_eq!(kept.subtitle, None);
+    assert_eq!(kept.r#abstract, None);
+    assert_eq!(kept.description, None);
+    assert_eq!(kept.seo_title.as_deref(), Some("Chi siamo · Acme"));
+    Ok(())
+}
+
+#[laravel::test]
 async fn an_empty_secondary_locale_panel_on_update_deletes_the_secondary_text(app: Application) -> laravel::Result<()> {
     let login = logged_in(&app).await?;
     let about = bilingual().await?;

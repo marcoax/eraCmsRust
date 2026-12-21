@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 use std::path::Path;
 
-use crate::models::submitted_text;
+use crate::models::value_or_none;
 use laravel::prelude::*;
 use laravel::validation::InvalidInput;
 use laravel::validation::Sometimes::Present;
@@ -160,10 +160,10 @@ impl Article {
                 None => None,
             };
             Self::compose(ArticleInput {
-                title: submitted_text(text.title).expect("generated text has a title"),
-                subtitle: submitted_text(text.subtitle),
-                description: submitted_text(text.description),
-                r#abstract: text.r#abstract.present().cloned().flatten(),
+                title: value_or_none(text.title).expect("generated text has a title"),
+                subtitle: value_or_none(text.subtitle),
+                description: value_or_none(text.description),
+                r#abstract: value_or_none(text.r#abstract),
                 secondary,
                 is_active: false,
                 ..Default::default()
