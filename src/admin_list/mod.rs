@@ -1,6 +1,6 @@
 //! The one list every Admin Section is drawn with, as eraCms PHP `AdminList` and `AdminListData`: the section's entry
-//! in the central list configuration (`config::admin_list`) decides its columns, filters and actions, and the section
-//! supplies its typed query and filter mappings through `AdminList`.
+//! in the central list configuration (`config::admin_list`) decides its filters and actions, the model declares its
+//! columns with `list_columns!`, and the section supplies its typed query and filter mappings through `AdminList`.
 //!
 //! Requested sort and filter keys select only mappings declared by the section configuration.
 
@@ -20,6 +20,7 @@ pub use columns::{
     CellSave, CellWriter, Column, ColumnBinding, ColumnKind, Direction, ListColumns, ListSort, MobileRole, Thumbnails,
     calendar_date, date,
 };
+pub(crate) use columns::{cell_writer, list_columns};
 pub use filters::{FilterKind, FilterOption, SearchField, Suggestion, Suggestions};
 pub use sections::{FormUrls, ListSection, SectionMenu, SectionRoutes, Sections, TopBar};
 

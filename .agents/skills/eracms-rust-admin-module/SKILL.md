@@ -48,7 +48,7 @@ The plan is a preview: the working tree stays exactly as it was (`git status --s
 
 1. inputs and defaults, each with its source;
 2. columns, filters, order, actions, roles and menu; form fields in order with kind, required and rules;
-3. files to create and to change, marking what is reused. The second use stays local: a shared file outside the registry, `src/models/mod.rs`, labels, seeders, docs and section-count assertions signals a missing shared capability;
+3. files to create and to change, placed as Model layout requires, marking what is reused. The second use stays local: a shared file outside the registry, `src/models/mod.rs`, labels, seeders, docs and section-count assertions signals a missing shared capability;
 4. initial records, Essential and Sample, as the guide classifies them;
 5. unsupported options: each with the functions that depend on it and the open issue that covers it, or a draft issue. The maintainer chooses to wait or to go on without it. When the record cannot be saved without the field, waiting is the only choice;
 6. the checks of step 5 that apply.
@@ -57,11 +57,12 @@ Then wait for explicit approval, also when the request says to skip the plan. A 
 
 ## 4. Build
 
-Create only what step 1 marked missing. Generate the migration with `make:migration`, the one generator the app has, and run `migrate` on the development database only once its schema is complete: a recorded migration is never applied again, so a stub that already ran stays a stub. When that happened, drop the table, delete its row from `migrations` and migrate again. Write the rest by hand from the closest example:
+Lay out the model as [Model layout](../../../docs/agents/model-layout.md) requires: it is mandatory, also over the generic skills' one-file rule. Create only what step 1 marked missing. Generate the migration with `make:migration`, the one generator the app has, and run `migrate` on the development database only once its schema is complete: a recorded migration is never applied again, so a stub that already ran stays a stub. When that happened, drop the table, delete its row from `migrations` and migrate again. Write the rest by hand from the closest example:
 
 | Need | Follow |
 | --- | --- |
-| Base: text, decimal, unique, booleans, inline edits, filters | `src/models/country/`, `COUNTRIES` in `src/config/admin_list.rs`, `tests/countries.rs` |
+| Base: text, decimal, unique, booleans, inline edits, filters | `src/models/country/` (columns in `list.rs`, input in `input.rs`, factory in `factory.rs`), `COUNTRIES` in `src/config/admin_list.rs`, `tests/countries.rs` |
+| List only, no form | `src/models/newsletter/`, `NEWSLETTERS` in `src/config/admin_list.rs`, `tests/newsletters.rs` |
 | Optional one-line text, unique key with its own messages | `src/models/setting/`, `SETTINGS` in `src/config/admin_list.rs`, `tests/admin_settings.rs` |
 | Translated titles (`translated_title!` in `src/models/translated_title.rs`), sort | `src/models/domain/`; `src/models/tag/` when the Secondary title is required |
 | Translated text, media, relations | `src/models/article/`, `src/models/example/` |

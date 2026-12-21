@@ -2,9 +2,10 @@ use laravel::db::Builder;
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::Country;
+use super::{Country, ISO_CODE, NAME, VAT};
+use crate::admin_fields::BooleanField;
 use crate::admin_form::AdminSection;
-use crate::admin_list::{self, AdminList};
+use crate::admin_list::{self, AdminList, Column, ColumnKind, cell_writer, list_columns};
 use crate::field_spec::FieldSpec;
 use crate::models::AdminUser;
 
@@ -13,7 +14,7 @@ impl AdminSection for Country {
     const PAGE_TITLE: &'static str = "Country";
 
     fn field_spec() -> FieldSpec {
-        super::form::field_spec()
+        super::fields::field_spec()
     }
 
     fn id(&self) -> u64 {
@@ -77,3 +78,28 @@ impl AdminList for Country {
         Self::query().filter(Self::id.is_in(ids)).get().await
     }
 }
+
+list_columns!(
+    Country,
+    Column::new("id", "column.id", ColumnKind::Text)
+        .orderable(|direction| direction.of(Country::id))
+        .read_only(),
+    Column::new("name", "column.name", ColumnKind::Editable)
+        .orderable(|direction| direction.of(Country::name))
+        .writable(&cell_writer!(Country, name, NAME)),
+    Column::new("iso_code", "column.isoCode", ColumnKind::Editable)
+        .orderable(|direction| direction.of(Country::iso_code))
+        .writable(&cell_writer!(Country, iso_code, ISO_CODE)),
+    Column::new("vat", "column.vat", ColumnKind::Editable)
+        .orderable(|direction| direction.of(Country::vat))
+        .writable(&cell_writer!(Country, vat, VAT)),
+    Column::new("eu", "column.eu", ColumnKind::Boolean)
+        .orderable(|direction| direction.of(Country::eu))
+        .writable(&cell_writer!(Country, eu, BooleanField)),
+    Column::new("is_active", "column.isActive", ColumnKind::Boolean)
+        .orderable(|direction| direction.of(Country::is_active))
+        .writable(&cell_writer!(Country, is_active, BooleanField)),
+    Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
+        .orderable(|direction| direction.of(Country::updated_at))
+        .read_only(),
+);

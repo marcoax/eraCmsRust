@@ -384,6 +384,36 @@ const fn is(key: &str, name: &str) -> bool {
     true
 }
 
+/// Declares a model's list columns once: the registry reads their metadata, the PATCH handler their typed writers.
+/// A migrated section declares them in its own `list.rs`; the others still do in `config::admin_list`.
+macro_rules! list_columns {
+    ($model:ty, $($binding:expr),+ $(,)?) => {
+        impl $crate::admin_list::ListColumns for $model {
+            const BINDINGS: &'static [$crate::admin_list::ColumnBinding<Self>] = &[$($binding),+];
+            const COLUMNS: &'static [$crate::admin_list::Column] =
+                &[$($crate::admin_list::ColumnBinding::<Self>::metadata($binding)),+];
+        }
+    };
+}
+
+/// A writer that validates with `$field` and updates the single typed `$column` of the bound record.
+macro_rules! cell_writer {
+    ($model:ty, $column:ident, $field:expr) => {
+        $crate::admin_list::CellWriter {
+            target: stringify!($column),
+            field: $field,
+            save: |mut record: $model, value, _| {
+                Box::pin(async move {
+                    ::laravel::model::update!(record { $column: value }).await?;
+                    Ok(())
+                })
+            },
+        }
+    };
+}
+
+pub(crate) use {cell_writer, list_columns};
+
 #[cfg(test)]
 mod tests {
     use super::ColumnKind;
