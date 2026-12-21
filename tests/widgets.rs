@@ -44,7 +44,7 @@ fn payload() -> Value {
         "btn_title": "Discover",
         "description": "<p>Hello <script>alert(1)</script><strong>there</strong></p>",
         "icon": "gift",
-        "link": "5",
+        "link": "https://example.com/promo",
         "is_one_time": true,
         "is_active": true,
         "sort": 10,
@@ -53,7 +53,7 @@ fn payload() -> Value {
             "subtitle": "Demo",
             "btn_title": "Scopri",
             "description": "<p>Ciao <em>qui</em></p>",
-            "link": "5"
+            "link": "https://example.com/promo"
         }
     })
 }
@@ -394,8 +394,10 @@ async fn the_widget_form_declares_its_fields_creates_and_reopens_both_locales(ap
                 ]
         })
         .equals("fields.0.width", "col-span-12 md:col-span-4")
-        .equals("fields.1.rowItem", "start")
-        .equals("fields.2.rowItem", "stop")
+        .equals("fields.1.row", 1)
+        .equals("fields.2.row", 1)
+        .equals("fields.1.span", 6)
+        .equals("fields.2.span", 6)
         .equals("fields.3.required", true)
         .equals("fields.3.perLocale", true)
         .equals("fields.4.label", "field.subtitle")
@@ -443,7 +445,12 @@ async fn the_widget_form_declares_its_fields_creates_and_reopens_both_locales(ap
             en.btn_title.as_deref(),
             en.link.as_deref()
         ),
-        ("Welcome", Some("Demo"), Some("Discover"), Some("5"))
+        (
+            "Welcome",
+            Some("Demo"),
+            Some("Discover"),
+            Some("https://example.com/promo")
+        )
     );
     let description = en.description.expect("the description");
     assert!(description.contains("<strong>there</strong>"), "{description}");
@@ -456,7 +463,12 @@ async fn the_widget_form_declares_its_fields_creates_and_reopens_both_locales(ap
             it.btn_title.as_deref(),
             it.link.as_deref()
         ),
-        ("Benvenuto", Some("Demo"), Some("Scopri"), Some("5"))
+        (
+            "Benvenuto",
+            Some("Demo"),
+            Some("Scopri"),
+            Some("https://example.com/promo")
+        )
     );
 
     let url = edit(saved.id);
@@ -470,7 +482,7 @@ async fn the_widget_form_declares_its_fields_creates_and_reopens_both_locales(ap
         .equals("values.title", "Welcome")
         .equals("values.subtitle", "Demo")
         .equals("values.btn_title", "Discover")
-        .equals("values.link", "5")
+        .equals("values.link", "https://example.com/promo")
         .equals("values.icon", "gift")
         .equals("values.is_one_time", true)
         .equals("values.is_active", true)
@@ -526,7 +538,7 @@ async fn the_widget_form_declares_its_fields_creates_and_reopens_both_locales(ap
             Some("Demo"),
             None,
             Some("<p>Hello <strong>there</strong></p>"),
-            Some("5")
+            Some("https://example.com/promo")
         ),
         "an omitted Primary Locale field keeps its text and an empty one clears it"
     );
@@ -699,7 +711,7 @@ async fn invalid_widgets_are_refused_and_leave_the_record_and_translations_uncha
             "title": "Valid",
             "subtitle": "Sub",
             "btn_title": "Go",
-            "link": "5",
+            "link": "https://example.com/promo",
             "icon": "gift",
             "date_start": "14-08-2026",
             "date_end": "20-08-2026",
@@ -944,14 +956,21 @@ fn widgets_with(spec: fn() -> app::field_spec::FieldSpec) -> Application {
     app::testing::with_sections(Box::leak(Box::new([section]))).create()
 }
 
+/// An empty spec of the section, for a test to declare one field with its own access.
+fn widget_spec() -> app::field_spec::FieldSpec {
+    use app::admin_form::AdminSection;
+    app::field_spec::FieldSpec::translated(Widget::SECTION, Widget::TRANSLATED_ATTRIBUTES)
+}
+
 fn restricted_button_title() -> Application {
     use app::admin_fields::TextField;
-    use app::admin_form::AdminSection;
+    use app::field_spec::Field;
     widgets_with(|| {
-        Widget::field_spec()
-            .add_text("btn_title", TextField { max_length: Some(255) })
-            .readable_by(AdminUser::is_su)
-            .writable_by(AdminUser::is_su)
+        widget_spec().add(
+            Field::text("btn_title", TextField { max_length: Some(255) })
+                .readable_by(AdminUser::is_su)
+                .writable_by(AdminUser::is_su),
+        )
     })
 }
 
@@ -1069,11 +1088,9 @@ async fn a_restricted_field_is_on_the_create_form_only_for_who_may_read_it(app: 
 
 fn su_writes_button_title() -> Application {
     use app::admin_fields::TextField;
-    use app::admin_form::AdminSection;
+    use app::field_spec::Field;
     widgets_with(|| {
-        Widget::field_spec()
-            .add_text("btn_title", TextField { max_length: Some(255) })
-            .writable_by(AdminUser::is_su)
+        widget_spec().add(Field::text("btn_title", TextField { max_length: Some(255) }).writable_by(AdminUser::is_su))
     })
 }
 
@@ -1116,11 +1133,9 @@ async fn a_read_only_field_is_shown_but_a_direct_write_keeps_it(app: Application
 
 fn su_writes_icon() -> Application {
     use app::admin_fields::TextField;
-    use app::admin_form::AdminSection;
+    use app::field_spec::Field;
     widgets_with(|| {
-        Widget::field_spec()
-            .add_text("icon", TextField { max_length: Some(255) })
-            .writable_by(AdminUser::is_su)
+        widget_spec().add(Field::text("icon", TextField { max_length: Some(255) }).writable_by(AdminUser::is_su))
     })
 }
 
@@ -1159,13 +1174,8 @@ async fn a_field_only_su_may_write_keeps_its_value_against_direct_writes(app: Ap
 }
 
 fn su_writes_dates() -> Application {
-    use app::admin_form::AdminSection;
-    use app::field_spec::DateRange;
-    widgets_with(|| {
-        Widget::field_spec()
-            .add_date_range(DateRange::new())
-            .writable_by(AdminUser::is_su)
-    })
+    use app::field_spec::{DateRange, Field};
+    widgets_with(|| widget_spec().add(Field::date_range(DateRange::new()).writable_by(AdminUser::is_su)))
 }
 
 #[laravel::test(app = su_writes_dates)]
@@ -1201,5 +1211,81 @@ async fn a_compound_field_only_su_may_write_keeps_both_keys_against_direct_write
         Some("2026-08-20")
     );
     assert_eq!(stored.translation_in("en").await?.unwrap().title, "Updated");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_widget_link_is_a_full_url_or_the_id_of_an_article_in_both_locales(app: Application) -> laravel::Result<()> {
+    let session = login(&app, "su").await?;
+    let article = app::models::Article::factory().create().await?;
+    let created = widget(None, true, None, None).await?;
+    let url = edit(created.id);
+    let with_links = |primary: &str, secondary: &str| {
+        let mut input = payload();
+        input["link"] = json!(primary);
+        input["secondary"]["link"] = json!(secondary);
+        input
+    };
+
+    for link in [
+        "99999",
+        "99999999999999999999999",
+        "-1",
+        "/it/chi-siamo",
+        "example.com",
+        "https:example.com",
+        "https://",
+        "https://example.com/a b",
+        "ftp://example.com",
+        "javascript:alert(1)",
+        "javascript://example.com",
+    ] {
+        authenticated(app.put(&url).from(&url).json(with_links(link, link)), &session)
+            .await
+            .assert_invalid_messages(&[
+                ("link", "form.invalidPageLink"),
+                ("secondary.link", "form.invalidPageLink"),
+            ]);
+    }
+
+    for link in [
+        article.id.to_string().as_str(),
+        "http://example.com",
+        "https://example.com/a?b=c#d",
+        "",
+    ] {
+        authenticated(app.put(&url).from(&url).json(with_links(link, link)), &session)
+            .await
+            .assert_valid(&[]);
+        let texts = WidgetTranslation::query()
+            .filter(WidgetTranslation::widget_id.eq(created.id))
+            .get()
+            .await?;
+        assert_eq!(texts.len(), 2);
+        assert!(
+            texts
+                .iter()
+                .all(|text| text.link.as_deref().unwrap_or_default() == link)
+        );
+    }
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_missing_title_and_a_taken_code_are_reported_with_the_other_errors(app: Application) -> laravel::Result<()> {
+    let session = login(&app, "su").await?;
+    widget(Some("beta"), true, None, None).await?;
+    let mut input = payload();
+    input["code"] = json!("beta");
+    input["sort"] = json!(-1);
+    input.as_object_mut().expect("the payload is an object").remove("title");
+
+    authenticated(app.post(CREATE).from(CREATE).json(input), &session)
+        .await
+        .assert_invalid_messages(&[
+            ("title", "list.titleRequired"),
+            ("code", "list.codeTaken"),
+            ("sort", "at least 0"),
+        ]);
     Ok(())
 }

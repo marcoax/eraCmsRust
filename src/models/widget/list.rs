@@ -1,13 +1,14 @@
-use crate::field_spec::{Field, FieldSpec};
 use laravel::db::Builder;
 use laravel::time::civil::Date;
 use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::{Widget, WidgetTranslation};
+use crate::admin_fields::{BooleanField, SortField};
 use crate::admin_form::AdminSection;
-use crate::admin_list::{self, AdminList, Thumbnails};
+use crate::admin_list::{self, AdminList, Column, ColumnKind, SORT, Thumbnails, cell_writer, list_columns};
 use crate::config::website_locales::WebsiteLocales;
+use crate::field_spec::FieldSpec;
 use crate::models::AdminUser;
 
 impl AdminSection for Widget {
@@ -15,8 +16,7 @@ impl AdminSection for Widget {
     const PAGE_TITLE: &'static str = "Widgets";
 
     fn field_spec() -> FieldSpec {
-        FieldSpec::translated(Self::SECTION, Self::TRANSLATED_ATTRIBUTES)
-            .add(Field::required_text("title", super::TITLE))
+        super::fields::field_spec()
     }
 
     fn id(&self) -> u64 {
@@ -110,3 +110,28 @@ impl AdminList for Widget {
         Self::query().filter(Self::id.is_in(ids)).get().await
     }
 }
+
+list_columns!(
+    Widget,
+    Column::new("id", "column.id", ColumnKind::Text)
+        .orderable(|direction| direction.of(Widget::id))
+        .read_only(),
+    Column::new("image", "column.image", ColumnKind::Image).read_only(),
+    Column::new("code", "column.code", ColumnKind::Text)
+        .orderable(|direction| direction.nulls_lowest_text(Widget::code))
+        .read_only(),
+    Column::new("title", "column.title", ColumnKind::Text)
+        .orderable(|direction| direction.of(WidgetTranslation::title))
+        .read_only(),
+    Column::new("date_start", "column.dateStart", ColumnKind::Date)
+        .orderable(|direction| direction.nulls_lowest_date(Widget::date_start))
+        .read_only(),
+    Column::new("date_end", "column.dateEnd", ColumnKind::Date)
+        .orderable(|direction| direction.nulls_lowest_date(Widget::date_end))
+        .read_only(),
+    Column::new("is_active", "column.isActive", ColumnKind::Boolean)
+        .orderable(|direction| direction.of(Widget::is_active))
+        .writable(&cell_writer!(Widget, is_active, BooleanField)),
+    SORT.orderable(|direction| direction.nulls_lowest_int(Widget::sort))
+        .writable(&cell_writer!(Widget, sort, SortField)),
+);

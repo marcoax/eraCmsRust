@@ -441,11 +441,6 @@ impl FieldSpec {
         self.add(Field::transformed_text(key, text))
     }
 
-    /// An optional one-line text.
-    pub fn add_text(self, key: &'static str, field: TextField) -> Self {
-        self.add(Field::text(key, field))
-    }
-
     pub fn add_textarea(self, key: &'static str, field: TextField) -> Self {
         self.add(Field::textarea(key, field))
     }

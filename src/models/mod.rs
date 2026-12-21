@@ -11,6 +11,7 @@ mod example;
 mod media;
 pub(crate) mod metric;
 mod newsletter;
+mod page_link;
 pub(crate) mod setting;
 mod slug;
 pub(crate) mod social;

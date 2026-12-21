@@ -1351,7 +1351,7 @@ flowchart LR
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Social</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">sì, form senza upload</td><td class="px-3 py-2">media in attesa della #236</td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Metric</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Tag</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
-                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Widget</td><td class="px-3 py-2">colonne nel registro, factory e input in <code>mod.rs</code>, nessun <code>fields.rs</code></td><td class="px-3 py-2">sì</td><td class="px-3 py-2">no</td><td class="px-3 py-2">sì, form senza upload</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900">da fare</span></td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Widget</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">sì, form senza upload</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-amber-100 text-amber-900">media in attesa della #236</span></td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -1429,6 +1429,20 @@ flowchart LR
                     <code>Field::required_text</code> (obbligatoria, massimo 64) e <code>SocialInput</code> aggiunge
                     <code>bail</code> e <code>ICON_PATTERN</code>, le stesse regole della modifica inline. Resta aperto
                     l’upload di <code>image_media_id</code>, che aspetta la #236.
+                </p>
+                <p>
+                    Secondo uso di Widget: cambiano <code>src/models/widget/</code> e il registro, da cui escono il
+                    blocco delle colonne e l’import di <code>WidgetTranslation</code>. Il nuovo <code>fields.rs</code>
+                    dichiara tutti i campi tranne l’immagine; il form lo legge con <code>form_fields()</code> e
+                    <code>WidgetInput</code> ne prende le regole. Le due date usano <code>row</code> e
+                    <code>span(6)</code>. Escono due elementi condivisi rimasti senza chiamanti:
+                    <code>FormField::extra_msg</code> e <code>FieldSpec::add_text</code>. Eccezioni:
+                    <code>form.rs</code> rende <code>code</code> di sola lettura per chi non è <code>su</code> su un
+                    record esistente, e <code>WidgetInput</code> aggiunge l’unicità di <code>code</code> e la regola di
+                    <code>link</code>, che lo spec non esprime. Un cambiamento voluto: <code>link</code> accetta solo un
+                    URL <code>http</code>/<code>https</code> completo o l’id di un Article esistente, con la regola
+                    <code>PageLink</code> in <code>src/models/page_link.rs</code>. Resta aperto l’upload di
+                    <code>image_media_id</code>, che aspetta la #236.
                 </p>
                 <p>
                     Come State, Country usa <code>Field::required_text</code> e <code>Field::checkbox</code>

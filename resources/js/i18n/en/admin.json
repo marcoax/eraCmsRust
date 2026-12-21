@@ -309,6 +309,7 @@
         "unsavedChanges": "You have unsaved changes. Leave this page?",
         "seo": "SEO",
         "invalidDate": "Enter a real date as DD-MM-YYYY.",
+        "invalidPageLink": "Enter a full http or https URL, or the id of an existing Article.",
         "invalidTime": "Enter a time as HH:mm, from 00:00 to 23:59.",
         "dateRangeIncomplete": "Enter both dates of the range, or neither.",
         "dateRangeReversed": "The end date cannot be before the start date.",
