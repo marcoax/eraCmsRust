@@ -3,14 +3,14 @@
 
 use crate::admin_fields::{BooleanField, SortField};
 use crate::admin_list::{
-    ActionAvailability, Actions, CellWriter, Column, ColumnKind, Direction, FilterKind, ListColumns, ListSection,
-    MobileRole, SORT, SearchField, SectionMenu, SectionRoutes, TopBar, cell_writer, list_columns,
+    ActionAvailability, Actions, CellWriter, Column, ColumnKind, Direction, FilterKind, ListColumns, ListSection, SORT,
+    SearchField, SectionMenu, SectionRoutes, TopBar, cell_writer, list_columns,
 };
 use crate::models::{
     AdminUser, Article, ArticleTranslation, Country, Domain, DomainTranslation, Example, Metric, MetricTranslation,
     Newsletter, Role, Setting, Social, State, Tag, TagTranslation, Widget, WidgetTranslation,
 };
-use crate::models::{admin_user, domain, metric, setting, social};
+use crate::models::{admin_user, domain, metric, social};
 
 /// PHP `item_per_pages`.
 const DEFAULT_PAGE_SIZE: u64 = 25;
@@ -232,33 +232,6 @@ pub const DOMAINS: ListSection = ListSection {
     default_page_size: DEFAULT_PAGE_SIZE,
     roles: &["su"],
 };
-
-list_columns!(
-    Setting,
-    Column::new("id", "column.id", ColumnKind::Text)
-        .orderable(|direction| direction.of(Setting::id))
-        .read_only(),
-    Column::new("domain", "column.domain", ColumnKind::Editable)
-        .orderable(|direction| direction.of(Setting::domain))
-        .writable(&cell_writer!(Setting, domain, setting::DOMAIN)),
-    Column::new("key", "column.key", ColumnKind::Text)
-        .mobile(MobileRole::Title)
-        .orderable(|direction| direction.of(Setting::key))
-        .read_only(),
-    Column::new("value", "column.value", ColumnKind::Editable)
-        .mobile(MobileRole::Control)
-        .orderable(|direction| direction.of(Setting::value))
-        .writable(&cell_writer!(Setting, value, setting::VALUE)),
-    Column::new("description", "column.description", ColumnKind::Editable)
-        .orderable(|direction| direction.of(Setting::description))
-        .writable(&cell_writer!(Setting, description, setting::DESCRIPTION)),
-    Column::new("created_at", "column.createdAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(Setting::created_at))
-        .read_only(),
-    Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(Setting::updated_at))
-        .read_only(),
-);
 
 pub const SETTINGS: ListSection = ListSection {
     routes: SectionRoutes::with_form::<Setting>(),

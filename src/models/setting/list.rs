@@ -1,12 +1,11 @@
 use laravel::db::Builder;
 use serde::Serialize;
-
-use super::Setting;
-use crate::admin_form::AdminSection;
-use crate::admin_list::{self, AdminList, FilterOption};
-use crate::field_spec::FieldSpec;
-
 use serde_json::{Value, json};
+
+use super::{DESCRIPTION, DOMAIN, Setting, VALUE};
+use crate::admin_form::AdminSection;
+use crate::admin_list::{self, AdminList, Column, ColumnKind, FilterOption, MobileRole, cell_writer, list_columns};
+use crate::field_spec::FieldSpec;
 
 impl AdminSection for Setting {
     const SECTION: &'static str = "settings";
@@ -17,7 +16,7 @@ impl AdminSection for Setting {
     }
 
     fn field_spec() -> FieldSpec {
-        super::form::field_spec()
+        super::fields::field_spec()
     }
 
     async fn find_with_title(id: u64) -> laravel::Result<Self> {
@@ -95,3 +94,30 @@ impl AdminList for Setting {
         Setting::query().filter(Setting::id.is_in(ids)).get().await
     }
 }
+
+list_columns!(
+    Setting,
+    Column::new("id", "column.id", ColumnKind::Text)
+        .orderable(|direction| direction.of(Setting::id))
+        .read_only(),
+    Column::new("domain", "column.domain", ColumnKind::Editable)
+        .orderable(|direction| direction.of(Setting::domain))
+        .writable(&cell_writer!(Setting, domain, DOMAIN)),
+    Column::new("key", "column.key", ColumnKind::Text)
+        .mobile(MobileRole::Title)
+        .orderable(|direction| direction.of(Setting::key))
+        .read_only(),
+    Column::new("value", "column.value", ColumnKind::Editable)
+        .mobile(MobileRole::Control)
+        .orderable(|direction| direction.of(Setting::value))
+        .writable(&cell_writer!(Setting, value, VALUE)),
+    Column::new("description", "column.description", ColumnKind::Editable)
+        .orderable(|direction| direction.of(Setting::description))
+        .writable(&cell_writer!(Setting, description, DESCRIPTION)),
+    Column::new("created_at", "column.createdAt", ColumnKind::Date)
+        .orderable(|direction| direction.of(Setting::created_at))
+        .read_only(),
+    Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
+        .orderable(|direction| direction.of(Setting::updated_at))
+        .read_only(),
+);

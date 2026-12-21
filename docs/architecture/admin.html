@@ -1344,7 +1344,7 @@ flowchart LR
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Newsletter</td><td class="px-3 py-2">fatto (#260), solo lista</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Example</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">sì: ID locali in <code>save_form</code> e <code>attachment_rules</code></td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-amber-100 text-amber-900">media in attesa della #236</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Domain</td><td class="px-3 py-2">colonne nel registro, factory e input in <code>mod.rs</code>, nessun <code>fields.rs</code></td><td class="px-3 py-2">sì</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900">da fare</span></td></tr>
-                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Setting</td><td class="px-3 py-2">colonne nel registro, factory e input in <code>mod.rs</code></td><td class="px-3 py-2">no</td><td class="px-3 py-2"><code>add_required_text</code>, <code>add_text</code>, <code>add_textarea</code></td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900">da fare</span></td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Setting</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Role</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Admin User</td><td class="px-3 py-2">colonne nel registro, factory e input in <code>mod.rs</code>, nessun <code>fields.rs</code></td><td class="px-3 py-2">sì</td><td class="px-3 py-2"><code>add_relation</code></td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900">da fare</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Country</td><td class="px-3 py-2">fatto (#260)</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
@@ -1369,6 +1369,16 @@ flowchart LR
                     di Example passa da <code>form.rs</code> a <code>list.rs</code>. Nessuna modifica condivisa: le
                     colonne usano <code>Column</code>, <code>cell_writer!</code> e <code>list_columns!</code> già
                     esportati da <code>admin_list</code>. Nessun cambiamento di comportamento o di etichette.
+                </p>
+                <p>
+                    Come Role, Setting dichiara i campi in <code>fields.rs</code> e le colonne in
+                    <code>list.rs</code>. Dal registro escono il blocco delle colonne e gli import di
+                    <code>setting</code> e <code>MobileRole</code>. Le altre modifiche al codice restano in
+                    <code>src/models/setting/</code>.
+                    Il form e <code>SettingInput</code> usano la stessa specifica. I writer inline riusano
+                    <code>DOMAIN</code>, <code>VALUE</code> e <code>DESCRIPTION</code>. La chiave resta in
+                    sola lettura in lista. A differenza di PHP, <code>value</code> resta facoltativo.
+                    In modifica, ometterlo conserva il valore e svuotarlo salva <code>NULL</code>.
                 </p>
                 <p>
                     Secondo uso di State: cambiano solo <code>src/models/state/</code> e il registro, da cui escono il
