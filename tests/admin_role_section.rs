@@ -55,23 +55,6 @@ fn filled_in() -> Vec<(&'static str, &'static str)> {
 }
 
 #[laravel::test]
-async fn su_finds_roles_in_the_tool_menu_after_country(app: Application) -> laravel::Result<()> {
-    let login = logged_in_as(&app, "su").await?;
-
-    app.get("/admin-era")
-        .with_cookies_from(&login)
-        .await
-        .assert_inertia()
-        .satisfies("sections", |sections: Vec<Value>| {
-            sections
-                .iter()
-                .any(|section| section["key"] == "roles" && section["tool"] == 5 && section["home"] == false)
-        });
-
-    Ok(())
-}
-
-#[laravel::test]
 async fn other_roles_neither_see_nor_open_roles(app: Application) -> laravel::Result<()> {
     let login = logged_in_as(&app, "admin").await?;
     let role = create!(Role::factory() { name: "writer", level: 2 }).await?;

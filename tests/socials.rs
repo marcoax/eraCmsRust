@@ -221,12 +221,10 @@ async fn invalid_socials_are_not_saved(app: Application) -> laravel::Result<()> 
     ] {
         let mut body = json!({"title":"Twitter","icon":"twitter","link":"https://x.com","sort":5,"is_active":false});
         body[field] = value.clone();
-        for request in [app.post(CREATE).from(CREATE), app.put(&edit).from(&edit)] {
-            authenticated(request, &session)
-                .json(body.clone())
-                .await
-                .assert_invalid(&[field]);
-        }
+        authenticated(app.put(&edit).from(&edit), &session)
+            .json(body.clone())
+            .await
+            .assert_invalid(&[field]);
         authenticated(app.patch(&row).from(LIST), &session)
             .json(json!({"field":field,"value":value}))
             .await

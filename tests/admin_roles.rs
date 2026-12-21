@@ -130,29 +130,37 @@ async fn the_menu_and_the_dashboard_offer_only_the_sections_the_roles_open(app: 
 
 #[laravel::test]
 async fn the_admin_and_user_roles_open_the_articles_section(app: Application) -> laravel::Result<()> {
-    let login = logged_in(&app, Some("user")).await?;
-    let article = Article::factory().create().await?;
-    let row = format!("/admin-era/list/articles/{}", article.id);
+    for role in ["admin", "user"] {
+        let email = format!("{role}@example.com");
+        create!(AdminUser::factory().role(role) { email: email.as_str(), password: PASSWORD }).await?;
+        let login = app
+            .post(LOGIN)
+            .from(LOGIN)
+            .form([("email", email.as_str()), ("password", PASSWORD)])
+            .await;
+        let article = Article::factory().create().await?;
+        let row = format!("/admin-era/list/articles/{}", article.id);
 
-    for page in [
-        "/admin-era/list/articles".to_owned(),
-        "/admin-era/create/articles".to_owned(),
-        format!("/admin-era/edit/articles/{}", article.id),
-    ] {
-        app.get(page).with_cookies_from(&login).await.assert_ok();
+        for page in [
+            "/admin-era/list/articles".to_owned(),
+            "/admin-era/create/articles".to_owned(),
+            format!("/admin-era/edit/articles/{}", article.id),
+        ] {
+            app.get(page).with_cookies_from(&login).await.assert_ok();
+        }
+        app.get("/admin-era/list/articles")
+            .with_cookies_from(&login)
+            .await
+            .assert_inertia()
+            .equals("selectable", true)
+            .equals("rows.0.actions.2.key", "delete");
+        authenticated(app.delete(&row), &login)
+            .from("/admin-era/list/articles")
+            .await
+            .assert_redirect_to("/admin-era/list/articles");
+
+        assert!(Article::find(article.id).await?.is_none(), "{role}");
     }
-    app.get("/admin-era/list/articles")
-        .with_cookies_from(&login)
-        .await
-        .assert_inertia()
-        .equals("selectable", true)
-        .equals("rows.0.actions.2.key", "delete");
-    authenticated(app.delete(&row), &login)
-        .from("/admin-era/list/articles")
-        .await
-        .assert_redirect_to("/admin-era/list/articles");
-
-    assert!(Article::find(article.id).await?.is_none());
 
     Ok(())
 }

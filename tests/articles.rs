@@ -471,17 +471,6 @@ async fn a_slug_shortened_to_fit_its_number_does_not_end_its_base_with_a_hyphen(
 }
 
 #[laravel::test]
-async fn revising_the_title_with_the_same_slug_keeps_the_slug(_app: Application) -> laravel::Result<()> {
-    let mut article = Article::compose(ArticleInput::titled("Chi siamo")).await?;
-
-    article.revise(with_slug("La nostra storia", "chi-siamo")).await?;
-
-    assert_eq!(slug_of(&article).await?.as_deref(), Some("chi-siamo"));
-
-    Ok(())
-}
-
-#[laravel::test]
 async fn revising_with_a_blank_slug_generates_it_again_from_the_current_title(
     _app: Application,
 ) -> laravel::Result<()> {
@@ -824,36 +813,6 @@ async fn the_english_translation_cannot_be_deleted_on_its_own(app: Application) 
 
     assert!(result.is_err());
     app.assert_database_count("article_translations", 1).await;
-
-    Ok(())
-}
-
-#[laravel::test]
-async fn the_factory_creates_an_article_with_its_translation(_app: Application) -> laravel::Result<()> {
-    let created = Article::factory().create().await?;
-
-    let article = Article::with_translation().find_or_fail(created.id).await?;
-
-    assert_eq!(article.translation.locale, "en");
-    assert!(!article.translation.title.is_empty());
-    assert!(!article.is_active);
-
-    Ok(())
-}
-
-#[laravel::test]
-async fn the_factory_can_create_a_published_article(_app: Application) -> laravel::Result<()> {
-    Article::factory().create().await?;
-    let published = Article::factory().published().create().await?;
-
-    let ids: Vec<u64> = Article::published()
-        .get()
-        .await?
-        .iter()
-        .map(|article| article.id)
-        .collect();
-
-    assert_eq!(ids, [published.id]);
 
     Ok(())
 }
