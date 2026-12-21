@@ -10,7 +10,7 @@ use crate::models::{
     AdminUser, Article, ArticleTranslation, Country, Domain, DomainTranslation, Example, Metric, MetricTranslation,
     Newsletter, Role, Setting, Social, State, Tag, TagTranslation, Widget, WidgetTranslation,
 };
-use crate::models::{admin_user, domain, metric, role, setting, social, state};
+use crate::models::{admin_user, domain, metric, setting, social, state};
 
 /// PHP `item_per_pages`.
 const DEFAULT_PAGE_SIZE: u64 = 25;
@@ -282,31 +282,6 @@ pub const SETTINGS: ListSection = ListSection {
     default_page_size: DEFAULT_PAGE_SIZE,
     roles: &["su", "admin"],
 };
-
-list_columns!(
-    Role,
-    Column::new("id", "column.id", ColumnKind::Text)
-        .orderable(|direction| direction.of(Role::id))
-        .read_only(),
-    Column::new("name", "column.name", ColumnKind::Editable)
-        .orderable(|direction| direction.of(Role::name))
-        .writable(&cell_writer!(Role, name, role::NAME)),
-    Column::new("display_name", "column.displayName", ColumnKind::Editable)
-        .orderable(|direction| direction.of(Role::display_name))
-        .writable(&cell_writer!(Role, display_name, role::DISPLAY_NAME)),
-    Column::new("description", "column.description", ColumnKind::Text)
-        .orderable(|direction| direction.of(Role::description))
-        .read_only(),
-    Column::new("level", "column.level", ColumnKind::Editable)
-        .orderable(|direction| direction.of(Role::level))
-        .writable(&cell_writer!(Role, level, role::LEVEL)),
-    Column::new("created_at", "column.createdAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(Role::created_at))
-        .read_only(),
-    Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(Role::updated_at))
-        .read_only(),
-);
 
 pub const ROLES: ListSection = ListSection {
     routes: SectionRoutes::with_form::<Role>(),

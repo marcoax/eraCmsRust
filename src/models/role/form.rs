@@ -1,18 +1,7 @@
 use laravel::model::{create, update};
 
-use super::{DESCRIPTION, DISPLAY_NAME, LEVEL, NAME, Role, RoleInput};
+use super::{NAME, Role, RoleInput};
 use crate::admin_form::{AdminForm, AdminSection, FormField};
-use crate::field_spec::{Field, FieldSpec};
-
-pub(super) fn field_spec() -> FieldSpec {
-    FieldSpec::new(Role::SECTION)
-        .row([
-            Field::required_text("name", NAME).span(6),
-            Field::required_text("display_name", DISPLAY_NAME).span(6),
-        ])
-        .add(Field::textarea("description", DESCRIPTION))
-        .add(Field::integer("level", LEVEL))
-}
 
 impl AdminForm for Role {
     type Input = RoleInput;

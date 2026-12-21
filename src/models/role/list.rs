@@ -2,9 +2,9 @@ use laravel::db::Builder;
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::{Role, SuRoleProtected};
+use super::{DISPLAY_NAME, LEVEL, NAME, Role, SuRoleProtected};
 use crate::admin_form::AdminSection;
-use crate::admin_list::{self, AdminList};
+use crate::admin_list::{self, AdminList, Column, ColumnKind, cell_writer, list_columns};
 use crate::field_spec::FieldSpec;
 
 impl AdminSection for Role {
@@ -12,7 +12,7 @@ impl AdminSection for Role {
     const PAGE_TITLE: &'static str = "Role";
 
     fn field_spec() -> FieldSpec {
-        super::form::field_spec()
+        super::fields::field_spec()
     }
 
     fn id(&self) -> u64 {
@@ -74,3 +74,28 @@ impl AdminList for Role {
         Role::query().filter(Role::id.is_in(ids)).get().await
     }
 }
+
+list_columns!(
+    Role,
+    Column::new("id", "column.id", ColumnKind::Text)
+        .orderable(|direction| direction.of(Role::id))
+        .read_only(),
+    Column::new("name", "column.name", ColumnKind::Editable)
+        .orderable(|direction| direction.of(Role::name))
+        .writable(&cell_writer!(Role, name, NAME)),
+    Column::new("display_name", "column.displayName", ColumnKind::Editable)
+        .orderable(|direction| direction.of(Role::display_name))
+        .writable(&cell_writer!(Role, display_name, DISPLAY_NAME)),
+    Column::new("description", "column.description", ColumnKind::Text)
+        .orderable(|direction| direction.of(Role::description))
+        .read_only(),
+    Column::new("level", "column.level", ColumnKind::Editable)
+        .orderable(|direction| direction.of(Role::level))
+        .writable(&cell_writer!(Role, level, LEVEL)),
+    Column::new("created_at", "column.createdAt", ColumnKind::Date)
+        .orderable(|direction| direction.of(Role::created_at))
+        .read_only(),
+    Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
+        .orderable(|direction| direction.of(Role::updated_at))
+        .read_only(),
+);
