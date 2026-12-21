@@ -87,7 +87,7 @@ impl AdminList for Widget {
                 (None, Some(day)) => query.filter(Widget::date_start.eq(day)),
                 _ => query,
             },
-            "is_active" => query.filter(filters.is_active.map(|active| Widget::is_active.eq(active == 1))),
+            "is_active" => admin_list::filter_status(query, filters.is_active),
             _ => query,
         }
     }
