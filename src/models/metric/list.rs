@@ -1,22 +1,23 @@
-use crate::field_spec::{Field, FieldSpec};
 use laravel::db::Builder;
 use laravel::validation::Sometimes::Present;
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::{Metric, MetricTranslation};
+use super::{Metric, MetricTranslation, UNIT, ValueField};
+use crate::admin_fields::{BooleanField, SortField};
 use crate::admin_form::AdminSection;
-use crate::admin_list::{self, AdminList, CellSave};
+use crate::admin_list::{self, AdminList, CellSave, CellWriter, Column, ColumnKind, SORT, cell_writer, list_columns};
 use crate::config::website_locales::WebsiteLocales;
+use crate::field_spec::FieldSpec;
 use crate::models::AdminUser;
+use crate::models::translated_text::TITLE;
 
 impl AdminSection for Metric {
     const SECTION: &'static str = "metrics";
     const PAGE_TITLE: &'static str = "Metrics";
 
     fn field_spec() -> FieldSpec {
-        FieldSpec::translated(Self::SECTION, Self::TRANSLATED_ATTRIBUTES)
-            .add(Field::required_text("title", super::TITLE))
+        super::fields::field_spec()
     }
 
     fn id(&self) -> u64 {
@@ -101,3 +102,37 @@ impl Metric {
         })
     }
 }
+
+list_columns!(
+    Metric,
+    Column::new("id", "column.id", ColumnKind::Text)
+        .orderable(|direction| direction.of(Metric::id))
+        .read_only(),
+    Column::new("title", "column.title", ColumnKind::Editable)
+        .class("w-2/12")
+        .orderable(|direction| direction.of(MetricTranslation::title))
+        .writable(&CellWriter {
+            target: "title",
+            field: TITLE,
+            save: Metric::save_primary_title
+        }),
+    Column::new("value", "column.value", ColumnKind::Editable)
+        .class("w-1/12")
+        .orderable(|direction| direction.of(Metric::value))
+        .writable(&cell_writer!(Metric, value, ValueField)),
+    Column::new("unit", "column.unit", ColumnKind::Editable)
+        .class("w-1/12")
+        .orderable(|direction| direction.of(Metric::unit))
+        .writable(&cell_writer!(Metric, unit, UNIT)),
+    SORT.orderable(|direction| direction.nulls_lowest_int(Metric::sort))
+        .writable(&cell_writer!(Metric, sort, SortField)),
+    Column::new("is_active", "column.isActive", ColumnKind::Boolean)
+        .orderable(|direction| direction.of(Metric::is_active))
+        .writable(&cell_writer!(Metric, is_active, BooleanField)),
+    Column::new("created_at", "column.createdAt", ColumnKind::Date)
+        .orderable(|direction| direction.of(Metric::created_at))
+        .read_only(),
+    Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
+        .orderable(|direction| direction.of(Metric::updated_at))
+        .read_only(),
+);

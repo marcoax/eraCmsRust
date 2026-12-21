@@ -3,27 +3,16 @@ use serde_json::{Map, Value};
 use laravel::db;
 use laravel::model::{create, update};
 
-use super::{Metric, MetricInput, UNIT, VALUE};
-use crate::admin_fields::SORT;
-use crate::admin_form::{AdminForm, AdminSection, FieldKind, FormField};
+use super::{Metric, MetricInput};
+use crate::admin_form::{AdminForm, AdminSection, FormField};
 use crate::config::website_locales::WebsiteLocales;
 use crate::models::AdminUser;
 
-/// The width eraCms PHP `NumberObject` gives `value` on the page.
-const VALUE_WIDTH: &str = "col-span-12 md:col-span-2";
-
-/// eraCms PHP `Metric::getFieldSpec()`. It opens as a page until the modal of #59.
 impl AdminForm for Metric {
     type Input = MetricInput;
 
     async fn fields(_: Option<&Self>, _: &AdminUser) -> laravel::Result<Vec<FormField>> {
-        Ok(vec![
-            Self::field_spec().form_field("title"),
-            FormField::integer("value", "field.value", &VALUE).width(VALUE_WIDTH),
-            FormField::text("unit", "field.unit", FieldKind::Input, &UNIT),
-            FormField::integer("sort", "field.sort", &SORT),
-            FormField::new("is_active", "field.isActive", FieldKind::Checkbox),
-        ])
+        Ok(Self::field_spec().form_fields())
     }
 
     async fn extra_values(metric: Option<&Metric>) -> laravel::Result<Map<String, Value>> {

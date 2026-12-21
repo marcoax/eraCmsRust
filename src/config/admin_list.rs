@@ -7,10 +7,10 @@ use crate::admin_list::{
     SearchField, SectionMenu, SectionRoutes, TopBar, cell_writer, list_columns,
 };
 use crate::models::{
-    AdminUser, Article, ArticleTranslation, Country, Domain, Example, Metric, MetricTranslation, Newsletter, Role,
-    Setting, Social, State, Tag, Widget, WidgetTranslation,
+    AdminUser, Article, ArticleTranslation, Country, Domain, Example, Metric, Newsletter, Role, Setting, Social, State,
+    Tag, Widget, WidgetTranslation,
 };
-use crate::models::{admin_user, metric, social};
+use crate::models::{admin_user, social};
 
 /// PHP `item_per_pages`.
 const DEFAULT_PAGE_SIZE: u64 = 25;
@@ -385,40 +385,6 @@ pub const SOCIALS: ListSection = ListSection {
     default_page_size: DEFAULT_PAGE_SIZE,
     roles: &["su", "admin", "user"],
 };
-
-list_columns!(
-    Metric,
-    Column::new("id", "column.id", ColumnKind::Text)
-        .orderable(|direction| direction.of(Metric::id))
-        .read_only(),
-    Column::new("title", "column.title", ColumnKind::Editable)
-        .class("w-2/12")
-        .orderable(|direction| direction.of(MetricTranslation::title))
-        .writable(&CellWriter {
-            target: "title",
-            field: metric::TITLE,
-            save: Metric::save_primary_title
-        }),
-    Column::new("value", "column.value", ColumnKind::Editable)
-        .class("w-1/12")
-        .orderable(|direction| direction.of(Metric::value))
-        .writable(&cell_writer!(Metric, value, metric::ValueField)),
-    Column::new("unit", "column.unit", ColumnKind::Editable)
-        .class("w-1/12")
-        .orderable(|direction| direction.of(Metric::unit))
-        .writable(&cell_writer!(Metric, unit, metric::UNIT)),
-    SORT.orderable(|direction| direction.nulls_lowest_int(Metric::sort))
-        .writable(&cell_writer!(Metric, sort, SortField)),
-    Column::new("is_active", "column.isActive", ColumnKind::Boolean)
-        .orderable(|direction| direction.of(Metric::is_active))
-        .writable(&cell_writer!(Metric, is_active, BooleanField)),
-    Column::new("created_at", "column.createdAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(Metric::created_at))
-        .read_only(),
-    Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(Metric::updated_at))
-        .read_only(),
-);
 
 /// PHP shows Metrics only nested under Pages in the sidebar (#227): until then the section has no menu entry.
 pub const METRICS: ListSection = ListSection {
