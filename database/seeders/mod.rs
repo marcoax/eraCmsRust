@@ -1,5 +1,6 @@
 use laravel::db::seeder;
 use laravel::model::create;
+use laravel::validation::Sometimes::Present;
 
 use crate::config::website_locales::WebsiteLocales;
 use crate::models::{Article, ArticleInput, ArticleTextInput, ArticleTranslation, HOME_SLUG, Role};
@@ -72,8 +73,8 @@ pub async fn home_article() -> laravel::Result<()> {
     }
     let secondary = match locales.secondary() {
         Some(locale) if !home_text_exists(locale).await? => Some(ArticleTextInput {
-            slug: Some(HOME_SLUG.into()),
-            title: Some(HOME_TITLE.into()),
+            slug: Present(Some(HOME_SLUG.into())),
+            title: Present(Some(HOME_TITLE.into())),
             ..Default::default()
         }),
         _ => None,

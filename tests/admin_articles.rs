@@ -4,6 +4,7 @@ use laravel::model::create;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
+use laravel::validation::Sometimes::Present;
 use serde_json::{Map, Value};
 
 const LOGIN: &str = "/admin-era/login";
@@ -165,7 +166,7 @@ async fn each_row_keeps_its_article_id_when_translation_ids_differ(app: Applicat
     let login = logged_in(&app).await?;
     let bilingual = Article::compose(ArticleInput {
         secondary: Some(app::models::ArticleTextInput {
-            title: Some("Chi siamo".into()),
+            title: Present(Some("Chi siamo".into())),
             ..Default::default()
         }),
         ..article("About us", 0)

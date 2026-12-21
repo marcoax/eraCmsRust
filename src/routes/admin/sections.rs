@@ -90,9 +90,9 @@ async fn prepare_form(
     Ok(next.run(request).await)
 }
 
-// The typed translation write replaces the whole row, so a protected key goes back in with its stored value rather
-// than being dropped: dropped, it would be cleared, and a Secondary Locale panel left with only protected values would
-// count as blank and remove the translation.
+// A protected key goes back in with its stored value. The Primary Locale write replaces every field, so a dropped key
+// would be cleared. In the Secondary Locale panel a dropped key would not count, so clearing the visible fields would
+// make the panel blank and remove the translation with its protected value.
 fn restore(input: &mut serde_json::Map<String, Value>, key: &str, stored: &Value) {
     match stored.get(key) {
         Some(value) => {

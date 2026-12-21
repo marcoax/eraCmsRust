@@ -321,6 +321,11 @@ async fn omitting_the_secondary_title_preserves_it_across_form_and_inline_edits(
         .assert_redirect_to(&url);
     assert_eq!(title_in(&domain, "it").await?.as_deref(), Some("Pagina"));
 
+    authenticated(app.put(&url), &login)
+        .json(json!({"domain":"template","title":"New page","value":"page","is_active":true,"secondary":{}}))
+        .await
+        .assert_redirect_to(&url);
+    assert_eq!(title_in(&domain, "it").await?.as_deref(), Some("Pagina"));
     authenticated(app.patch(format!("{LIST}/{}", domain.id)), &login)
         .from(LIST)
         .form([("value", "updated")])

@@ -561,6 +561,7 @@ flowchart TD
   C --> T["Transazione:<br/>record, traduzioni, relazioni, media"]
   U --> T
   T --> TT["translated_fields!<br/>Domain Value, Metric, Tag, Article, Example, Widget"]
+  TT --> ST["Secondary Locale<br/>Sometimes conserva i campi omessi"]
   T -->|"Admin User: cambio della propria password"| L["AdminSession::log_in<br/>dopo il commit"]
   classDef deep fill:#0f172a,color:#ffffff,stroke:#0f172a,stroke-width:3px
   class V deep
@@ -588,9 +589,10 @@ flowchart TD
                         prima della validazione. Metric aggiorna il titolo primario anche dalla lista.
                     </li>
                     <li>
-                        Setting e Role distinguono campo omesso (conserva) e campo vuoto (cancella). In Article ed
-                        Example un campo opzionale omesso in una richiesta diretta viene ancora cancellato: PHP lo
-                        conserva. La pagina invia sempre tutti i campi.
+                        Nel pannello secondario <code>Sometimes</code> conserva i campi omessi. Svuotare un campo
+                        opzionale cancella il suo valore. Svuotare esplicitamente il titolo senza inviare altri
+                        contenuti elimina la traduzione se la sezione lo consente. Nella lingua primaria di Article
+                        ed Example un campo testuale opzionale omesso viene ancora cancellato.
                     </li>
                     <li>
                         I tab sono due, <code>Content</code> e <code>Seo</code>. <code>modalWidth</code> è già

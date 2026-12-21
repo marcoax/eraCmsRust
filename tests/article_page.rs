@@ -1,6 +1,7 @@
 use app::models::{Article, ArticleInput, ArticleTextInput};
 use laravel::model::update;
 use laravel::testing::prelude::*;
+use laravel::validation::Sometimes::Present;
 
 fn about_us() -> ArticleInput {
     ArticleInput {
@@ -17,8 +18,8 @@ fn about_us() -> ArticleInput {
 
 fn italian(title: &str, slug: &str) -> Option<ArticleTextInput> {
     Some(ArticleTextInput {
-        title: Some(title.into()),
-        slug: Some(slug.into()),
+        title: Present(Some(title.into())),
+        slug: Present(Some(slug.into())),
         ..Default::default()
     })
 }

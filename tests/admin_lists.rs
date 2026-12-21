@@ -14,6 +14,7 @@ use laravel::storage;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
 use laravel::time::{Timestamp, civil::date};
+use laravel::validation::Sometimes::Present;
 use serde_json::{Value, json};
 
 const LOGIN: &str = "/admin-era/login";
@@ -302,7 +303,7 @@ async fn custom_titles_follow_the_primary_locale_whoever_is_looking(app: Applica
                 title: Some(italian.into()),
                 article_2_id: Some(article.id),
                 secondary: english.map(|title| ExampleTextInput {
-                    title: Some(title.into()),
+                    title: Present(Some(title.into())),
                     ..Default::default()
                 }),
                 ..Default::default()
@@ -330,7 +331,7 @@ async fn the_examples_list_leaves_the_related_title_empty_if_its_primary_transla
     let related = Article::compose(ArticleInput {
         title: "Primary title".into(),
         secondary: Some(ArticleTextInput {
-            title: Some("Titolo secondario".into()),
+            title: Present(Some("Titolo secondario".into())),
             ..Default::default()
         }),
         ..Default::default()
@@ -623,7 +624,7 @@ async fn example_suggestions_are_bounded_primary_titles_for_a_declared_admin_fil
     let article = Article::compose(ArticleInput {
         title: "A Needle".into(),
         secondary: Some(ArticleTextInput {
-            title: Some("Ago".into()),
+            title: Present(Some("Ago".into())),
             ..Default::default()
         }),
         ..Default::default()

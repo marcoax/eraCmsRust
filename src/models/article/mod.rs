@@ -72,7 +72,8 @@ translated_fields! {
 ///
 /// A `slug` left as `None` (or blank) is generated from the title by both `compose` and `revise`; `sort` left as `None` is filled in by `compose` and kept by `revise`.
 /// `parent_id: None` moves an Article to the root.
-/// `secondary: None` leaves any Secondary Locale text unchanged on `revise`, while an entirely blank `secondary` means the Article has no text in that locale: `revise` deletes it.
+/// `secondary: None` leaves any Secondary Locale text unchanged on `revise`, and a field the panel leaves out keeps its stored value.
+/// A panel whose sent fields are all empty, its title among them, removes the translation on `revise`.
 ///
 /// Validation reports Article, Primary Locale, and Secondary Locale field errors together.
 /// `image_media_id: None` and `doc_media_id: None` remove the Article's image and document; replacing or removing

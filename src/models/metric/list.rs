@@ -1,5 +1,6 @@
 use crate::field_spec::{Field, FieldSpec};
 use laravel::db::Builder;
+use laravel::validation::Sometimes::Present;
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -88,7 +89,15 @@ impl Metric {
         Box::pin(async move {
             let primary = laravel::config().section::<WebsiteLocales>().primary.clone();
             let stored = self.translation_in(&primary).await?;
-            MetricTranslation::save(&self, &primary, super::MetricTextInput { title: Some(title) }, stored).await
+            MetricTranslation::save(
+                &self,
+                &primary,
+                super::MetricTextInput {
+                    title: Present(Some(title)),
+                },
+                stored,
+            )
+            .await
         })
     }
 }
