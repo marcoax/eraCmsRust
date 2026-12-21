@@ -45,4 +45,4 @@ Filters, the old form paths (`start_row`, `FieldSpec::add_*`) and media ids move
 
 ## Reference models and migration
 
-Country (`src/models/country/`), Newsletter (`src/models/newsletter/`, list only, no input), Example and Role follow this layout. Example still saves through `Example::save_form` in `mod.rs` rather than `form.rs`, until its media ids move to the shared path in [#236](https://github.com/marcoax/eraCmsRust/issues/236). The other sections move to it in [#262](https://github.com/marcoax/eraCmsRust/issues/262).
+Country (`src/models/country/`), Newsletter (`src/models/newsletter/`, list only, no input), Example, Role and State follow this layout. Example still saves through `Example::save_form` in `mod.rs` rather than `form.rs`, until its media ids move to the shared path in [#236](https://github.com/marcoax/eraCmsRust/issues/236). The other sections move to it in [#262](https://github.com/marcoax/eraCmsRust/issues/262).

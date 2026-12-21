@@ -1,9 +1,7 @@
 use laravel::db;
 use laravel::model::{Column, Model};
 use laravel::numeric::Decimal;
-use laravel::validation::{
-    DatabaseRules, Exists, Field as ValidationField, InvalidInput, Rule, RuleError, Rules, Sometimes, ValidationRule,
-};
+use laravel::validation::{Field as ValidationField, InvalidInput, Rule, RuleError, Rules, Sometimes, ValidationRule};
 use serde::de::DeserializeOwned;
 use serde::{Serialize, Serializer};
 use serde_json::{Map, Value};
@@ -127,13 +125,6 @@ where
     M: Model,
     T: DeserializeOwned + Into<db::Value<'static>>,
 {
-    pub fn rules(&self) -> (Rule, Exists) {
-        (
-            Rule::required().message(self.invalid_message),
-            Rule::exists(self.column).message(self.invalid_message),
-        )
-    }
-
     pub fn require(&self, value: Option<T>) -> laravel::Result<T> {
         value.ok_or_else(|| InvalidInput::new().with(self.name, self.invalid_message).into())
     }

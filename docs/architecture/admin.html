@@ -1348,7 +1348,7 @@ flowchart LR
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Role</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Admin User</td><td class="px-3 py-2">colonne nel registro, factory e input in <code>mod.rs</code>, nessun <code>fields.rs</code></td><td class="px-3 py-2">sì</td><td class="px-3 py-2"><code>add_relation</code></td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900">da fare</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Country</td><td class="px-3 py-2">fatto (#260)</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><code>add_checkbox</code>, <code>add_decimal</code>, <code>add_required_text</code>, <code>add_transformed_text</code></td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-amber-100 text-amber-900">restano gli <code>add_*</code></span></td></tr>
-                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">State</td><td class="px-3 py-2">colonne nel registro, factory e input in <code>mod.rs</code>, nessun <code>fields.rs</code></td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900">da fare</span></td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">State</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Social</td><td class="px-3 py-2">colonne nel registro, factory e input in <code>mod.rs</code>, nessun <code>fields.rs</code></td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">sì, form senza upload</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900">da fare</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Metric</td><td class="px-3 py-2">colonne nel registro, factory e input in <code>mod.rs</code>, nessun <code>fields.rs</code></td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900">da fare</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Tag</td><td class="px-3 py-2">colonne nel registro, factory e input in <code>mod.rs</code>, nessun <code>fields.rs</code></td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900">da fare</span></td></tr>
@@ -1369,6 +1369,16 @@ flowchart LR
                     di Example passa da <code>form.rs</code> a <code>list.rs</code>. Nessuna modifica condivisa: le
                     colonne usano <code>Column</code>, <code>cell_writer!</code> e <code>list_columns!</code> già
                     esportati da <code>admin_list</code>. Nessun cambiamento di comportamento o di etichette.
+                </p>
+                <p>
+                    Secondo uso di State: cambiano solo <code>src/models/state/</code> e il registro, da cui escono il
+                    blocco delle colonne e l’import del modulo <code>state</code>. Il nuovo <code>fields.rs</code>
+                    raccoglie <code>COUNTRY</code>, <code>TITLE</code> e una <code>field_spec()</code> che prima non
+                    esisteva: il form la usa con <code>form_fields_with</code> per le opzioni del Country e
+                    <code>StateInput</code> ne prende le regole, aggiungendo solo l’<code>exists</code> del Country,
+                    che <code>Field::required_relation</code> non dichiara. Campi, etichette e messaggi restano
+                    identici. Unica modifica condivisa: esce <code>RequiredRelationField::rules</code>, che aveva
+                    State come ultimo chiamante.
                 </p>
                 <h3 class="font-serif text-xl pt-4">Riferimenti storici</h3>
                 <p>
