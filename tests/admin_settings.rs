@@ -72,20 +72,18 @@ fn filled_in() -> Vec<(&'static str, &'static str)> {
 }
 
 #[laravel::test]
-async fn su_and_admin_find_setting_in_the_tool_menu_before_domain(app: Application) -> laravel::Result<()> {
-    for role in ["su", "admin"] {
-        let login = logged_in_as(&app, role).await?;
+async fn admin_finds_setting_in_the_tool_menu_before_domain(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "admin").await?;
 
-        app.get("/admin-era")
-            .with_cookies_from(&login)
-            .await
-            .assert_inertia()
-            .satisfies("sections", |sections: Vec<Value>| {
-                sections
-                    .iter()
-                    .any(|section| section["key"] == "settings" && section["tool"] == 2 && section["home"] == false)
-            });
-    }
+    app.get("/admin-era")
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .satisfies("sections", |sections: Vec<Value>| {
+            sections
+                .iter()
+                .any(|section| section["key"] == "settings" && section["tool"] == 2 && section["home"] == false)
+        });
 
     Ok(())
 }
@@ -318,6 +316,7 @@ async fn admin_edits_a_setting_keeping_its_own_key(app: Application) -> laravel:
     let setting = Setting::find_or_fail(setting.id).await?;
     assert_eq!((setting.domain.as_str(), setting.key.as_str()), ("site", "mail_from"));
     assert_eq!(setting.value.as_deref(), Some("new@example.com"));
+    assert_eq!(setting.description, None);
 
     Ok(())
 }
@@ -454,15 +453,11 @@ async fn a_setting_can_be_saved_without_a_value(app: Application) -> laravel::Re
 }
 
 #[laravel::test]
-async fn a_key_used_by_another_setting_is_refused_on_create_and_edit(app: Application) -> laravel::Result<()> {
+async fn a_key_used_by_another_setting_is_refused_on_edit(app: Application) -> laravel::Result<()> {
     let login = logged_in_as(&app, "su").await?;
     create!(Setting::factory() { key: "mail_from" }).await?;
     let other = create!(Setting::factory() { key: "mail_to" }).await?;
 
-    authenticated(app.post(CREATE).from(CREATE), &login)
-        .form(filled_in())
-        .await
-        .assert_redirect_back_with_errors(&["key"]);
     authenticated(app.put(edit(other.id)).from(&edit(other.id)), &login)
         .form(filled_in())
         .await

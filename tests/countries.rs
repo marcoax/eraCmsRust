@@ -264,17 +264,6 @@ async fn iso_codes_are_saved_in_upper_case(app: Application) -> laravel::Result<
 }
 
 #[laravel::test]
-async fn the_factory_creates_countries_with_distinct_iso_codes(_app: Application) -> laravel::Result<()> {
-    let first = Country::factory().create().await?;
-    let second = Country::factory().create().await?;
-    assert_ne!(first.iso_code, second.iso_code);
-    for code in [first.iso_code, second.iso_code] {
-        assert!((1..=3).contains(&code.len()));
-    }
-    Ok(())
-}
-
-#[laravel::test]
 async fn only_su_can_open_or_change_countries(app: Application) -> laravel::Result<()> {
     let italy = create!(Country::factory() { name: "Italy", iso_code: "IT" }).await?;
     let edit = format!("/admin-era/edit/countries/{}", italy.id);

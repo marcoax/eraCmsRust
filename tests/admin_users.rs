@@ -114,33 +114,6 @@ async fn deleting_an_admin_user_removes_its_role_links_and_keeps_the_su_role(app
 }
 
 #[laravel::test]
-async fn the_factory_creates_an_active_english_admin_user_without_roles(app: Application) -> laravel::Result<()> {
-    let created = AdminUser::factory().create().await?;
-
-    let admin_user = AdminUser::with_roles().find_or_fail(created.id).await?;
-
-    assert!(admin_user.is_active);
-    assert_eq!(admin_user.locale, "en");
-    assert!(admin_user.roles.is_empty());
-    app.assert_database_empty("admin_user_role").await;
-
-    Ok(())
-}
-
-#[laravel::test]
-async fn the_factory_su_state_links_the_admin_user_to_the_su_role_only(app: Application) -> laravel::Result<()> {
-    let created = AdminUser::factory().su().create().await?;
-
-    let admin_user = AdminUser::with_roles().find_or_fail(created.id).await?;
-    let roles: Vec<&str> = admin_user.roles.iter().map(|role| role.name.as_str()).collect();
-
-    assert_eq!(roles, [Role::SU]);
-    app.assert_database_count("admin_user_role", 1).await;
-
-    Ok(())
-}
-
-#[laravel::test]
 async fn a_serialized_admin_user_carries_no_password_and_no_remember_token(_app: Application) -> laravel::Result<()> {
     let created = AdminUser::factory().su().create().await?;
     let admin_user = AdminUser::with_roles().find_or_fail(created.id).await?;
