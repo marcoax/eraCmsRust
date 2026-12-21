@@ -1,7 +1,10 @@
-use laravel::model::{Faker, IntoCreate, create, factory, model};
+use laravel::model::model;
 use laravel::time::Timestamp;
 
+mod factory;
 mod list;
+
+pub use factory::NewsletterFactory;
 
 /// A newsletter subscription. The website creates it, the admin lists and deletes it.
 #[model]
@@ -13,16 +16,4 @@ pub struct Newsletter {
     pub coupon_code: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
-}
-
-#[factory(Newsletter)]
-pub struct NewsletterFactory;
-
-impl NewsletterFactory {
-    fn definition(fake: &mut Faker) -> impl IntoCreate<Newsletter> {
-        create!(Newsletter {
-            locale: "it",
-            email: fake.unique().email()
-        })
-    }
 }

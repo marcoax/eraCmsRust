@@ -3,40 +3,14 @@
 
 use crate::admin_fields::{BooleanField, SortField};
 use crate::admin_list::{
-    ActionAvailability, Actions, CellWriter, Column, ColumnBinding, ColumnKind, Direction, FilterKind, ListColumns,
-    ListSection, MobileRole, SearchField, SectionMenu, SectionRoutes, TopBar,
+    ActionAvailability, Actions, CellWriter, Column, ColumnKind, Direction, FilterKind, ListColumns, ListSection,
+    MobileRole, SearchField, SectionMenu, SectionRoutes, TopBar, cell_writer, list_columns,
 };
 use crate::models::{
     AdminUser, Article, ArticleTranslation, Country, Domain, DomainTranslation, Example, ExampleTranslation, Metric,
     MetricTranslation, Newsletter, Role, Setting, Social, State, Tag, TagTranslation, Widget, WidgetTranslation,
 };
-use crate::models::{admin_user, country, domain, metric, role, setting, social, state};
-use laravel::model::update;
-
-// The registry sees column metadata; the PATCH handler keeps the model-specific writers.
-macro_rules! list_columns {
-    ($model:ty, $($binding:expr),+ $(,)?) => {
-        impl ListColumns for $model {
-            const BINDINGS: &'static [ColumnBinding<Self>] = &[$($binding),+];
-            const COLUMNS: &'static [Column] = &[$(ColumnBinding::<Self>::metadata($binding)),+];
-        }
-    };
-}
-
-macro_rules! cell_writer {
-    ($model:ty, $column:ident, $field:expr) => {
-        CellWriter {
-            target: stringify!($column),
-            field: $field,
-            save: |mut record: $model, value, _| {
-                Box::pin(async move {
-                    update!(record { $column: value }).await?;
-                    Ok(())
-                })
-            },
-        }
-    };
-}
+use crate::models::{admin_user, domain, metric, role, setting, social, state};
 
 /// PHP `item_per_pages`.
 const DEFAULT_PAGE_SIZE: u64 = 25;
@@ -449,31 +423,6 @@ pub const ADMIN_USERS: ListSection = ListSection {
     roles: &["su", "admin"],
 };
 
-list_columns!(
-    Country,
-    Column::new("id", "column.id", ColumnKind::Text)
-        .orderable(|direction| direction.of(Country::id))
-        .read_only(),
-    Column::new("name", "column.name", ColumnKind::Editable)
-        .orderable(|direction| direction.of(Country::name))
-        .writable(&cell_writer!(Country, name, country::NAME)),
-    Column::new("iso_code", "column.isoCode", ColumnKind::Editable)
-        .orderable(|direction| direction.of(Country::iso_code))
-        .writable(&cell_writer!(Country, iso_code, country::ISO_CODE)),
-    Column::new("vat", "column.vat", ColumnKind::Editable)
-        .orderable(|direction| direction.of(Country::vat))
-        .writable(&cell_writer!(Country, vat, country::VAT)),
-    Column::new("eu", "column.eu", ColumnKind::Boolean)
-        .orderable(|direction| direction.of(Country::eu))
-        .writable(&cell_writer!(Country, eu, BooleanField)),
-    Column::new("is_active", "column.isActive", ColumnKind::Boolean)
-        .orderable(|direction| direction.of(Country::is_active))
-        .writable(&cell_writer!(Country, is_active, BooleanField)),
-    Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(Country::updated_at))
-        .read_only(),
-);
-
 pub const COUNTRIES: ListSection = ListSection {
     routes: SectionRoutes::with_form::<Country>(),
     menu: SectionMenu {
@@ -631,25 +580,6 @@ pub const METRICS: ListSection = ListSection {
     default_page_size: DEFAULT_PAGE_SIZE,
     roles: &["su", "admin", "user"],
 };
-
-list_columns!(
-    Newsletter,
-    Column::new("id", "column.id", ColumnKind::Text)
-        .orderable(|direction| direction.of(Newsletter::id))
-        .read_only(),
-    Column::new("locale", "column.locale", ColumnKind::Text)
-        .orderable(|direction| direction.of(Newsletter::locale))
-        .read_only(),
-    Column::new("email", "column.email", ColumnKind::Text)
-        .orderable(|direction| direction.of(Newsletter::email))
-        .read_only(),
-    Column::new("coupon", "column.coupon", ColumnKind::Text)
-        .orderable(|direction| direction.nulls_lowest_text(Newsletter::coupon_code))
-        .read_only(),
-    Column::new("created_at", "column.createdAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(Newsletter::created_at))
-        .read_only(),
-);
 
 /// The website creates the subscriptions: the admin only lists and deletes them, as PHP.
 pub const NEWSLETTERS: ListSection = ListSection {

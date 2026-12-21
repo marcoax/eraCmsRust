@@ -106,7 +106,7 @@ Queste decisioni descrivono il risultato atteso. Gli esempi di sintassi sono ill
 
 ### Organizzazione del modello
 
-Struttura prevista per una sezione completa come Article. Aggiungere i file solo quando servono. Mantenere i moduli specifici già presenti, come `placeholder_content.rs`.
+Struttura prevista per una sezione completa come Article, resa obbligatoria da [Model layout](../agents/model-layout.md) (#260), che prevale su questa tabella. Aggiungere i file solo quando servono. Mantenere i moduli specifici già presenti, come `placeholder_content.rs`.
 
 | File sotto `src/models/article/` | Responsabilità |
 | --- | --- |
@@ -116,10 +116,10 @@ Struttura prevista per una sezione completa come Article. Aggiungere i file solo
 | `input.rs` | `ArticleInput`, conversione dal record e applicazione delle regole della richiesta con il contesto dell'operazione. |
 | `form.rs` | Composizione del form, popolamento e salvataggio con binding tipizzati. |
 | `list.rs` | Colonne, filtri, ordinamento e modifiche inline abilitate. |
-| `translation.rs` | Attributi traducibili e gestione delle traduzioni del modello. |
+| `translation.rs` | Codice della traduzione quando supera `mod.rs`. Gli attributi traducibili (`translated_fields!`) restano dichiarati in `mod.rs`, come `$translatedAttributes` in PHP. |
 | `factory.rs` | Factory, valori generati e configurazioni dei dati di prova. |
 
-Oggi [Article](../../src/models/article/mod.rs) definisce `ArticleFactory` in `mod.rs` e la configurazione centrale contiene anche le colonne. Per la migrazione preservare gli import pubblici e i valori prodotti dalla factory. Verificare che i test e i seeder esistenti continuino a usarla. La regola attuale in [AGENTS.md](../../AGENTS.md) richiede la factory nello stesso file del modello. Allineare quella regola e le istruzioni della skill al passaggio alla nuova struttura.
+Country e Newsletter seguono questa struttura dalla #260: colonne nel proprio `list.rs`, factory in `factory.rs`, input di Country in `input.rs`. [AGENTS.md](../../AGENTS.md) e la skill `eracms-rust-admin-module` rimandano a [Model layout](../agents/model-layout.md). Le altre sezioni, Article compresa, migrano nella #262 preservando import pubblici e valori della factory.
 
 ### Query condivise e specifiche del modello
 

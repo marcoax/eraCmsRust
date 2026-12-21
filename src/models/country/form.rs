@@ -2,16 +2,6 @@ use laravel::model::{create, update};
 
 use super::{Country, CountryInput, ISO_CODE, NAME, VAT};
 use crate::admin_form::{AdminForm, AdminSection, FormField};
-use crate::field_spec::FieldSpec;
-
-pub(super) fn field_spec() -> FieldSpec {
-    FieldSpec::new(Country::SECTION)
-        .add_required_text("name", NAME)
-        .add_transformed_text("iso_code", ISO_CODE)
-        .add_decimal("vat", VAT)
-        .add_checkbox("eu", false)
-        .add_checkbox("is_active", true)
-}
 
 impl AdminForm for Country {
     type Input = CountryInput;
