@@ -70,7 +70,8 @@ translated_fields! {
 
 /// What `Article::compose` and `Article::revise` take: the Article's own fields and its required Primary Locale text, plus optional Secondary Locale text.
 ///
-/// A `slug` left as `None` (or blank) is generated from the title by both `compose` and `revise`; `sort` left as `None` is filled in by `compose` and kept by `revise`.
+/// An omitted `slug` is generated on create and kept on update. Sending a blank slug regenerates it from the title.
+/// A `sort` left as `None` is filled in by `compose` and kept by `revise`.
 /// `parent_id: None` moves an Article to the root.
 /// `secondary: None` leaves any Secondary Locale text unchanged on `revise`, and a field the panel leaves out keeps its stored value.
 /// A panel whose sent fields are all empty, its title among them, removes the translation on `revise`.
@@ -118,8 +119,8 @@ pub struct ArticleInput {
     pub seo_title: Sometimes<Option<String>>,
     #[serde(serialize_with = "serialize_optional")]
     pub seo_description: Sometimes<Option<String>>,
-    #[serde(default)]
-    pub seo_no_index: bool,
+    #[serde(skip_serializing)]
+    pub seo_no_index: Sometimes<bool>,
     /// Shown by the form through `extra_values`.
     #[serde(skip_serializing)]
     pub secondary: Option<ArticleTextInput>,

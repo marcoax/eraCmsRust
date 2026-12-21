@@ -772,13 +772,12 @@ async fn saved(title: &str, article: &Article) -> laravel::Result<Example> {
     Example::save_form(
         None,
         ExampleInput {
-            title: Some(title.into()),
             article_2_id: Some(article.id),
-            date: Some("29-02-2028".into()),
+            date: sent("29-02-2028"),
             date_start: Some("01-03-2028".into()),
             date_end: Some("15-03-2028".into()),
-            time: Some("09:05".into()),
-            ..Default::default()
+            time: sent("09:05"),
+            ..ExampleInput::titled(title)
         },
     )
     .await
@@ -1533,13 +1532,15 @@ async fn an_update_keeps_the_omitted_fields_and_clears_the_empty_ones(app: Appli
             code: sent("A1"),
             color: sent("#00ff00"),
             link: sent("https://example.com"),
-            slug: sent("sample"),
+            slug: sent("custom-address"),
+            seo_no_index: Present(true),
             description: sent("<p>Testo</p>"),
             article_2_id: Some(article.id),
             ..ExampleInput::titled("Sample")
         },
     )
     .await?;
+    assert!(example.translation_in("en").await?.unwrap().seo_no_index);
     let url = edit(example.id);
     let keep =
         json!({ "title": "Sample", "secondary": { "title": "Titolo" }, "article_2_id": article.id, "is_active": true });
@@ -1557,10 +1558,13 @@ async fn an_update_keeps_the_omitted_fields_and_clears_the_empty_ones(app: Appli
     );
     assert_eq!(
         (kept.1.slug.as_deref(), kept.1.description.as_deref()),
-        (Some("sample"), Some("<p>Testo</p>"))
+        (Some("custom-address"), Some("<p>Testo</p>"))
     );
 
+    assert!(kept.1.seo_no_index);
     let mut clear = keep;
+    clear["seo_no_index"] = json!(false);
+    clear["slug"] = json!("");
     clear["color"] = json!("");
     clear["description"] = json!("");
     authenticated(app.put(&url).from(&url).json(clear), &login)
@@ -1578,10 +1582,33 @@ async fn an_update_keeps_the_omitted_fields_and_clears_the_empty_ones(app: Appli
         ),
         (Some("A1"), None, Some("https://example.com"))
     );
+    assert!(!cleared.1.seo_no_index);
     assert_eq!(
         (cleared.1.slug.as_deref(), cleared.1.description.as_deref()),
         (Some("sample"), None)
     );
 
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_example_keeps_omitted_date_and_time_and_clears_each_independently(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let article = Article::factory().create().await?;
+    let example = saved("Existing", &article).await?;
+    assert!(example.date.is_some() && example.time.is_some());
+    let url = edit(example.id);
+    for (fields, date, time) in [
+        (json!({}), example.date, example.time),
+        (json!({"date": ""}), None, example.time),
+        (json!({"date": "29-02-2028", "time": ""}), example.date, None),
+    ] {
+        authenticated(app.put(&url), &login)
+            .json(bilingual_form("Changed", article.id, fields))
+            .await
+            .assert_redirect_to(&url);
+        let stored = Example::find_or_fail(example.id).await?;
+        assert_eq!((stored.date, stored.time), (date, time));
+    }
     Ok(())
 }

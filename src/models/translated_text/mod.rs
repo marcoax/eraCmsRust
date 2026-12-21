@@ -90,7 +90,7 @@ macro_rules! translated_fields {
                         $slug: std::mem::take(&mut self.$slug),
                         seo_title: std::mem::take(&mut self.seo_title),
                         seo_description: std::mem::take(&mut self.seo_description),
-                        seo_no_index: Present(self.seo_no_index),
+                        seo_no_index: self.seo_no_index,
                     )?
                 };
                 $crate::models::translated_text::texts(primary, self.secondary.take(), locales)

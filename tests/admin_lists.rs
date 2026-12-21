@@ -547,12 +547,11 @@ async fn examples_filter_each_relation_exact_sort_and_inclusive_calendar_dates(
         Example::save_form(
             None,
             ExampleInput {
-                title: Some(title.into()),
-                date: Some(day.into()),
+                date: sent(day),
                 sort: Some(sort),
                 article_id: Some(article_id),
                 article_2_id: Some(article_2_id),
-                ..Default::default()
+                ..ExampleInput::titled(title)
             },
         )
         .await?;

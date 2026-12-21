@@ -394,7 +394,8 @@ async fn the_widget_form_declares_its_fields_creates_and_reopens_both_locales(ap
         .equals("fields.9.label", "field.isOneTime")
         .equals("fields.10.label", "field.isActive");
 
-    let payload = payload();
+    let mut payload = payload();
+    payload["seo_no_index"] = json!(true);
     let response = authenticated(app.post(CREATE).json(payload.clone()), &session).await;
     let created = Widget::query().sole().await?;
     response.assert_redirect_to(edit(created.id));
@@ -421,6 +422,7 @@ async fn the_widget_form_declares_its_fields_creates_and_reopens_both_locales(ap
         )
     );
     let en = saved.translation_in("en").await?.expect("the English translation");
+    assert!(en.seo_no_index);
     assert_eq!(
         (
             en.title.as_str(),
@@ -497,6 +499,7 @@ async fn the_widget_form_declares_its_fields_creates_and_reopens_both_locales(ap
         "omitted optional columns keep their values"
     );
     let en = revised.translation_in("en").await?.expect("the English translation");
+    assert!(en.seo_no_index);
     assert_eq!(
         (
             en.title.as_str(),
@@ -527,6 +530,7 @@ async fn the_widget_form_declares_its_fields_creates_and_reopens_both_locales(ap
             "icon": null,
             "sort": null,
             "title": "Empty",
+            "seo_no_index": false,
             "is_one_time": false,
             "is_active": true,
             "secondary": { "title": "" }
@@ -536,6 +540,7 @@ async fn the_widget_form_declares_its_fields_creates_and_reopens_both_locales(ap
     .await
     .assert_redirect_to(&url);
     let emptied = stored(saved.id).await?;
+    assert!(!emptied.translation_in("en").await?.unwrap().seo_no_index);
     assert_eq!(
         (
             emptied.code.as_deref(),

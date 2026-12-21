@@ -1879,18 +1879,20 @@ async fn an_update_keeps_the_omitted_fields_and_clears_the_empty_ones(app: Appli
         video: sent("https://youtu.be/abc"),
         menu_title: sent("Storia breve"),
         subtitle: sent("Dal 1990"),
-        slug: sent("storia"),
+        slug: sent("indirizzo-personalizzato"),
+        seo_no_index: Present(true),
         description: sent("<p>Testo</p>"),
         is_active: true,
         ..ArticleInput::titled("Storia")
     })
     .await?;
 
+    assert!(page.translation_in("en").await?.unwrap().seo_no_index);
     put_json(
         &app,
         &login,
         page.id,
-        serde_json::json!({ "title": "Storia", "is_active": true }),
+        serde_json::json!({ "title": "Nuova storia", "is_active": true }),
     )
     .await;
     let kept = Article::with_translation().find_or_fail(page.id).await?;
@@ -1903,6 +1905,7 @@ async fn an_update_keeps_the_omitted_fields_and_clears_the_empty_ones(app: Appli
         )
     );
     let text = &*kept.translation;
+    assert!(text.seo_no_index);
     assert_eq!(
         (
             text.menu_title.as_deref(),
@@ -1913,7 +1916,7 @@ async fn an_update_keeps_the_omitted_fields_and_clears_the_empty_ones(app: Appli
         (
             Some("Storia breve"),
             Some("Dal 1990"),
-            Some("storia"),
+            Some("indirizzo-personalizzato"),
             Some("<p>Testo</p>")
         )
     );
@@ -1922,7 +1925,7 @@ async fn an_update_keeps_the_omitted_fields_and_clears_the_empty_ones(app: Appli
         &app,
         &login,
         page.id,
-        serde_json::json!({ "title": "Storia", "is_active": true, "color": "", "video": "", "subtitle": "", "slug": "" }),
+        serde_json::json!({ "title": "Nuova storia", "is_active": true, "color": "", "video": "", "subtitle": "", "slug": "", "seo_no_index": false }),
     )
     .await;
     let cleared = Article::with_translation().find_or_fail(page.id).await?;
@@ -1935,13 +1938,14 @@ async fn an_update_keeps_the_omitted_fields_and_clears_the_empty_ones(app: Appli
         (None, Some("https://example.com"), None)
     );
     let text = &*cleared.translation;
+    assert!(!text.seo_no_index);
     assert_eq!(
         (
             text.menu_title.as_deref(),
             text.subtitle.as_deref(),
             text.slug.as_deref()
         ),
-        (Some("Storia breve"), None, Some("storia"))
+        (Some("Storia breve"), None, Some("nuova-storia"))
     );
 
     Ok(())
