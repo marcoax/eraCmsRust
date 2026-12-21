@@ -6,6 +6,7 @@ use laravel::storage;
 use laravel::testing::TestRequest;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
+use laravel::validation::Sometimes::Present;
 use serde_json::{Value, json};
 
 const LOGIN: &str = "/admin-era/login";
@@ -345,7 +346,7 @@ async fn the_example_form_lists_and_saves_all_four_article_relations(app: Applic
         parent_id: Some(parent.id),
         sort: Some(1),
         secondary: Some(ArticleTextInput {
-            title: Some("AAA secondary".into()),
+            title: Present(Some("AAA secondary".into())),
             ..Default::default()
         }),
         ..Default::default()
@@ -557,8 +558,8 @@ async fn bilingual() -> laravel::Result<Example> {
             title: Some("About us".into()),
             article_2_id: Some(article.id),
             secondary: Some(ExampleTextInput {
-                title: Some("Chi siamo".into()),
-                description: Some("Testo".into()),
+                title: Present(Some("Chi siamo".into())),
+                description: Present(Some("Testo".into())),
                 ..Default::default()
             }),
             ..Default::default()
@@ -643,6 +644,16 @@ async fn a_bilingual_example_saves_with_both_titles(app: Application) -> laravel
 
     let changed = example.translation_in("it").await?.expect("Secondary Locale text");
     assert_eq!(changed.title, "Cambiato");
+    assert_eq!(changed.description.as_deref(), Some("Testo"));
+
+    authenticated(app.put(edit(example.id)), &login)
+        .form(with_secondary_panel(
+            &example,
+            &[("secondary[title]", "Cambiato"), ("secondary[description]", "")],
+        ))
+        .await
+        .assert_redirect_to(edit(example.id));
+    assert_eq!(example.translation_in("it").await?.unwrap().description, None);
     assert_eq!(Example::query().count().await?, 2);
     app.assert_database_count("example_translations", 4).await;
     Ok(())

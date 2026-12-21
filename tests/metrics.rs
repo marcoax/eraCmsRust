@@ -175,6 +175,11 @@ async fn a_metric_is_created_reopened_and_edited_with_its_translations(app: Appl
         .await
         .assert_redirect_to(&url);
     assert_eq!(title_in(saved.id, "it").await?.as_deref(), Some("Siti"));
+    authenticated(app.put(&url), &session)
+        .json(json!({"title":"Sites","value":8,"is_active":true,"secondary":{}}))
+        .await
+        .assert_redirect_to(&url);
+    assert_eq!(title_in(saved.id, "it").await?.as_deref(), Some("Siti"));
     authenticated(app.patch(row(saved.id)), &session)
         .from(LIST)
         .form([("value", "12")])

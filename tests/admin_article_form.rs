@@ -2,6 +2,7 @@ use app::models::{AdminUser, Article, ArticleInput, ArticleTextInput};
 use laravel::model::{create, update};
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
+use laravel::validation::Sometimes::Present;
 use serde_json::Value;
 
 const LOGIN: &str = "/admin-era/login";
@@ -787,7 +788,7 @@ async fn tree() -> laravel::Result<Tree> {
     let company = Article::compose(article("Azienda", 1)).await?;
     let contacts = Article::compose(ArticleInput {
         secondary: Some(ArticleTextInput {
-            title: Some("Contacts".into()),
+            title: Present(Some("Contacts".into())),
             ..Default::default()
         }),
         ..article("Contatti", 0)
@@ -968,15 +969,15 @@ async fn bilingual() -> laravel::Result<Article> {
     Article::compose(ArticleInput {
         slug: Some("about-us".into()),
         secondary: Some(ArticleTextInput {
-            title: Some("Chi siamo".into()),
-            menu_title: Some("Noi".into()),
-            subtitle: Some("La storia".into()),
-            slug: Some("chi-siamo".into()),
-            r#abstract: Some("<p>In breve</p>".into()),
-            description: Some("<p>Testo</p>".into()),
-            seo_title: Some("Chi siamo · Acme".into()),
-            seo_description: Some("La storia di Acme".into()),
-            seo_no_index: true,
+            title: Present(Some("Chi siamo".into())),
+            menu_title: Present(Some("Noi".into())),
+            subtitle: Present(Some("La storia".into())),
+            slug: Present(Some("chi-siamo".into())),
+            r#abstract: Present(Some("<p>In breve</p>".into())),
+            description: Present(Some("<p>Testo</p>".into())),
+            seo_title: Present(Some("Chi siamo · Acme".into())),
+            seo_description: Present(Some("La storia di Acme".into())),
+            seo_no_index: Present(true),
         }),
         ..article("About us", 0)
     })
@@ -1047,6 +1048,36 @@ async fn on_a_multilingual_installation_the_form_carries_the_secondary_locale_va
             }),
         );
 
+    Ok(())
+}
+
+#[laravel::test]
+async fn partial_secondary_panels_keep_omitted_article_fields_and_clear_only_submitted_ones(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let about = bilingual().await?;
+    for (key, value, title, subtitle) in [
+        ("secondary[subtitle]", "", "Chi siamo", None),
+        ("secondary[subtitle]", "Novità", "Chi siamo", Some("Novità")),
+        ("secondary[title]", "Nuovo titolo", "Nuovo titolo", Some("Novità")),
+    ] {
+        let mut input = filled_in();
+        input.push((key, value.to_owned()));
+        app.put(edit(about.id))
+            .with_cookies_from(&login)
+            .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+            .form(input)
+            .await
+            .assert_redirect_to(absolute(&edit(about.id)));
+        let kept = about.translation_in("it").await?.unwrap();
+        assert_eq!(kept.title, title);
+        assert_eq!(kept.subtitle.as_deref(), subtitle);
+        assert_eq!(kept.slug.as_deref(), Some("chi-siamo"));
+        assert_eq!(kept.r#abstract.as_deref(), Some("<p>In breve</p>"));
+        assert_eq!(kept.seo_title.as_deref(), Some("Chi siamo · Acme"));
+        assert!(kept.seo_no_index);
+    }
     Ok(())
 }
 

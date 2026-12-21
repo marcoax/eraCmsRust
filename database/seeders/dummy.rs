@@ -2,8 +2,10 @@
 //! port offers.
 //! No Setting or Domain Value is here, because no feature reads one yet.
 
+use crate::models::submitted_text;
 use laravel::db::seeder;
 use laravel::model::create;
+use laravel::validation::Sometimes::Present;
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -244,10 +246,10 @@ impl Page {
         let primary = self.text(&locales.primary).article_text();
 
         ArticleInput {
-            slug: primary.slug,
-            title: primary.title.unwrap_or_default(),
-            subtitle: primary.subtitle,
-            description: primary.description,
+            slug: submitted_text(primary.slug),
+            title: submitted_text(primary.title).unwrap_or_default(),
+            subtitle: submitted_text(primary.subtitle),
+            description: submitted_text(primary.description),
             secondary: locales.secondary().map(|locale| self.text(locale).article_text()),
             ..Default::default()
         }
@@ -257,10 +259,10 @@ impl Page {
 impl Text {
     fn article_text(&self) -> ArticleTextInput {
         ArticleTextInput {
-            slug: Some(self.slug.into()),
-            title: Some(self.title.into()),
-            subtitle: (!self.subtitle.is_empty()).then(|| self.subtitle.into()),
-            description: Some(self.description.into()),
+            slug: Present(Some(self.slug.into())),
+            title: Present(Some(self.title.into())),
+            subtitle: Present((!self.subtitle.is_empty()).then(|| self.subtitle.into())),
+            description: Present(Some(self.description.into())),
             ..Default::default()
         }
     }
@@ -304,10 +306,10 @@ async fn sample_example(about: &Article, getting_started: &Article, others: &[&A
         doc_media_id: Some(document.id),
         sort: Some(10),
         is_active: true,
-        title: primary.title,
-        slug: primary.slug,
-        description: primary.description,
-        description_2: primary.description_2,
+        title: submitted_text(primary.title),
+        slug: submitted_text(primary.slug),
+        description: submitted_text(primary.description),
+        description_2: submitted_text(primary.description_2),
         secondary: locales.secondary().map(example_text),
         ..Default::default()
     };
@@ -334,10 +336,10 @@ fn example_text(locale: &str) -> ExampleTextInput {
     };
 
     ExampleTextInput {
-        slug: Some(slug.into()),
-        title: Some(title.into()),
-        description: Some(description.into()),
-        description_2: Some(description_2.into()),
+        slug: Present(Some(slug.into())),
+        title: Present(Some(title.into())),
+        description: Present(Some(description.into())),
+        description_2: Present(Some(description_2.into())),
         ..Default::default()
     }
 }

@@ -467,7 +467,7 @@ async fn the_widget_form_declares_its_fields_creates_and_reopens_both_locales(ap
             "title": "Revised",
             "is_one_time": false,
             "is_active": false,
-            "secondary": { "title": "Rivisto" }
+            "secondary": { "title": "Rivisto", "subtitle": "" }
         })),
         &session,
     )
@@ -506,10 +506,10 @@ async fn the_widget_form_declares_its_fields_creates_and_reopens_both_locales(ap
         ),
         ("Revised", None, None, None, None)
     );
-    assert_eq!(
-        revised.translation_in("it").await?.map(|text| text.title),
-        Some("Rivisto".to_owned())
-    );
+    let it = revised.translation_in("it").await?.unwrap();
+    assert_eq!(it.title, "Rivisto");
+    assert_eq!(it.subtitle, None);
+    assert_eq!(it.btn_title.as_deref(), Some("Scopri"));
 
     authenticated(
         app.put(&url).json(json!({
@@ -696,7 +696,7 @@ async fn invalid_widgets_are_refused_and_leave_the_record_and_translations_uncha
             "title": "Valid",
             "is_one_time": false,
             "is_active": true,
-            "secondary": { "subtitle": "Senza titolo" }
+            "secondary": { "title": "", "subtitle": "Senza titolo" }
         })),
         &session,
     )

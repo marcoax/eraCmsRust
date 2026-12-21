@@ -1,6 +1,7 @@
 use app::models::{Article, ArticleInput, ArticleTextInput};
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
+use laravel::validation::Sometimes::Present;
 
 fn home_text() -> ArticleInput {
     ArticleInput {
@@ -237,8 +238,8 @@ async fn each_home_uses_the_published_article_with_home_slug_in_its_website_loca
     Article::compose(published(ArticleInput {
         title: "Welcome".into(),
         secondary: Some(ArticleTextInput {
-            title: Some("Altra pagina".into()),
-            slug: Some("altra-pagina".into()),
+            title: Present(Some("Altra pagina".into())),
+            slug: Present(Some("altra-pagina".into())),
             ..Default::default()
         }),
         ..home_text()
@@ -248,8 +249,8 @@ async fn each_home_uses_the_published_article_with_home_slug_in_its_website_loca
         slug: Some("another-page".into()),
         title: "Another page".into(),
         secondary: Some(ArticleTextInput {
-            title: Some("Benvenuti".into()),
-            slug: Some("home".into()),
+            title: Present(Some("Benvenuti".into())),
+            slug: Present(Some("home".into())),
             ..Default::default()
         }),
         ..Default::default()
@@ -277,8 +278,8 @@ async fn the_secondary_home_never_falls_back_to_primary_content(app: Application
         is_active,
         title: "Another page".into(),
         secondary: Some(ArticleTextInput {
-            title: Some("Testo secondario".into()),
-            slug: Some(slug.into()),
+            title: Present(Some("Testo secondario".into())),
+            slug: Present(Some(slug.into())),
             ..Default::default()
         }),
         ..Default::default()

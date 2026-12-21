@@ -2,7 +2,7 @@
 //! the section's own text fields, and its SEO title, description and exclusion, read, validated and saved the same way.
 
 use laravel::db;
-use laravel::validation::InvalidInput;
+use laravel::validation::{InvalidInput, Sometimes};
 
 use super::slug::slug_from_title;
 use crate::config::website_locales::WebsiteLocales;
@@ -51,9 +51,10 @@ macro_rules! translated_fields {
             pub $owner: BelongsTo<$record>,
         }
 
-        #[laravel::input]
+        #[laravel::input(fills = $translation)]
         #[derive(Debug, Default, Clone)]
         pub struct $text_input {
+            #[fill(skip)]
             #[validate(
                 Rule::required_with(<[&'static str]>::iter(&[
                     $($crate::models::translated_text::attribute_key(stringify!($field)),)*
@@ -61,20 +62,19 @@ macro_rules! translated_fields {
                 ]).copied()),
                 max_length(255)
             )]
-            pub title: Option<String>,
+            pub title: Sometimes<Option<String>>,
             $(
                 $(#[$rule])*
-                pub $field: Option<String>,
+                pub $field: Sometimes<Option<String>>,
             )*
             $(
             #[validate(regex(r"\A[a-z0-9-]+\z"), max_length(255))]
-            pub $slug: Option<String>,
+            pub $slug: Sometimes<Option<String>>,
             #[validate(max_length(255))]
-            pub seo_title: Option<String>,
+            pub seo_title: Sometimes<Option<String>>,
             #[validate(max_length(255))]
-            pub seo_description: Option<String>,
-            #[serde(default)]
-            pub seo_no_index: bool,
+            pub seo_description: Sometimes<Option<String>>,
+            pub seo_no_index: Sometimes<bool>,
             )?
         }
 
@@ -82,14 +82,15 @@ macro_rules! translated_fields {
             async fn take_validated_texts<'a>(&mut self, locales: &'a WebsiteLocales)
                 -> laravel::Result<$crate::models::translated_text::Texts<'a, $text_input>> {
                 self.validate().await?;
+                use laravel::validation::Sometimes::Present;
                 let primary = $text_input {
-                    title: std::mem::take(&mut self.title).into(),
-                    $($field: self.$field.take(),)*
+                    title: Present(std::mem::take(&mut self.title).into()),
+                    $($field: Present(self.$field.take()),)*
                     $(
-                        $slug: self.$slug.take(),
-                        seo_title: self.seo_title.take(),
-                        seo_description: self.seo_description.take(),
-                        seo_no_index: self.seo_no_index,
+                        $slug: Present(self.$slug.take()),
+                        seo_title: Present(self.seo_title.take()),
+                        seo_description: Present(self.seo_description.take()),
+                        seo_no_index: Present(self.seo_no_index),
                     )?
                 };
                 $crate::models::translated_text::texts(primary, self.secondary.take(), locales)
@@ -100,12 +101,12 @@ macro_rules! translated_fields {
             fn is_blank(&self) -> bool {
                 [&self.title, $(&self.$field,)* $(&self.$slug, &self.seo_title, &self.seo_description,)?]
                     .into_iter()
-                    .all(|field| $crate::models::translated_text::drop_blank(field.as_deref()).is_none())
+                    .all(|field| $crate::models::translated_text::drop_blank(field.present().and_then(Option::as_deref)).is_none())
             }
 
             $(fn excludes_from_search_engines(&self) -> bool {
                 let Self { $slug: _, seo_no_index, .. } = self;
-                *seo_no_index
+                matches!(seo_no_index, Sometimes::Present(true))
             })?
         }
 
@@ -121,14 +122,21 @@ macro_rules! translated_fields {
 
             /// Runs in the caller's transaction, so the record and its texts are saved together or not at all.
             async fn save_texts(&self, texts: &$crate::models::translated_text::Texts<'_, $text_input>) -> laravel::Result<()> {
+                use $crate::models::translated_text::LocaleText;
                 for (locale, text) in &texts.written {
                     let translation = self.translation_in(locale).await?;
+                    // An omitted title keeps an existing translation alive even when all submitted fields are empty.
+                    let keeps_title = text.title.is_missing() && translation.is_some();
+                    if *locale != texts.primary && !keeps_title && text.is_blank() {
+                        if text.excludes_from_search_engines() {
+                            return Err($crate::models::translated_text::missing_seo_title());
+                        }
+                        if let Some(translation) = translation {
+                            translation.delete().await?;
+                        }
+                        continue;
+                    }
                     $translation::save(self, locale, text.clone(), translation).await?;
-                }
-                if let Some(locale) = texts.removed
-                    && let Some(translation) = self.translation_in(locale).await?
-                {
-                    translation.delete().await?;
                 }
                 Ok(())
             }
@@ -159,57 +167,53 @@ macro_rules! translated_fields {
                 mut text: $text_input,
                 translation: Option<Self>,
             ) -> laravel::Result<()> {
-                let title = $crate::models::translated_text::TITLE.require("title", text.title.take())?;
+                use $crate::models::translated_text::TITLE;
+                let own = translation.as_ref();
+                let title = match std::mem::take(&mut text.title) {
+                    Sometimes::Missing => own.map(|row| row.title.clone()),
+                    Sometimes::Present(title) => title,
+                };
+                let field = if locale == laravel::config().section::<WebsiteLocales>().primary { "title" } else { "secondary.title" };
+                let title = TITLE.require(field, title)?;
                 $(
                     let slug_field = $crate::models::translated_text::slug_field(locale);
-                    let own = translation.as_ref();
-                    let given = text.$slug.take();
-                    let reserved_slug: Option<fn(&str) -> bool> = $reserved_slug;
-                    let $slug = match reserved_slug {
-                        Some(is_reserved) => Some(
-                            $crate::models::translated_text::chosen_slug(
-                                given,
-                                &title,
-                                slug_field,
-                                own.and_then(|own| own.$slug.as_deref()),
-                                is_reserved,
-                                |slug| async move {
-                                    $translation::query()
-                                        .filter($translation::locale.eq(locale) & $translation::$slug.eq(slug))
-                                        .filter(own.map(|own| $translation::id.ne(own.id)))
-                                        .exists()
-                                        .await
-                                },
-                            )
-                            .await?,
-                        ),
-                        None => None,
-                    };
+                    if own.is_none() || !text.$slug.is_missing() {
+                        let given = $crate::models::submitted_text(std::mem::take(&mut text.$slug));
+                        let reserved_slug: Option<fn(&str) -> bool> = $reserved_slug;
+                        let $slug = match reserved_slug {
+                            Some(is_reserved) => Some(
+                                $crate::models::translated_text::chosen_slug(
+                                    given,
+                                    &title,
+                                    slug_field,
+                                    own.and_then(|own| own.$slug.as_deref()),
+                                    is_reserved,
+                                    |slug| async move {
+                                        $translation::query()
+                                            .filter($translation::locale.eq(locale) & $translation::$slug.eq(slug))
+                                            .filter(own.map(|own| $translation::id.ne(own.id)))
+                                            .exists()
+                                            .await
+                                    },
+                                )
+                                .await?,
+                            ),
+                            None => None,
+                        };
 
-                    text.seo_title = $crate::models::translated_text::drop_blank(text.seo_title);
-                    text.seo_description = $crate::models::translated_text::drop_blank(text.seo_description);
+                        text.$slug = Sometimes::Present($slug);
+                    }
+                    for seo in [&mut text.seo_title, &mut text.seo_description] {
+                        if let Sometimes::Present(value) = seo {
+                            *value = $crate::models::translated_text::drop_blank(value.take());
+                        }
+                    }
                 )?
                 let result = if let Some(mut translation) = translation {
-                    laravel::model::update!(translation {
-                        title: title,
-                        $($field: text.$field,)*
-                        $(
-                            $slug: $slug,
-                            seo_title: text.seo_title,
-                            seo_description: text.seo_description,
-                            seo_no_index: text.seo_no_index,
-                        )?
-                    }).await
+                    laravel::model::update!(translation { title: title, ..text }).await
                 } else {
                     laravel::model::create!(record.translations() {
-                        locale: locale, title: title,
-                        $($field: text.$field,)*
-                        $(
-                            $slug: $slug,
-                            seo_title: text.seo_title,
-                            seo_description: text.seo_description,
-                            seo_no_index: text.seo_no_index,
-                        )?
+                        locale: locale, title: title, ..text
                     }).await.map(drop)
                 };
                 $(
@@ -271,6 +275,13 @@ pub const fn attribute_key(identifier: &'static str) -> &'static str {
     }
 }
 
+pub(crate) fn submitted_text(field: Sometimes<Option<String>>) -> Option<String> {
+    match field {
+        Sometimes::Missing => None,
+        Sometimes::Present(value) => value,
+    }
+}
+
 /// One locale's text as the form submits it.
 pub(crate) trait LocaleText {
     fn is_blank(&self) -> bool;
@@ -279,42 +290,36 @@ pub(crate) trait LocaleText {
     }
 }
 
-/// The texts an input writes, each with its locale, and the Secondary Locale whose text it removes.
 pub(crate) struct Texts<'a, T> {
+    pub primary: &'a str,
     pub written: Vec<(&'a str, T)>,
-    pub removed: Option<&'a str>,
 }
 
-/// The Secondary Locale panel rules: omitted keeps the translation, completely blank removes it,
-/// and with content, the SEO exclusion alone included, it needs a title.
 pub(crate) fn texts<T: LocaleText>(
     primary: T,
     secondary: Option<T>,
     locales: &WebsiteLocales,
 ) -> laravel::Result<Texts<'_, T>> {
-    let mut texts = Texts {
-        written: vec![(locales.primary.as_str(), primary)],
-        removed: None,
-    };
-    match secondary {
-        None => {}
-        Some(text) if text.is_blank() => {
-            if text.excludes_from_search_engines() {
-                return Err(InvalidInput::new()
-                    .with("secondary.seo_no_index", "seo.noIndexNeedsTitle")
-                    .into());
-            }
-            texts.removed = locales.secondary();
-        }
-        Some(text) => {
-            let locale = locales
-                .secondary()
-                .ok_or_else(|| InvalidInput::new().with("secondary", "No Secondary Locale is configured."))?;
-            texts.written.push((locale, text));
+    let mut written = vec![(locales.primary.as_str(), primary)];
+    if let Some(text) = secondary {
+        if let Some(locale) = locales.secondary() {
+            written.push((locale, text));
+        } else if !text.is_blank() || text.excludes_from_search_engines() {
+            return Err(InvalidInput::new()
+                .with("secondary", "No Secondary Locale is configured.")
+                .into());
         }
     }
+    Ok(Texts {
+        primary: &locales.primary,
+        written,
+    })
+}
 
-    Ok(texts)
+pub(crate) fn missing_seo_title() -> laravel::Error {
+    InvalidInput::new()
+        .with("secondary.seo_no_index", "seo.noIndexNeedsTitle")
+        .into()
 }
 
 /// The form field a locale's slug error is reported on.

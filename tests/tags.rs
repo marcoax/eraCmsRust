@@ -101,6 +101,10 @@ async fn tag_forms_persist_each_required_translation_and_one_shared_slug(app: Ap
         .equals("values", values("Online Shops", "Negozi online", Some("online-shops")));
 
     let invalid = [
+        (
+            json!({ "title": "Would overwrite", "secondary": {} }),
+            "secondary.title",
+        ),
         (json!({ "title": "Would overwrite" }), "secondary.title"),
         (
             values("Would overwrite", "", Some("would-overwrite")),

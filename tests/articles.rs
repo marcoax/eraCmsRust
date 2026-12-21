@@ -1,6 +1,7 @@
 use app::models::{Article, ArticleHasChildren, ArticleInput, ArticleTextInput, ArticleTranslation};
 use laravel::model::create;
 use laravel::testing::prelude::*;
+use laravel::validation::Sometimes::Present;
 use laravel::validation::{InvalidInput, Validate};
 
 fn titled(title: &str) -> ArticleInput {
@@ -51,8 +52,8 @@ async fn an_article_without_a_title_is_rejected_and_nothing_is_saved(app: Applic
 
 fn secondary_text(title: &str, slug: Option<&str>) -> ArticleTextInput {
     ArticleTextInput {
-        title: Some(title.into()),
-        slug: slug.map(str::to_owned),
+        title: Present(Some(title.into())),
+        slug: Present(slug.map(str::to_owned)),
         ..Default::default()
     }
 }
@@ -100,7 +101,7 @@ async fn the_article_writer_can_add_and_revise_secondary_locale_text(app: Applic
     article
         .revise(ArticleInput {
             secondary: Some(ArticleTextInput {
-                r#abstract: Some("<p>In breve</p><script>discarded()</script>".into()),
+                r#abstract: Present(Some("<p>In breve</p><script>discarded()</script>".into())),
                 ..secondary_text("Caffè e tè", None)
             }),
             ..titled("English text")
@@ -117,7 +118,7 @@ async fn the_article_writer_can_add_and_revise_secondary_locale_text(app: Applic
     article
         .revise(ArticleInput {
             secondary: Some(ArticleTextInput {
-                description: Some("<p>Nuovo testo</p><script>discarded()</script>".into()),
+                description: Present(Some("<p>Nuovo testo</p><script>discarded()</script>".into())),
                 ..secondary_text("Testo rivisto", Some("caffe-e-te"))
             }),
             ..titled("English text")
@@ -186,14 +187,14 @@ async fn the_secondary_locale_has_the_same_title_and_slug_rules(app: Application
     for (text, field) in [
         (
             ArticleTextInput {
-                subtitle: Some("Sottotitolo".into()),
+                subtitle: Present(Some("Sottotitolo".into())),
                 ..secondary_text("", None)
             },
             "secondary.title",
         ),
         (
             ArticleTextInput {
-                r#abstract: Some("<p>In breve</p>".into()),
+                r#abstract: Present(Some("<p>In breve</p>".into())),
                 ..secondary_text("", None)
             },
             "secondary.title",
@@ -522,8 +523,8 @@ async fn revising_with_a_blank_slug_generates_it_again_from_the_current_title(
 async fn revising_with_an_entirely_empty_secondary_locale_text_deletes_it(app: Application) -> laravel::Result<()> {
     let mut article = Article::compose(ArticleInput {
         secondary: Some(ArticleTextInput {
-            subtitle: Some("Sottotitolo".into()),
-            description: Some("<p>Testo</p>".into()),
+            subtitle: Present(Some("Sottotitolo".into())),
+            description: Present(Some("<p>Testo</p>".into())),
             ..secondary_text("Chi siamo", Some("chi-siamo"))
         }),
         ..titled("About us")
@@ -533,8 +534,8 @@ async fn revising_with_an_entirely_empty_secondary_locale_text_deletes_it(app: A
     article
         .revise(ArticleInput {
             secondary: Some(ArticleTextInput {
-                title: Some("  ".into()),
-                slug: Some(String::new()),
+                title: Present(Some("  ".into())),
+                slug: Present(Some(String::new())),
                 ..Default::default()
             }),
             ..with_slug("About us", "about-us")

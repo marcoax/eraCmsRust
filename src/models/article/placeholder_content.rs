@@ -1,8 +1,10 @@
 use std::collections::HashSet;
 use std::path::Path;
 
+use crate::models::submitted_text;
 use laravel::prelude::*;
 use laravel::validation::InvalidInput;
+use laravel::validation::Sometimes::Present;
 use serde::{Deserialize, Serialize};
 
 use super::{Article, ArticleInput, ArticleTextInput, ArticleTranslation, WebsiteLocales, db, lock_article_writes};
@@ -104,10 +106,10 @@ impl Pool {
             index += 1;
         };
         Ok(ArticleTextInput {
-            title: Some(title),
-            subtitle: Some(short_text(&self.titles[(index + 1) % self.titles.len()], "")),
-            description: Some(self.long_text(size, index)),
-            r#abstract: Some(self.long_text(TextSize::Small, index + 1)),
+            title: Present(Some(title)),
+            subtitle: Present(Some(short_text(&self.titles[(index + 1) % self.titles.len()], ""))),
+            description: Present(Some(self.long_text(size, index))),
+            r#abstract: Present(Some(self.long_text(TextSize::Small, index + 1))),
             ..Default::default()
         })
     }
@@ -158,10 +160,10 @@ impl Article {
                 None => None,
             };
             Self::compose(ArticleInput {
-                title: text.title.expect("generated text has a title"),
-                subtitle: text.subtitle,
-                description: text.description,
-                r#abstract: text.r#abstract,
+                title: submitted_text(text.title).expect("generated text has a title"),
+                subtitle: submitted_text(text.subtitle),
+                description: submitted_text(text.description),
+                r#abstract: text.r#abstract.present().cloned().flatten(),
                 secondary,
                 is_active: false,
                 ..Default::default()
