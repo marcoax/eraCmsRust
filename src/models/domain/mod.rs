@@ -1,7 +1,8 @@
-use crate::config::website_locales::WebsiteLocales;
 use laravel::model::{BelongsTo, HasMany, HasOne, model};
 use laravel::time::Timestamp;
 use laravel::validation::{Rule, Validate};
+
+use crate::config::website_locales::WebsiteLocales;
 
 mod builder;
 mod factory;
