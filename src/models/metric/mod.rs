@@ -9,6 +9,7 @@ use laravel::validation::{InvalidInput, Rule, Rules, Sometimes, Validate, Valida
 use serde::Serialize;
 use serde_json::Value;
 
+mod builder;
 mod form;
 mod list;
 

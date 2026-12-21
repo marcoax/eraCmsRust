@@ -3,6 +3,7 @@ use crate::admin_form::AdminSection;
 use crate::config::website_locales::WebsiteLocales;
 use laravel::model::{BelongsTo, Faker, HasMany, HasOne, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
+mod builder;
 mod form;
 mod list;
 

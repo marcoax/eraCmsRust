@@ -2,7 +2,7 @@ pub(crate) mod admin_user;
 mod article;
 pub(crate) use article::placeholder_content::TextSize;
 mod builder;
-pub use builder::{HasActiveStatus, StatusBuilder};
+pub use builder::{HasActiveStatus, HasSortPosition, SortedBuilder, StatusBuilder};
 pub(crate) mod coordinates;
 pub(crate) mod country;
 pub(crate) mod date_fields;
