@@ -50,7 +50,7 @@ impl AdminList for Article {
     fn filter(query: Builder<Article>, key: &str, filters: &ArticleFilters) -> Builder<Article> {
         match key {
             "parent_id" => query.filter(filters.parent_id.map(|parent_id| Article::parent_id.eq(parent_id))),
-            "is_active" => query.filter(filters.is_active.map(|is_active| Article::is_active.eq(is_active == 1))),
+            "is_active" => admin_list::filter_status(query, filters.is_active),
             "title" => query.filter(
                 filters
                     .title

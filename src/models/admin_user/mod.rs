@@ -12,8 +12,9 @@ use serde_json::json;
 use crate::admin_fields::{RequiredTextField, TextRules};
 use crate::admin_form::AdminSection;
 use crate::field_spec::FieldSpec;
-use crate::models::{Role, RoleBuilder};
+use crate::models::{Role, RoleBuilder, StatusBuilder};
 
+mod builder;
 mod form;
 mod list;
 
@@ -235,7 +236,7 @@ impl AdminUser {
     }
 
     pub fn active() -> Builder<AdminUser> {
-        AdminUser::query().filter(AdminUser::is_active.eq(true))
+        AdminUser::query().active()
     }
 
     pub fn with_roles() -> Builder<AdminUser> {

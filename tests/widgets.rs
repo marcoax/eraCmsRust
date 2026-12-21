@@ -170,17 +170,30 @@ async fn widgets_filter_exactly_by_active_code_title_and_start_date(app: Applica
     widget(Some("alpha"), true, Some(1), Some(date(2026, 5, 1))).await?;
     widget(Some("beta"), false, Some(2), Some(date(2026, 5, 2))).await?;
     widget(Some("gamma"), true, Some(3), Some(date(2026, 5, 3))).await?;
+    widget(Some("delta"), false, Some(4), Some(date(2026, 5, 4))).await?;
 
     for (query, expected) in [
         ("is_active=1", vec!["alpha", "gamma"]),
-        ("is_active=0", vec!["beta"]),
+        ("is_active=0", vec!["beta", "delta"]),
         ("code=amm", vec!["gamma"]),
         ("title=bet", vec!["beta"]),
         ("from_date=2026-05-02", vec!["beta"]),
         ("to_date=2026-05-02", vec!["beta"]),
         ("from_date=2026-05-02&to_date=2026-05-03", vec!["beta", "gamma"]),
-        ("order_by[]=sort&order_type[]=desc", vec!["gamma", "beta", "alpha"]),
-        ("order_by[]=title&order_type[]=desc", vec!["gamma", "beta", "alpha"]),
+        ("from_date=2026-05-02&to_date=2026-05-03&is_active=1", vec!["gamma"]),
+        ("from_date=2026-05-02&to_date=2026-05-03&is_active=0", vec!["beta"]),
+        (
+            "from_date=2026-05-02&to_date=2026-05-03&order_by[]=sort&order_type[]=desc",
+            vec!["gamma", "beta"],
+        ),
+        (
+            "order_by[]=sort&order_type[]=desc",
+            vec!["delta", "gamma", "beta", "alpha"],
+        ),
+        (
+            "order_by[]=title&order_type[]=desc",
+            vec!["gamma", "delta", "beta", "alpha"],
+        ),
     ] {
         let labels: Vec<String> = app
             .get(format!("{LIST}?{query}"))

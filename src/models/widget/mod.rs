@@ -12,6 +12,7 @@ use laravel::time::{Timestamp, civil::Date};
 use laravel::validation::{DatabaseRules, InvalidInput, Rule, Rules, Sometimes, Validate, ValidatesRequest};
 use serde::Serialize;
 
+mod builder;
 mod form;
 mod list;
 

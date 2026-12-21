@@ -24,7 +24,7 @@ pub use filters::{FilterKind, FilterOption, SearchField, Suggestion, Suggestions
 pub use sections::{FormUrls, ListSection, SectionMenu, SectionRoutes, Sections, TopBar};
 
 use crate::admin_form::AdminSection;
-use crate::models::AdminUser;
+use crate::models::{AdminUser, HasActiveStatus, StatusBuilder};
 
 /// What an Admin Section supplies to the one list of `handlers::admin::lists`: its configuration entry and the typed
 /// queries and values behind its keys.
@@ -62,4 +62,15 @@ pub trait AdminList: AdminSection + ListColumns {
 
     /// The selected records still there, in the order they can be deleted.
     fn selected(ids: &[u64]) -> impl Future<Output = laravel::Result<Vec<Self>>> + Send;
+}
+
+pub(crate) fn filter_status<T>(query: Builder<T>, status: Option<u8>) -> Builder<T>
+where
+    T: HasActiveStatus,
+{
+    match status {
+        Some(1) => query.active(),
+        Some(_) => query.inactive(),
+        None => query,
+    }
 }

@@ -235,6 +235,15 @@ async fn each_filter_narrows_the_list_and_the_total(app: Application) -> laravel
 
     let cases = [
         (format!("?parent_id={}", company.id), vec!["Storia aziendale", "Sedi"]),
+        (
+            format!("?parent_id={}&is_active=1", company.id),
+            vec!["Storia aziendale"],
+        ),
+        (format!("?parent_id={}&is_active=0", company.id), vec!["Sedi"]),
+        (
+            format!("?parent_id={}&order_by[]=sort&order_type[]=desc", company.id),
+            vec!["Sedi", "Storia aziendale"],
+        ),
         ("?is_active=1".to_owned(), vec!["Azienda", "Storia aziendale"]),
         ("?is_active=0".to_owned(), vec!["Clienti", "Sedi"]),
         ("?title=STORIA".to_owned(), vec!["Storia aziendale"]),

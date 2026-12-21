@@ -14,7 +14,9 @@ use crate::admin_fields::{SORT, resolve_optional, serialize_optional};
 use crate::admin_form::AdminSection;
 use crate::config::admin_path::{AdminPath, RESERVED_PREFIXES};
 use crate::config::website_locales::WebsiteLocales;
+use crate::models::StatusBuilder;
 
+mod builder;
 mod fields;
 mod form;
 mod list;
@@ -160,7 +162,7 @@ impl Article {
     }
 
     pub fn published() -> Builder<Article> {
-        Article::with_translation().filter(Article::is_active.eq(true))
+        Article::with_translation().active()
     }
 
     /// The Home text in this Website Locale, without content fallback.
