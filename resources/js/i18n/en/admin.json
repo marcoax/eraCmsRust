@@ -262,6 +262,7 @@
         "drop": "Drop files here or",
         "browse": "browse",
         "maxSize": "max {{size}}",
+        "incompatible": "This file does not meet the requirements for this field. Choose another file.",
         "error": "An error occurred",
         "view": "View",
         "delete": "Delete item",

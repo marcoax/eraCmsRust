@@ -262,6 +262,7 @@
         "drop": "Trascina qui i file o",
         "browse": "sfoglia",
         "maxSize": "max {{size}}",
+        "incompatible": "Il file non rispetta i limiti di questo campo. Scegli un altro file.",
         "error": "Si è verificato un errore",
         "view": "Vedi",
         "delete": "Elimina elemento",

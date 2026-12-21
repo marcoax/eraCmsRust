@@ -58,6 +58,18 @@ pub struct UploadField {
 }
 
 impl UploadField {
+    fn accepts(&self, media: &Media) -> bool {
+        self.collection == media.collection_name
+            && self.limits.extensions.iter().any(|ext| {
+                *ext == media.file_ext || matches!((*ext, media.file_ext.as_str()), ("jpg", "jpeg") | ("jpeg", "jpg"))
+            })
+            && media.size <= self.limits.max_kilobytes as u64 * 1024
+            && self
+                .limits
+                .max_dimension
+                .is_none_or(|max| media.width.zip(media.height).is_some_and(|(w, h)| w.max(h) <= max))
+    }
+
     /// Whether the upload's content is an OLE compound file and the field accepts Word documents.
     pub(crate) fn is_ole_document(&self, file: &UploadedFile) -> bool {
         file.content_type() == Some("application/x-ole-storage") && self.limits.extensions.contains(&"doc")
@@ -341,8 +353,8 @@ pub(crate) async fn delete_unless_kept(stored: Option<u64>, kept: Option<u64>) -
     Ok(())
 }
 
-/// Recheck ownership under the shared write lock, after HTTP request validation.
-pub(crate) async fn validate_attachment_owners(
+/// Only new attachments must meet today's limits. An edit can keep an older file.
+pub(crate) async fn validate_attachments<S: crate::admin_form::AdminSection>(
     image: Option<u64>,
     doc: Option<u64>,
     article: Option<u64>,
@@ -372,21 +384,29 @@ pub(crate) async fn validate_attachment_owners(
         ),
         ("doc_media_id", doc, Article::doc_media_id, Example::doc_media_id),
     ] {
-        if let Some(id) = id
-            && (Article::query()
-                .filter(article_column.eq(id))
-                .filter(article.map(|own| Article::id.ne(own)))
-                .exists()
-                .await?
-                || Example::query()
-                    .filter(example_column.eq(id))
-                    .filter(example.map(|own| Example::id.ne(own)))
-                    .exists()
-                    .await?)
+        let Some(id) = id else { continue };
+        let articles = Article::query()
+            .filter(article_column.eq(id))
+            .pluck(Article::id)
+            .await?;
+        let examples = Example::query()
+            .filter(example_column.eq(id))
+            .pluck(Example::id)
+            .await?;
+        if articles.iter().any(|&owner| Some(owner) != article) || examples.iter().any(|&owner| Some(owner) != example)
         {
             return Err(laravel::validation::InvalidInput::new()
                 .with(field, "media.taken")
                 .into());
+        }
+        if articles.is_empty() && examples.is_empty() {
+            let upload = S::field_spec().get(field).expect("declared upload field");
+            let media = Media::find(id).await?.filter(|media| upload.accepts(media));
+            if media.is_none() {
+                return Err(laravel::validation::InvalidInput::new()
+                    .with(field, "media.incompatible")
+                    .into());
+            }
         }
     }
     Ok(())
