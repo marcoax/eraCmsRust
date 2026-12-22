@@ -9,15 +9,15 @@ Functions every PHP list or form gets from shared code. Copy the rows that apply
 | Dashboard card and count, or its absence | `home` in the section entry | `SectionMenu` |
 | Dashboard filters by title and group | `resources/js/components/admin/Dashboard/` | Shared |
 | Page sizes and default | `app/eraCms/Admin/AdminList.php` | Shared |
-| On mobile, page size visible when the section has no filters | `AdminListSearch.vue` | Differs: always behind the Filters button |
-| Page past the end; `page` removed from the URL of an empty list | `useAdminList.ts` | First shared, second differs |
+| On mobile, page size visible when the section has no filters | `AdminListSearch.vue` | Differs: always behind the Filters button (#313) |
+| Page past the end; `page` removed from the URL of an empty list | `useAdminList.ts` | First shared, second differs (#313) |
 | Default order, with `id` as tie-breaker | `AdminSectionConfig.php` | Section declaration |
 | Position of NULL in each sortable nullable column | MySQL: first ascending, last descending | PostgreSQL does the opposite: `SOCIALS`, `METRICS` and `NEWSLETTERS` each repeat an order expression that puts NULL below every stored value. One more use waits for, or builds, the shared one: #245 |
 | At most three sort keys; unknown column, unknown or missing direction | `AdminListOrder.php` | Three keys, as PHP. Unknown column ignored, missing or unknown direction ascending (#234) |
 | Empty-list text, loading indicator | `AdminListShell.vue` | Shared |
 | Notice of a failed request, inside the list | `AdminListShell.vue` | Alert in the list; after a failed action, with "Refresh list" (#234) |
 | Mobile card: title and meta columns | `ListMobileRole.php` | `MobileRole` |
-| Record label, with `#id` when the title is blank | `AdminListRow.php` | Differs: no `#id` fallback |
+| Record label, with `#id` when the title is blank | `AdminListRow.php` | Differs: no `#id` fallback (#313) |
 | Select one, select the page | `AdminList.php` | Shared |
 | Delete confirmation | `AdminListRow.php`, `resources/lang/*/admin.php` | Shared |
 | Single delete: 403 for a refused role, 404 for a missing ID, permanent | `AjaxController.php` | Shared |

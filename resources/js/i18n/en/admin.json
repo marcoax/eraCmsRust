@@ -53,6 +53,7 @@
         "roles": "Roles",
         "tags": "Tags",
         "metrics": "Metrics",
+        "contacts": "Contacts",
         "newsletters": "Newsletter subscriptions",
         "widgets": "Widgets"
     },
@@ -101,7 +102,10 @@
         "name": "Name",
         "displayName": "Display name",
         "level": "Level",
-        "unit": "Unit"
+        "unit": "Unit",
+        "company": "Company",
+        "message": "Message",
+        "status": "Status"
     },
     "placeholderContent": {
         "open": "Dummy item",

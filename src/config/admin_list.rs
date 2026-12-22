@@ -6,7 +6,8 @@ use crate::admin_list::{
     TopBar,
 };
 use crate::models::{
-    AdminUser, Article, Country, Domain, Example, Metric, Newsletter, Role, Setting, Social, State, Tag, Widget,
+    AdminUser, Article, Contact, Country, Domain, Example, Metric, Newsletter, Role, Setting, Social, State, Tag,
+    Widget,
 };
 
 /// PHP `item_per_pages`.
@@ -20,6 +21,7 @@ pub const COMMUNICATIONS_GROUP: DashboardGroup = DashboardGroup::new("group.comm
 
 pub const SECTIONS: &[&ListSection] = &[
     &ARTICLES,
+    &CONTACTS,
     &NEWSLETTERS,
     &EXAMPLES,
     &DOMAINS,
@@ -229,6 +231,32 @@ pub const METRICS: ListSection = ListSection {
         ..Actions::DEFAULT
     },
     default_order: &[("id", Direction::Asc)],
+    page_sizes: PAGE_SIZES,
+    default_page_size: DEFAULT_PAGE_SIZE,
+    roles: &["su", "admin", "user"],
+};
+
+/// The website creates the requests: the admin only marks them as read, as PHP. `edit` opens that inline switch alone,
+/// as the section has no form.
+pub const CONTACTS: ListSection = ListSection {
+    routes: SectionRoutes::list::<Contact>(),
+    menu: SectionMenu {
+        home: true,
+        top_bar: TopBar {
+            show: true,
+            group: true,
+            submodels: &[],
+        },
+        ..SectionMenu::new("section.contacts", "fas fa-envelope", COMMUNICATIONS_GROUP)
+    },
+    columns: Contact::COLUMNS,
+    search: &[],
+    actions: Actions {
+        create: ActionAvailability::Disabled,
+        delete: ActionAvailability::Disabled,
+        ..Actions::DEFAULT
+    },
+    default_order: &[("id", Direction::Desc)],
     page_sizes: PAGE_SIZES,
     default_page_size: DEFAULT_PAGE_SIZE,
     roles: &["su", "admin", "user"],

@@ -2,6 +2,27 @@
 
 The history of the ports made with this skill, newest first. [php-port.md](php-port.md) says how to score a run and classify an error. Rules live in `SKILL.md`, `php-port.md` and the guide; nothing here is a rule.
 
+## 2026-12-22: Contact (#221)
+
+```text
+Score: 32/37 (1 missing, 4 wrong). Of the 32 correct: 1 Not supported (#207).
+Implementation skill: eracms-rust-admin-module
+Agent: implement | Claude Code | claude-opus-5-6 | effort unknown
+Agent: review | Codex | gpt-6-sol | effort medium
+```
+
+The second list-only section, and the first whose only write is an inline switch. The reviewer found no code defect: every error was in the parity table.
+
+| # | Error | Found by | Cause | Action |
+| --- | --- | --- | --- | --- |
+| 1 | The table said a page past the end is empty. Rust redirects to the last page, as PHP does in `useAdminList.ts` | Reviewer | Instruction present but not followed: `shared-rows.md` is the starting point, to be confirmed in the code | Row corrected |
+| 2 | JSON create and duplicate (and update, left out) were marked approved on the Newsletter precedent, which covers the JSON read only | Reviewer | Instruction present but not followed: a departure needs the issue or the maintainer to state it (`php-parity.md` rule 2); recurs from Metric (#202) row 3 | Duplicate is refused by PHP too; the maintainer approved leaving out read, create and update for now. Rewording applied with row 5 |
+| 3 | No row for the form save in one transaction | Reviewer | Instruction present but not followed: every shared row that applies is copied; recurs from Metric (#202) row 2 | Row added |
+| 4 | The page-size row left out the fallback for an unsupported size, and the delete row the absent confirmation | Reviewer | Same as 3 | Rows corrected |
+| 5 | Three shared differences (mobile page size, `page` in the URL of an empty list, no `#id` label) were marked approved with "Shared row" as the only evidence; `shared-rows.md` says that they differ, not that they were approved | Code review | Instruction present but not followed: same as row 2 | Maintainer approved the three differences for every list; recorded in `php-parity.md`. Rewording approved and applied to `php-port.md` |
+| 6 | The factory row cited T6, which does not use the factory, and no test covered the inline notice | Code review | Instruction present but not followed: a Ported row needs the actual assertion; recurs from Widget (#205) row 6 | Row corrected; notice asserted in `tests/contacts.rs` |
+| 7 | `mod.rs` re-exported `ContactFactory`, which no code outside the model names | Code review | Instruction present but not followed: `docs/agents/model-layout.md`, `factory.rs` row, whose own example `NewsletterFactory` has the same problem | Re-export removed |
+
 ## 2026-12-19: Widget (#205)
 
 ```text

@@ -53,6 +53,7 @@
         "roles": "Ruoli",
         "tags": "Tag",
         "metrics": "Contatori",
+        "contacts": "Contatti",
         "newsletters": "Iscrizioni newsletter",
         "widgets": "Widget"
     },
@@ -101,7 +102,10 @@
         "name": "Nome",
         "displayName": "Etichetta",
         "level": "Livello",
-        "unit": "Unità di misura"
+        "unit": "Unità di misura",
+        "company": "Azienda",
+        "message": "Messaggio",
+        "status": "Stato"
     },
     "placeholderContent": {
         "open": "Dummy item",
