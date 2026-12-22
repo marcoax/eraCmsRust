@@ -21,7 +21,7 @@ pub async fn index(
     let field = section
         .search_for(&admin)
         .into_iter()
-        .find(|field| field.key == key)
+        .find(|field| field.key() == key)
         .or_abort(404)?;
     let FilterKind::Suggest(resolve) = field.kind else {
         laravel::abort!(404)

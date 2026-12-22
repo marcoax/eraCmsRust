@@ -23,22 +23,27 @@ const ACTIVE_OPTIONS: &[(&str, &str)] = &[("0", "list.no"), ("1", "list.yes")];
 #[derive(Serialize)]
 pub struct NoFilters {}
 
-/// A filter of the search bar, as an entry of PHP `field_searchable`. Only `list_filters!` can make its `binding`.
+/// A filter of the search bar, as an entry of PHP `field_searchable`. The key belongs to the query binding.
+///
+/// ```compile_fail
+/// let mut field = app::models::Country::FILTERS[0];
+/// field.key = "iso_code";
+/// ```
 #[derive(Clone, Copy)]
 pub struct SearchField {
-    pub key: &'static str,
     pub label: &'static str,
     pub kind: FilterKind,
     /// The roles that may filter by it, as PHP `roles`; empty for all.
     pub roles: &'static [&'static str],
-    pub binding: FilterBinding,
+    binding: FilterBinding,
 }
 
 /// The typed query and options of a filter, with the model they belong to.
 #[derive(Clone, Copy)]
-pub struct FilterBinding {
+struct FilterBinding {
+    key: &'static str,
     /// The model that declared the filter.
-    pub model: &'static str,
+    model: &'static str,
     operation: &'static (dyn Any + Send + Sync),
 }
 
@@ -47,22 +52,40 @@ pub(crate) struct FilterOperation<M: AdminList> {
     pub(crate) options: fn(&M::Page, &M::Filters) -> FilterOptions,
 }
 
-impl FilterBinding {
-    pub(crate) const fn new<M: AdminList>(operation: &'static FilterOperation<M>) -> Self {
+impl SearchField {
+    pub(crate) const fn new<M: AdminList>(
+        key: &'static str,
+        label: &'static str,
+        kind: FilterKind,
+        roles: &'static [&'static str],
+        operation: &'static FilterOperation<M>,
+    ) -> Self {
         Self {
-            model: M::META.name,
-            operation,
+            label,
+            kind,
+            roles,
+            binding: FilterBinding {
+                key,
+                model: M::META.name,
+                operation,
+            },
         }
     }
-}
 
-impl SearchField {
+    pub const fn key(&self) -> &'static str {
+        self.binding.key
+    }
+
+    pub(crate) const fn model(&self) -> &'static str {
+        self.binding.model
+    }
+
     fn operation<M: AdminList>(&self) -> laravel::Result<&'static FilterOperation<M>> {
         let operation: &'static dyn Any = self.binding.operation;
         operation.downcast_ref().ok_or_else(|| {
             laravel::Error::msg(format!(
                 "filter `{}` belongs to {}, not to {}",
-                self.key,
+                self.key(),
                 self.binding.model,
                 M::META.name
             ))
@@ -235,12 +258,9 @@ macro_rules! list_filters {
             [$($fields)* $(#[$meta])* $key: Option<$type>,]
             [$($definitions,)* {
                 const FILTER: $crate::admin_list::Filter<$model, $type> = $filter;
-                $crate::admin_list::SearchField {
-                    key: stringify!($key),
-                    label: FILTER.label,
-                    kind: FILTER.kind,
-                    roles: FILTER.roles,
-                    binding: $crate::admin_list::FilterBinding::new::<$model>(const {
+                $crate::admin_list::SearchField::new::<$model>(
+                    stringify!($key), FILTER.label, FILTER.kind, FILTER.roles,
+                    const {
                         &$crate::admin_list::FilterOperation::<$model> {
                             apply: |query, filters: &$input| match filters.$key.clone() {
                                 Some(value) => (FILTER.apply)(query, value),
@@ -248,8 +268,8 @@ macro_rules! list_filters {
                             },
                             options: |page, filters: &$input| (FILTER.options)(page, filters.$key.clone()),
                         }
-                    }),
-                }
+                    },
+                )
             },]
             $($rest)*);
     };
@@ -268,18 +288,15 @@ macro_rules! list_filters {
     (@bound $model:ident, $input:ident, $key:ident, $label:literal, $bound:ident, $from:ident, $to:ident,
         $filter:expr) => {{
         const FILTER: $crate::admin_list::DateFilter<$model> = $filter;
-        $crate::admin_list::SearchField {
-            key: stringify!($key),
-            label: $label,
-            kind: $crate::admin_list::FilterKind::DateRange,
-            roles: &[],
-            binding: $crate::admin_list::FilterBinding::new::<$model>(const {
+        $crate::admin_list::SearchField::new::<$model>(
+            stringify!($key), $label, $crate::admin_list::FilterKind::DateRange, &[],
+            const {
                 &$crate::admin_list::FilterOperation::<$model> {
                     apply: |query, filters: &$input| FILTER.$bound(query, filters.$from, filters.$to),
                     options: |_, _| Box::pin(async { Ok(Vec::new()) }),
                 }
-            }),
-        }
+            },
+        )
     }};
 
     (@entry [$pound:tt $query:tt] $model:ident, $input:ident, [$($fields:tt)*] [$($definitions:expr,)*]) => {

@@ -131,7 +131,7 @@ flowchart LR
                                     <code>src/<wbr />config/<wbr />admin_list.rs</code>
                                 </td>
                                 <td class="px-3 py-2">
-                                    Il registro definisce ruoli, menu, azioni, ordinamento e route, e seleziona i filtri del modello (<code>search: Example::FILTERS</code>). Le colonne sono qui, salvo Country, Newsletter, Example e Role che le dichiarano nel proprio <code>list.rs</code> (#260, #262).
+                                    Il registro definisce ruoli, menu, azioni, ordinamento e route, e seleziona i filtri del modello (<code>search: Example::FILTERS</code>). Ogni modello dichiara le colonne nel proprio <code>list.rs</code> con <code>list_columns!</code> (#260, #262).
                                 </td>
                                 <td class="px-3 py-2">Unico elenco delle sezioni.</td>
                             </tr>

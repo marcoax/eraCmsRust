@@ -2,9 +2,10 @@
 //! and its actions. Examples is `su` only and Articles is open to `su`, `admin` and `user`.
 
 use app::admin_form::AdminSection;
-use app::admin_list::{ActionAvailability, Actions, Column, ColumnKind, ListSection, SearchField};
+use app::admin_list::{ActionAvailability, Actions, Column, ColumnKind, ListSection};
 use app::config::admin_list::EXAMPLES;
 use app::models::{AdminUser, Article, Example, ExampleTranslation};
+use app::testing::list_filter;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
@@ -210,13 +211,11 @@ async fn an_admin_user_without_roles_opens_no_section(app: Application) -> larav
 
 /// The Examples entry opened to every role, so its column and action roles decide alone, with a filter for `su`.
 const OPEN_EXAMPLES: ListSection = ListSection {
-    search: &[
-        Example::FILTERS[4],
-        SearchField {
-            roles: &["su"],
-            ..Example::FILTERS[5]
-        },
-    ],
+    search: &[list_filter(&EXAMPLES, "title"), {
+        let mut slug = list_filter(&EXAMPLES, "slug");
+        slug.roles = &["su"];
+        slug
+    }],
     roles: &["su", "admin", "user"],
     ..EXAMPLES
 };
@@ -237,7 +236,7 @@ async fn columns_filters_and_actions_follow_their_own_roles(_app: Application) -
         OPEN_EXAMPLES
             .search_for(admin_user)
             .iter()
-            .map(|field| field.key)
+            .map(|field| field.key())
             .collect::<Vec<_>>()
     };
     assert_eq!(filters(&su), ["title", "slug"]);

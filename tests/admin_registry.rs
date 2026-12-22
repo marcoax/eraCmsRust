@@ -1,8 +1,8 @@
 use app::admin_list::{
     ActionAvailability, Actions, FilterKind, ListSection, SearchField, SectionMenu, SectionRoutes, Sections,
 };
-use app::config::admin_list::{COUNTRIES, EXAMPLES, ROLES, SECTIONS, SETTINGS};
-use app::models::{AdminUser, Country, Role, Setting};
+use app::config::admin_list::{ARTICLES, EXAMPLES, ROLES, SECTIONS, SETTINGS};
+use app::models::{AdminUser, Role, Setting};
 use laravel::model::create;
 use laravel::testing::{TestRequest, TestResponse, prelude::*};
 use serde_json::{Value, json};
@@ -293,58 +293,43 @@ async fn restricted_actions_match_direct_requests_for_a_section_member(app: Appl
 
 fn suggestions() -> Application {
     use app::admin_list::Suggestion;
-    const fn field(base: SearchField, key: &'static str, kind: FilterKind) -> SearchField {
-        SearchField {
-            key,
-            label: "column.name",
-            roles: &[],
-            kind,
-            ..base
-        }
+    use app::testing::list_filter;
+
+    const fn suggestion(mut field: SearchField, lookup: fn(String) -> app::admin_list::Suggestions) -> SearchField {
+        field.kind = FilterKind::Suggest(lookup);
+        field
     }
-    const NAME: SearchField = Country::FILTERS[0];
-    const DOMAIN: SearchField = Setting::FILTERS[0];
+
     const SECTIONS: &[&ListSection] = &[
         &ListSection {
-            search: &[field(
-                NAME,
-                "name",
-                FilterKind::Suggest(|term| {
-                    Box::pin(async move {
-                        Ok(vec![Suggestion {
-                            value: 1,
-                            caption: format!("Country {term}"),
-                        }])
-                    })
-                }),
-            )],
-            ..COUNTRIES
+            search: &[suggestion(list_filter(&EXAMPLES, "title"), |term| {
+                Box::pin(async move {
+                    Ok(vec![Suggestion {
+                        value: 1,
+                        caption: format!("Example {term}"),
+                    }])
+                })
+            })],
+            ..EXAMPLES
         },
         &ListSection {
             search: &[
-                field(
-                    DOMAIN,
-                    "name",
-                    FilterKind::Suggest(|term| {
-                        Box::pin(async move {
-                            Ok(vec![Suggestion {
-                                value: 2,
-                                caption: format!("Setting {term}"),
-                            }])
-                        })
-                    }),
-                ),
-                SearchField {
-                    roles: &["su"],
-                    ..field(
-                        DOMAIN,
-                        "hidden",
-                        FilterKind::Suggest(|_| Box::pin(async { Ok(vec![]) })),
-                    )
+                suggestion(list_filter(&ARTICLES, "title"), |term| {
+                    Box::pin(async move {
+                        Ok(vec![Suggestion {
+                            value: 2,
+                            caption: format!("Article {term}"),
+                        }])
+                    })
+                }),
+                {
+                    let mut slug = suggestion(list_filter(&ARTICLES, "slug"), |_| Box::pin(async { Ok(vec![]) }));
+                    slug.roles = &["su"];
+                    slug
                 },
-                field(DOMAIN, "domain", FilterKind::Text),
+                list_filter(&ARTICLES, "sort"),
             ],
-            ..SETTINGS
+            ..ARTICLES
         },
     ];
     app::testing::with_sections(SECTIONS).create()
@@ -355,9 +340,9 @@ async fn suggestion_links_resolve_the_same_field_against_the_requested_section(
     app: Application,
 ) -> laravel::Result<()> {
     let session = login(&app, "su").await?;
-    for (key, id, caption) in [("countries", 1, "Country abc"), ("settings", 2, "Setting abc")] {
+    for (key, id, caption) in [("examples", 1, "Example abc"), ("articles", 2, "Article abc")] {
         let path = format!("/admin-era/list/{key}");
-        let url = format!("{path}/suggest/name");
+        let url = format!("{path}/suggest/title");
         app.get(&path)
             .with_cookies_from(&session)
             .await
@@ -375,15 +360,15 @@ async fn suggestion_links_resolve_the_same_field_against_the_requested_section(
 #[laravel::test(app = suggestions)]
 async fn suggestions_check_section_and_visible_filter_kind(app: Application) -> laravel::Result<()> {
     let session = login(&app, "admin").await?;
-    app.get("/admin-era/list/countries/suggest/name?term=q")
+    app.get("/admin-era/list/examples/suggest/title?term=q")
         .with_cookies_from(&session)
         .await
         .assert_redirect_to("/admin-era");
     for path in [
-        "unknown/suggest/name",
-        "settings/suggest/hidden",
-        "settings/suggest/nope",
-        "settings/suggest/domain",
+        "unknown/suggest/title",
+        "articles/suggest/slug",
+        "articles/suggest/nope",
+        "articles/suggest/sort",
     ] {
         app.get(format!("/admin-era/list/{path}?term=q"))
             .with_cookies_from(&session)
@@ -789,7 +774,7 @@ fn every_section_shows_the_filters_its_model_declares_in_order() {
                     FilterKind::DateRange => "date_range",
                     FilterKind::Distinct => "distinct",
                 };
-                let (section, key, label) = (section.routes.key, field.key, field.label);
+                let (section, key, label) = (section.routes.key, field.key(), field.label);
                 format!("{section} {key} {label} {kind} {:?}", field.roles)
             })
         })

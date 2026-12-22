@@ -84,32 +84,6 @@ list_filters!(
     sort: i32 => Filter::number("column.sort", |query, sort| query.filter(Example::sort.eq(sort))),
 );
 
-fn article_options(page: &ExamplesPage) -> FilterOptions {
-    let mut options: Vec<FilterOption> = page
-        .article_titles
-        .iter()
-        .map(|(id, label)| FilterOption {
-            value: id.to_string(),
-            label: label.clone(),
-        })
-        .collect();
-    options.sort_by(|a, b| (&a.label, &a.value).cmp(&(&b.label, &b.value)));
-
-    Box::pin(async move { Ok(options) })
-}
-
-fn selected_article(page: &ExamplesPage, id: Option<u64>) -> FilterOptions {
-    let selected = id.and_then(|id| {
-        let label = page.article_titles.get(&id)?.clone();
-        Some(FilterOption {
-            value: id.to_string(),
-            label,
-        })
-    });
-
-    Box::pin(async move { Ok(selected.into_iter().collect()) })
-}
-
 impl AdminList for Example {
     type Filters = ExampleFilters;
 
@@ -174,6 +148,32 @@ impl AdminList for Example {
     async fn selected(ids: &[u64]) -> laravel::Result<Vec<Example>> {
         Example::query().filter(Example::id.is_in(ids)).get().await
     }
+}
+
+fn article_options(page: &ExamplesPage) -> FilterOptions {
+    let mut options: Vec<FilterOption> = page
+        .article_titles
+        .iter()
+        .map(|(id, label)| FilterOption {
+            value: id.to_string(),
+            label: label.clone(),
+        })
+        .collect();
+    options.sort_by(|a, b| (&a.label, &a.value).cmp(&(&b.label, &b.value)));
+
+    Box::pin(async move { Ok(options) })
+}
+
+fn selected_article(page: &ExamplesPage, id: Option<u64>) -> FilterOptions {
+    let selected = id.and_then(|id| {
+        let label = page.article_titles.get(&id)?.clone();
+        Some(FilterOption {
+            value: id.to_string(),
+            label,
+        })
+    });
+
+    Box::pin(async move { Ok(selected.into_iter().collect()) })
 }
 
 fn article_titles() -> Builder {

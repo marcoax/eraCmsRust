@@ -233,12 +233,12 @@ async fn search_fields<S: AdminList>(
     let mut fields = Vec::new();
 
     for field in search {
-        let value = values.get(field.key).cloned().unwrap_or(Value::Null);
+        let value = values.get(field.key()).cloned().unwrap_or(Value::Null);
         let mut suggest_url = None;
         let (kind, options) = match field.kind {
             FilterKind::DateRange => ("date_range", Vec::new()),
             FilterKind::Suggest(_) => {
-                suggest_url = Some(route!(list_suggestions::index, S::SECTION, field.key)?);
+                suggest_url = Some(route!(list_suggestions::index, S::SECTION, field.key())?);
                 ("suggest", field.options::<S>(page, filters).await?)
             }
             FilterKind::Text => ("text", Vec::new()),
@@ -256,7 +256,7 @@ async fn search_fields<S: AdminList>(
             FilterKind::Relation | FilterKind::Distinct => ("relation", field.options::<S>(page, filters).await?),
         };
         fields.push(SearchFieldProps {
-            key: field.key,
+            key: field.key(),
             kind,
             label: field.label,
             value,

@@ -23,9 +23,7 @@ pub use columns::{
 };
 pub(crate) use columns::{cell_writer, list_columns};
 pub(crate) use filters::{DateFilter, Filter, FilterOperation, list_filters};
-pub use filters::{
-    DateMode, FilterBinding, FilterKind, FilterOption, FilterOptions, NoFilters, SearchField, Suggestion, Suggestions,
-};
+pub use filters::{DateMode, FilterKind, FilterOption, FilterOptions, NoFilters, SearchField, Suggestion, Suggestions};
 pub use sections::{FormUrls, ListSection, SectionMenu, SectionRoutes, Sections, TopBar};
 
 use crate::admin_form::AdminSection;

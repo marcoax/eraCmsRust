@@ -35,10 +35,7 @@ const _: () = {
         let ListSection { routes, search, .. } = SECTIONS[section];
         let mut field = 0;
         while field < search.len() {
-            assert!(
-                same(search[field].binding.model, routes.model),
-                "A filter of another model"
-            );
+            assert!(same(search[field].model(), routes.model), "A filter of another model");
             field += 1;
         }
         section += 1;
@@ -294,7 +291,7 @@ pub const WIDGETS: ListSection = ListSection {
     roles: &["su", "admin", "user"],
 };
 
-const fn same(first: &str, second: &str) -> bool {
+pub(crate) const fn same(first: &str, second: &str) -> bool {
     let (first, second) = (first.as_bytes(), second.as_bytes());
     if first.len() != second.len() {
         return false;
