@@ -7,7 +7,7 @@ description: "Migrate an existing eraCmsRust Admin Section to the Model layout u
 
 Invoke as `/eracms-rust-migrate-model Country` (Codex: `$eracms-rust-migrate-model Country`). Resolve the name against `SECTIONS` in `src/config/admin_list.rs`; ask which one when it matches several. When the PR is already merged, go to step 5. Asked only for a prompt, return a model-specific prompt carrying the current scope and the approval checkpoint, then stop.
 
-The goal is **the box**: the section's line in the "Adoption by section" checklist of [#262](https://github.com/marcoax/eraCmsRust/issues/262), tickable when the section has its [Model layout](../../../docs/agents/model-layout.md), its form declared only with `.add(Field::…)`, and its media ids on the shared path of #236 where it has media. Each PR takes its section as far toward the box as its dependencies allow. One PR per model, unless the approved plan groups several small ones: then one branch, one commit per model and one final full check. Filters stay in #287.
+The goal is **the box**: the section's line in the "Adoption by section" checklist of [#262](https://github.com/marcoax/eraCmsRust/issues/262), tickable when the section has its [Model layout](../../../docs/agents/model-layout.md), its form declared with `.add(Field::…)` for single fields, `.row([…])` for shared rows and `.group(…)` for reusable groups, and its media ids on the shared path of #236 where it has media. Each PR takes its section as far toward the box as its dependencies allow. One PR per model, unless the approved plan groups several small ones: then one branch, one commit per model and one final full check. Filters stay in #287.
 
 ## 1. Establish what remains, read-only
 

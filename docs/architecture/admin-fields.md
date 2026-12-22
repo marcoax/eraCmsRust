@@ -155,7 +155,7 @@ Verificare tre casi in [admin_list.rs](../../src/config/admin_list.rs).
 
 ### Trasformazioni
 
-[country::ISO_CODE](../../src/models/country/mod.rs) dichiara `.uppercase()` una volta. La [specifica](../../src/models/country/form.rs) registra il campo con `.add(Field::transformed_text(..))`. Il [middleware del form](../../src/routes/admin/sections.rs) applica la conversione prima della validazione di POST e PUT. Il [writer autorizzato](../../src/config/admin_list.rs) usa la stessa definizione per PATCH. Le altre trasformazioni standard restano da introdurre quando necessarie.
+[country::ISO_CODE](../../src/models/country/fields.rs) dichiara `.uppercase()` una volta. La [specifica](../../src/models/country/fields.rs) registra il campo con `.add(Field::transformed_text(..))`. Il [middleware del form](../../src/routes/admin/sections.rs) applica la conversione prima della validazione di POST e PUT. Il [writer autorizzato](../../src/models/country/list.rs) usa la stessa definizione per PATCH. Le altre trasformazioni standard restano da introdurre quando necessarie.
 
 Verificare che `it` venga salvato come `IT`. Se un altro record usa già `IT`, inviare `it` deve fallire per unicità in tutti i percorsi abilitati. In modifica il record corrente può conservare il proprio codice. Verificare sempre il valore riletto dal database.
 
@@ -236,7 +236,7 @@ Verificare collisioni anche tra chiavi interne e campi semplici. Provare due int
 ])
 ```
 
-In [Role](../../src/models/role/form.rs) il builder assegna a ogni cella della riga un identificatore di riga e uno span. [AdminForm.tsx](../../resources/js/components/admin/form/AdminForm.tsx) applica lo span al contenitore con etichetta, controllo, suggerimenti ed errori. Se il server omette una cella, le righe conservano la propria identità.
+[Role](../../src/models/role/fields.rs) dichiara i due nomi con `.row([…])`. Il [builder](../../src/field_spec.rs) assegna a ogni cella della riga un identificatore di riga e uno span. [AdminForm.tsx](../../resources/js/components/admin/form/AdminForm.tsx) applica lo span al contenitore con etichetta, controllo, suggerimenti ed errori. Se il server omette una cella, le righe conservano la propria identità.
 
 Usare chiavi di traduzione per `.placeholder()` e `.hint()`. Conservare la precedenza del messaggio del campo sul suggerimento del tipo. Distinguere il testo di aiuto dal tooltip esistente. `.class()` permette una personalizzazione CSS. Per i campi testuali ricavare il vincolo HTML `maxlength` dalla stessa regola di lunghezza usata dal server, evitando due valori indipendenti.
 
