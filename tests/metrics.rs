@@ -526,25 +526,25 @@ async fn the_metric_form_draws_the_php_field_spec(app: Application) -> laravel::
     let expected = json!([
         {
             "key": "title", "kind": "input", "label": "field.title", "required": true, "perLocale": true,
-            "width": null, "modalWidth": null, "rowItem": null, "tab": "content",
+            "width": null, "modalWidth": null, "tab": "content",
         },
         {
             "key": "value", "kind": "integer", "min": null, "max": null, "label": "field.value", "required": true,
             "perLocale": false, "width": "col-span-12 md:col-span-2",
-            "modalWidth": "col-span-4 sm:col-span-2 lg:col-span-1", "rowItem": null, "tab": "content",
+            "modalWidth": "col-span-4 sm:col-span-2 lg:col-span-1", "tab": "content",
         },
         {
             "key": "unit", "kind": "input", "label": "field.unit", "required": false, "perLocale": false,
-            "width": null, "modalWidth": null, "rowItem": null, "tab": "content",
+            "width": null, "modalWidth": null, "tab": "content",
         },
         {
             "key": "sort", "kind": "integer", "min": 0, "max": null, "label": "field.sort", "required": false,
             "perLocale": false, "width": "col-span-4 sm:col-span-2 lg:col-span-1",
-            "modalWidth": "col-span-4 sm:col-span-2 lg:col-span-1", "rowItem": null, "tab": "content",
+            "modalWidth": "col-span-4 sm:col-span-2 lg:col-span-1", "tab": "content",
         },
         {
             "key": "is_active", "kind": "checkbox", "label": "field.isActive", "required": false, "perLocale": false,
-            "width": null, "modalWidth": null, "rowItem": null, "tab": "content",
+            "width": null, "modalWidth": null, "tab": "content",
         },
     ]);
     for url in [CREATE.to_string(), edit(metric.id)] {

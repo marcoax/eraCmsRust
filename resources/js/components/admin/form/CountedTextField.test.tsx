@@ -22,7 +22,6 @@ function SeoInput(props: { lines: number | null; onValue: (value: FieldValue) =>
                 perLocale: false,
                 width: null,
                 modalWidth: null,
-                rowItem: null,
                 tab: 'seo',
                 recommendedLength: 60,
                 lines: props.lines,

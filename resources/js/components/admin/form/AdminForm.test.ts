@@ -16,7 +16,6 @@ function field(key: string, perLocale: boolean, tab: FormTab = 'content'): FormF
         perLocale,
         width: null,
         modalWidth: null,
-        rowItem: null,
         tab,
     };
 }
@@ -121,17 +120,6 @@ describe('explicit rows', () => {
         const cells = [0, 0, 2, 2].map((row, i) => ({ ...field(String(i), false), row, span: 6 }));
         const form = renderForm([cells[0], cells[3]]);
         expect(form.querySelectorAll('.cssRow')).toHaveLength(2);
-    });
-
-    it('isolates a default-width cell between two legacy rows', () => {
-        const form = renderForm([
-            { ...field('before', false), rowItem: 'start' },
-            { ...field('inside', false), row: 1 },
-            { ...field('after', false), rowItem: 'stop' },
-        ]);
-        const rows = form.querySelectorAll('.cssRow');
-        expect(rows).toHaveLength(3);
-        expect(rows[1].querySelector('div')?.style.getPropertyValue('--span')).toBe('12');
     });
 });
 

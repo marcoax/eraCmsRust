@@ -7,9 +7,6 @@ use super::parent_tree::TreeOption;
 use crate::admin_fields::{DecimalField, IntegerField, TextRules};
 use crate::config::services::GoogleMaps;
 
-/// The width of a row item without its own, as `DataTypeFactory::addStartItem` gives it.
-const ROW_ITEM_WIDTH: &str = "col-span-12 md:col-span-4";
-const ROW_ITEM_MODAL_WIDTH: &str = "col-span-12 md:col-span-6";
 /// eraCms PHP `config/eraCms/admin/option.php` `sort.form-class`.
 const SORT_WIDTH: &str = "col-span-4 sm:col-span-2 lg:col-span-1";
 /// The width eraCms PHP `NumberObject` gives its control.
@@ -34,8 +31,6 @@ pub struct FormField {
     pub width: Option<&'static str>,
     /// The grid width of the control in a modal form (`cssClassElementModal`).
     pub modal_width: Option<&'static str>,
-    /// Whether the field opens, continues or closes a row shared with its neighbours; `None` is a row of its own.
-    pub row_item: Option<RowItem>,
     /// Stable across removal of unreadable cells.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub row: Option<usize>,
@@ -164,15 +159,6 @@ pub struct RelationOption<T = u64> {
     pub label: String,
 }
 
-#[derive(Debug, Clone, Copy, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub enum RowItem {
-    Start,
-    /// A field between the opening and the closing one, PHP's `column` row item.
-    Column,
-    Stop,
-}
-
 impl FormField {
     pub fn new(key: &'static str, label: impl Into<Cow<'static, str>>, kind: FieldKind) -> Self {
         let width = match kind {
@@ -190,7 +176,6 @@ impl FormField {
             required_in_secondary: false,
             width,
             modal_width: width,
-            row_item: None,
             row: None,
             span: None,
             tab: FormTab::Content,
@@ -254,32 +239,6 @@ impl FormField {
     pub fn width(self, width: &'static str) -> Self {
         Self {
             width: Some(width),
-            ..self
-        }
-    }
-
-    pub fn start_row(self) -> Self {
-        self.row(RowItem::Start)
-    }
-
-    /// `DataTypeFactory::addRowItem`, which gives no modal width of its own.
-    pub fn in_row(self) -> Self {
-        Self {
-            width: self.width.or(Some(ROW_ITEM_WIDTH)),
-            row_item: Some(RowItem::Column),
-            ..self
-        }
-    }
-
-    pub fn stop_row(self) -> Self {
-        self.row(RowItem::Stop)
-    }
-
-    fn row(self, row_item: RowItem) -> Self {
-        Self {
-            width: self.width.or(Some(ROW_ITEM_WIDTH)),
-            modal_width: self.modal_width.or(Some(ROW_ITEM_MODAL_WIDTH)),
-            row_item: Some(row_item),
             ..self
         }
     }

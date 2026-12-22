@@ -421,44 +421,8 @@ impl FieldSpec {
         apply(self)
     }
 
-    pub fn add_date_range(self, range: DateRange) -> Self {
-        self.add(Field::date_range(range))
-    }
-
-    pub fn add_coordinates(self, coordinates: Coordinates) -> Self {
-        self.add(Field::coordinates(coordinates))
-    }
-
     fn find_field(&self, key: &str) -> Option<&Definition> {
         self.declared(key).map(|entry| &entry.field)
-    }
-
-    pub fn add_required_text(self, key: &'static str, field: RequiredTextField) -> Self {
-        self.add(Field::required_text(key, field))
-    }
-
-    pub fn add_transformed_text(self, key: &'static str, text: TransformedText) -> Self {
-        self.add(Field::transformed_text(key, text))
-    }
-
-    pub fn add_textarea(self, key: &'static str, field: TextField) -> Self {
-        self.add(Field::textarea(key, field))
-    }
-
-    pub fn add_integer(self, key: &'static str, field: IntegerField) -> Self {
-        self.add(Field::integer(key, field))
-    }
-
-    pub fn add_decimal(self, key: &'static str, field: DecimalField) -> Self {
-        self.add(Field::decimal(key, field))
-    }
-
-    pub fn add_checkbox(self, key: &'static str, default: bool) -> Self {
-        self.add(Field::checkbox(key, default))
-    }
-
-    pub fn add_relation(self, key: &'static str, required: bool) -> Self {
-        self.add(Field::relation(key, required))
     }
 
     /// Drops every key `actor` may not change from the request, both locale panels included.
@@ -735,8 +699,8 @@ mod tests {
     #[test]
     fn the_form_follows_declaration_order_and_uses_the_local_label_when_given() {
         let fields = FieldSpec::new("countries")
-            .add_checkbox("is_active", true)
-            .add_decimal("local_tax", country::VAT)
+            .add(Field::checkbox("is_active", true))
+            .add(Field::decimal("local_tax", country::VAT))
             .label("field.vat")
             .form_fields();
 
@@ -749,7 +713,7 @@ mod tests {
 
     #[test]
     fn a_spec_preserves_the_decimal_constraints_for_country_vat() {
-        let spec = FieldSpec::new("countries").add_decimal("vat", country::VAT);
+        let spec = FieldSpec::new("countries").add(Field::decimal("vat", country::VAT));
 
         let vat = spec.decimal("vat").unwrap();
         assert!(vat.required);
@@ -762,7 +726,7 @@ mod tests {
     fn a_spec_resolves_an_upload_and_required_text_by_key() {
         let spec = FieldSpec::new("banners")
             .add(Field::upload("image_media_id", UploadField::image))
-            .add_required_text("name", country::NAME);
+            .add(Field::required_text("name", country::NAME));
 
         assert_eq!(spec.get("image_media_id").unwrap().folder, "banners");
         assert_eq!(
@@ -775,9 +739,9 @@ mod tests {
     #[test]
     fn a_relation_resolves_by_key_without_options_and_takes_the_local_label() {
         let spec = FieldSpec::new("pages")
-            .add_relation("parent_id", false)
+            .add(Field::relation("parent_id", false))
             .label("field.parent")
-            .add_relation("role", true);
+            .add(Field::relation("role", true));
 
         let parent = spec.relation_field("parent_id", FieldKind::Input);
         assert_eq!(
@@ -815,7 +779,7 @@ mod tests {
     #[should_panic(expected = "article_id in banners must be populated")]
     fn a_populating_form_must_populate_every_relation() {
         let _ = FieldSpec::new("banners")
-            .add_relation("article_id", false)
+            .add(Field::relation("article_id", false))
             .add(Field::upload("image_media_id", UploadField::image))
             .form_fields_with([("image_media_id", FieldKind::Input)]);
     }
@@ -841,14 +805,6 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "duplicate field key role in pages")]
-    fn add_relation_refuses_a_duplicate_key() {
-        let _ = FieldSpec::new("pages")
-            .add_relation("role", true)
-            .add_relation("role", false);
-    }
-
-    #[test]
     #[should_panic(expected = "duplicate field key image_media_id in banners")]
     fn add_refuses_a_duplicate_key() {
         let _ = FieldSpec::new("banners")
@@ -861,6 +817,6 @@ mod tests {
     fn required_text_refuses_a_key_already_used_by_an_upload() {
         let _ = FieldSpec::new("banners")
             .add(Field::upload("name", UploadField::image))
-            .add_required_text("name", country::NAME);
+            .add(Field::required_text("name", country::NAME));
     }
 }

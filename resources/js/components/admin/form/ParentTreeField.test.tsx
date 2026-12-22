@@ -17,7 +17,6 @@ function choose(kind: FormField['kind'], values: (number | string)[], initial: F
         perLocale: false,
         width: null,
         modalWidth: null,
-        rowItem: null,
         tab: 'content',
         options: values.map((value) => ({ value, label: String(value) })),
     };

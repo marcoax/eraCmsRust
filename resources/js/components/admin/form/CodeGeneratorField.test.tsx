@@ -22,7 +22,6 @@ function CodeInput() {
                 perLocale: false,
                 width: null,
                 modalWidth: null,
-                rowItem: null,
                 tab: 'content',
             }}
             name="code"

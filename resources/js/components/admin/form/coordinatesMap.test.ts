@@ -195,7 +195,6 @@ const FIELD: FormField = {
     perLocale: false,
     width: 'col-span-12 sm:col-span-10',
     modalWidth: null,
-    rowItem: null,
     tab: 'content',
     lng: 'lng',
     mapsKey: null,

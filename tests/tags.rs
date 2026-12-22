@@ -352,11 +352,11 @@ async fn the_tag_form_draws_the_php_field_spec_and_keeps_its_slug_rule(app: Appl
     let expected = json!([
         {
             "key": "title", "kind": "input", "label": "field.title", "required": true, "perLocale": true,
-            "requiredInSecondary": true, "width": null, "modalWidth": null, "rowItem": null, "tab": "content",
+            "requiredInSecondary": true, "width": null, "modalWidth": null, "tab": "content",
         },
         {
             "key": "slug", "kind": "clearableInput", "label": "field.slug", "required": false, "perLocale": false,
-            "width": null, "modalWidth": null, "rowItem": null, "tab": "content",
+            "width": null, "modalWidth": null, "tab": "content",
         },
     ]);
     for url in [CREATE.to_string(), edit(tag.id)] {

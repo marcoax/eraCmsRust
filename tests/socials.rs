@@ -426,23 +426,23 @@ async fn the_social_form_draws_the_php_field_spec_and_keeps_its_icon_rule(app: A
     let expected = json!([
         {
             "key": "title", "kind": "input", "label": "field.title", "required": true, "perLocale": false,
-            "width": null, "modalWidth": null, "rowItem": null, "tab": "content",
+            "width": null, "modalWidth": null, "tab": "content",
         },
         {
             "key": "icon", "kind": "input", "label": "field.socialIcon", "required": true, "perLocale": false,
-            "width": null, "modalWidth": null, "rowItem": null, "tab": "content",
+            "width": null, "modalWidth": null, "tab": "content",
         },
         {
             "key": "link", "kind": "input", "label": "field.socialLink", "required": true, "perLocale": false,
-            "width": null, "modalWidth": null, "rowItem": null, "tab": "content",
+            "width": null, "modalWidth": null, "tab": "content",
         },
         {
             "key": "sort", "kind": "integer", "min": 0, "max": null, "label": "field.sort", "required": false, "perLocale": false,
-            "width": "col-span-4 sm:col-span-2 lg:col-span-1", "modalWidth": "col-span-4 sm:col-span-2 lg:col-span-1", "rowItem": null, "tab": "content",
+            "width": "col-span-4 sm:col-span-2 lg:col-span-1", "modalWidth": "col-span-4 sm:col-span-2 lg:col-span-1", "tab": "content",
         },
         {
             "key": "is_active", "kind": "checkbox", "label": "field.isActive", "required": false, "perLocale": false,
-            "width": null, "modalWidth": null, "rowItem": null, "tab": "content",
+            "width": null, "modalWidth": null, "tab": "content",
         },
     ]);
     for url in [CREATE, edit.as_str()] {

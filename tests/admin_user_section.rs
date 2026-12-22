@@ -655,7 +655,7 @@ async fn the_admin_user_form_draws_the_php_field_spec_and_keeps_its_rules(app: A
     let field = |key: &str, kind: &str, label: &str, required: bool| {
         json!({
             "key": key, "kind": kind, "label": label, "required": required, "perLocale": false,
-            "width": null, "modalWidth": null, "rowItem": null, "tab": "content",
+            "width": null, "modalWidth": null, "tab": "content",
         })
     };
     let with = |mut field: Value, extra: Value| {

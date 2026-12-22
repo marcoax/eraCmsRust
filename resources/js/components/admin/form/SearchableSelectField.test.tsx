@@ -25,7 +25,6 @@ it('adds and removes roles without losing the others', () => {
                     perLocale: false,
                     width: null,
                     modalWidth: null,
-                    rowItem: null,
                     tab: 'content',
                     options: [
                         { value: 2, label: 'Admin' },

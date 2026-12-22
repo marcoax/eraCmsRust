@@ -108,7 +108,6 @@ it.each([
                 perLocale: false,
                 width: null,
                 modalWidth: null,
-                rowItem: null,
                 tab: 'content',
                 uploadUrl: '/upload',
             }}

@@ -29,7 +29,6 @@ function PasswordInput() {
                 perLocale: false,
                 width: null,
                 modalWidth: null,
-                rowItem: null,
                 tab: 'content',
             }}
             name="password"

@@ -34,7 +34,7 @@ Il **Leverage** si vede cambiando la regola ISO in un solo punto. La **Locality*
 
 **Limite dell'Interface.** In creazione e modifica si ripetono tre estrazioni. `ISO_CODE.field.require` verifica la presenza del valore e presuppone che il maiuscolo e l'unicità siano già stati gestiti. La ripetizione riguarda il collegamento ai campi del modello. Non giustifica da sola un nuovo modulo. Se emergerà un chiamante diretto, verificare prima che cosa debba garantire quell'ingresso.
 
-Country resta un riferimento per le responsabilità. Per nuove dichiarazioni usare la sintassi corrente descritta in [Estendere le sezioni admin](../agents/admin-sections.md), anche dove Country usa ancora gli helper `add_*`.
+Country resta un riferimento per le responsabilità. Per nuove dichiarazioni usare la sintassi corrente descritta in [Estendere le sezioni admin](../agents/admin-sections.md).
 
 ## Example · Un ingresso usato anche fuori da HTTP
 

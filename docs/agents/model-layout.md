@@ -37,7 +37,7 @@ Every model follows the same steps, one model per PR, with no change in behaviou
 
 1. Move its `list_columns!` from `src/config/admin_list.rs` to the end of `list.rs`, and drop the imports the registry no longer uses.
 2. Move `impl AdminSection` to `list.rs` and `field_spec()` to `fields.rs`. A model without `field_spec()`, whose form builds `FormField`s by hand and whose input declares its own rules, gets one in `fields.rs`; `form.rs` and `input.rs` then read it, with `form_fields_with` for fields populated at request time, such as a relation's options.
-3. Declare every field with `.add(Field::…)` or `.row([…])`, in place of `add_*` and of `start_row`, `in_row` and `stop_row`.
+3. Declare every field with `.add(Field::…)` or `.row([…])`.
 4. Move the input, its `From<&Model>` and `ValidatesRequest` to `input.rs`, and the factory to `factory.rs`.
 5. Re-export from `mod.rs` every symbol callers imported before, and nothing more.
 6. Update the model's row in the [adoption matrix](../architecture/admin.html#adozione) and add its second-use paragraph.

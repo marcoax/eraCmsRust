@@ -27,7 +27,6 @@ it('copies the title and shows the notice of eraCms PHP', async () => {
                             perLocale: true,
                             width: null,
                             modalWidth: null,
-                            rowItem: null,
                             tab: 'content',
                         }}
                         name="title"
