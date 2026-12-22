@@ -88,7 +88,7 @@ The compiler reports neither omission. Without `find_with_title`, a translated s
 
 A media belongs to at most one record across all sections. Replacing it, clearing it or deleting the record only removes the reference: the row and the file stay.
 
-1. List every column that refers to `media` in `AdminSection::ATTACHED_MEDIA`, in `list.rs`, even when the form offers no upload, as Social and Widget do. The column name is the field key. The other sections then refuse its media.
+1. List every column that refers to `media` in `AdminSection::ATTACHED_MEDIA`, in `list.rs`, even one the form offers no upload for. The column name is the field key. The other sections then refuse its media.
 2. Declare the uploads in `fields.rs`. Their spec rules refuse a missing media, a wrong collection, one attached elsewhere, or one over the limits. Pass the record's id to `rules(rules, current_id)`, or a kept media is refused.
 3. Call `claim_media::<Self>(id, &claims)` first in the transaction that saves the record, with one claim per declared column. It locks the media and checks again, so of two saves at once only one gets it. A column left out of the claims panics.
 

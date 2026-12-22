@@ -27,6 +27,9 @@ pub struct WidgetInput {
     pub description: Sometimes<Option<String>>,
     #[serde(serialize_with = "serialize_optional")]
     pub icon: Sometimes<Option<String>>,
+    /// Omitted keeps the stored image, `null` detaches it.
+    #[serde(serialize_with = "serialize_optional")]
+    pub image_media_id: Sometimes<Option<u64>>,
     #[serde(serialize_with = "serialize_optional")]
     pub link: Sometimes<Option<String>>,
     pub is_one_time: bool,
@@ -63,6 +66,7 @@ impl Default for WidgetInput {
             btn_title: Sometimes::default(),
             description: Sometimes::default(),
             icon: Sometimes::default(),
+            image_media_id: Sometimes::default(),
             link: Sometimes::default(),
             is_one_time: spec.checkbox_default("is_one_time"),
             is_active: spec.checkbox_default("is_active"),
@@ -84,6 +88,7 @@ impl From<&Widget> for WidgetInput {
             date_start: Sometimes::Present(date_text(widget.date_start)),
             date_end: Sometimes::Present(date_text(widget.date_end)),
             icon: Sometimes::Present(widget.icon.clone()),
+            image_media_id: Sometimes::Present(widget.image_media_id),
             is_one_time: widget.is_one_time,
             is_active: widget.is_active,
             sort: Sometimes::Present(widget.sort),

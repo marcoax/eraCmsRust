@@ -10,7 +10,7 @@ use app::config::admin_list::{ADMIN_CMS_GROUP, ARTICLES, EXAMPLES, ROLES, SOCIAL
 use app::field_spec::{Field, FieldSpec};
 use app::models::{AdminUser, Article, Example, ExampleInput, Media, Social, Widget, claim_media};
 use app::testing::on_committed_database_with_sections;
-use common::{PDF, authenticated, edit_article, login, on_created_database, send, upload_media};
+use common::{PDF, authenticated, edit_article, login, on_created_database, upload_media};
 use laravel::db::{self, Builder};
 use laravel::http::Request;
 use laravel::http::client::Attachment;
@@ -297,9 +297,7 @@ async fn sections_refuse_each_others_images_even_between_records_with_the_same_i
 }
 
 #[laravel::test(app = with_posters)]
-async fn an_image_of_a_social_or_a_widget_is_taken_though_neither_form_offers_an_upload(
-    app: Application,
-) -> laravel::Result<()> {
+async fn an_image_of_a_social_or_a_widget_is_taken_for_every_other_section(app: Application) -> laravel::Result<()> {
     storage::fake("media")?;
     let session = poster_session(&app).await?;
     let of_social = upload_image(&app, &session, "social.png").await;
@@ -318,12 +316,6 @@ async fn an_image_of_a_social_or_a_widget_is_taken_though_neither_form_offers_an
                 .await
                 .assert_invalid(&["image_media_id"]);
         }
-    }
-    for section in ["socials", "widgets"] {
-        let url = format!("/admin-era/media/{section}/image_media_id");
-        send(&app, &session, &url, Attachment::fake_image("new.png", 64, 48))
-            .await
-            .assert_not_found();
     }
 
     assert_eq!(Social::find_or_fail(social.id).await?.image_media_id, Some(of_social));
