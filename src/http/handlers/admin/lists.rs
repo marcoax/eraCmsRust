@@ -138,9 +138,9 @@ pub async fn index<S: AdminList>(
         .filter(|size| config.page_sizes.contains(size))
         .unwrap_or(config.default_page_size);
 
-    let filtered = search.iter().fold(S::list_query(&admin_user), |query, field| {
-        S::filter(query, field.key, &filters)
-    });
+    let filtered = search.iter().try_fold(S::list_query(&admin_user), |query, field| {
+        field.apply::<S>(query, &filters)
+    })?;
     let records = ordered::<S>(filtered, &sorts, config).paginate(per_page).await?;
     if records.items().is_empty() && records.total() > 0 {
         let last_page = records.last_page().to_string();
@@ -239,7 +239,7 @@ async fn search_fields<S: AdminList>(
             FilterKind::DateRange => ("date_range", Vec::new()),
             FilterKind::Suggest(_) => {
                 suggest_url = Some(route!(list_suggestions::index, S::SECTION, field.key)?);
-                ("suggest", S::filter_options(field.key, page, filters).await?)
+                ("suggest", field.options::<S>(page, filters).await?)
             }
             FilterKind::Text => ("text", Vec::new()),
             FilterKind::Number => ("number", Vec::new()),
@@ -253,9 +253,7 @@ async fn search_fields<S: AdminList>(
                     })
                     .collect(),
             ),
-            FilterKind::Relation | FilterKind::Distinct => {
-                ("relation", S::filter_options(field.key, page, filters).await?)
-            }
+            FilterKind::Relation | FilterKind::Distinct => ("relation", field.options::<S>(page, filters).await?),
         };
         fields.push(SearchFieldProps {
             key: field.key,

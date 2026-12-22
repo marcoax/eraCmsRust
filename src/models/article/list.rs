@@ -3,14 +3,14 @@ use std::collections::HashMap;
 
 use laravel::db::Builder;
 use laravel::prelude::*;
-use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::{Article, ArticleHasChildren, ArticleTranslation};
 use crate::admin_fields::{BooleanField, SortField};
 use crate::admin_form::AdminSection;
 use crate::admin_list::{
-    self, AdminList, Column, ColumnKind, FilterOption, SORT, Thumbnails, cell_writer, list_columns,
+    self, AdminList, Column, ColumnKind, Filter, FilterOption, SORT, Thumbnails, cell_writer, list_columns,
+    list_filters,
 };
 use crate::config::website_locales::WebsiteLocales;
 use crate::field_spec::FieldSpec;
@@ -48,19 +48,27 @@ impl AdminSection for Article {
     }
 }
 
-/// The Articles list's filters, as the query string carries them.
-#[laravel::query]
-#[derive(Serialize)]
-pub struct ArticleFilters {
-    parent_id: Option<u64>,
+list_filters!(
+    #[laravel::query]
+    Article,
+    ArticleFilters,
+    parent_id: u64 => Filter::relation(
+        "column.parent",
+        |query, parent_id| query.filter(Article::parent_id.eq(parent_id)),
+        |_, _| Box::pin(parent_options()),
+    ),
     #[validate(max_value(1))]
-    is_active: Option<u8>,
+    is_active: u8 => Filter::active_status("column.isActive"),
     #[validate(max_length(255))]
-    title: Option<String>,
+    title: String => Filter::text("column.title", |query, title| {
+        query.filter(ArticleTranslation::title.contains(title))
+    }),
     #[validate(max_length(255))]
-    slug: Option<String>,
-    sort: Option<i32>,
-}
+    slug: String => Filter::text("column.slug", |query, slug| {
+        query.filter(ArticleTranslation::slug.contains(slug))
+    }),
+    sort: i32 => Filter::number("column.sort", |query, sort| query.filter(Article::sort.eq(sort))),
+);
 
 /// The Articles list reads each Article with its text in the Primary Locale, which its title and slug filter and
 /// order on.
@@ -85,49 +93,6 @@ impl AdminList for Article {
         Thumbnails::of(articles.iter().map(|article| article.image_media_id)).await
     }
 
-    fn filter(query: Builder<Article>, key: &str, filters: &ArticleFilters) -> Builder<Article> {
-        match key {
-            "parent_id" => query.filter(filters.parent_id.map(|parent_id| Article::parent_id.eq(parent_id))),
-            "is_active" => admin_list::filter_status(query, filters.is_active),
-            "title" => query.filter(
-                filters
-                    .title
-                    .as_deref()
-                    .map(|title| ArticleTranslation::title.contains(title)),
-            ),
-            "slug" => query.filter(
-                filters
-                    .slug
-                    .as_deref()
-                    .map(|slug| ArticleTranslation::slug.contains(slug)),
-            ),
-            "sort" => query.filter(filters.sort.map(|sort| Article::sort.eq(sort))),
-            _ => query,
-        }
-    }
-
-    /// Only the Articles that have children can be chosen as the parent filter.
-    async fn filter_options(
-        key: &str,
-        _page: &Thumbnails,
-        _filters: &ArticleFilters,
-    ) -> laravel::Result<Vec<FilterOption>> {
-        if key != "parent_id" {
-            return Ok(Vec::new());
-        }
-        let parents = Article::with_translation().has(Article::children).get().await?;
-        let mut options: Vec<FilterOption> = parents
-            .into_iter()
-            .map(|parent| FilterOption {
-                value: parent.id.to_string(),
-                label: parent.translation.title.clone(),
-            })
-            .collect();
-        options.sort_by(|first, second| first.label.cmp(&second.label));
-
-        Ok(options)
-    }
-
     fn cell(&self, key: &str, thumbnails: &Thumbnails) -> laravel::Result<Value> {
         Ok(match key {
             "id" => json!(self.id),
@@ -150,6 +115,21 @@ impl AdminList for Article {
 
         Ok(children_first(articles))
     }
+}
+
+/// Only the Articles that have children can be chosen as the parent filter.
+async fn parent_options() -> laravel::Result<Vec<FilterOption>> {
+    let parents = Article::with_translation().has(Article::children).get().await?;
+    let mut options: Vec<FilterOption> = parents
+        .into_iter()
+        .map(|parent| FilterOption {
+            value: parent.id.to_string(),
+            label: parent.translation.title.clone(),
+        })
+        .collect();
+    options.sort_by(|first, second| first.label.cmp(&second.label));
+
+    Ok(options)
 }
 
 /// Orders the selection deepest first, counting only selected ancestors, so each parent comes after its selected children.

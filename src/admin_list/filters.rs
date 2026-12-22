@@ -1,22 +1,87 @@
-//! The search bar: its filters, their kinds, and the options and suggestions they offer.
+//! The search bar: its filters, their kinds, the options and suggestions they offer, and the typed query each one
+//! runs. A model declares its filters once with `list_filters!`.
 
+use std::any::Any;
 use std::pin::Pin;
 
+use laravel::db::Builder;
+use laravel::model::Column;
+use laravel::time::civil::Date;
 use serde::Serialize;
 
-use super::ListSection;
 use super::actions::allows;
-use crate::models::AdminUser;
+use super::{AdminList, ListSection, filter_status};
+use crate::models::{AdminUser, HasActiveStatus};
 
 pub type Suggestions = Pin<Box<dyn Future<Output = laravel::Result<Vec<Suggestion>>> + Send>>;
+pub type FilterOptions = Pin<Box<dyn Future<Output = laravel::Result<Vec<FilterOption>>> + Send>>;
 
-/// A filter of the search bar, as an entry of PHP `field_searchable`.
+const ACTIVE_OPTIONS: &[(&str, &str)] = &[("0", "list.no"), ("1", "list.yes")];
+
+/// The filters of a section without any.
+#[laravel::query]
+#[derive(Serialize)]
+pub struct NoFilters {}
+
+/// A filter of the search bar, as an entry of PHP `field_searchable`. Only `list_filters!` can make its `binding`.
+#[derive(Clone, Copy)]
 pub struct SearchField {
     pub key: &'static str,
     pub label: &'static str,
     pub kind: FilterKind,
     /// The roles that may filter by it, as PHP `roles`; empty for all.
     pub roles: &'static [&'static str],
+    pub binding: FilterBinding,
+}
+
+/// The typed query and options of a filter, with the model they belong to.
+#[derive(Clone, Copy)]
+pub struct FilterBinding {
+    /// The model that declared the filter.
+    pub model: &'static str,
+    operation: &'static (dyn Any + Send + Sync),
+}
+
+pub(crate) struct FilterOperation<M: AdminList> {
+    pub(crate) apply: fn(Builder<M>, &M::Filters) -> Builder<M>,
+    pub(crate) options: fn(&M::Page, &M::Filters) -> FilterOptions,
+}
+
+impl FilterBinding {
+    pub(crate) const fn new<M: AdminList>(operation: &'static FilterOperation<M>) -> Self {
+        Self {
+            model: M::META.name,
+            operation,
+        }
+    }
+}
+
+impl SearchField {
+    fn operation<M: AdminList>(&self) -> laravel::Result<&'static FilterOperation<M>> {
+        let operation: &'static dyn Any = self.binding.operation;
+        operation.downcast_ref().ok_or_else(|| {
+            laravel::Error::msg(format!(
+                "filter `{}` belongs to {}, not to {}",
+                self.key,
+                self.binding.model,
+                M::META.name
+            ))
+        })
+    }
+
+    /// Narrows `query` by the value the query string carries for this filter, if any.
+    pub fn apply<M: AdminList>(&self, query: Builder<M>, filters: &M::Filters) -> laravel::Result<Builder<M>> {
+        Ok((self.operation::<M>()?.apply)(query, filters))
+    }
+
+    /// The relation options or the selected suggestion.
+    pub async fn options<M: AdminList>(
+        &self,
+        page: &M::Page,
+        filters: &M::Filters,
+    ) -> laravel::Result<Vec<FilterOption>> {
+        (self.operation::<M>()?.options)(page, filters).await
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -27,12 +92,216 @@ pub enum FilterKind {
     Number,
     /// One of fixed options, whose labels are Label keys.
     Select(&'static [(&'static str, &'static str)]),
-    /// One of the records the section offers through `AdminList::filter_options`.
+    /// One of the records the declaration offers.
     Relation,
     Suggest(fn(String) -> Suggestions),
     DateRange,
     Distinct,
 }
+
+/// What one bound of a date range does when the other is empty. With both, the range is inclusive either way.
+#[derive(Clone, Copy)]
+pub enum DateMode {
+    /// The bound is an inclusive lower or upper limit.
+    OpenEnded,
+    /// The bound matches that exact day.
+    SingleDay,
+}
+
+/// A filter as `list_filters!` declares it: `T` is the type its value is read as.
+pub(crate) struct Filter<M: AdminList, T> {
+    pub(crate) label: &'static str,
+    pub(crate) kind: FilterKind,
+    pub(crate) roles: &'static [&'static str],
+    pub(crate) apply: fn(Builder<M>, T) -> Builder<M>,
+    pub(crate) options: fn(&M::Page, Option<T>) -> FilterOptions,
+}
+
+impl<M: AdminList, T> Filter<M, T> {
+    const fn new(label: &'static str, kind: FilterKind, apply: fn(Builder<M>, T) -> Builder<M>) -> Self {
+        Self {
+            label,
+            kind,
+            roles: &[],
+            apply,
+            options: |_, _| Box::pin(async { Ok(Vec::new()) }),
+        }
+    }
+
+    pub(crate) const fn roles(mut self, roles: &'static [&'static str]) -> Self {
+        self.roles = roles;
+        self
+    }
+}
+
+impl<M: AdminList> Filter<M, String> {
+    pub(crate) const fn text(label: &'static str, apply: fn(Builder<M>, String) -> Builder<M>) -> Self {
+        Self::new(label, FilterKind::Text, apply)
+    }
+
+    /// Chooses among the values the records hold.
+    pub(crate) const fn distinct(
+        label: &'static str,
+        apply: fn(Builder<M>, String) -> Builder<M>,
+        options: fn(&M::Page, Option<String>) -> FilterOptions,
+    ) -> Self {
+        Self {
+            options,
+            ..Self::new(label, FilterKind::Distinct, apply)
+        }
+    }
+}
+
+impl<M: AdminList> Filter<M, i32> {
+    pub(crate) const fn number(label: &'static str, apply: fn(Builder<M>, i32) -> Builder<M>) -> Self {
+        Self::new(label, FilterKind::Number, apply)
+    }
+}
+
+impl<M: AdminList> Filter<M, u64> {
+    pub(crate) const fn relation(
+        label: &'static str,
+        apply: fn(Builder<M>, u64) -> Builder<M>,
+        options: fn(&M::Page, Option<u64>) -> FilterOptions,
+    ) -> Self {
+        Self {
+            options,
+            ..Self::new(label, FilterKind::Relation, apply)
+        }
+    }
+
+    /// `selected` offers the chosen record alone, so that the field can show its caption.
+    pub(crate) const fn suggest(
+        label: &'static str,
+        apply: fn(Builder<M>, u64) -> Builder<M>,
+        lookup: fn(String) -> Suggestions,
+        selected: fn(&M::Page, Option<u64>) -> FilterOptions,
+    ) -> Self {
+        Self {
+            options: selected,
+            ..Self::new(label, FilterKind::Suggest(lookup), apply)
+        }
+    }
+}
+
+impl<M: AdminList + HasActiveStatus> Filter<M, u8> {
+    pub(crate) const fn active_status(label: &'static str) -> Self {
+        Self::new(label, FilterKind::Select(ACTIVE_OPTIONS), |query, status| {
+            filter_status(query, Some(status))
+        })
+    }
+}
+
+/// The two bounds of a date range on one column.
+pub(crate) struct DateFilter<M> {
+    column: Column<M, Option<Date>>,
+    mode: DateMode,
+}
+
+impl<M: AdminList> DateFilter<M> {
+    pub(crate) const fn new(column: Column<M, Option<Date>>, mode: DateMode) -> Self {
+        Self { column, mode }
+    }
+
+    /// Applies the `from` bound, which `SingleDay` matches exactly when `to` is empty.
+    pub(crate) fn from(&self, query: Builder<M>, from: Option<Date>, to: Option<Date>) -> Builder<M> {
+        match (from, to, self.mode) {
+            (Some(day), None, DateMode::SingleDay) => query.filter(self.column.eq(day)),
+            (Some(from), _, _) => query.filter(self.column.ge(from)),
+            (None, _, _) => query,
+        }
+    }
+
+    /// As [`from`](Self::from) for the `to` bound.
+    pub(crate) fn to(&self, query: Builder<M>, from: Option<Date>, to: Option<Date>) -> Builder<M> {
+        match (from, to, self.mode) {
+            (None, Some(day), DateMode::SingleDay) => query.filter(self.column.eq(day)),
+            (_, Some(to), _) => query.filter(self.column.le(to)),
+            (_, None, _) => query,
+        }
+    }
+}
+
+/// Declares a model's list filters once, in the order the search bar shows them: the typed query input `$input` and
+/// `$model::FILTERS`, which the registry selects. A key is both the input's field and the query string's parameter.
+///
+/// Each entry is `key: Type => Filter`, and `dates(from, to): Date => DateFilter` declares a date range. The caller writes
+/// `#[laravel::query]` itself: the attribute's expansion must share the hygiene of the field types, or it fails to
+/// compile.
+macro_rules! list_filters {
+    (@entry [$pound:tt $query:tt] $model:ident, $input:ident, [$($fields:tt)*] [$($definitions:expr,)*]
+        $(#[$meta:meta])* $key:ident: $type:ty => $filter:expr, $($rest:tt)*) => {
+        list_filters!(@entry [$pound $query] $model, $input,
+            [$($fields)* $(#[$meta])* $key: Option<$type>,]
+            [$($definitions,)* {
+                const FILTER: $crate::admin_list::Filter<$model, $type> = $filter;
+                $crate::admin_list::SearchField {
+                    key: stringify!($key),
+                    label: FILTER.label,
+                    kind: FILTER.kind,
+                    roles: FILTER.roles,
+                    binding: $crate::admin_list::FilterBinding::new::<$model>(const {
+                        &$crate::admin_list::FilterOperation::<$model> {
+                            apply: |query, filters: &$input| match filters.$key.clone() {
+                                Some(value) => (FILTER.apply)(query, value),
+                                None => query,
+                            },
+                            options: |page, filters: &$input| (FILTER.options)(page, filters.$key.clone()),
+                        }
+                    }),
+                }
+            },]
+            $($rest)*);
+    };
+
+    (@entry [$pound:tt $query:tt] $model:ident, $input:ident, [$($fields:tt)*] [$($definitions:expr,)*]
+        dates($from:ident, $to:ident): $type:ty => $filter:expr, $($rest:tt)*) => {
+        list_filters!(@entry [$pound $query] $model, $input,
+            [$($fields)* $from: Option<$type>, $to: Option<$type>,]
+            [$($definitions,)*
+                list_filters!(@bound $model, $input, $from, "list.dateFrom", from, $from, $to, $filter),
+                list_filters!(@bound $model, $input, $to, "list.dateTo", to, $from, $to, $filter),
+            ]
+            $($rest)*);
+    };
+
+    (@bound $model:ident, $input:ident, $key:ident, $label:literal, $bound:ident, $from:ident, $to:ident,
+        $filter:expr) => {{
+        const FILTER: $crate::admin_list::DateFilter<$model> = $filter;
+        $crate::admin_list::SearchField {
+            key: stringify!($key),
+            label: $label,
+            kind: $crate::admin_list::FilterKind::DateRange,
+            roles: &[],
+            binding: $crate::admin_list::FilterBinding::new::<$model>(const {
+                &$crate::admin_list::FilterOperation::<$model> {
+                    apply: |query, filters: &$input| FILTER.$bound(query, filters.$from, filters.$to),
+                    options: |_, _| Box::pin(async { Ok(Vec::new()) }),
+                }
+            }),
+        }
+    }};
+
+    (@entry [$pound:tt $query:tt] $model:ident, $input:ident, [$($fields:tt)*] [$($definitions:expr,)*]) => {
+        #[doc = concat!("The ", stringify!($model), " list's filters, as the query string carries them.")]
+        $pound $query
+        #[derive(::serde::Serialize)]
+        pub struct $input {
+            $($fields)*
+        }
+
+        impl $model {
+            pub const FILTERS: &'static [$crate::admin_list::SearchField] = &[$($definitions),*];
+        }
+    };
+
+    // Last: `@entry` and `@bound` would otherwise match the two leading `tt`.
+    ($pound:tt $query:tt $model:ident, $input:ident, $($entries:tt)+) => {
+        list_filters!(@entry [$pound $query] $model, $input, [] [] $($entries)+);
+    };
+}
+
+pub(crate) use list_filters;
 
 #[derive(Serialize)]
 pub struct FilterOption {

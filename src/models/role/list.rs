@@ -1,10 +1,9 @@
 use laravel::db::Builder;
-use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::{DISPLAY_NAME, LEVEL, NAME, Role, SuRoleProtected};
 use crate::admin_form::AdminSection;
-use crate::admin_list::{self, AdminList, Column, ColumnKind, cell_writer, list_columns};
+use crate::admin_list::{self, AdminList, Column, ColumnKind, NoFilters, cell_writer, list_columns};
 use crate::field_spec::FieldSpec;
 
 impl AdminSection for Role {
@@ -36,12 +35,8 @@ impl AdminSection for Role {
     }
 }
 
-#[laravel::query]
-#[derive(Serialize)]
-pub struct RoleFilters {}
-
 impl AdminList for Role {
-    type Filters = RoleFilters;
+    type Filters = NoFilters;
 
     type Page = ();
 
@@ -51,10 +46,6 @@ impl AdminList for Role {
 
     async fn list_page(_setting: &[Role]) -> laravel::Result<()> {
         Ok(())
-    }
-
-    fn filter(query: Builder<Role>, _key: &str, _filters: &RoleFilters) -> Builder<Role> {
-        query
     }
 
     fn cell(&self, key: &str, _page: &()) -> laravel::Result<Value> {

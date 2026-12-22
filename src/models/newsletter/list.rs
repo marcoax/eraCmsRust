@@ -1,10 +1,9 @@
 use laravel::db::Builder;
-use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::Newsletter;
 use crate::admin_form::AdminSection;
-use crate::admin_list::{self, AdminList, Column, ColumnKind, list_columns};
+use crate::admin_list::{self, AdminList, Column, ColumnKind, NoFilters, list_columns};
 use crate::models::AdminUser;
 
 impl AdminSection for Newsletter {
@@ -29,12 +28,8 @@ impl AdminSection for Newsletter {
     }
 }
 
-#[laravel::query]
-#[derive(Serialize)]
-pub struct NewsletterFilters {}
-
 impl AdminList for Newsletter {
-    type Filters = NewsletterFilters;
+    type Filters = NoFilters;
     type Page = ();
 
     fn list_query(_: &AdminUser) -> Builder<Self> {
@@ -43,10 +38,6 @@ impl AdminList for Newsletter {
 
     async fn list_page(_: &[Self]) -> laravel::Result<()> {
         Ok(())
-    }
-
-    fn filter(query: Builder<Self>, _: &str, _: &Self::Filters) -> Builder<Self> {
-        query
     }
 
     fn cell(&self, key: &str, _: &()) -> laravel::Result<Value> {

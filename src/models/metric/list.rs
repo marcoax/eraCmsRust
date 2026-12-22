@@ -1,12 +1,13 @@
 use laravel::db::Builder;
 use laravel::validation::Sometimes::Present;
-use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::{Metric, MetricTranslation, UNIT, ValueField};
 use crate::admin_fields::{BooleanField, SortField};
 use crate::admin_form::AdminSection;
-use crate::admin_list::{self, AdminList, CellSave, CellWriter, Column, ColumnKind, SORT, cell_writer, list_columns};
+use crate::admin_list::{
+    self, AdminList, CellSave, CellWriter, Column, ColumnKind, NoFilters, SORT, cell_writer, list_columns,
+};
 use crate::config::website_locales::WebsiteLocales;
 use crate::field_spec::FieldSpec;
 use crate::models::AdminUser;
@@ -37,12 +38,8 @@ impl AdminSection for Metric {
     }
 }
 
-#[laravel::query]
-#[derive(Serialize)]
-pub struct MetricFilters {}
-
 impl AdminList for Metric {
-    type Filters = MetricFilters;
+    type Filters = NoFilters;
     type Page = ();
 
     fn list_query(_: &AdminUser) -> Builder<Self> {
@@ -58,10 +55,6 @@ impl AdminList for Metric {
 
     async fn list_page(_: &[Self]) -> laravel::Result<()> {
         Ok(())
-    }
-
-    fn filter(query: Builder<Self>, _: &str, _: &Self::Filters) -> Builder<Self> {
-        query
     }
 
     fn cell(&self, key: &str, _: &()) -> laravel::Result<Value> {

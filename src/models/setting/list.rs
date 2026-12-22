@@ -1,10 +1,11 @@
 use laravel::db::Builder;
-use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::{DESCRIPTION, DOMAIN, Setting, VALUE};
 use crate::admin_form::AdminSection;
-use crate::admin_list::{self, AdminList, Column, ColumnKind, FilterOption, MobileRole, cell_writer, list_columns};
+use crate::admin_list::{
+    self, AdminList, Column, ColumnKind, Filter, FilterOption, MobileRole, cell_writer, list_columns, list_filters,
+};
 use crate::field_spec::FieldSpec;
 
 impl AdminSection for Setting {
@@ -32,11 +33,16 @@ impl AdminSection for Setting {
     }
 }
 
-#[laravel::query]
-#[derive(Serialize)]
-pub struct SettingFilters {
-    domain: Option<String>,
-}
+list_filters!(
+    #[laravel::query]
+    Setting,
+    SettingFilters,
+    domain: String => Filter::distinct(
+        "column.domain",
+        |query, domain| query.filter(Setting::domain.eq(domain)),
+        |_, _| Box::pin(domain_options()),
+    ),
+);
 
 impl AdminList for Setting {
     type Filters = SettingFilters;
@@ -49,32 +55,6 @@ impl AdminList for Setting {
 
     async fn list_page(_setting: &[Setting]) -> laravel::Result<()> {
         Ok(())
-    }
-
-    fn filter(query: Builder<Setting>, key: &str, filters: &SettingFilters) -> Builder<Setting> {
-        match key {
-            "domain" => query.filter(filters.domain.as_deref().map(|domain| Setting::domain.eq(domain))),
-            _ => query,
-        }
-    }
-
-    async fn filter_options(key: &str, _page: &(), _filters: &SettingFilters) -> laravel::Result<Vec<FilterOption>> {
-        if key != "domain" {
-            return Ok(Vec::new());
-        }
-        let domains: Vec<String> = Setting::query()
-            .distinct()
-            .order_by(Setting::domain.asc())
-            .pluck(Setting::domain)
-            .await?;
-
-        Ok(domains
-            .into_iter()
-            .map(|domain| FilterOption {
-                value: domain.clone(),
-                label: domain,
-            })
-            .collect())
     }
 
     fn cell(&self, key: &str, _page: &()) -> laravel::Result<Value> {
@@ -93,6 +73,22 @@ impl AdminList for Setting {
     async fn selected(ids: &[u64]) -> laravel::Result<Vec<Setting>> {
         Setting::query().filter(Setting::id.is_in(ids)).get().await
     }
+}
+
+async fn domain_options() -> laravel::Result<Vec<FilterOption>> {
+    let domains: Vec<String> = Setting::query()
+        .distinct()
+        .order_by(Setting::domain.asc())
+        .pluck(Setting::domain)
+        .await?;
+
+    Ok(domains
+        .into_iter()
+        .map(|domain| FilterOption {
+            value: domain.clone(),
+            label: domain,
+        })
+        .collect())
 }
 
 list_columns!(

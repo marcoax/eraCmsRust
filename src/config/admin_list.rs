@@ -2,8 +2,7 @@
 //! (`section.*`) and `config/eraCms/admin/option.php`. A new Admin Section adds an entry here, not a list page.
 
 use crate::admin_list::{
-    ActionAvailability, Actions, Direction, FilterKind, ListColumns, ListSection, SearchField, SectionMenu,
-    SectionRoutes, TopBar,
+    ActionAvailability, Actions, Direction, ListColumns, ListSection, SectionMenu, SectionRoutes, TopBar,
 };
 use crate::models::{
     AdminUser, Article, Country, Domain, Example, Metric, Newsletter, Role, Setting, Social, State, Tag, Widget,
@@ -12,7 +11,6 @@ use crate::models::{
 /// PHP `item_per_pages`.
 const DEFAULT_PAGE_SIZE: u64 = 25;
 const PAGE_SIZES: &[u64] = &[5, 25, 50, 100, 250, 500];
-const ACTIVE_OPTIONS: &[(&str, &str)] = &[("0", "list.no"), ("1", "list.yes")];
 
 pub const SECTIONS: &[&ListSection] = &[
     &ARTICLES,
@@ -30,6 +28,23 @@ pub const SECTIONS: &[&ListSection] = &[
     &WIDGETS,
 ];
 
+/// A section cannot select the filters of another model.
+const _: () = {
+    let mut section = 0;
+    while section < SECTIONS.len() {
+        let ListSection { routes, search, .. } = SECTIONS[section];
+        let mut field = 0;
+        while field < search.len() {
+            assert!(
+                same(search[field].binding.model, routes.model),
+                "A filter of another model"
+            );
+            field += 1;
+        }
+        section += 1;
+    }
+};
+
 pub const ARTICLES: ListSection = ListSection {
     routes: SectionRoutes::with_form::<Article>(),
     menu: SectionMenu {
@@ -42,38 +57,7 @@ pub const ARTICLES: ListSection = ListSection {
         ..SectionMenu::new("section.articles", "fas fa-newspaper", "group.cms")
     },
     columns: Article::COLUMNS,
-    search: &[
-        SearchField {
-            key: "parent_id",
-            label: "column.parent",
-            kind: FilterKind::Relation,
-            roles: &[],
-        },
-        SearchField {
-            key: "is_active",
-            label: "column.isActive",
-            kind: FilterKind::Select(ACTIVE_OPTIONS),
-            roles: &[],
-        },
-        SearchField {
-            key: "title",
-            label: "column.title",
-            kind: FilterKind::Text,
-            roles: &[],
-        },
-        SearchField {
-            key: "slug",
-            label: "column.slug",
-            kind: FilterKind::Text,
-            roles: &[],
-        },
-        SearchField {
-            key: "sort",
-            label: "column.sort",
-            kind: FilterKind::Number,
-            roles: &[],
-        },
-    ],
+    search: Article::FILTERS,
     actions: Actions {
         placeholder_content: ActionAvailability::WithRoles(&["su", "admin"]),
         export: ActionAvailability::Enabled,
@@ -99,50 +83,7 @@ pub const EXAMPLES: ListSection = ListSection {
         ..SectionMenu::new("section.examples", "fas fa-graduation-cap", "group.example")
     },
     columns: Example::COLUMNS,
-    search: &[
-        SearchField {
-            key: "article_id",
-            label: "column.article",
-            kind: FilterKind::Relation,
-            roles: &[],
-        },
-        SearchField {
-            key: "article_2_id",
-            label: "column.article2",
-            kind: FilterKind::Suggest(|term| Box::pin(Example::article_suggestions(term))),
-            roles: &["su", "admin"],
-        },
-        SearchField {
-            key: "from_date",
-            label: "list.dateFrom",
-            kind: FilterKind::DateRange,
-            roles: &[],
-        },
-        SearchField {
-            key: "to_date",
-            label: "list.dateTo",
-            kind: FilterKind::DateRange,
-            roles: &[],
-        },
-        SearchField {
-            key: "title",
-            label: "column.title",
-            kind: FilterKind::Text,
-            roles: &[],
-        },
-        SearchField {
-            key: "slug",
-            label: "column.slug",
-            kind: FilterKind::Text,
-            roles: &[],
-        },
-        SearchField {
-            key: "sort",
-            label: "column.sort",
-            kind: FilterKind::Number,
-            roles: &[],
-        },
-    ],
+    search: Example::FILTERS,
     actions: Actions {
         delete: ActionAvailability::WithRoles(&["su", "admin"]),
         export: ActionAvailability::Enabled,
@@ -182,12 +123,7 @@ pub const SETTINGS: ListSection = ListSection {
         ..SectionMenu::new("section.settings", "fas fa-wrench", "group.admincms")
     },
     columns: Setting::COLUMNS,
-    search: &[SearchField {
-        key: "domain",
-        label: "column.domain",
-        kind: FilterKind::Distinct,
-        roles: &[],
-    }],
+    search: Setting::FILTERS,
     actions: Actions {
         copy: ActionAvailability::Enabled,
         ..Actions::DEFAULT
@@ -238,20 +174,7 @@ pub const COUNTRIES: ListSection = ListSection {
         ..SectionMenu::new("section.countries", "fas fa-folder", "group.admincms")
     },
     columns: Country::COLUMNS,
-    search: &[
-        SearchField {
-            key: "name",
-            label: "column.name",
-            kind: FilterKind::Text,
-            roles: &[],
-        },
-        SearchField {
-            key: "iso_code",
-            label: "column.code",
-            kind: FilterKind::Text,
-            roles: &[],
-        },
-    ],
+    search: Country::FILTERS,
     actions: Actions {
         delete: ActionAvailability::Disabled,
         ..Actions::DEFAULT
@@ -357,38 +280,7 @@ pub const WIDGETS: ListSection = ListSection {
         ..SectionMenu::new("section.widgets", "fas fa-gift", "group.cms")
     },
     columns: Widget::COLUMNS,
-    search: &[
-        SearchField {
-            key: "code",
-            label: "column.code",
-            kind: FilterKind::Text,
-            roles: &[],
-        },
-        SearchField {
-            key: "title",
-            label: "column.title",
-            kind: FilterKind::Text,
-            roles: &[],
-        },
-        SearchField {
-            key: "from_date",
-            label: "list.dateFrom",
-            kind: FilterKind::DateRange,
-            roles: &[],
-        },
-        SearchField {
-            key: "to_date",
-            label: "list.dateTo",
-            kind: FilterKind::DateRange,
-            roles: &[],
-        },
-        SearchField {
-            key: "is_active",
-            label: "column.isActive",
-            kind: FilterKind::Select(ACTIVE_OPTIONS),
-            roles: &[],
-        },
-    ],
+    search: Widget::FILTERS,
     actions: Actions {
         create: ActionAvailability::WithRoles(&["su"]),
         delete: ActionAvailability::WithRoles(&["su"]),
@@ -401,3 +293,18 @@ pub const WIDGETS: ListSection = ListSection {
     default_page_size: DEFAULT_PAGE_SIZE,
     roles: &["su", "admin", "user"],
 };
+
+const fn same(first: &str, second: &str) -> bool {
+    let (first, second) = (first.as_bytes(), second.as_bytes());
+    if first.len() != second.len() {
+        return false;
+    }
+    let mut index = 0;
+    while index < first.len() {
+        if first[index] != second[index] {
+            return false;
+        }
+        index += 1;
+    }
+    true
+}

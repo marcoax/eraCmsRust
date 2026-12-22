@@ -131,7 +131,7 @@ flowchart LR
                                     <code>src/<wbr />config/<wbr />admin_list.rs</code>
                                 </td>
                                 <td class="px-3 py-2">
-                                    Il registro definisce ruoli, menu, filtri, azioni, ordinamento e route. Le colonne sono qui, salvo Country, Newsletter, Example e Role che le dichiarano nel proprio <code>list.rs</code> (#260, #262).
+                                    Il registro definisce ruoli, menu, azioni, ordinamento e route, e seleziona i filtri del modello (<code>search: Example::FILTERS</code>). Le colonne sono qui, salvo Country, Newsletter, Example e Role che le dichiarano nel proprio <code>list.rs</code> (#260, #262).
                                 </td>
                                 <td class="px-3 py-2">Unico elenco delle sezioni.</td>
                             </tr>
@@ -142,7 +142,7 @@ flowchart LR
                                 <td class="px-3 py-2">
                                     <code>AdminList</code> in <code>mod.rs</code>; registro in <code>sections.rs</code>,
                                     colonne e formati di cella in <code>columns.rs</code>, filtri in
-                                    <code>filters.rs</code>, <code>Actions</code> e permessi in <code>actions.rs</code>.
+                                    <code>filters.rs</code> (<code>list_filters!</code>, <code>NoFilters</code>), <code>Actions</code> e permessi in <code>actions.rs</code>.
                                 </td>
                                 <td class="px-3 py-2">
                                     Diviso per responsabilità in
@@ -387,7 +387,18 @@ flowchart LR
                         query e risponde con <code>Admin/<wbr />List</code>.
                     </li>
                     <li>
-                        <code>AdminList</code> chiede al modello query, filtri, dati di pagina caricati una volta
+                        Ogni modello dichiara i filtri una volta con <code>list_filters!</code> nel proprio
+                        <code>list.rs</code>: chiave, label, tipo, ruoli, validazione, query tipizzata e opzioni. La
+                        macro genera l’input tipizzato e <code>FILTERS</code>; le sezioni senza filtri usano
+                        <code>NoFilters</code> (#287).
+                    </li>
+                    <li>
+                        Date: con due estremi l’intervallo è inclusivo; con uno solo, <code>OpenEnded</code> (Example)
+                        è un limite inclusivo e <code>SingleDay</code> (Widget) è quel giorno.
+                        <code>search_for</code> applica i ruoli a campo, query e suggerimenti.
+                    </li>
+                    <li>
+                        <code>AdminList</code> chiede al modello query, dati di pagina caricati una volta
                         (<code>list_page</code>) e valore di cella.
                     </li>
                     <li>

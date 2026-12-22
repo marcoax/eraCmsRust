@@ -2,14 +2,14 @@ use std::collections::HashMap;
 
 use laravel::db::{self, Builder};
 use laravel::time::civil::Date;
-use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::{Example, ExampleTranslation};
 use crate::admin_fields::SortField;
 use crate::admin_form::AdminSection;
 use crate::admin_list::{
-    self, AdminList, Column, ColumnKind, FilterOption, SORT, Suggestion, Thumbnails, cell_writer, list_columns,
+    self, AdminList, Column, ColumnKind, DateFilter, DateMode, Filter, FilterOption, FilterOptions, SORT, Suggestion,
+    Thumbnails, cell_writer, list_columns, list_filters,
 };
 use crate::config::website_locales::WebsiteLocales;
 use crate::field_spec::FieldSpec;
@@ -54,21 +54,60 @@ pub struct ExamplesPage {
     custom_titles: Vec<String>,
 }
 
-/// The Examples list's filters, as the query string carries them.
-#[laravel::query]
-#[derive(Serialize)]
-pub struct ExampleFilters {
+list_filters!(
+    #[laravel::query]
+    Example,
+    ExampleFilters,
     #[validate(min_value(1), max_value(9223372036854775807))]
-    article_id: Option<u64>,
+    article_id: u64 => Filter::relation(
+        "column.article",
+        |query, id| query.filter(Example::article_id.eq(id)),
+        |page, _| article_options(page),
+    ),
     #[validate(min_value(1), max_value(9223372036854775807))]
-    article_2_id: Option<u64>,
-    from_date: Option<Date>,
-    to_date: Option<Date>,
-    sort: Option<i32>,
+    article_2_id: u64 => Filter::suggest(
+        "column.article2",
+        |query, id| query.filter(Example::article_2_id.eq(id)),
+        |term| Box::pin(Example::article_suggestions(term)),
+        selected_article,
+    )
+    .roles(&["su", "admin"]),
+    dates(from_date, to_date): Date => DateFilter::new(Example::date, DateMode::OpenEnded),
     #[validate(max_length(255))]
-    title: Option<String>,
+    title: String => Filter::text("column.title", |query, title| {
+        query.filter(ExampleTranslation::title.contains(title))
+    }),
     #[validate(max_length(255))]
-    slug: Option<String>,
+    slug: String => Filter::text("column.slug", |query, slug| {
+        query.filter(ExampleTranslation::slug.contains(slug))
+    }),
+    sort: i32 => Filter::number("column.sort", |query, sort| query.filter(Example::sort.eq(sort))),
+);
+
+fn article_options(page: &ExamplesPage) -> FilterOptions {
+    let mut options: Vec<FilterOption> = page
+        .article_titles
+        .iter()
+        .map(|(id, label)| FilterOption {
+            value: id.to_string(),
+            label: label.clone(),
+        })
+        .collect();
+    options.sort_by(|a, b| (&a.label, &a.value).cmp(&(&b.label, &b.value)));
+
+    Box::pin(async move { Ok(options) })
+}
+
+fn selected_article(page: &ExamplesPage, id: Option<u64>) -> FilterOptions {
+    let selected = id.and_then(|id| {
+        let label = page.article_titles.get(&id)?.clone();
+        Some(FilterOption {
+            value: id.to_string(),
+            label,
+        })
+    });
+
+    Box::pin(async move { Ok(selected.into_iter().collect()) })
 }
 
 impl AdminList for Example {
@@ -112,58 +151,6 @@ impl AdminList for Example {
 
     fn custom_titles(page: &ExamplesPage) -> &[String] {
         &page.custom_titles
-    }
-
-    fn filter(query: Builder<Example>, key: &str, filters: &ExampleFilters) -> Builder<Example> {
-        match key {
-            "article_id" => query.filter(filters.article_id.map(|id| Example::article_id.eq(id))),
-            "article_2_id" => query.filter(filters.article_2_id.map(|id| Example::article_2_id.eq(id))),
-            "from_date" => query.filter(filters.from_date.map(|date| Example::date.ge(date))),
-            "to_date" => query.filter(filters.to_date.map(|date| Example::date.le(date))),
-            "sort" => query.filter(filters.sort.map(|sort| Example::sort.eq(sort))),
-            "title" => query.filter(
-                filters
-                    .title
-                    .as_deref()
-                    .map(|title| ExampleTranslation::title.contains(title)),
-            ),
-            "slug" => query.filter(
-                filters
-                    .slug
-                    .as_deref()
-                    .map(|slug| ExampleTranslation::slug.contains(slug)),
-            ),
-            _ => query,
-        }
-    }
-
-    async fn filter_options(
-        key: &str,
-        page: &ExamplesPage,
-        filters: &ExampleFilters,
-    ) -> laravel::Result<Vec<FilterOption>> {
-        let mut options = Vec::new();
-        match key {
-            "article_id" => {
-                options.extend(page.article_titles.iter().map(|(id, label)| FilterOption {
-                    value: id.to_string(),
-                    label: label.clone(),
-                }));
-                options.sort_by(|a, b| (&a.label, &a.value).cmp(&(&b.label, &b.value)));
-            }
-            "article_2_id" => {
-                if let Some(id) = filters.article_2_id
-                    && let Some(label) = page.article_titles.get(&id)
-                {
-                    options.push(FilterOption {
-                        value: id.to_string(),
-                        label: label.clone(),
-                    });
-                }
-            }
-            _ => {}
-        }
-        Ok(options)
     }
 
     fn cell(&self, key: &str, page: &ExamplesPage) -> laravel::Result<Value> {
