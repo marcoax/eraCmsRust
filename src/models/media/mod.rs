@@ -11,11 +11,13 @@ use laravel::{db, storage, task};
 use crate::config::filesystems::MEDIA_DISK;
 use crate::config::media::{self as limits, UploadLimits};
 
+mod attachment;
 mod cropped_image;
 mod variant;
 
+pub use attachment::claim_media;
+pub(crate) use attachment::{AttachableMedia, AttachedMediaColumns};
 pub use cropped_image::{CroppedImage, ValidCrop};
-
 pub use variant::render_variant;
 
 /// The collection of every uploaded document, the folder of the media disk it is written to, as eraCms PHP `docs`.
@@ -29,7 +31,7 @@ const COLUMN_LENGTH: usize = 255;
 /// The `12345-` a taken name gets in front.
 const PREFIX_LENGTH: usize = 6;
 
-/// An uploaded file, as ADR 0001 keeps every upload: a content refers to it by id and owns it as Attached Media.
+/// An uploaded file, as ADR 0001 keeps every upload: a content refers to it by id, as its Attached Media.
 #[model(table = "media")]
 pub struct Media {
     pub id: u64,
@@ -58,12 +60,10 @@ pub struct UploadField {
 }
 
 impl UploadField {
-    fn accepts(&self, media: &Media) -> bool {
-        self.collection == media.collection_name
-            && self.limits.extensions.iter().any(|ext| {
-                *ext == media.file_ext || matches!((*ext, media.file_ext.as_str()), ("jpg", "jpeg") | ("jpeg", "jpg"))
-            })
-            && media.size <= self.limits.max_kilobytes as u64 * 1024
+    fn within_limits(&self, media: &Media) -> bool {
+        self.limits.extensions.iter().any(|ext| {
+            *ext == media.file_ext || matches!((*ext, media.file_ext.as_str()), ("jpg", "jpeg") | ("jpeg", "jpg"))
+        }) && media.size <= self.limits.max_kilobytes as u64 * 1024
             && self
                 .limits
                 .max_dimension
@@ -300,114 +300,4 @@ fn shortened(text: &str, max_chars: usize) -> &str {
 
 fn random_prefix() -> u128 {
     10_000 + str::uuid().as_u128() % 90_000
-}
-
-pub(crate) fn attachment_rules(
-    request: &laravel::http::Request,
-    rules: laravel::validation::Rules,
-) -> laravel::Result<laravel::validation::Rules> {
-    use crate::models::Article;
-    use laravel::validation::{DatabaseRules, Rule};
-    let article: Option<u64> = request.route("article").and_then(|id| id.parse().ok());
-    let example: Option<u64> = request.route("example").and_then(|id| id.parse().ok());
-    Ok(rules
-        .field(
-            "image_media_id",
-            (
-                Rule::exists(Media::id)
-                    .filter(Media::collection_name.eq(IMAGES))
-                    .message("media.missing"),
-                Rule::unique(crate::models::Example::image_media_id)
-                    .ignore(example)
-                    .message("media.taken"),
-                Rule::unique(crate::models::Example::image_crop_media_id).message("media.taken"),
-                Rule::unique(Article::image_media_id)
-                    .ignore(article)
-                    .message("media.taken"),
-            ),
-        )
-        .field(
-            "doc_media_id",
-            (
-                Rule::exists(Media::id)
-                    .filter(Media::collection_name.eq(DOCS))
-                    .message("media.missing"),
-                Rule::unique(crate::models::Example::doc_media_id)
-                    .ignore(example)
-                    .message("media.taken"),
-                Rule::unique(Article::doc_media_id)
-                    .ignore(article)
-                    .message("media.taken"),
-            ),
-        ))
-}
-/// A stored media the save replaced or removed loses its row, and its file once the save commits.
-pub(crate) async fn delete_unless_kept(stored: Option<u64>, kept: Option<u64>) -> laravel::Result<()> {
-    let Some(stored) = stored.filter(|stored| Some(*stored) != kept) else {
-        return Ok(());
-    };
-    if let Some(media) = Media::find(stored).await? {
-        media.delete().await?;
-    }
-
-    Ok(())
-}
-
-/// Only new attachments must meet today's limits. An edit can keep an older file.
-pub(crate) async fn validate_attachments<S: crate::admin_form::AdminSection>(
-    image: Option<u64>,
-    doc: Option<u64>,
-    article: Option<u64>,
-    example: Option<u64>,
-) -> laravel::Result<()> {
-    use crate::models::{Article, Example};
-    if let Some(id) = image
-        && (Media::query()
-            .filter(Media::id.eq(id) & Media::collection_name.eq(CROPPED_IMAGES))
-            .exists()
-            .await?
-            || Example::query()
-                .filter(Example::image_crop_media_id.eq(id))
-                .exists()
-                .await?)
-    {
-        return Err(laravel::validation::InvalidInput::new()
-            .with("image_media_id", "media.taken")
-            .into());
-    }
-    for (field, id, article_column, example_column) in [
-        (
-            "image_media_id",
-            image,
-            Article::image_media_id,
-            Example::image_media_id,
-        ),
-        ("doc_media_id", doc, Article::doc_media_id, Example::doc_media_id),
-    ] {
-        let Some(id) = id else { continue };
-        let articles = Article::query()
-            .filter(article_column.eq(id))
-            .pluck(Article::id)
-            .await?;
-        let examples = Example::query()
-            .filter(example_column.eq(id))
-            .pluck(Example::id)
-            .await?;
-        if articles.iter().any(|&owner| Some(owner) != article) || examples.iter().any(|&owner| Some(owner) != example)
-        {
-            return Err(laravel::validation::InvalidInput::new()
-                .with(field, "media.taken")
-                .into());
-        }
-        if articles.is_empty() && examples.is_empty() {
-            let upload = S::field_spec().get(field).expect("declared upload field");
-            let media = Media::find(id).await?.filter(|media| upload.accepts(media));
-            if media.is_none() {
-                return Err(laravel::validation::InvalidInput::new()
-                    .with(field, "media.incompatible")
-                    .into());
-            }
-        }
-    }
-    Ok(())
 }

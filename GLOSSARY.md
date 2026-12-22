@@ -55,7 +55,7 @@ _Avoid_: Duplicate, clone, replica
 ## Media
 
 **Attached Media**:
-An uploaded file owned by exactly one content, created while editing that content and gone with it. It is never shared with another content.
+An uploaded file attached to at most one content at a time, added while editing it. Replacing it, clearing it or deleting the content only removes the reference: the file stays.
 _Avoid_: Linked media, related media, attachment (alone)
 
 ## Website

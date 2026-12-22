@@ -25,6 +25,7 @@ Every model with an Admin Section follows [Model layout](model-layout.md): which
 | Field identity, conversion, requiredness, constraints and label | One reusable field definition or typed rule per decision. Create, edit and inline writes supply operation and record context. |
 | Layout, column visibility, inline permission, defaults and domain exceptions | Section declaration and model. Showing a field on a form never grants inline access. |
 | Preparing values, processing submitted fields, saving records and applicable side effects | Shared form flow with typed model bindings. Keep exceptional behaviour explicit. |
+| Whether a record may refer to a media | `src/models/media/attachment.rs`, for every section. The section only declares its columns in `ATTACHED_MEDIA`. |
 | Updating one cell | Shared inline flow, using the same conversion and rules for that field. Only update the authorized target. |
 
 Keep compiler-checked model access. Never turn a client-supplied key into unrestricted attribute assignment.
@@ -82,6 +83,16 @@ Paths below are relative to the configured Admin Path. Substitute the section ke
 | `AdminList::selected` | The selected records still there | They must be deleted in a given order, as Article |
 
 The compiler reports neither omission. Without `find_with_title`, a translated section panics when a record is opened or deleted, so test both. Without `list_page`, the cells that read the page stay empty, so test the value of one.
+
+### Attach media
+
+A media belongs to at most one record across all sections. Replacing it, clearing it or deleting the record only removes the reference: the row and the file stay.
+
+1. List every column that refers to `media` in `AdminSection::ATTACHED_MEDIA`, in `list.rs`, even when the form offers no upload, as Social and Widget do. The column name is the field key. The other sections then refuse its media.
+2. Declare the uploads in `fields.rs`. Their spec rules refuse a missing media, a wrong collection, one attached elsewhere, or one over the limits. Pass the record's id to `rules(rules, current_id)`, or a kept media is refused.
+3. Call `claim_media::<Self>(id, &claims)` first in the transaction that saves the record, with one claim per declared column. It locks the media and checks again, so of two saves at once only one gets it. A column left out of the claims panics.
+
+A column without an upload field, such as a crop, only keeps the media it already has. `tests/attached_media.rs` shows a whole image-only section, `Poster`.
 
 ### Declare the filters
 
@@ -171,7 +182,7 @@ The handlers in `sections.rs` need no change.
 ## Departures from PHP
 
 - Inline edits: PHP accepts a broader set of writable fields. Preserve the stricter editable-column and role checks in [#146](https://github.com/marcoax/eraCmsRust/issues/146).
-- Media: preserve [ADR 0001](../adr/0001-one-media-record-for-every-upload.md). Read PHP for responsibilities, not for its dynamic persistence mechanism.
+- Media: preserve [ADR 0001](../adr/0001-one-media-record-for-every-upload.md). Read PHP for responsibilities, not for its dynamic persistence mechanism. PHP lets several records name one file. This port refuses a second reference ([#236](https://github.com/marcoax/eraCmsRust/issues/236)). As in PHP, no save or deletion removes a file.
 
 ## Evidence for review
 

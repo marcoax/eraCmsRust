@@ -6,7 +6,8 @@ use crate::models::translated_text::TITLE;
 
 const TEXT: TextField = TextField { max_length: Some(255) };
 
-/// eraCms PHP `Widget::getFieldSpec()`. The image upload waits for #236; the list still draws the stored media.
+/// eraCms PHP `Widget::getFieldSpec()`. The form does not offer the image upload yet; the list draws the stored
+/// media.
 pub(super) fn field_spec() -> FieldSpec {
     FieldSpec::translated(Widget::SECTION, Widget::TRANSLATED_ATTRIBUTES)
         .add(Field::text("code", TEXT).width("col-span-12 md:col-span-4"))

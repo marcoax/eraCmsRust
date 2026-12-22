@@ -3,14 +3,23 @@
 // Every file in `tests/` compiles this module on its own and uses only some of it.
 #![allow(dead_code)]
 
+use std::future::poll_fn;
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
+use std::pin::{Pin, pin};
+use std::task::Poll;
+
 use app::models::{AdminUser, ArticleInput};
+use app::testing::SERVER_CONNECTION;
 use laravel::Application;
 use laravel::http::client::Attachment;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
-use laravel::time::Timestamp;
+use laravel::time::{Timestamp, ToSpan};
+use laravel::{db, task};
 use serde_json::Value;
+
+pub const PDF: &[u8] = b"%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n";
 
 const LOGIN: &str = "/admin-era/login";
 const PASSWORD: &str = "Str0ng!Passw0rd";
@@ -83,6 +92,15 @@ pub async fn send(app: &Application, login: &TestResponse, url: &str, file: Atta
         .await
 }
 
+pub async fn upload_media(app: &Application, session: &TestResponse, url: &str, file: Attachment) -> u64 {
+    uploaded_id(&send(app, session, url, file).await)
+}
+
+pub fn uploaded_id(response: &TestResponse) -> u64 {
+    response.assert_ok();
+    response.json()["id"].as_u64().expect("the media id")
+}
+
 pub fn absolute(path: &str) -> String {
     format!("{}{path}", laravel::config().app.url)
 }
@@ -107,5 +125,61 @@ pub fn article(title: &str, sort: i32) -> ArticleInput {
         title: Some(title.into()),
         sort: Some(sort),
         ..Default::default()
+    }
+}
+
+/// Runs `statement` on the server's own database, for an application of `on_committed_database`.
+pub async fn on_server(statement: String) -> laravel::Result<()> {
+    let server = db::connection(SERVER_CONNECTION)?;
+    let query = server.query(db::AssertSqlSafe(statement));
+    task::timeout(30.seconds(), query.statement()).await?.map(drop)
+}
+
+/// Creates the database `name` of `on_committed_database`, runs `test` within a minute and drops it. The test comes
+/// boxed: moved here by value, a long one overflows the stack.
+pub async fn on_created_database(
+    name: &str,
+    test: Pin<Box<dyn Future<Output = laravel::Result<()>> + '_>>,
+) -> laravel::Result<()> {
+    // Fails if the database exists, so the test and the cleanup only touch one created here.
+    on_server(format!("CREATE DATABASE {name}")).await?;
+
+    let mut test = pin!(task::timeout(60.seconds(), test));
+    let outcome = poll_fn(|context| {
+        // A panic must not skip the cleanup.
+        match catch_unwind(AssertUnwindSafe(|| test.as_mut().poll(context))) {
+            Ok(progress) => progress.map(Ok),
+            Err(panic) => Poll::Ready(Err(panic)),
+        }
+    })
+    .await;
+
+    // `FORCE` closes the connections that a panic or the time limit left open.
+    let dropped = on_server(format!("DROP DATABASE {name} WITH (FORCE)")).await;
+    outcome.unwrap_or_else(|panic| resume_unwind(panic))??;
+    dropped
+}
+
+pub fn database_name() -> String {
+    format!("eracms_test_{}", laravel::str::uuid().simple())
+}
+
+/// Returns once PostgreSQL reports the expected number of blocked queries. The test's time limit ends the wait.
+pub async fn wait_for_locks(pattern: &str, expected: i64) -> laravel::Result<()> {
+    // Inside the transaction `pg_stat_activity` would keep repeating its first answer.
+    let observer = db::default_connection()?.outside_transaction();
+    loop {
+        let waiting = observer
+            .query(
+                "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() \
+                 AND wait_event_type = 'Lock' AND query ILIKE $1",
+            )
+            .bind(pattern)
+            .scalar::<i64>()
+            .await?;
+        if waiting == Some(expected) {
+            return Ok(());
+        }
+        task::sleep(10.milliseconds()).await;
     }
 }

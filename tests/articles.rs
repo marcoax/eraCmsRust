@@ -58,11 +58,19 @@ fn secondary_text(title: &str, slug: Option<&str>) -> ArticleTextInput {
 async fn article_input_reports_primary_and_other_validation_errors_together(app: Application) {
     let input = ArticleInput {
         color: sent("red"),
+        image_media_id: Some(999_999),
         slug: sent("Invalid slug"),
         secondary: Some(secondary_text("", Some("Non valido"))),
         ..ArticleInput::titled("")
     };
-    let expected = ["color", "secondary.slug", "secondary.title", "slug", "title"];
+    let expected = [
+        "color",
+        "image_media_id",
+        "secondary.slug",
+        "secondary.title",
+        "slug",
+        "title",
+    ];
 
     let mut fields = rejected_fields(Article::compose(input).await);
     fields.sort_unstable();

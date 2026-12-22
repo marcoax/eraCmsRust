@@ -1,10 +1,11 @@
 mod common;
 
 use app::models::{Article, ArticleInput, ArticleTextInput, Example, ExampleInput, ExampleTextInput, Media, sent};
-use common::{authenticated, italian_superuser as logged_in, send, single_website_locale};
+use common::{PDF, authenticated, italian_superuser as logged_in, single_website_locale, upload_media};
 use laravel::db;
+use laravel::event::Event;
 use laravel::http::client::Attachment;
-use laravel::model::update;
+use laravel::model::{Updated, update};
 use laravel::storage;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -15,7 +16,6 @@ const LOGIN: &str = "/admin-era/login";
 const CREATE: &str = "/admin-era/create/examples";
 const UPLOAD: &str = "/admin-era/media/examples/image_media_id";
 const DOC_UPLOAD: &str = "/admin-era/media/examples/doc_media_id";
-const PDF: &[u8] = b"%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n";
 
 fn bilingual_form(title: &str, article_id: u64, mut fields: Value) -> Value {
     fields["title"] = json!(title);
@@ -30,21 +30,17 @@ fn edit(id: u64) -> String {
 }
 
 async fn upload(app: &Application, login: &TestResponse, name: &str) -> u64 {
-    let response = send(app, login, UPLOAD, Attachment::fake_image(name, 640, 480)).await;
-    response.assert_ok();
-    response.json()["id"].as_u64().expect("the media id")
+    upload_media(app, login, UPLOAD, Attachment::fake_image(name, 640, 480)).await
 }
 
 async fn upload_doc(app: &Application, login: &TestResponse) -> u64 {
-    let response = send(
+    upload_media(
         app,
         login,
         DOC_UPLOAD,
         Attachment::from_data(PDF.to_vec(), "scheda.pdf"),
     )
-    .await;
-    response.assert_ok();
-    response.json()["id"].as_u64().expect("the media id")
+    .await
 }
 
 const LIST: &str = "/admin-era/list/examples";
@@ -214,15 +210,13 @@ async fn an_example_can_keep_a_legacy_zip_but_cannot_attach_one_from_articles(ap
     storage::fake("media")?;
     let login = logged_in(&app).await?;
     let article = Article::factory().create().await?;
-    let response = send(
+    let doc = upload_media(
         &app,
         &login,
         "/admin-era/media/articles/doc_media_id",
         Attachment::from_data(include_bytes!("fixtures/upload.zip").to_vec(), "manual.zip"),
     )
     .await;
-    response.assert_ok();
-    let doc = response.json()["id"].as_u64().unwrap();
     let values = bilingual_form("Sample", article.id, json!({"doc_media_id": doc}));
     authenticated(app.post(CREATE), &login)
         .json(&values)
@@ -245,7 +239,7 @@ async fn an_example_can_keep_a_legacy_zip_but_cannot_attach_one_from_articles(ap
 }
 
 #[laravel::test]
-async fn an_example_exclusively_owns_and_removes_its_attachments(app: Application) -> laravel::Result<()> {
+async fn an_example_exclusively_holds_its_attachments_and_never_deletes_them(app: Application) -> laravel::Result<()> {
     let disk = storage::fake("media")?;
     let login = logged_in(&app).await?;
     let article = Article::factory().create().await?;
@@ -289,16 +283,17 @@ async fn an_example_exclusively_owns_and_removes_its_attachments(app: Applicatio
         .json(&replaced)
         .await
         .assert_redirect();
-    disk.assert_missing(&thumb).await;
-    disk.assert_missing("images/examples/first.png").await;
-    disk.assert_missing("docs/examples/scheda.pdf").await;
-    assert!(Media::find(image).await?.is_none() && Media::find(doc).await?.is_none());
+    disk.assert_exists("images/examples/first.png").await;
+    disk.assert_exists("docs/examples/scheda.pdf").await;
+    assert!(Media::find(image).await?.is_some() && Media::find(doc).await?.is_some());
     authenticated(app.put(edit(record.id)), &login)
         .json(bilingual_form("Sample", article.id, json!({})))
         .await
         .assert_redirect();
-    disk.assert_missing("images/examples/second.png").await;
-    disk.assert_missing(&doc_path).await;
+    let cleared = Example::find_or_fail(record.id).await?;
+    assert_eq!((cleared.image_media_id, cleared.doc_media_id), (None, None));
+    disk.assert_exists("images/examples/second.png").await;
+    disk.assert_exists(&doc_path).await;
     let third = upload(&app, &login, "third.png").await;
     let third_doc = upload_doc(&app, &login).await;
     let last = bilingual_form(
@@ -330,8 +325,9 @@ async fn an_example_exclusively_owns_and_removes_its_attachments(app: Applicatio
         .await
         .assert_redirect_to(format!("{LIST}?page=2"));
     assert!(Example::find(record.id).await?.is_none());
-    disk.assert_missing(&final_path).await;
-    disk.assert_missing("images/examples/final.png").await;
+    disk.assert_exists(&final_path).await;
+    disk.assert_exists("images/examples/final.png").await;
+    assert!(Media::find(final_image).await?.is_some() && Media::find(final_doc).await?.is_some());
     disk.assert_exists("images/examples/third.png").await;
     Ok(())
 }
@@ -1115,13 +1111,18 @@ async fn example_codes_can_be_reused_edited_and_cleared(app: Application) -> lar
 
 /// A JPEG the size the cropper gives, as the browser posts it: a data URI carrying the chosen file's name.
 fn crop(name: &str, width: u32, height: u32) -> String {
+    crop_as(name, width, height, image::ImageFormat::Jpeg)
+}
+
+fn crop_as(name: &str, width: u32, height: u32, format: image::ImageFormat) -> String {
     use base64::Engine;
     let mut bytes = Vec::new();
     image::RgbImage::from_pixel(width, height, image::Rgb([200, 30, 30]))
-        .write_to(&mut std::io::Cursor::new(&mut bytes), image::ImageFormat::Jpeg)
+        .write_to(&mut std::io::Cursor::new(&mut bytes), format)
         .unwrap();
     format!(
-        "data:image/jpeg;name={name};base64,{}",
+        "data:{};name={name};base64,{}",
+        format.to_mime_type(),
         base64::engine::general_purpose::STANDARD.encode(bytes)
     )
 }
@@ -1276,15 +1277,16 @@ async fn an_example_saves_replaces_and_clears_its_cropped_image(app: Application
         .assert_redirect();
     let second = Example::find_or_fail(example.id).await?.image_crop_media_id.unwrap();
     assert_ne!(second, first.id);
-    assert!(Media::find(first.id).await?.is_none());
-    disk.assert_missing(&first.file_name).await;
+    assert!(Media::find(first.id).await?.is_some());
+    disk.assert_exists(&first.file_name).await;
 
     authenticated(app.put(edit(example.id)), &login)
         .json(values(Value::Null, Value::Null))
         .await
         .assert_redirect();
     assert_eq!(Example::find_or_fail(example.id).await?.image_crop_media_id, None);
-    assert!(Media::find(second).await?.is_none());
+    let second = Media::find_or_fail(second).await?;
+    disk.assert_exists(&second.file_name).await;
     Ok(())
 }
 
@@ -1349,7 +1351,7 @@ async fn cropped_media_is_reserved_for_the_crop_field(app: Application) -> larav
         .json(bilingual_form(
             "Cropped",
             article.id,
-            json!({"image_crop": crop("reserved.png", 400, 400)}),
+            json!({"image_crop": crop_as("reserved.png", 400, 400, image::ImageFormat::Png)}),
         ))
         .await
         .assert_redirect();
@@ -1360,16 +1362,17 @@ async fn cropped_media_is_reserved_for_the_crop_field(app: Application) -> larav
             collection_name: collection
         })
         .await?;
-        let values = bilingual_form(
-            "Cropped",
-            article.id,
-            json!({"image_media_id": media.id,
-            "image_crop_media_id": media.id}),
-        );
-        authenticated(app.put(edit(example.id)), &login)
-            .json(&values)
-            .await
-            .assert_invalid(&["image_media_id"]);
+        let mut values = bilingual_form("Cropped", article.id, json!({"image_media_id": media.id}));
+        for kept in [Value::Null, json!(media.id)] {
+            values["image_crop_media_id"] = kept;
+            let response = authenticated(app.put(edit(example.id)), &login).json(&values).await;
+            let stored = Example::find_or_fail(example.id).await?;
+            assert_eq!(
+                (stored.image_media_id, stored.image_crop_media_id),
+                (None, Some(media.id))
+            );
+            response.assert_invalid(&["image_media_id"]);
+        }
         authenticated(app.post("/admin-era/create/articles"), &login)
             .json(&values)
             .await
@@ -1382,8 +1385,20 @@ async fn cropped_media_is_reserved_for_the_crop_field(app: Application) -> larav
     Ok(())
 }
 
-#[laravel::test]
-async fn the_new_crop_survives_a_cleanup_error_after_commit(app: Application) -> laravel::Result<()> {
+async fn fail_after_the_example_is_updated(_: Event<Updated<Example>>) -> laravel::Result<()> {
+    Err(std::io::Error::other("a listener that fails once the save has committed").into())
+}
+
+fn with_a_failing_listener() -> Application {
+    app::testing::configure()
+        .with_events(|events, _| {
+            events.listen(fail_after_the_example_is_updated);
+        })
+        .create()
+}
+
+#[laravel::test(app = with_a_failing_listener)]
+async fn the_new_crop_survives_an_error_after_commit(app: Application) -> laravel::Result<()> {
     let disk = storage::fake("media")?;
     let login = logged_in(&app).await?;
     let article = Article::factory().create().await?;
@@ -1393,8 +1408,7 @@ async fn the_new_crop_survives_a_cleanup_error_after_commit(app: Application) ->
         .await
         .assert_redirect();
     let example = Example::query().first_or_fail().await?;
-    let mut old = Media::find_or_fail(example.image_crop_media_id.unwrap()).await?;
-    update!(old { disk: "unavailable" }).await?;
+    let old = example.image_crop_media_id.unwrap();
 
     authenticated(app.put(edit(example.id)), &login)
         .json(values("new.png"))
@@ -1404,7 +1418,7 @@ async fn the_new_crop_survives_a_cleanup_error_after_commit(app: Application) ->
     let saved = Example::find_or_fail(example.id).await?;
     let new = Media::find_or_fail(saved.image_crop_media_id.unwrap()).await?;
     assert_eq!(new.name(), "new.jpg");
-    assert!(Media::find(old.id).await?.is_none());
+    assert!(Media::find(old).await?.is_some());
     disk.assert_exists(&new.file_name).await;
     Ok(())
 }

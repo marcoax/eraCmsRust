@@ -9,7 +9,7 @@ pub(crate) mod country;
 pub(crate) mod date_fields;
 pub(crate) mod domain;
 mod example;
-mod media;
+pub(crate) mod media;
 pub(crate) mod metric;
 mod newsletter;
 mod page_link;
@@ -37,7 +37,9 @@ pub(crate) use article::is_reserved_slug;
 pub use article::{
     Article, ArticleFactory, ArticleHasChildren, ArticleInput, ArticleTextInput, ArticleTranslation, HOME_SLUG,
 };
-pub use media::{CroppedImage, DOCS, IMAGES, Media, UploadField, ValidCrop, image_dimensions, render_variant};
+pub use media::{
+    CroppedImage, DOCS, IMAGES, Media, UploadField, ValidCrop, claim_media, image_dimensions, render_variant,
+};
 pub use role::{Role, RoleBuilder, RoleFactory};
 pub use translated_text::sent;
 pub(crate) use translated_text::{drop_blank, value_or_none};

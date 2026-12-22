@@ -638,19 +638,21 @@ flowchart TD
                 <h3 class="font-serif text-xl pt-4">Media</h3>
                 <figure class="rounded-lg border border-slate-200 bg-white p-4">
                     <figcaption class="mb-3 text-xs uppercase tracking-wider text-slate-500">
-                        Upload e ciclo di vita. In rosso i punti che nominano Article ed Example
+                        Upload e collegamento. Nessun punto nomina una sezione: ognuna dichiara <code>ATTACHED_MEDIA</code>
                     </figcaption>
                     <div class="overflow-x-auto">
                         <pre class="mermaid">
 flowchart LR
-  F["POST media"] --> UF["upload_field<br/>registry + field_spec<br/>media.rs:29"]
+  F["POST media"] --> UF["upload_field<br/>registry + field_spec"]
   UF --> ST["Media::upload<br/>file, riga, id"]
-  ST --> AR["attachment_rules<br/>media/mod.rs:293"]
-  AR --> VO["validate_attachment_owners<br/>media/mod.rs:345"]
-  VO --> DK["Record salvato<br/>vecchio file rimosso"]
-  DEL["Record eliminato"] --> LI["delete_attached_media<br/>listeners/mod.rs:14"]
-  classDef leak stroke:#dc2626,stroke-width:3px
-  class AR,VO,LI leak
+  ST --> AR["AttachableMedia<br/>regola di FieldSpec::rules"]
+  AR --> VO["claim_media<br/>blocca le righe media e ricontrolla"]
+  VO --> DK["Record salvato<br/>il vecchio file resta"]
+  AM["ATTACHED_MEDIA<br/>di ogni sezione"] --> AR
+  AM --> VO
+  DEL["Record eliminato"] --> KEEP["Riga media e file restano"]
+  classDef deep fill:#0f172a,color:#ffffff,stroke:#0f172a,stroke-width:3px
+  class AR,VO deep
 </pre>
                     </div>
                 </figure>
@@ -664,9 +666,15 @@ flowchart LR
                         jpeg/jpg/png/gif/webp.
                     </li>
                     <li>
-                        <strong>Estendere i media a una terza sezione.</strong>
-                        <a href="https://github.com/marcoax/eraCmsRust/issues/158">#158</a> copre il caricamento.
-                        <a href="https://github.com/marcoax/eraCmsRust/issues/236">#236</a> copre proprietà, sostituzione e cancellazione.
+                        <strong>Una nuova sezione con media</strong> dichiara le colonne in <code>ATTACHED_MEDIA</code>
+                        e i campi nello spec, e chiama <code>claim_media</code> nella transazione che salva
+                        (<a href="https://github.com/marcoax/eraCmsRust/issues/236">#236</a>). Regole, handler e altri modelli non cambiano:
+                        <code>src/<wbr />models/<wbr />media/<wbr />attachment.rs</code>, provato da
+                        <code>Poster</code> in <code>tests/<wbr />attached_media.rs</code>.
+                    </li>
+                    <li>
+                        Un media appartiene a un solo record fra tutte le sezioni, Social e Widget compresi. Sostituire,
+                        svuotare o cancellare toglie solo il riferimento.
                     </li>
                     <li>
                         Un upload mai salvato resta orfano: pulizia rinviata in
@@ -1270,7 +1278,7 @@ flowchart LR
                                 <td class="px-3 py-2"><code>src/<wbr />models/<wbr />social/</code></td>
                                 <td class="px-3 py-2"><code>app/<wbr />Models/<wbr />Social.php</code></td>
                                 <td class="px-3 py-2">
-                                    <a href="https://github.com/marcoax/eraCmsRust/issues/201">#201</a>. Lista con modifiche inline, form a pagina e cancellazione per <code>su</code>, <code>admin</code> e <code>user</code>; icona validata come in PHP. La colonna <code>image_media_id</code> esiste, l’upload aspetta #158 e il possesso #236. La modale aspetta #59. Socials è nel gruppo Cms (#227).
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/201">#201</a>. Lista con modifiche inline, form a pagina e cancellazione per <code>su</code>, <code>admin</code> e <code>user</code>; icona validata come in PHP. La colonna <code>image_media_id</code> esiste, protetta dal riuso in altre sezioni (#236); il form non offre ancora l’upload. La modale aspetta #59. Socials è nel gruppo Cms (#227).
                                 </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
@@ -1321,7 +1329,7 @@ flowchart LR
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/205">#205</a>. Lista con
                                     <code>is_active</code> e <code>sort</code> inline, form a pagina con testo tradotto e
                                     date; creazione, copia e cancellazione singola per <code>su</code>, senza selezione
-                                    multipla. L’upload immagine aspetta #158, la gestione degli ID #236 e la copia #60.
+                                    multipla. L’immagine è protetta dal riuso in altre sezioni (#236), ma il form non offre ancora l’upload. La copia aspetta #60.
                                 </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
@@ -1348,9 +1356,8 @@ flowchart LR
                     Una riga per voce di <code>SECTIONS</code>, una PR per modello. Il layout segue
                     <a href="../agents/model-layout.md">Model layout</a>. I percorsi vecchi
                     (righe con start/column/stop e helper <code>FieldSpec::add_*</code>) sono rimossi: i campi si
-                    dichiarano solo con <code>.add(Field::…)</code> e <code>.row([…])</code>. Gli ID dei media
-                    aspettano la
-                    <a href="https://github.com/marcoax/eraCmsRust/issues/236">#236</a>.
+                    dichiarano solo con <code>.add(Field::…)</code> e <code>.row([…])</code>. Gli ID dei media sono in
+                    <code>ATTACHED_MEDIA</code> (<a href="https://github.com/marcoax/eraCmsRust/issues/236">#236</a>).
                 </p>
                 <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
                     <table class="w-full min-w-[760px] text-sm">
@@ -1358,20 +1365,20 @@ flowchart LR
                             <tr><th class="px-3 py-2 text-left font-semibold" style="width: 16%">Sezione</th><th class="px-3 py-2 text-left font-semibold" style="width: 34%">Layout per modello</th><th class="px-3 py-2 text-left font-semibold" style="width: 30%">Media (#236)</th><th class="px-3 py-2 text-left font-semibold" style="width: 20%">Stato</th></tr>
                         </thead>
                         <tbody>
-                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Article</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">sì: ID locali in <code>mod.rs</code> e <code>attachment_rules</code></td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-amber-100 text-amber-900">media in attesa della #236</span></td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Article</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2"><code>ATTACHED_MEDIA</code>: immagine e documento</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Contact</td><td class="px-3 py-2">nata nel layout (#221), solo lista</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Newsletter</td><td class="px-3 py-2">fatto (#260), solo lista</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
-                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Example</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">sì: ID locali in <code>save_form</code> e <code>attachment_rules</code></td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-amber-100 text-amber-900">media in attesa della #236</span></td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Example</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2"><code>ATTACHED_MEDIA</code>: immagine, documento e ritaglio</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Domain</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Setting</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Role</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Admin User</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Country</td><td class="px-3 py-2">fatto (#260)</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">State</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
-                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Social</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">sì, form senza upload</td><td class="px-3 py-2">media in attesa della #236</td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Social</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2"><code>ATTACHED_MEDIA</code>: immagine, form senza upload</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Metric</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Tag</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
-                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Widget</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">sì, form senza upload</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-amber-100 text-amber-900">media in attesa della #236</span></td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Widget</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2"><code>ATTACHED_MEDIA</code>: immagine, form senza upload</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -1379,16 +1386,17 @@ flowchart LR
                     Secondo uso di Article: cambiano <code>src/models/article/</code> e il registro, da cui escono il
                     blocco delle colonne e l’import di <code>ArticleTranslation</code>. Fuori dal modello si aggiungono
                     nella migrazione originale degli articoli <code>footer_menu</code> e <code>ignore_slug_translation</code> e le etichette dei
-                    tre campi nuovi. Il form usa <code>form_fields_with</code>; <code>compose</code> e
-                    <code>revise</code> applicano le stesse regole dello spec anche fuori da una richiesta. Eccezioni:
-                    <code>ArticleInput</code> aggiunge a <code>link</code> la regola <code>PageLink</code> e le regole
-                    degli allegati; <code>mod.rs</code> controlla nel database la pagina superiore e il template, che deve
+                    tre campi nuovi. Il form usa <code>form_fields_with</code>. Per Article, <code>ValidRequest</code>
+                    applica le regole dello spec nel form. Le chiamate dirette a <code>compose</code> e <code>revise</code>
+                    applicano le stesse regole. Entrambi i percorsi ricontrollano gli allegati nella transazione
+                    con <code>claim_media</code>. <code>ArticleInput</code> aggiunge a <code>link</code> la regola
+                    <code>PageLink</code>. Il modello controlla nel database la pagina superiore e il template, che deve
                     essere un valore attivo del Domain <code>template</code> o quello già salvato. Cambiamenti voluti, come
                     in PHP: <code>link</code> accetta anche l’id di un Article, <code>video</code> è un testo libero fino a
                     255 caratteri, si aggiungono <code>template_id</code> (relazione con Domain),
                     <code>footer_menu</code> e <code>ignore_slug_translation</code>. Un titolo mancante riporta
                     <code>list.titleRequired</code> insieme agli altri errori. Le righe usano <code>row</code> e
-                    <code>span</code>. Resta aperta la gestione dei media, che aspetta la #236.
+                    <code>span</code>. I media seguono la #236.
                 </p>
                 <p>
                     Secondo uso di Contact: la sezione nasce nel layout. Oltre a <code>src/models/contact/</code>
@@ -1471,7 +1479,7 @@ flowchart LR
                     lo spec non ha una regex per un testo obbligatorio, quindi l’icona si dichiara con
                     <code>Field::required_text</code> (obbligatoria, massimo 64) e <code>SocialInput</code> aggiunge
                     <code>bail</code> e <code>ICON_PATTERN</code>, le stesse regole della modifica inline. Resta aperto
-                    l’upload di <code>image_media_id</code>, che aspetta la #236.
+                    l’upload di <code>image_media_id</code> nel form.
                 </p>
                 <p>
                     Secondo uso di Widget: cambiano <code>src/models/widget/</code> e il registro, da cui escono il
@@ -1485,7 +1493,7 @@ flowchart LR
                     <code>link</code>, che lo spec non esprime. Un cambiamento voluto: <code>link</code> accetta solo un
                     URL <code>http</code>/<code>https</code> completo o l’id di un Article esistente, con la regola
                     <code>PageLink</code> in <code>src/models/page_link.rs</code>. Resta aperto l’upload di
-                    <code>image_media_id</code>, che aspetta la #236.
+                    <code>image_media_id</code> nel form.
                 </p>
                 <p>
                     Secondo uso di Admin User: cambiano <code>src/models/admin_user/</code> e il registro, da cui escono
@@ -1881,7 +1889,6 @@ flowchart LR
                         <a href="https://github.com/marcoax/eraCmsRust/issues/224">#224</a>.
                     </li>
                     <li>
-                        Il ciclo di vita dei media è seguito in <a href="https://github.com/marcoax/eraCmsRust/issues/236">#236</a>.
                         Per le altre funzionalità consultare il tracker aggiornato.
                     </li>
                     <li><strong>Comandi dichiarati ma inerti:</strong> copia, export e vista non hanno endpoint.</li>
@@ -1901,7 +1908,7 @@ flowchart LR
   B["2 · Record autorizzato<br/>anche nel form · fatto"] --> D["3 · Form Admin User<br/>#133 · fatto"]
   C --> E["5 · Country<br/>#143 · lista e form presenti"]
   C --> F["6 · Skill<br/>#155"]
-  G["Upload da dichiarazione<br/>#158"] --> I["Gestione degli ID e cancellazione<br/>#236"] --> H["Altre sezioni<br/>con media"]
+  G["Upload da dichiarazione<br/>#158"] --> I["Gestione degli ID<br/>#236 · fatto"] --> H["Altre sezioni<br/>con media"]
   F --> H
   classDef deep fill:#0f172a,color:#ffffff,stroke:#0f172a,stroke-width:3px
   class A,G deep
@@ -2023,7 +2030,7 @@ flowchart LR
                                     In parallelo: <a href="https://github.com/marcoax/eraCmsRust/issues/158">#158</a>
                                 </td>
                                 <td class="px-3 py-2">
-                                    Upload risolti dalla sezione. Proprietà, unicità e listener sono nella #236.
+                                    Upload risolti dalla sezione. Proprietà e unicità sono nella #236, fatta.
                                 </td>
                                 <td class="px-3 py-2">
                                     Indipendente da <a href="https://github.com/marcoax/eraCmsRust/issues/146">#146</a>.
@@ -2092,13 +2099,6 @@ flowchart LR
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/197">#197</a>
                                 </td>
                                 <td class="px-3 py-2">Country</td>
-                            </tr>
-                            <tr class="border-t border-slate-200 align-top">
-                                <td class="px-3 py-2">
-                                    Come collegare la dichiarazione del campo al ciclo di vita dei media?
-                                </td>
-                                <td class="px-3 py-2"><a href="https://github.com/marcoax/eraCmsRust/issues/236">#236</a></td>
-                                <td class="px-3 py-2">Terza sezione con upload</td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
                                 <td class="px-3 py-2">Gli upload orfani si puliscono? Quando?</td>

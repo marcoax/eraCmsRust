@@ -3,7 +3,7 @@ mod common;
 use std::io::Cursor;
 
 use app::models::{Article, ArticleInput, Media};
-use common::{absolute, edit_article as edit, logged_in, send};
+use common::{PDF, absolute, edit_article as edit, logged_in, send, upload_media};
 use image::{ImageFormat, RgbImage};
 use laravel::db;
 use laravel::http::client::Attachment;
@@ -15,25 +15,20 @@ use serde_json::{Value, json};
 const CREATE: &str = "/admin-era/create/articles";
 const UPLOAD: &str = "/admin-era/media/articles/image_media_id";
 const DOC_UPLOAD: &str = "/admin-era/media/articles/doc_media_id";
-const PDF: &[u8] = b"%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n";
 
 /// Uploads a PNG as the image field of the Article form does, answering with the new media id.
 async fn upload(app: &Application, login: &TestResponse, name: &str) -> u64 {
-    let response = send(app, login, UPLOAD, Attachment::fake_image(name, 640, 480)).await;
-    response.assert_ok();
-    response.json()["id"].as_u64().expect("the media id")
+    upload_media(app, login, UPLOAD, Attachment::fake_image(name, 640, 480)).await
 }
 
 async fn upload_doc(app: &Application, login: &TestResponse) -> u64 {
-    let response = send(
+    upload_media(
         app,
         login,
         DOC_UPLOAD,
         Attachment::from_data(PDF.to_vec(), "scheda.pdf"),
     )
-    .await;
-    response.assert_ok();
-    response.json()["id"].as_u64().expect("the media id")
+    .await
 }
 
 /// Saves the Article form with this image and document, or without them.
@@ -128,9 +123,8 @@ async fn an_image_on_the_limit_is_accepted(app: Application) -> laravel::Result<
         let url = format!("/admin-era/media/{section}/image_media_id");
         for (name, width, height) in [("wide.png", 3000, 1), ("tall.png", 1, 3000)] {
             let bytes = png(width, height, kilobytes * 1024)?;
-            let response = send(&app, &login, &url, Attachment::from_data(bytes, name)).await;
-            response.assert_ok();
-            let media = Media::find_or_fail(response.json()["id"].as_u64().unwrap()).await?;
+            let id = upload_media(&app, &login, &url, Attachment::from_data(bytes, name)).await;
+            let media = Media::find_or_fail(id).await?;
             assert_eq!(media.size, kilobytes as u64 * 1024);
             assert_eq!((media.width, media.height), (Some(width), Some(height)));
             assert_eq!(media.file_name, format!("images/{section}/{name}"));
@@ -250,7 +244,7 @@ async fn saving_the_form_stores_the_uploaded_image(app: Application) -> laravel:
 }
 
 #[laravel::test]
-async fn replacing_or_removing_the_image_deletes_the_old_row_and_file(app: Application) -> laravel::Result<()> {
+async fn replacing_or_removing_the_image_keeps_the_old_row_and_file(app: Application) -> laravel::Result<()> {
     let disk = storage::fake("media")?;
     let login = logged_in(&app).await?;
     let old = upload(&app, &login, "vecchia.png").await;
@@ -265,10 +259,9 @@ async fn replacing_or_removing_the_image_deletes_the_old_row_and_file(app: Appli
         .assert_redirect();
 
     assert_eq!(Article::find_or_fail(article.id).await?.image_media_id, Some(new));
-    assert!(Media::find(old).await?.is_none());
-    disk.assert_missing("images/articles/vecchia.png").await;
-    disk.assert_missing(&variant("vecchia", old, "admin")).await;
-    disk.assert_missing(&variant("vecchia", old, "medium")).await;
+    assert!(Media::find(old).await?.is_some());
+    disk.assert_exists("images/articles/vecchia.png").await;
+    disk.assert_exists(&variant("vecchia", old, "admin")).await;
     disk.assert_exists("images/articles/nuova.png").await;
     open_edit(&app, &login, article.id).await;
 
@@ -278,10 +271,8 @@ async fn replacing_or_removing_the_image_deletes_the_old_row_and_file(app: Appli
 
     let article = Article::find_or_fail(article.id).await?;
     assert_eq!((article.image_media_id, article.doc_media_id), (None, Some(doc)));
-    assert!(Media::find(new).await?.is_none());
-    disk.assert_missing("images/articles/nuova.png").await;
-    disk.assert_missing(&variant("nuova", new, "admin")).await;
-    disk.assert_missing(&variant("nuova", new, "medium")).await;
+    assert!(Media::find(new).await?.is_some());
+    disk.assert_exists("images/articles/nuova.png").await;
     disk.assert_exists("docs/articles/scheda.pdf").await;
 
     Ok(())
@@ -352,7 +343,7 @@ async fn changing_the_article_title_then_sort_keeps_both_media_references(app: A
 }
 
 #[laravel::test]
-async fn deleting_the_article_deletes_its_image_and_document(app: Application) -> laravel::Result<()> {
+async fn deleting_the_article_keeps_its_image_and_document(app: Application) -> laravel::Result<()> {
     let disk = storage::fake("media")?;
     let login = logged_in(&app).await?;
     let image = upload(&app, &login, "foto.png").await;
@@ -367,11 +358,10 @@ async fn deleting_the_article_deletes_its_image_and_document(app: Application) -
         .await
         .assert_redirect();
 
-    assert_eq!(Media::query().count().await?, 0);
-    disk.assert_missing("images/articles/foto.png").await;
-    disk.assert_missing(&variant("foto", image, "admin")).await;
-    disk.assert_missing(&variant("foto", image, "medium")).await;
-    disk.assert_missing("docs/articles/scheda.pdf").await;
+    assert!(Article::find(article.id).await?.is_none());
+    assert_eq!(Media::query().count().await?, 2);
+    disk.assert_exists("images/articles/foto.png").await;
+    disk.assert_exists("docs/articles/scheda.pdf").await;
 
     Ok(())
 }
@@ -452,9 +442,7 @@ async fn a_new_upload_with_a_deleted_image_name_never_shows_its_leftover_variant
     let old = upload(&app, &login, "foto.png").await;
     let article = article_with(Some(old), None).await?;
     let leftover = b"a variant written after its image was deleted";
-    save(&app, &login, &edit(article.id), None, None, true)
-        .await
-        .assert_redirect();
+    Media::find_or_fail(old).await?.delete().await?;
     storage::disk("media")?
         .put(&variant("foto", old, "admin"), leftover.as_slice())
         .await?;
@@ -533,9 +521,8 @@ async fn articles_store_each_supported_image_format_and_examples_png(app: Applic
         for section in sections {
             let url = format!("/admin-era/media/{section}/image_media_id");
             let name = format!("sample.{extension}");
-            let response = send(&app, &login, &url, Attachment::from_data(bytes.clone(), name.clone())).await;
-            response.assert_ok();
-            let media = Media::find_or_fail(response.json()["id"].as_u64().unwrap()).await?;
+            let id = upload_media(&app, &login, &url, Attachment::from_data(bytes.clone(), name.clone())).await;
+            let media = Media::find_or_fail(id).await?;
             assert_eq!(media.collection_name, "images");
             assert_eq!(media.file_name, format!("images/{section}/{name}"));
             disk.assert_contents(&media.file_name, &bytes).await;

@@ -5,7 +5,7 @@ use app::admin_list::{ActionAvailability, Actions, ListSection};
 use app::config::admin_list::ARTICLES;
 use app::field_spec::{Field, FieldSpec};
 use app::models::{AdminUser, Article, ArticleInput, Media, UploadField};
-use common::{absolute, edit_article as edit, logged_in, send};
+use common::{PDF, absolute, edit_article as edit, logged_in, send, upload_media};
 use laravel::http::client::Attachment;
 use laravel::model::create;
 use laravel::storage;
@@ -17,13 +17,10 @@ const LOGIN: &str = "/admin-era/login";
 const CREATE: &str = "/admin-era/create/articles";
 const UPLOAD: &str = "/admin-era/media/articles/doc_media_id";
 const PASSWORD: &str = "Str0ng!Passw0rd";
-const PDF: &[u8] = b"%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n";
 
 /// Uploads a pdf as the document field of the Article form does, answering with the new media id.
 async fn upload(app: &Application, login: &TestResponse, name: &str) -> u64 {
-    let response = send(app, login, UPLOAD, Attachment::from_data(PDF.to_vec(), name)).await;
-    response.assert_ok();
-    response.json()["id"].as_u64().expect("the media id")
+    upload_media(app, login, UPLOAD, Attachment::from_data(PDF.to_vec(), name)).await
 }
 
 /// Saves the Article form with this document, or without one.
@@ -307,7 +304,7 @@ async fn saving_again_with_the_same_document_keeps_it(app: Application) -> larav
 }
 
 #[laravel::test]
-async fn replacing_the_document_deletes_the_old_row_and_file(app: Application) -> laravel::Result<()> {
+async fn replacing_the_document_keeps_the_old_row_and_file(app: Application) -> laravel::Result<()> {
     let disk = storage::fake("media")?;
     let login = logged_in(&app).await?;
     let old = upload(&app, &login, "scheda.pdf").await;
@@ -319,15 +316,15 @@ async fn replacing_the_document_deletes_the_old_row_and_file(app: Application) -
         .assert_redirect();
 
     assert_eq!(Article::find_or_fail(article.id).await?.doc_media_id, Some(new));
-    assert!(Media::find(old).await?.is_none());
-    disk.assert_missing("docs/articles/scheda.pdf").await;
+    assert!(Media::find(old).await?.is_some());
+    disk.assert_exists("docs/articles/scheda.pdf").await;
     disk.assert_exists("docs/articles/listino.pdf").await;
 
     Ok(())
 }
 
 #[laravel::test]
-async fn removing_the_document_clears_the_field_and_deletes_row_and_file(app: Application) -> laravel::Result<()> {
+async fn removing_the_document_clears_the_field_and_keeps_row_and_file(app: Application) -> laravel::Result<()> {
     let disk = storage::fake("media")?;
     let login = logged_in(&app).await?;
     let doc = upload(&app, &login, "scheda.pdf").await;
@@ -338,8 +335,8 @@ async fn removing_the_document_clears_the_field_and_deletes_row_and_file(app: Ap
         .assert_redirect();
 
     assert_eq!(Article::find_or_fail(article.id).await?.doc_media_id, None);
-    assert_eq!(media_count().await?, 0);
-    disk.assert_missing("docs/articles/scheda.pdf").await;
+    assert_eq!(media_count().await?, 1);
+    disk.assert_exists("docs/articles/scheda.pdf").await;
 
     Ok(())
 }
@@ -387,7 +384,7 @@ async fn a_missing_foreign_or_already_used_document_is_refused(app: Application)
 }
 
 #[laravel::test]
-async fn deleting_the_article_deletes_its_document(app: Application) -> laravel::Result<()> {
+async fn deleting_the_article_keeps_its_document(app: Application) -> laravel::Result<()> {
     let disk = storage::fake("media")?;
     let login = logged_in(&app).await?;
     let doc = upload(&app, &login, "scheda.pdf").await;
@@ -402,8 +399,8 @@ async fn deleting_the_article_deletes_its_document(app: Application) -> laravel:
         .assert_redirect();
 
     assert!(Article::find(article.id).await?.is_none());
-    assert!(Media::find(doc).await?.is_none());
-    disk.assert_missing("docs/articles/scheda.pdf").await;
+    assert!(Media::find(doc).await?.is_some());
+    disk.assert_exists("docs/articles/scheda.pdf").await;
     assert!(Media::find(other).await?.is_some());
     disk.assert_exists("docs/articles/listino.pdf").await;
 
@@ -488,15 +485,14 @@ async fn assert_document_upload(app: &Application, section: &str, name: &str, by
     let disk = storage::fake("media")?;
     let login = logged_in(app).await?;
     let url = format!("/admin-era/media/{section}/doc_media_id");
-    let response = send(
+    let id = upload_media(
         app,
         &login,
         &url,
         Attachment::from_data(bytes.to_vec(), name.to_owned()),
     )
     .await;
-    response.assert_ok();
-    let media = Media::find_or_fail(response.json()["id"].as_u64().unwrap()).await?;
+    let media = Media::find_or_fail(id).await?;
     assert_eq!(media.collection_name, "docs");
     assert_eq!(media.file_name, format!("docs/{section}/{name}"));
     if name.ends_with(".doc") {
@@ -572,9 +568,8 @@ async fn documents_accept_exactly_2048_kib_and_reject_one_more_byte(app: Applica
     pdf.resize(2048 * 1024, b' ');
     for section in ["articles", "examples"] {
         let url = format!("/admin-era/media/{section}/doc_media_id");
-        let response = send(&app, &login, &url, Attachment::from_data(pdf.clone(), "limit.pdf")).await;
-        response.assert_ok();
-        let media = Media::find_or_fail(response.json()["id"].as_u64().unwrap()).await?;
+        let id = upload_media(&app, &login, &url, Attachment::from_data(pdf.clone(), "limit.pdf")).await;
+        let media = Media::find_or_fail(id).await?;
         assert_eq!(media.size, 2048 * 1024);
         assert_eq!(media.file_name, format!("docs/{section}/limit.pdf"));
         disk.assert_contents(&media.file_name, &pdf).await;

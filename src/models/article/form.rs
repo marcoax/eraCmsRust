@@ -63,10 +63,10 @@ impl AdminForm for Article {
     }
 
     async fn create_record(input: ArticleInput, _: &AdminUser) -> laravel::Result<Self> {
-        Article::compose(input).await
+        Self::compose_validated(input).await
     }
 
     async fn update_record(mut self, input: ArticleInput, _: &AdminUser) -> laravel::Result<()> {
-        self.revise(input).await
+        self.revise_validated(input).await
     }
 }

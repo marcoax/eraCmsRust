@@ -1,4 +1,5 @@
 use laravel::db::Builder;
+use laravel::model::Column as ModelColumn;
 use laravel::time::civil::Date;
 use serde_json::{Value, json};
 
@@ -16,6 +17,7 @@ use crate::models::AdminUser;
 impl AdminSection for Widget {
     const SECTION: &'static str = "widgets";
     const PAGE_TITLE: &'static str = "Widgets";
+    const ATTACHED_MEDIA: &'static [ModelColumn<Self, Option<u64>>] = &[Widget::image_media_id];
 
     fn field_spec() -> FieldSpec {
         super::fields::field_spec()
