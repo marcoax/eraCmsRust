@@ -26,7 +26,7 @@ pub(crate) use filters::{DateFilter, DateMode, Filter, FilterOperation, FilterOp
 pub use filters::{FilterKind, FilterOption, NoFilters, SearchField, Suggestion, Suggestions};
 pub use sections::{DashboardGroup, FormUrls, ListSection, SectionMenu, SectionRoutes, Sections, TopBar};
 
-use crate::admin_form::AdminSection;
+use crate::admin_form::{AdminSection, model_query};
 use crate::models::{AdminUser, HasActiveStatus, StatusBuilder};
 
 /// What an Admin Section supplies to the one list of `handlers::admin::lists`: its configuration entry and the typed
@@ -36,13 +36,16 @@ pub trait AdminList: AdminSection + ListColumns {
     type Filters: QueryInput + DeserializeOwned + Serialize + Send + Sync;
 
     /// What the cells of a page read beyond their own record, loaded once per page whatever its number of rows.
-    type Page: Send + Sync;
+    type Page: Default + Send + Sync;
 
     /// Every record the list may show, with what its cells read loaded.
     fn list_query(user: &AdminUser) -> Builder<Self>;
 
-    /// Loads what the cells of `records`, one page of the list, share.
-    fn list_page(records: &[Self]) -> impl Future<Output = laravel::Result<Self::Page>> + Send;
+    /// Loads what the cells of `records`, one page of the list, share. A section whose `Page` holds anything loads it
+    /// here.
+    fn list_page(_records: &[Self]) -> impl Future<Output = laravel::Result<Self::Page>> + Send {
+        async { Ok(Self::Page::default()) }
+    }
 
     fn custom_titles(_page: &Self::Page) -> &[String] {
         &[]
@@ -52,7 +55,9 @@ pub trait AdminList: AdminSection + ListColumns {
     fn cell(&self, key: &str, page: &Self::Page) -> laravel::Result<Value>;
 
     /// The selected records still there, in the order they can be deleted.
-    fn selected(ids: &[u64]) -> impl Future<Output = laravel::Result<Vec<Self>>> + Send;
+    fn selected(ids: &[u64]) -> impl Future<Output = laravel::Result<Vec<Self>>> + Send {
+        model_query::<Self>().find_many(ids)
+    }
 }
 
 pub(crate) fn filter_status<T>(query: Builder<T>, status: Option<u8>) -> Builder<T>

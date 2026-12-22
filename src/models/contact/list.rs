@@ -15,16 +15,8 @@ impl AdminSection for Contact {
         self.id
     }
 
-    async fn find_with_title(id: u64) -> laravel::Result<Self> {
-        Self::find_or_fail(id).await
-    }
-
     fn title(&self) -> &str {
         self.name.as_deref().unwrap_or_default()
-    }
-
-    async fn delete_record(self) -> laravel::Result<()> {
-        self.delete().await
     }
 }
 
@@ -34,10 +26,6 @@ impl AdminList for Contact {
 
     fn list_query(_: &AdminUser) -> Builder<Self> {
         Self::query()
-    }
-
-    async fn list_page(_: &[Self]) -> laravel::Result<()> {
-        Ok(())
     }
 
     fn cell(&self, key: &str, _: &()) -> laravel::Result<Value> {
@@ -53,10 +41,6 @@ impl AdminList for Contact {
             "updated_at" => admin_list::date(&self.updated_at)?,
             _ => Value::Null,
         })
-    }
-
-    async fn selected(ids: &[u64]) -> laravel::Result<Vec<Self>> {
-        Self::query().filter(Self::id.is_in(ids)).get().await
     }
 }
 

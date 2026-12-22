@@ -399,7 +399,8 @@ flowchart LR
                     </li>
                     <li>
                         <code>AdminList</code> chiede al modello query, dati di pagina caricati una volta
-                        (<code>list_page</code>) e valore di cella.
+                        (<code>list_page</code>) e valore di cella. Titolo, eliminazione, selezione e pagina senza
+                        dati propri hanno un default nei trait: la sezione scrive solo ciò che cambia (#312).
                     </li>
                     <li>
                         Una pagina oltre l’ultima rimanda all’ultima. La query string segue l’utente in create, edit e

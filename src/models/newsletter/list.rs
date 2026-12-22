@@ -14,17 +14,9 @@ impl AdminSection for Newsletter {
         self.id
     }
 
-    async fn find_with_title(id: u64) -> laravel::Result<Self> {
-        Self::find_or_fail(id).await
-    }
-
     /// The email, as a subscription has no title: PHP names the record by its number.
     fn title(&self) -> &str {
         &self.email
-    }
-
-    async fn delete_record(self) -> laravel::Result<()> {
-        self.delete().await
     }
 }
 
@@ -36,10 +28,6 @@ impl AdminList for Newsletter {
         Self::query()
     }
 
-    async fn list_page(_: &[Self]) -> laravel::Result<()> {
-        Ok(())
-    }
-
     fn cell(&self, key: &str, _: &()) -> laravel::Result<Value> {
         Ok(match key {
             "id" => json!(self.id),
@@ -49,10 +37,6 @@ impl AdminList for Newsletter {
             "created_at" => admin_list::date(&self.created_at)?,
             _ => Value::Null,
         })
-    }
-
-    async fn selected(ids: &[u64]) -> laravel::Result<Vec<Self>> {
-        Self::query().filter(Self::id.is_in(ids)).get().await
     }
 }
 

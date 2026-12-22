@@ -32,10 +32,6 @@ impl AdminSection for Metric {
     fn title(&self) -> &str {
         &self.translation.title
     }
-
-    async fn delete_record(self) -> laravel::Result<()> {
-        self.delete().await
-    }
 }
 
 impl AdminList for Metric {
@@ -53,10 +49,6 @@ impl AdminList for Metric {
             .with(Self::translation)
     }
 
-    async fn list_page(_: &[Self]) -> laravel::Result<()> {
-        Ok(())
-    }
-
     fn cell(&self, key: &str, _: &()) -> laravel::Result<Value> {
         Ok(match key {
             "id" => json!(self.id),
@@ -69,10 +61,6 @@ impl AdminList for Metric {
             "updated_at" => admin_list::date(&self.updated_at)?,
             _ => Value::Null,
         })
-    }
-
-    async fn selected(ids: &[u64]) -> laravel::Result<Vec<Self>> {
-        Self::query().filter(Self::id.is_in(ids)).get().await
     }
 }
 

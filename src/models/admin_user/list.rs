@@ -24,10 +24,6 @@ impl AdminSection for AdminUser {
         self.id
     }
 
-    async fn find_with_title(id: u64) -> laravel::Result<Self> {
-        Self::find_or_fail(id).await
-    }
-
     fn title(&self) -> &str {
         &self.email
     }
@@ -71,10 +67,6 @@ impl AdminList for AdminUser {
         }
     }
 
-    async fn list_page(_: &[Self]) -> laravel::Result<()> {
-        Ok(())
-    }
-
     fn cell(&self, key: &str, _: &()) -> laravel::Result<Value> {
         Ok(match key {
             "id" => json!(self.id),
@@ -93,10 +85,6 @@ impl AdminList for AdminUser {
             "updated_at" => admin_list::date(&self.updated_at)?,
             _ => Value::Null,
         })
-    }
-
-    async fn selected(ids: &[u64]) -> laravel::Result<Vec<Self>> {
-        Self::query().filter(Self::id.is_in(ids)).get().await
     }
 }
 
