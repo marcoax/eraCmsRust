@@ -6,7 +6,7 @@ use serde_json::{Map, Value, json};
 
 use super::{AdminUser, AdminUserInput, reject_taken_email};
 use crate::admin_form::{AdminForm, AdminSection, FieldKind, FormField, RelationOption};
-use crate::http::guards::{AdminSession, AdminSessionEnded};
+use crate::http::guards::AdminSession;
 use crate::models::{Role, RoleBuilder};
 
 impl AdminForm for AdminUser {
@@ -130,24 +130,5 @@ impl AdminUser {
         .await
         .map_err(reject_taken_email)?;
         Ok(self)
-    }
-
-    /// Locks the `su` role for a save that can give someone access to the admin, then refuses an actor deactivated,
-    /// deleted or given another password since the request was authenticated. Checked before the lock, a save that
-    /// waited for it could still undo the password change that ended their session.
-    ///
-    /// The actor's row is locked too: under REPEATABLE READ a plain read would still see the old password, while a
-    /// locking one makes PostgreSQL fail the transaction. Lock the role first wherever both are locked.
-    pub(super) async fn lock_su_while_logged_in(&self) -> laravel::Result<Role> {
-        let su = Role::su().lock_for_update().first_or_fail().await?;
-        let stored = Self::active()
-            .filter(Self::id.eq(self.id))
-            .lock_for_update()
-            .first()
-            .await?;
-        if stored.is_none_or(|stored| stored.password != self.password) {
-            return Err(AdminSessionEnded.into());
-        }
-        Ok(su)
     }
 }
