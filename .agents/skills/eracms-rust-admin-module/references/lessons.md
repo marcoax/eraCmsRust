@@ -2,6 +2,24 @@
 
 The history of the ports made with this skill, newest first. [php-port.md](php-port.md) says how to score a run and classify an error. Rules live in `SKILL.md`, `php-port.md` and the guide; nothing here is a rule.
 
+## 2026-12-22: Contact (#221)
+
+```text
+Score: 32/37 (1 missing, 4 wrong). Of the 32 correct: 1 Not supported (#207).
+Implementation skill: eracms-rust-admin-module
+Agent: implement | Claude Code | claude-opus-5-6 | effort unknown
+Agent: review | Codex | gpt-6-sol | effort medium
+```
+
+The second list-only section, and the first whose only write is an inline switch. The reviewer found no code defect: every error was in the parity table.
+
+| # | Error | Found by | Cause | Action |
+| --- | --- | --- | --- | --- |
+| 1 | The table said a page past the end is empty. Rust redirects to the last page, as PHP does in `useAdminList.ts` | Reviewer | Instruction present but not followed: `shared-rows.md` is the starting point, to be confirmed in the code | Row corrected |
+| 2 | JSON create and duplicate (and update, left out) were marked approved on the Newsletter precedent, which covers the JSON read only | Reviewer | Instruction present but not followed: a departure needs the issue or the maintainer to state it (`php-parity.md` rule 2); recurs from Metric (#202) row 3 | Duplicate is refused by PHP too; the maintainer approved leaving out read, create and update for now |
+| 3 | No row for the form save in one transaction | Reviewer | Instruction present but not followed: every shared row that applies is copied; recurs from Metric (#202) row 2 | Row added |
+| 4 | The page-size row left out the fallback for an unsupported size, and the delete row the absent confirmation | Reviewer | Same as 3 | Rows corrected |
+
 ## 2026-12-19: Widget (#205)
 
 ```text

@@ -86,7 +86,7 @@
             <section id="architettura" class="space-y-5">
                 <h2 class="font-serif text-3xl"><span class="text-emerald-700">1.</span> Architettura Rust attuale</h2>
                 <p>
-                    Un registro tipizzato, <code>SECTIONS</code>, dichiara le tredici Admin Section. Da lì nascono route,
+                    Un registro tipizzato, <code>SECTIONS</code>, dichiara le quattordici Admin Section. Da lì nascono route,
                     menu, permessi e URL. Handler generici eseguono lista e form; ogni modello fornisce query, celle,
                     campi e scrittura. React disegna una sola pagina lista e una sola pagina form.
                 </p>
@@ -592,7 +592,7 @@ flowchart TD
                         decodificato in una <code>Vec</code>, il salvataggio controlla anche <code>can_write</code>.
                     </li>
                     <li>
-                        Le dodici sezioni con un form passano dallo stesso flusso; Newsletter ha solo la lista. <code>create!</code> e <code>update!</code> restano
+                        Le dodici sezioni con un form passano dallo stesso flusso; Contact e Newsletter hanno solo la lista. <code>create!</code> e <code>update!</code> restano
                         nel modello, così il compilatore controlla le colonne.
                     </li>
                     <li>
@@ -1282,6 +1282,15 @@ flowchart LR
                                 </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Contact (<code>contacts</code>)</td>
+                                <td class="px-3 py-2">parziale</td>
+                                <td class="px-3 py-2"><code>src/<wbr />models/<wbr />contact/</code></td>
+                                <td class="px-3 py-2"><code>app/<wbr />Models/<wbr />Contact.php</code></td>
+                                <td class="px-3 py-2">
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/221">#221</a>. Sola lista per <code>su</code>, <code>admin</code> e <code>user</code>, con lo stato di lettura modificabile inline e nessuna cancellazione. La colonna e la relazione del prodotto aspettano #207.
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
                                 <td class="px-3 py-2">Newsletter (<code>newsletters</code>)</td>
                                 <td class="px-3 py-2">parziale</td>
                                 <td class="px-3 py-2"><code>src/<wbr />models/<wbr />newsletter/</code></td>
@@ -1349,6 +1358,7 @@ flowchart LR
                         </thead>
                         <tbody>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Article</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">sì: ID locali in <code>mod.rs</code> e <code>attachment_rules</code></td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-amber-100 text-amber-900">media in attesa della #236</span></td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Contact</td><td class="px-3 py-2">nata nel layout (#221), solo lista</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Newsletter</td><td class="px-3 py-2">fatto (#260), solo lista</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Example</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">sì: ID locali in <code>save_form</code> e <code>attachment_rules</code></td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-amber-100 text-amber-900">media in attesa della #236</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Domain</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
@@ -1378,6 +1388,14 @@ flowchart LR
                     <code>footer_menu</code> e <code>ignore_slug_translation</code>. Un titolo mancante riporta
                     <code>list.titleRequired</code> insieme agli altri errori. Le righe usano <code>row</code> e
                     <code>span</code>. Resta aperta la gestione dei media, che aspetta la #236.
+                </p>
+                <p>
+                    Secondo uso di Contact: la sezione nasce nel layout. Oltre a <code>src/models/contact/</code>
+                    cambiano solo il registro, gli export di <code>src/models/mod.rs</code>, la migrazione, le etichette
+                    e le attese dei test sulla navigazione. Nessuna modifica condivisa: lo stato usa
+                    <code>cell_writer!</code> con <code>BooleanField</code>, e l’azione <code>edit</code> resta abilitata
+                    perché la modifica inline funziona anche senza form. Nessun <code>fields.rs</code>: non ci sono
+                    regole proprie. Nessuna eccezione.
                 </p>
                 <p>
                     Secondo uso di Example: cambiano solo <code>src/models/example/</code> e il registro, da cui esce
