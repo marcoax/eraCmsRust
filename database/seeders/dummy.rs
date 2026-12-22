@@ -1,4 +1,4 @@
-//! The Dummy profile: the pages, the Example, the Socials, the Metrics and the Tags of eraCms PHP `db/era_install.sql`, limited to what this
+//! The Dummy profile: the pages, the Example, the Socials, the Metrics, the Tags, the Widgets and the FAQs of eraCms PHP `db/era_install.sql`, limited to what this
 //! port offers.
 //! No Setting or Domain Value is here, because no feature reads one yet.
 
@@ -12,9 +12,9 @@ use super::{HOME_TITLE, refuse_production, skeleton};
 use crate::admin_form::AdminSection;
 use crate::config::website_locales::WebsiteLocales;
 use crate::models::{
-    Article, ArticleInput, ArticleTextInput, ArticleTranslation, Example, ExampleInput, ExampleTextInput, HOME_SLUG,
-    Media, Metric, MetricTranslation, Social, Tag, TagTranslation, UploadField, Widget, WidgetTranslation, sent,
-    value_or_none,
+    Article, ArticleInput, ArticleTextInput, ArticleTranslation, Example, ExampleInput, ExampleTextInput, Faq,
+    FaqTranslation, HOME_SLUG, Media, Metric, MetricTranslation, Social, Tag, TagTranslation, UploadField, Widget,
+    WidgetTranslation, sent, value_or_none,
 };
 use laravel::time::civil::date;
 
@@ -184,7 +184,8 @@ pub async fn dummy() -> laravel::Result<()> {
     sample_socials().await?;
     sample_metrics().await?;
     sample_tags().await?;
-    sample_widgets().await
+    sample_widgets().await?;
+    sample_faqs().await
 }
 
 /// Dummy overwrites the Home, so run by name it must not meet content an operator wrote.
@@ -527,6 +528,57 @@ async fn sample_widgets() -> laravel::Result<()> {
                 btn_title: btn_title,
                 description: description,
                 link: link,
+            })
+            .await?;
+        }
+    }
+
+    Ok(())
+}
+
+/// Two of the four FAQs of the PHP dump, rewritten for this port: the others are about the store and the PHP module
+/// generator.
+async fn sample_faqs() -> laravel::Result<()> {
+    let config = laravel::config();
+    let locales = config.section::<WebsiteLocales>();
+    let faqs = [
+        (
+            10,
+            (
+                "What is eraCms used for?",
+                "<p>eraCms is a CMS for multilingual websites built with Laravel for Rust. From one admin panel you manage pages, media, translations and SEO data.</p>",
+            ),
+            (
+                "A cosa serve eraCms?",
+                "<p>eraCms è un CMS per siti multilingua sviluppati con Laravel for Rust. Da un unico pannello gestisci pagine, media, traduzioni e dati SEO.</p>",
+            ),
+        ),
+        (
+            20,
+            (
+                "What do I need to install eraCms?",
+                "<p>You need Rust, Node.js and PostgreSQL. The <a href=\"https://github.com/marcoax/eraCmsRust/blob/main/README.md\">installation guide</a> explains the steps.</p>",
+            ),
+            (
+                "Quali sono i requisiti per installare eraCms?",
+                "<p>Servono Rust, Node.js e PostgreSQL. La <a href=\"https://github.com/marcoax/eraCmsRust/blob/main/README.md\">guida all’installazione</a> spiega i passaggi.</p>",
+            ),
+        ),
+    ];
+
+    for (sort, en, it) in faqs {
+        let faq = create!(Faq {
+            sort: Some(sort),
+            is_active: true,
+        })
+        .await?;
+        for locale in &locales.locales {
+            let (title, description) = if locale == "it" { it } else { en };
+            create!(FaqTranslation {
+                faq_id: faq.id,
+                locale: locale,
+                title: title,
+                description: description,
             })
             .await?;
         }

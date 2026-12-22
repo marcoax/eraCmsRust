@@ -20,6 +20,8 @@ async fn the_migrations_alone_leave_every_application_table_empty(app: Applicati
             "roles",
             "articles",
             "settings",
+            "faqs",
+            "faq_translations",
             "widgets",
             "widget_translations",
             "contacts"

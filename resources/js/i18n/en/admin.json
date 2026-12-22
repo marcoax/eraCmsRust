@@ -55,7 +55,8 @@
         "metrics": "Metrics",
         "contacts": "Contacts",
         "newsletters": "Newsletter subscriptions",
-        "widgets": "Widgets"
+        "widgets": "Widgets",
+        "faqs": "FAQ"
     },
     "group": {
         "cms": "Cms",

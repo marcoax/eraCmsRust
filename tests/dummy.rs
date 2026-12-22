@@ -4,8 +4,8 @@ use std::collections::HashSet;
 
 use app::config::media::{ADMIN, MEDIUM};
 use app::models::{
-    AdminUser, Article, ArticleTranslation, Example, ExampleTranslation, Media, Metric, MetricTranslation, Role,
-    Social, Tag, TagTranslation, Widget, WidgetTranslation,
+    AdminUser, Article, ArticleTranslation, Example, ExampleTranslation, Faq, FaqTranslation, Media, Metric,
+    MetricTranslation, Role, Social, Tag, TagTranslation, Widget, WidgetTranslation,
 };
 use app::seeders;
 use laravel::db::{self, AssertSqlSafe};
@@ -112,6 +112,8 @@ async fn force_switches_between_the_profiles(app: Application) -> laravel::Resul
         "tags",
         "widgets",
         "widget_translations",
+        "faqs",
+        "faq_translations",
     ] {
         app.assert_database_empty(table).await;
     }
@@ -284,6 +286,24 @@ async fn the_sample_content_is_connected_on_the_website_and_in_the_admin(app: Ap
         .assert_inertia()
         .has_count("rows", 3)
         .equals("rows.0.label", "Welcome to the eraCms demo");
+
+    let faqs = Faq::query().with(Faq::translations).order_by(Faq::sort).get().await?;
+    assert_eq!(
+        faqs.iter().map(|faq| (faq.is_active, faq.sort)).collect::<Vec<_>>(),
+        [(true, Some(10)), (true, Some(20))]
+    );
+    let title = |faq: &Faq, locale: &str| {
+        faq.translations
+            .iter()
+            .find(|text| text.locale == locale)
+            .map(|text| text.title.clone())
+            .unwrap_or_default()
+    };
+    assert_eq!(title(&faqs[0], "en"), "What is eraCms used for?");
+    assert_eq!(title(&faqs[0], "it"), "A cosa serve eraCms?");
+    assert_eq!(title(&faqs[1], "en"), "What do I need to install eraCms?");
+    assert_eq!(title(&faqs[1], "it"), "Quali sono i requisiti per installare eraCms?");
+    assert_eq!(FaqTranslation::query().count().await?, 4);
     Ok(())
 }
 
@@ -300,6 +320,7 @@ async fn a_single_website_locale_gets_no_text_in_the_other(app: Application) -> 
         .chain(MetricTranslation::query().pluck(MetricTranslation::locale).await?)
         .chain(TagTranslation::query().pluck(TagTranslation::locale).await?)
         .chain(WidgetTranslation::query().pluck(WidgetTranslation::locale).await?)
+        .chain(FaqTranslation::query().pluck(FaqTranslation::locale).await?)
         .collect();
     assert_eq!(locales, HashSet::from(["it".to_owned()]));
     assert_every_page_opens(&app).await
@@ -392,6 +413,8 @@ async fn assert_dummy_refused(app: &Application) {
         "tags",
         "widgets",
         "widget_translations",
+        "faqs",
+        "faq_translations",
     ] {
         app.assert_database_empty(table).await;
     }

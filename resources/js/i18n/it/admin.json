@@ -55,7 +55,8 @@
         "metrics": "Contatori",
         "contacts": "Contatti",
         "newsletters": "Iscrizioni newsletter",
-        "widgets": "Widget"
+        "widgets": "Widget",
+        "faqs": "FAQ"
     },
     "group": {
         "cms": "Cms",

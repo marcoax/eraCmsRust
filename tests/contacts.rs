@@ -48,7 +48,7 @@ async fn su_admin_and_user_open_the_requests_and_mark_them_as_read(app: Applicat
         .with_cookies_from(&refused)
         .await
         .assert_inertia()
-        .has_count("sections", 0);
+        .missing("sectionCounts.contacts");
     assert!(!Contact::find_or_fail(contact.id).await?.status);
 
     for role in ["su", "admin", "user"] {
