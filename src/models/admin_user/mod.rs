@@ -1,22 +1,22 @@
 use laravel::auth::{Authenticatable, RememberToken};
 use laravel::db::{self, Builder};
-use laravel::hash::{self, Password, PasswordHash};
-use laravel::http::Request;
-use laravel::model::{BelongsToMany, Changes, Draft, Faker, Hooks, IntoCreate, create, factory, model};
-use laravel::prelude::{DatabaseRules, OrAbort};
+use laravel::hash::{self, PasswordHash};
+use laravel::model::{BelongsToMany, Changes, Draft, Hooks, model};
 use laravel::time::Timestamp;
-use laravel::validation::{Field, InvalidInput, Rule, RuleError, Rules, ValidatesRequest, ValidationRule};
-use serde::Serialize;
-use serde_json::json;
+use laravel::validation::InvalidInput;
 
-use crate::admin_fields::{RequiredTextField, TextRules};
-use crate::admin_form::AdminSection;
-use crate::field_spec::FieldSpec;
-use crate::models::{Role, RoleBuilder, StatusBuilder};
+use crate::http::guards::AdminSessionEnded;
+use crate::models::{Role, StatusBuilder};
 
 mod builder;
+mod factory;
+mod fields;
 mod form;
+mod input;
 mod list;
+
+pub use factory::AdminUserFactory;
+pub use input::AdminUserInput;
 
 /// The Admin Locales: the languages the admin interface has a Label catalog for, with the name each is offered under.
 const ADMIN_LOCALES: [(&str, &str); 2] = [("en", "English"), ("it", "Italiano")];
@@ -43,158 +43,13 @@ pub struct AdminUser {
     pub roles: BelongsToMany<Role>,
 }
 
-/// The roles are declared as a required relation only the Admin Users who may assign roles read and write: the options
-/// are loaded when the form opens, never to resolve the key.
-fn field_spec() -> FieldSpec {
-    FieldSpec::new(<AdminUser as AdminSection>::SECTION)
-        .add_relation("role", true)
-        .readable_by(AdminUser::can_assign_roles)
-        .writable_by(AdminUser::can_assign_roles)
-}
-
-/// The required texts are `Option` so that a blank one reaches `rules`: a field that cannot be read stops them, and the
-/// form would show only part of its errors.
-#[laravel::input]
-#[derive(Default, Serialize)]
-pub struct AdminUserInput {
-    pub first_name: Option<String>,
-    pub last_name: Option<String>,
-    #[serde(default)]
-    pub role: Vec<u64>,
-    #[transform(lowercase)]
-    pub email: Option<String>,
-    pub locale: Option<String>,
-    #[serde(skip_serializing)]
-    #[validate(password, confirmed)]
-    pub password: Option<Password>,
-    #[serde(skip_serializing)]
-    pub password_confirmation: Option<Password>,
-    pub is_active: bool,
-}
-
-impl From<&AdminUser> for AdminUserInput {
-    fn from(user: &AdminUser) -> Self {
-        Self {
-            first_name: Some(user.first_name.clone()),
-            last_name: Some(user.last_name.clone()),
-            role: Vec::new(),
-            email: Some(user.email.clone()),
-            locale: Some(user.locale.clone()),
-            password: None,
-            password_confirmation: None,
-            is_active: user.is_active,
-        }
-    }
-}
-
-impl ValidatesRequest for AdminUserInput {
-    async fn authorize(_request: &Request) -> laravel::Result<bool> {
-        Ok(true)
-    }
-
-    /// Every rule of the form runs here, so a refused save shows all its errors together, as eraCms PHP
-    /// `AdminFormRequest`.
-    async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
-        let actor = request.user::<AdminUser>().await?.or_abort(403)?;
-        let current_id: Option<u64> = request.route("admin_user").and_then(|id| id.parse().ok());
-        let assigns_roles = field_spec().can_write("role", &actor);
-        let rules = rules
-            .field("first_name", FIRST_NAME.rules())
-            .field("last_name", LAST_NAME.rules())
-            .field("email", email_rules(current_id))
-            .field(
-                "locale",
-                (
-                    Rule::required().message("form.invalidLocale"),
-                    Rule::one_of(ADMIN_LOCALES.map(|(code, _)| code)).message("form.invalidLocale"),
-                ),
-            );
-        // An edit by who may not assign roles ignores the submitted ones: `save_form` keeps those stored.
-        let rules = if current_id.is_some() && !assigns_roles {
-            rules
-        } else {
-            rules.field(
-                "role",
-                [
-                    Rule::required().message("form.invalidRoles"),
-                    Rule::custom(AssignableRoles {
-                        chosen: self.role.clone(),
-                        actor,
-                    }),
-                ],
-            )
-        };
-        Ok(match current_id {
-            Some(_) => rules,
-            None => rules.field("password", [Rule::required().message("form.passwordRequired")]),
-        })
-    }
-}
-
-fn email_rules(current_id: Option<u64>) -> [Rule; 4] {
-    [
-        Rule::required().message("list.emailInvalid"),
-        Rule::email().message("list.emailInvalid"),
-        Rule::max_length(255),
-        Rule::unique(AdminUser::email)
-            .ignore(current_id)
-            .message("list.emailTaken")
-            .into(),
-    ]
-}
-
-/// The error of a save that lost the email to another one after `email_rules` found it free.
+/// The error of a save that lost the email to another one after the form rules found it free.
 fn reject_taken_email(error: laravel::Error) -> laravel::Error {
     if !db::is_unique_violation(&error) {
         return error;
     }
 
     InvalidInput::new().with("email", "list.emailTaken").into()
-}
-
-/// Passes when every chosen role exists and may be given by the Admin User who saves.
-struct AssignableRoles {
-    chosen: Vec<u64>,
-    actor: AdminUser,
-}
-
-impl ValidationRule for AssignableRoles {
-    async fn validate(&self, field: &Field<'_>) -> Result<(), RuleError> {
-        let mut chosen = self.chosen.clone();
-        chosen.sort_unstable();
-        chosen.dedup();
-        let assignable = Role::query()
-            .filter(Role::id.is_in(&chosen))
-            .assignable_by(&self.actor)
-            .count()
-            .await?;
-        if assignable as usize == chosen.len() {
-            Ok(())
-        } else {
-            Err(field.reject("form.invalidRoles"))
-        }
-    }
-}
-
-pub(crate) const FIRST_NAME: RequiredTextField = RequiredTextField {
-    max_length: Some(255),
-    required_message: "list.firstNameRequired",
-    unique: None,
-};
-pub(crate) const LAST_NAME: RequiredTextField = RequiredTextField {
-    required_message: "list.lastNameRequired",
-    ..FIRST_NAME
-};
-
-pub(crate) struct Email;
-
-impl crate::admin_fields::Field for Email {
-    type Output = String;
-
-    async fn parse(&self, field: &str, value: serde_json::Value, id: u64) -> laravel::Result<String> {
-        let email = crate::admin_fields::text_value(field, value)?.unwrap_or_default();
-        AdminUser::validated_email(&email, Some(id)).await
-    }
 }
 
 impl AdminUser {
@@ -206,11 +61,23 @@ impl AdminUser {
             .unwrap_or("en")
     }
 
-    async fn validated_email(value: &str, id: Option<u64>) -> laravel::Result<String> {
-        let email = Self::normalize_email(value);
-        let input = serde_json::Map::from_iter([("email".to_owned(), json!(email))]);
-        Rules::new().field("email", email_rules(id)).validate(&input).await?;
-        Ok(email)
+    /// Locks the `su` role for a save that can give someone access to the admin, then refuses an actor deactivated,
+    /// deleted or given another password since the request was authenticated. Checked before the lock, a save that
+    /// waited for it could still undo the password change that ended their session.
+    ///
+    /// The actor's row is locked too: under REPEATABLE READ a plain read would still see the old password, while a
+    /// locking one makes PostgreSQL fail the transaction. Lock the role first wherever both are locked.
+    async fn lock_su_while_logged_in(&self) -> laravel::Result<Role> {
+        let su = Role::su().lock_for_update().first_or_fail().await?;
+        let stored = Self::active()
+            .filter(Self::id.eq(self.id))
+            .lock_for_update()
+            .first()
+            .await?;
+        if stored.is_none_or(|stored| stored.password != self.password) {
+            return Err(AdminSessionEnded.into());
+        }
+        Ok(su)
     }
 
     async fn ensure_removable(&self) -> laravel::Result<()> {
@@ -321,47 +188,5 @@ impl Hooks for AdminUser {
         self.email = AdminUser::normalize_email(&self.email);
 
         Ok(())
-    }
-}
-
-#[factory(AdminUser)]
-pub struct AdminUserFactory;
-
-impl AdminUserFactory {
-    fn definition(fake: &mut Faker) -> impl IntoCreate<AdminUser> {
-        create!(AdminUser {
-            first_name: fake.first_name(),
-            last_name: fake.last_name(),
-            email: fake.unique().email(),
-            password: "password",
-        })
-    }
-
-    pub fn inactive(self) -> Self {
-        self.state(|admin_user, _| admin_user.is_active(false))
-    }
-
-    pub fn su(self) -> Self {
-        self.role(Role::SU)
-    }
-
-    /// Gives the role `name`, creating it if missing.
-    pub fn role(self, name: &'static str) -> Self {
-        self.after_creating(move |admin_user| async move {
-            let role = Role::first_or_create(
-                Role::name.eq(name),
-                create!(Role {
-                    name,
-                    display_name: None,
-                    description: None,
-                    level: None
-                }),
-            )
-            .await?;
-
-            admin_user.roles().attach(&role).await?;
-
-            Ok(())
-        })
     }
 }

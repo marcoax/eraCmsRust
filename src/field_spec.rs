@@ -511,22 +511,6 @@ impl FieldSpec {
         }
     }
 
-    /// Restricts who is shown the last field and its value. The server omits both for anyone else, whatever the layout.
-    pub fn readable_by(mut self, allowed: fn(&AdminUser) -> bool) -> Self {
-        self.last_field().readable_by = allowed;
-        self
-    }
-
-    /// Restricts who may change the last field. Showing it never grants the write.
-    pub fn writable_by(mut self, allowed: fn(&AdminUser) -> bool) -> Self {
-        self.last_field().writable_by = allowed;
-        self
-    }
-
-    fn last_field(&mut self) -> &mut Field {
-        self.fields.last_mut().expect("an access rule requires a field")
-    }
-
     fn declared(&self, key: &str) -> Option<&Field> {
         self.by_key.get(key).map(|&index| &self.fields[index])
     }

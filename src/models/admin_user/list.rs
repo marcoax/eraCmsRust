@@ -3,9 +3,11 @@ use laravel::model::update;
 use serde::Serialize;
 use serde_json::{Value, json};
 
+use super::fields::{Email, FIRST_NAME, LAST_NAME};
 use super::{AdminUser, reject_taken_email};
+use crate::admin_fields::BooleanField;
 use crate::admin_form::AdminSection;
-use crate::admin_list::{self, AdminList, CellSave};
+use crate::admin_list::{self, AdminList, CellSave, CellWriter, Column, ColumnKind, cell_writer, list_columns};
 use crate::field_spec::FieldSpec;
 use crate::models::Role;
 
@@ -14,7 +16,7 @@ impl AdminSection for AdminUser {
     const PAGE_TITLE: &'static str = "Admin";
 
     fn field_spec() -> FieldSpec {
-        super::field_spec()
+        super::fields::field_spec()
     }
 
     fn id(&self) -> u64 {
@@ -127,3 +129,37 @@ impl AdminUser {
         })
     }
 }
+
+list_columns!(
+    AdminUser,
+    Column::new("id", "column.id", ColumnKind::Text)
+        .orderable(|d| d.of(AdminUser::id))
+        .read_only(),
+    Column::new("roles", "column.roles", ColumnKind::Relation).read_only(),
+    Column::new("email", "column.email", ColumnKind::Editable)
+        .orderable(|d| d.of(AdminUser::email))
+        .writable(&CellWriter {
+            target: "email",
+            field: Email,
+            save: AdminUser::save_email
+        }),
+    Column::new("first_name", "column.firstName", ColumnKind::Editable)
+        .orderable(|d| d.of(AdminUser::first_name))
+        .writable(&cell_writer!(AdminUser, first_name, FIRST_NAME)),
+    Column::new("last_name", "column.lastName", ColumnKind::Editable)
+        .orderable(|d| d.of(AdminUser::last_name))
+        .writable(&cell_writer!(AdminUser, last_name, LAST_NAME)),
+    Column::new("is_active", "column.isActive", ColumnKind::Boolean)
+        .orderable(|d| d.of(AdminUser::is_active))
+        .writable(&CellWriter {
+            target: "is_active",
+            field: BooleanField,
+            save: AdminUser::save_active
+        }),
+    Column::new("created_at", "column.createdAt", ColumnKind::Date)
+        .orderable(|d| d.of(AdminUser::created_at))
+        .read_only(),
+    Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
+        .orderable(|d| d.of(AdminUser::updated_at))
+        .read_only(),
+);

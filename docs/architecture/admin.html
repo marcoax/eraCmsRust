@@ -510,8 +510,9 @@ flowchart TD
                 <ol class="list-decimal space-y-2 pl-5">
                     <li>
                         <strong>Dichiarazione.</strong> Il modello registra la chiave della relazione con
+                        <code>Field::relation</code>, Article ancora con
                         <code>add_relation</code>. Risolvere la chiave non richiede query sulle opzioni.
-                        In Country, Role, Setting ed Example la specifica determina anche ordine ed etichette dei campi.
+                        In Country, Role, Setting, Admin User ed Example la specifica determina anche ordine ed etichette dei campi.
                         In Role ogni cella conserva il numero di riga e lo spazio assegnato anche se una
                         cella vicina viene omessa. Article ed Example dichiarano lo stesso gruppo SEO.
                         In Example ogni intervallo e posizione ha un controllo che riserva due chiavi.
@@ -1218,7 +1219,7 @@ flowchart LR
                                     >
                                 </td>
                                 <td class="px-3 py-2">
-                                    <code>models/<wbr />admin_user/<wbr />{list,form}.rs</code>
+                                    <code>models/<wbr />admin_user/<wbr />{fields,input,form,list}.rs</code>
                                 </td>
                                 <td class="px-3 py-2">
                                     <code>app/<wbr />Models/<wbr />AdminUser.php</code>
@@ -1345,7 +1346,7 @@ flowchart LR
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Domain</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Setting</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Role</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
-                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Admin User</td><td class="px-3 py-2">colonne nel registro, factory e input in <code>mod.rs</code>, nessun <code>fields.rs</code></td><td class="px-3 py-2">sì</td><td class="px-3 py-2"><code>add_relation</code></td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900">da fare</span></td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Admin User</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Country</td><td class="px-3 py-2">fatto (#260)</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">State</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Social</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">sì, form senza upload</td><td class="px-3 py-2">media in attesa della #236</td></tr>
@@ -1443,6 +1444,19 @@ flowchart LR
                     URL <code>http</code>/<code>https</code> completo o l’id di un Article esistente, con la regola
                     <code>PageLink</code> in <code>src/models/page_link.rs</code>. Resta aperto l’upload di
                     <code>image_media_id</code>, che aspetta la #236.
+                </p>
+                <p>
+                    Secondo uso di Admin User: cambiano <code>src/models/admin_user/</code> e il registro, da cui escono
+                    il blocco delle colonne e l’import del modulo <code>admin_user</code>. Il nuovo
+                    <code>fields.rs</code> dichiara tutti i campi e il form lo legge con
+                    <code>form_fields_with</code>, passando le opzioni di <code>role</code>. Nome e cognome usano
+                    <code>row</code> e <code>span(6)</code>. Escono due elementi condivisi:
+                    <code>FieldSpec::readable_by</code> e <code>FieldSpec::writable_by</code>, sostituiti dagli omonimi
+                    di <code>Field</code>. Eccezioni: <code>AdminUserInput</code> aggiunge il formato
+                    dell’email, le lingue ammesse, i ruoli assegnabili e le regole della password (requisiti,
+                    conferma, obbligo solo in creazione), che lo spec non esprime;
+                    <code>form.rs</code> segna la password come obbligatoria solo in creazione. Etichette, regole e
+                    messaggi restano identici.
                 </p>
                 <p>
                     Come State, Country usa <code>Field::required_text</code> e <code>Field::checkbox</code>
