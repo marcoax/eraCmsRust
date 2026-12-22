@@ -3,7 +3,7 @@ mod common;
 use std::io::Cursor;
 
 use app::models::{Article, ArticleInput, Media};
-use common::{absolute, edit_article as edit, logged_in, send};
+use common::{PDF, absolute, edit_article as edit, logged_in, send, upload_media};
 use image::{ImageFormat, RgbImage};
 use laravel::db;
 use laravel::http::client::Attachment;
@@ -15,25 +15,20 @@ use serde_json::{Value, json};
 const CREATE: &str = "/admin-era/create/articles";
 const UPLOAD: &str = "/admin-era/media/articles/image_media_id";
 const DOC_UPLOAD: &str = "/admin-era/media/articles/doc_media_id";
-const PDF: &[u8] = b"%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n";
 
 /// Uploads a PNG as the image field of the Article form does, answering with the new media id.
 async fn upload(app: &Application, login: &TestResponse, name: &str) -> u64 {
-    let response = send(app, login, UPLOAD, Attachment::fake_image(name, 640, 480)).await;
-    response.assert_ok();
-    response.json()["id"].as_u64().expect("the media id")
+    upload_media(app, login, UPLOAD, Attachment::fake_image(name, 640, 480)).await
 }
 
 async fn upload_doc(app: &Application, login: &TestResponse) -> u64 {
-    let response = send(
+    upload_media(
         app,
         login,
         DOC_UPLOAD,
         Attachment::from_data(PDF.to_vec(), "scheda.pdf"),
     )
-    .await;
-    response.assert_ok();
-    response.json()["id"].as_u64().expect("the media id")
+    .await
 }
 
 /// Saves the Article form with this image and document, or without them.
@@ -128,9 +123,8 @@ async fn an_image_on_the_limit_is_accepted(app: Application) -> laravel::Result<
         let url = format!("/admin-era/media/{section}/image_media_id");
         for (name, width, height) in [("wide.png", 3000, 1), ("tall.png", 1, 3000)] {
             let bytes = png(width, height, kilobytes * 1024)?;
-            let response = send(&app, &login, &url, Attachment::from_data(bytes, name)).await;
-            response.assert_ok();
-            let media = Media::find_or_fail(response.json()["id"].as_u64().unwrap()).await?;
+            let id = upload_media(&app, &login, &url, Attachment::from_data(bytes, name)).await;
+            let media = Media::find_or_fail(id).await?;
             assert_eq!(media.size, kilobytes as u64 * 1024);
             assert_eq!((media.width, media.height), (Some(width), Some(height)));
             assert_eq!(media.file_name, format!("images/{section}/{name}"));
@@ -527,9 +521,8 @@ async fn articles_store_each_supported_image_format_and_examples_png(app: Applic
         for section in sections {
             let url = format!("/admin-era/media/{section}/image_media_id");
             let name = format!("sample.{extension}");
-            let response = send(&app, &login, &url, Attachment::from_data(bytes.clone(), name.clone())).await;
-            response.assert_ok();
-            let media = Media::find_or_fail(response.json()["id"].as_u64().unwrap()).await?;
+            let id = upload_media(&app, &login, &url, Attachment::from_data(bytes.clone(), name.clone())).await;
+            let media = Media::find_or_fail(id).await?;
             assert_eq!(media.collection_name, "images");
             assert_eq!(media.file_name, format!("images/{section}/{name}"));
             disk.assert_contents(&media.file_name, &bytes).await;

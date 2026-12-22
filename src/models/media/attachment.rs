@@ -18,15 +18,15 @@ type AttachedIds = Vec<(&'static str, Option<u64>)>;
 pub(crate) struct AttachedMediaColumns {
     /// The columns of the record, or empty ones when there is none yet.
     attached_to: fn(Option<u64>) -> Answer<AttachedIds>,
-    /// Whether a record of the section, other than `except`, refers to the media.
-    refers_to: fn(u64, Option<u64>) -> Answer<bool>,
+    /// Whether a record of the section refers to the media.
+    refers_to: fn(u64) -> Answer<bool>,
 }
 
 impl AttachedMediaColumns {
     pub(crate) const fn of<S: AdminSection>() -> Self {
         Self {
             attached_to: |record| Box::pin(attached_to::<S>(record)),
-            refers_to: |media, except| Box::pin(refers_to::<S>(media, except)),
+            refers_to: |media| Box::pin(refers_to::<S>(media)),
         }
     }
 }
@@ -43,10 +43,9 @@ async fn attached_to<S: AdminSection>(record: Option<u64>) -> laravel::Result<At
         .collect())
 }
 
-async fn refers_to<S: AdminSection>(media: u64, except: Option<u64>) -> laravel::Result<bool> {
+async fn refers_to<S: AdminSection>(media: u64) -> laravel::Result<bool> {
     for column in S::ATTACHED_MEDIA {
-        let owners = model_query::<S>().filter(column.eq(media)).get().await?;
-        if owners.iter().any(|owner| Some(owner.id()) != except) {
+        if model_query::<S>().filter(column.eq(media)).exists().await? {
             return Ok(true);
         }
     }
@@ -69,13 +68,7 @@ fn storable(id: u64) -> bool {
 
 /// Why the field `key` cannot newly refer to the media, or `None` when it can. A field without an upload of its own,
 /// such as a crop, takes no media from a request.
-async fn refusal(
-    registry: &Sections,
-    section: &str,
-    record: Option<u64>,
-    key: &str,
-    id: u64,
-) -> laravel::Result<Option<&'static str>> {
+async fn refusal(registry: &Sections, section: &str, key: &str, id: u64) -> laravel::Result<Option<&'static str>> {
     let own = registry
         .find(section)
         .unwrap_or_else(|| panic!("{section} is not a registered section"));
@@ -90,14 +83,12 @@ async fn refusal(
         return Ok(Some("media.missing"));
     };
     for other in registry.0 {
-        // Records of two sections can have the same id.
-        let except = record.filter(|_| other.routes.key == section);
-        if (other.routes.attached_media.refers_to)(id, except).await? {
+        if (other.routes.attached_media.refers_to)(id).await? {
             return Ok(Some("media.taken"));
         }
     }
 
-    Ok((!upload.accepts(&media)).then_some("media.incompatible"))
+    Ok((!upload.within_limits(&media)).then_some("media.incompatible"))
 }
 
 /// The media a form submits for an upload field: the one the record already has, or a free one the field accepts.
@@ -127,7 +118,7 @@ impl ValidationRule for AttachableMedia {
             return Ok(());
         }
 
-        match refusal(&registry, self.section, self.record, field.name, id).await? {
+        match refusal(&registry, self.section, field.name, id).await? {
             Some(message) => Err(field.reject(message)),
             None => Ok(()),
         }
@@ -181,7 +172,7 @@ pub async fn claim_media<S: AdminSection>(
         let refused = if claimed_twice {
             Some("media.taken")
         } else {
-            refusal(&registry, S::SECTION, record, key, id).await?
+            refusal(&registry, S::SECTION, key, id).await?
         };
         if let Some(message) = refused {
             errors.add(*key, message);

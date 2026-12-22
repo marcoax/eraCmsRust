@@ -1386,10 +1386,11 @@ flowchart LR
                     Secondo uso di Article: cambiano <code>src/models/article/</code> e il registro, da cui escono il
                     blocco delle colonne e l’import di <code>ArticleTranslation</code>. Fuori dal modello si aggiungono
                     nella migrazione originale degli articoli <code>footer_menu</code> e <code>ignore_slug_translation</code> e le etichette dei
-                    tre campi nuovi. Il form usa <code>form_fields_with</code>; <code>compose</code> e
-                    <code>revise</code> applicano le stesse regole dello spec anche fuori da una richiesta. Eccezioni:
-                    <code>ArticleInput</code> aggiunge a <code>link</code> la regola <code>PageLink</code> e le regole
-                    degli allegati; <code>mod.rs</code> controlla nel database la pagina superiore e il template, che deve
+                    tre campi nuovi. Il form usa <code>form_fields_with</code>. Per Article, <code>ValidRequest</code>
+                    applica le regole dello spec nel form. Le chiamate dirette a <code>compose</code> e <code>revise</code>
+                    applicano le stesse regole. Entrambi i percorsi ricontrollano gli allegati nella transazione
+                    con <code>claim_media</code>. <code>ArticleInput</code> aggiunge a <code>link</code> la regola
+                    <code>PageLink</code>. Il modello controlla nel database la pagina superiore e il template, che deve
                     essere un valore attivo del Domain <code>template</code> o quello già salvato. Cambiamenti voluti, come
                     in PHP: <code>link</code> accetta anche l’id di un Article, <code>video</code> è un testo libero fino a
                     255 caratteri, si aggiungono <code>template_id</code> (relazione con Domain),

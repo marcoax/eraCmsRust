@@ -11,8 +11,7 @@ use laravel::model::{create, update};
 use laravel::routing::Bound;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
-use laravel::time::ToSpan;
-use laravel::{db, hash, task};
+use laravel::{db, hash};
 use serde_json::Value;
 use tempfile::TempDir;
 use tokio::sync::Semaphore;
@@ -198,12 +197,8 @@ async fn a_save_authenticated_before_a_password_change_is_refused(app: Applicati
     Ok(())
 }
 
-static READ_COMMITTED_DATABASE: LazyLock<String> = LazyLock::new(database_name);
-static REPEATABLE_READ_DATABASE: LazyLock<String> = LazyLock::new(database_name);
-
-fn database_name() -> String {
-    format!("eracms_test_{}", laravel::str::uuid().simple())
-}
+static READ_COMMITTED_DATABASE: LazyLock<String> = LazyLock::new(common::database_name);
+static REPEATABLE_READ_DATABASE: LazyLock<String> = LazyLock::new(common::database_name);
 
 fn with_read_committed() -> Application {
     on_committed_database(&READ_COMMITTED_DATABASE).create()
@@ -283,7 +278,7 @@ async fn writes_overtaken_by_a_password_change(
             Role::su().lock_for_update().first_or_fail().await?;
             update!(ada { password: NEW_PASSWORD }).await?;
             locked.add_permits(1);
-            someone_waits_for_the_role().await
+            common::wait_for_locks(r#"%from "roles"%for update%"#, 1).await
         });
         let late = async {
             locked.acquire().await?.forget();
@@ -300,25 +295,6 @@ async fn writes_overtaken_by_a_password_change(
         .await;
 
     Ok(())
-}
-
-/// Returns once PostgreSQL reports a connection blocked on the `su` role. The test's time limit ends the wait.
-async fn someone_waits_for_the_role() -> laravel::Result<()> {
-    // Inside the transaction `pg_stat_activity` would keep repeating its first answer.
-    let observer = db::default_connection()?.outside_transaction();
-    loop {
-        let waiting = observer
-            .query(
-                "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() \
-                 AND wait_event_type = 'Lock' AND query ILIKE '%from \"roles\"%for update%'",
-            )
-            .scalar::<i64>()
-            .await?;
-        if waiting == Some(1) {
-            return Ok(());
-        }
-        task::sleep(10.milliseconds()).await;
-    }
 }
 
 const REPLICA: &str = "replica.sqlite";

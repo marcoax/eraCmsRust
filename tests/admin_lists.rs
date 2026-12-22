@@ -110,15 +110,13 @@ fn keys(values: &Value) -> Vec<&str> {
 
 /// Uploads a 640×480 PNG `name`.png to the image field of `section`, answering with its media id.
 async fn upload_image(app: &Application, login: &TestResponse, section: Section, name: &str) -> u64 {
-    let response = authenticated(
-        app.post(format!("/admin-era/media/{}/image_media_id", section.name())),
+    common::upload_media(
+        app,
         login,
+        &format!("/admin-era/media/{}/image_media_id", section.name()),
+        Attachment::fake_image(format!("{name}.png"), 640, 480),
     )
-    .header("Accept", "application/json")
-    .attach("file", Attachment::fake_image(format!("{name}.png"), 640, 480))
-    .await;
-    response.assert_ok();
-    response.json()["id"].as_u64().expect("the media id")
+    .await
 }
 
 /// The image cell of `name`.png, uploaded to `section` as media `id`.

@@ -7,7 +7,7 @@ use app::config::admin_list::{
     ADMIN_CMS_GROUP, ARTICLES, COMMUNICATIONS_GROUP, EXAMPLES, NEWSLETTERS, ROLES, SECTIONS, SETTINGS,
 };
 use app::models::{AdminUser, Role, Setting};
-use common::{authenticated, login};
+use common::{PDF, authenticated, login, upload_media, uploaded_id};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
@@ -625,12 +625,7 @@ async fn image_only_section_accepts_the_upload_advertised_by_its_form(app: Appli
         .satisfies("fields.0.maxKilobytes", |value: u64| value == 2048)
         .satisfies("fields.0.maxDimension", |value: u64| value == 3000);
 
-    let response = authenticated(app.post(url), &session)
-        .header("Accept", "application/json")
-        .attach("file", Attachment::fake_image("banner.png", 640, 480))
-        .await;
-    response.assert_ok();
-    let id = response.json()["id"].as_u64().expect("the media id");
+    let id = upload_media(&app, &session, url, Attachment::fake_image("banner.png", 640, 480)).await;
     let media = app::models::Media::find_or_fail(id).await?;
     assert_eq!(media.collection_name, "images");
     assert_eq!(media.file_name, "images/banners/banner.png");
@@ -644,13 +639,13 @@ async fn image_only_section_uses_the_custom_folder_for_the_promotional_image(app
 
     let disk = laravel::storage::fake("media")?;
     let session = login(&app, "su").await?;
-    let response = authenticated(app.post("/admin-era/media/banners/promotion_media_id"), &session)
-        .header("Accept", "application/json")
-        .attach("file", Attachment::fake_image("banner.png", 640, 480))
-        .await;
-    response.assert_ok();
-
-    let id = response.json()["id"].as_u64().expect("the media id");
+    let id = upload_media(
+        &app,
+        &session,
+        "/admin-era/media/banners/promotion_media_id",
+        Attachment::fake_image("banner.png", 640, 480),
+    )
+    .await;
     let media = app::models::Media::find_or_fail(id).await?;
     assert_eq!(media.collection_name, "images");
     assert_eq!(media.file_name, "images/promotions/banner.png");
@@ -665,7 +660,6 @@ async fn a_brochure_limited_to_10_mib_of_pdf_takes_what_the_default_document_ref
 ) -> laravel::Result<()> {
     use laravel::http::client::Attachment;
 
-    const PDF: &[u8] = b"%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n";
     let disk = laravel::storage::fake("media")?;
     let session = login(&app, "su").await?;
     let pdf = |size: usize| {
@@ -716,7 +710,6 @@ async fn image_only_section_distinguishes_an_unknown_field_from_an_invalid_file(
 ) -> laravel::Result<()> {
     use laravel::http::client::Attachment;
 
-    const PDF: &[u8] = b"%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n";
     let disk = laravel::storage::fake("media")?;
     let session = login(&app, "su").await?;
     let upload = |url: &str| {
@@ -805,9 +798,8 @@ async fn image_only_section_ignores_client_destination_and_validation_rules(app:
     assert_eq!(app::models::Media::query().count().await?, 0);
     disk.assert_missing("images/banners/banner.png").await;
 
-    let response = upload(3000).await;
-    response.assert_ok();
-    let media = app::models::Media::find_or_fail(response.json()["id"].as_u64().unwrap()).await?;
+    let id = uploaded_id(&upload(3000).await);
+    let media = app::models::Media::find_or_fail(id).await?;
     assert_eq!(media.collection_name, "images");
     assert_eq!(media.file_name, "images/banners/banner.png");
     disk.assert_exists("images/banners/banner.png").await;

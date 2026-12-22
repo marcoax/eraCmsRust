@@ -60,12 +60,10 @@ pub struct UploadField {
 }
 
 impl UploadField {
-    fn accepts(&self, media: &Media) -> bool {
-        self.collection == media.collection_name
-            && self.limits.extensions.iter().any(|ext| {
-                *ext == media.file_ext || matches!((*ext, media.file_ext.as_str()), ("jpg", "jpeg") | ("jpeg", "jpg"))
-            })
-            && media.size <= self.limits.max_kilobytes as u64 * 1024
+    fn within_limits(&self, media: &Media) -> bool {
+        self.limits.extensions.iter().any(|ext| {
+            *ext == media.file_ext || matches!((*ext, media.file_ext.as_str()), ("jpg", "jpeg") | ("jpeg", "jpg"))
+        }) && media.size <= self.limits.max_kilobytes as u64 * 1024
             && self
                 .limits
                 .max_dimension

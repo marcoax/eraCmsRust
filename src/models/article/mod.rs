@@ -142,11 +142,15 @@ impl Article {
         Ok(nodes)
     }
 
-    /// Creates an Article with its text: the only way to create one outside factories.
+    /// Validates the input and creates an Article with its text.
     ///
     /// Generates the slug from the title when none is given and puts the Article after the last of its siblings.
-    pub async fn compose(mut input: ArticleInput) -> laravel::Result<Article> {
+    pub async fn compose(input: ArticleInput) -> laravel::Result<Article> {
         input.validate_own_fields(None).await?;
+        Self::compose_validated(input).await
+    }
+
+    async fn compose_validated(mut input: ArticleInput) -> laravel::Result<Article> {
         let config = laravel::config();
         let texts = input.take_validated_texts(config.section::<WebsiteLocales>()).await?;
 
@@ -190,12 +194,16 @@ impl Article {
         .await
     }
 
-    /// Updates an Article and its text together: the only way to save changes to its text.
+    /// Validates the input and updates an Article and its text together.
     ///
     /// Rejects a parent that is the Article itself or one of its descendants.
     /// The slug never follows a changed title: only a blank one is generated again, from the current title.
-    pub async fn revise(&mut self, mut input: ArticleInput) -> laravel::Result<()> {
+    pub async fn revise(&mut self, input: ArticleInput) -> laravel::Result<()> {
         input.validate_own_fields(Some(self.id)).await?;
+        self.revise_validated(input).await
+    }
+
+    async fn revise_validated(&mut self, mut input: ArticleInput) -> laravel::Result<()> {
         let config = laravel::config();
         let texts = input.take_validated_texts(config.section::<WebsiteLocales>()).await?;
         let id = self.id;

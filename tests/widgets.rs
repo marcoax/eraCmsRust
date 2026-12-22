@@ -808,12 +808,13 @@ async fn inline_edits_change_only_the_writable_column_and_refuse_the_others(app:
 async fn the_widget_list_shows_the_thumbnail_of_stored_media(app: Application) -> laravel::Result<()> {
     storage::fake("media")?;
     let session = login(&app, "su").await?;
-    let uploaded = authenticated(app.post("/admin-era/media/articles/image_media_id"), &session)
-        .header("Accept", "application/json")
-        .attach("file", Attachment::fake_image("foto.png", 640, 480))
-        .await;
-    uploaded.assert_ok();
-    let media_id = uploaded.json()["id"].as_u64().expect("the media id");
+    let media_id = common::upload_media(
+        &app,
+        &session,
+        "/admin-era/media/articles/image_media_id",
+        Attachment::fake_image("foto.png", 640, 480),
+    )
+    .await;
     let mut created = widget(Some("with-image"), true, Some(1), None).await?;
     update!(created {
         image_media_id: Some(media_id)

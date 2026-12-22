@@ -10,17 +10,15 @@ use app::config::admin_list::{ADMIN_CMS_GROUP, ARTICLES, EXAMPLES, ROLES, SOCIAL
 use app::field_spec::{Field, FieldSpec};
 use app::models::{AdminUser, Article, Example, ExampleInput, Media, Social, Widget, claim_media};
 use app::testing::on_committed_database_with_sections;
-use common::{authenticated, edit_article, login, on_created_database, send};
+use common::{PDF, authenticated, edit_article, login, on_created_database, send, upload_media};
 use laravel::db::{self, Builder};
 use laravel::http::Request;
 use laravel::http::client::Attachment;
 use laravel::model::{Column as ModelColumn, create, model, update};
 use laravel::routing::RouteModel;
 use laravel::storage;
-use laravel::task;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
-use laravel::time::ToSpan;
 use laravel::validation::{InvalidInput, Rules, ValidatesRequest};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -147,7 +145,6 @@ fn with_posters() -> Application {
 }
 
 const CREATE_POSTER: &str = "/admin-era/create/posters";
-const PDF: &[u8] = b"%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n";
 
 fn edit_poster(id: u64) -> String {
     format!("/admin-era/edit/posters/{id}")
@@ -183,17 +180,11 @@ async fn poster_with(image: Option<u64>) -> laravel::Result<Poster> {
     .await
 }
 
-async fn upload(app: &Application, session: &TestResponse, field: &str, file: Attachment) -> u64 {
-    let response = send(app, session, &format!("/admin-era/media/{field}"), file).await;
-    response.assert_ok();
-    response.json()["id"].as_u64().expect("the media id")
-}
-
 async fn upload_image(app: &Application, session: &TestResponse, name: &str) -> u64 {
-    upload(
+    upload_media(
         app,
         session,
-        "posters/image_media_id",
+        "/admin-era/media/posters/image_media_id",
         Attachment::fake_image(name, 64, 48),
     )
     .await
@@ -204,10 +195,10 @@ async fn an_image_only_section_attaches_its_image_and_refuses_a_document(app: Ap
     storage::fake("media")?;
     let session = poster_session(&app).await?;
     let image = upload_image(&app, &session, "poster.png").await;
-    let document = upload(
+    let document = upload_media(
         &app,
         &session,
-        "articles/doc_media_id",
+        "/admin-era/media/articles/doc_media_id",
         Attachment::from_data(PDF.to_vec(), "scheda.pdf"),
     )
     .await;
@@ -477,8 +468,7 @@ async fn deleting_a_selection_leaves_images_documents_and_crops_behind(app: Appl
     Ok(())
 }
 
-static COMMITTED_DATABASE: LazyLock<String> =
-    LazyLock::new(|| format!("eracms_test_{}", laravel::str::uuid().simple()));
+static COMMITTED_DATABASE: LazyLock<String> = LazyLock::new(common::database_name);
 
 fn with_committed_posters() -> Application {
     on_committed_database_with_sections(&COMMITTED_DATABASE, SECTIONS).create()
@@ -507,7 +497,7 @@ async fn of_two_sections_saving_the_same_image_at_once_only_one_gets_it(app: App
                         .first_or_fail()
                         .await?;
                     locked.add_permits(2);
-                    two_saves_wait_for_the_media().await
+                    common::wait_for_locks("update media set size%", 2).await
                 });
                 let save = async |request: TestRequest, form: Value| {
                     locked.acquire().await?.forget();
@@ -565,23 +555,4 @@ async fn image_row(name: &str) -> laravel::Result<u64> {
     })
     .await?;
     Ok(media.id)
-}
-
-/// Returns once PostgreSQL reports both saves blocked on the media row. The test's time limit ends the wait.
-async fn two_saves_wait_for_the_media() -> laravel::Result<()> {
-    // Inside the transaction `pg_stat_activity` would keep repeating its first answer.
-    let observer = db::default_connection()?.outside_transaction();
-    loop {
-        let waiting = observer
-            .query(
-                "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() \
-                 AND wait_event_type = 'Lock' AND query ILIKE 'update media set size%'",
-            )
-            .scalar::<i64>()
-            .await?;
-        if waiting == Some(2) {
-            return Ok(());
-        }
-        task::sleep(10.milliseconds()).await;
-    }
 }
