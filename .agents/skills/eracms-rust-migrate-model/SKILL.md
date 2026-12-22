@@ -23,7 +23,7 @@ Compare what they say with `main`, the current branch and the working tree, keep
 
 Inspect `src/models/<model>/`, its registry entry, callers and tests, and record each of these with its file:
 
-- every row of the Model layout table that the model does not yet satisfy, including a missing `field_spec()` (the form then builds `FormField`s by hand and the input declares its own rules);
+- every row of the Model layout table that the model does not yet satisfy, including a missing `field_spec()` (the form then builds `FormField`s by hand and the input declares its own rules), and code that was already misplaced, such as a `pub(super)` method in `form.rs` that `list.rs` calls too, which belongs in `mod.rs`;
 - every `add_*` call and old row;
 - media ownership;
 - every shared item whose last caller is this model.
@@ -32,7 +32,7 @@ Done when each box condition is marked met or open with its evidence. If all are
 
 ## 2. Plan
 
-Trace the form, inline and direct writes against eraCms PHP: rendering, authorization, normalization, validation, persistence and side effects. List-only sections skip the form. List every PHP rule the Rust form lacks; PHP settles what it should do.
+Trace the form, inline and direct writes against eraCms PHP: rendering, authorization, normalization, validation, persistence and side effects. List-only sections skip the form. List every PHP rule the Rust form lacks; PHP settles what it should do. A difference no issue or maintainer decision covers goes in the plan as a question.
 
 Present the plan: status per box condition, changes by file with their reason, exceptions, the **second use** (the files outside `src/models/<model>/` the change touches, each with why), shared items to remove, the tests that will prove it, and the PR grouping when there are several models. Keep adoption work apart from optional improvements and behaviour changes.
 
@@ -56,7 +56,12 @@ Done when the baseline, the full suite and the checks pass on a named revision a
 
 ## 4. Record and hand off
 
-Update the model's row in the [adoption matrix](../../../docs/architecture/admin.html#adozione) and add its "Secondo uso di <Model>" paragraph: the files outside the model, the shared change if any, the exceptions. The matrix is the one record of which sections are done; other docs point to it.
+Update the records:
+
+- **Adoption matrix:** the model's row in the [matrix](../../../docs/architecture/admin.html#adozione) and its "Secondo uso di <Model>" paragraph: the files outside the model, the shared change if any, the exceptions. The matrix is the one record of which sections are done; other docs point to it.
+- **File paths:** the model's row in the "Admin Section" table of the same map and in [PHP parity](../../../docs/agents/php-parity.md), which name its files.
+- **Exceptions:** take them from the final code, not from memory: every rule in `input.rs` and `form.rs` that does not come from `field_spec()`, `#[validate]` attributes included. The PR and the matrix list the same ones.
+- **Differences from PHP:** write "Departure decided in #N" only when that issue, or the maintainer, states the decision. Otherwise record an existing difference, not yet decided.
 
 Report the tested revision, the diff, the second use, exceptions and what keeps the box open. Commit, push and open the PR only when authorized, with the evidence and `Refs #262`.
 
