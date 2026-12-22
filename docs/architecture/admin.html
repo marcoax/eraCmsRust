@@ -1278,7 +1278,7 @@ flowchart LR
                                 <td class="px-3 py-2"><code>src/<wbr />models/<wbr />social/</code></td>
                                 <td class="px-3 py-2"><code>app/<wbr />Models/<wbr />Social.php</code></td>
                                 <td class="px-3 py-2">
-                                    <a href="https://github.com/marcoax/eraCmsRust/issues/201">#201</a>. Lista con modifiche inline, form a pagina e cancellazione per <code>su</code>, <code>admin</code> e <code>user</code>; icona validata come in PHP. La colonna <code>image_media_id</code> esiste, protetta dal riuso in altre sezioni (#236); il form non offre ancora l’upload. La modale aspetta #59. Socials è nel gruppo Cms (#227).
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/201">#201</a>. Lista con modifiche inline, form a pagina e cancellazione per <code>su</code>, <code>admin</code> e <code>user</code>; icona validata come in PHP. La colonna <code>image_media_id</code> esiste, protetta dal riuso in altre sezioni (#236), e il form ne offre l’upload (#262). La modale aspetta #59. Socials è nel gruppo Cms (#227).
                                 </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
@@ -1329,7 +1329,7 @@ flowchart LR
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/205">#205</a>. Lista con
                                     <code>is_active</code> e <code>sort</code> inline, form a pagina con testo tradotto e
                                     date; creazione, copia e cancellazione singola per <code>su</code>, senza selezione
-                                    multipla. L’immagine è protetta dal riuso in altre sezioni (#236), ma il form non offre ancora l’upload. La copia aspetta #60.
+                                    multipla. L’immagine è protetta dal riuso in altre sezioni (#236) e il form ne offre l’upload (#262). La copia aspetta #60.
                                 </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
@@ -1375,10 +1375,10 @@ flowchart LR
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Admin User</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Country</td><td class="px-3 py-2">fatto (#260)</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">State</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
-                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Social</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2"><code>ATTACHED_MEDIA</code>: immagine, form senza upload</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Social</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2"><code>ATTACHED_MEDIA</code>: immagine, con upload nel form</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Metric</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Tag</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
-                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Widget</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2"><code>ATTACHED_MEDIA</code>: immagine, form senza upload</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Widget</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2"><code>ATTACHED_MEDIA</code>: immagine, con upload nel form</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -1474,17 +1474,19 @@ flowchart LR
                     Secondo uso di Social: cambiano solo <code>src/models/social/</code> e il registro, da cui escono il
                     blocco delle colonne e l’import del modulo <code>social</code>. Il nuovo <code>fields.rs</code>
                     raccoglie <code>TITLE</code>, <code>LINK</code>, <code>ICON</code> e una <code>field_spec()</code>
-                    che prima non esisteva: il form la legge con <code>form_fields()</code> e <code>SocialInput</code> ne
+                    che prima non esisteva: il form la legge con <code>form_fields_with</code> e <code>SocialInput</code> ne
                     prende le regole. Campi, etichette e messaggi restano identici. Nessuna modifica condivisa. Eccezione:
                     lo spec non ha una regex per un testo obbligatorio, quindi l’icona si dichiara con
                     <code>Field::required_text</code> (obbligatoria, massimo 64) e <code>SocialInput</code> aggiunge
-                    <code>bail</code> e <code>ICON_PATTERN</code>, le stesse regole della modifica inline. Resta aperto
-                    l’upload di <code>image_media_id</code> nel form.
+                    <code>bail</code> e <code>ICON_PATTERN</code>, le stesse regole della modifica inline. Il form
+                    offre l’upload di <code>image_media_id</code> dopo <code>link</code>, come in PHP; il salvataggio
+                    avviene in una transazione con <code>claim_media</code>. Ometterlo conserva l’immagine,
+                    <code>null</code> la scollega. Nessuna modifica condivisa.
                 </p>
                 <p>
                     Secondo uso di Widget: cambiano <code>src/models/widget/</code> e il registro, da cui escono il
                     blocco delle colonne e l’import di <code>WidgetTranslation</code>. Il nuovo <code>fields.rs</code>
-                    dichiara tutti i campi tranne l’immagine; il form lo legge con <code>form_fields()</code> e
+                    dichiara tutti i campi; il form lo legge con <code>form_fields_with</code> e
                     <code>WidgetInput</code> ne prende le regole. Le due date usano <code>row</code> e
                     <code>span(6)</code>. Escono due elementi condivisi rimasti senza chiamanti:
                     <code>FormField::extra_msg</code> e <code>FieldSpec::add_text</code>. Eccezioni:
@@ -1492,8 +1494,10 @@ flowchart LR
                     record esistente, e <code>WidgetInput</code> aggiunge l’unicità di <code>code</code> e la regola di
                     <code>link</code>, che lo spec non esprime. Un cambiamento voluto: <code>link</code> accetta solo un
                     URL <code>http</code>/<code>https</code> completo o l’id di un Article esistente, con la regola
-                    <code>PageLink</code> in <code>src/models/page_link.rs</code>. Resta aperto l’upload di
-                    <code>image_media_id</code> nel form.
+                    <code>PageLink</code> in <code>src/models/page_link.rs</code>. L’upload di
+                    <code>image_media_id</code> sta tra <code>icon</code> e <code>link</code>, come in PHP, e il
+                    salvataggio chiama <code>claim_media</code>. Ometterlo conserva l’immagine, <code>null</code> la
+                    scollega.
                 </p>
                 <p>
                     Secondo uso di Admin User: cambiano <code>src/models/admin_user/</code> e il registro, da cui escono

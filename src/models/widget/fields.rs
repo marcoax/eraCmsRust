@@ -6,8 +6,7 @@ use crate::models::translated_text::TITLE;
 
 const TEXT: TextField = TextField { max_length: Some(255) };
 
-/// eraCms PHP `Widget::getFieldSpec()`. The form does not offer the image upload yet; the list draws the stored
-/// media.
+/// eraCms PHP `Widget::getFieldSpec()`.
 pub(super) fn field_spec() -> FieldSpec {
     FieldSpec::translated(Widget::SECTION, Widget::TRANSLATED_ATTRIBUTES)
         .add(Field::text("code", TEXT).width("col-span-12 md:col-span-4"))
@@ -17,6 +16,7 @@ pub(super) fn field_spec() -> FieldSpec {
         .add(Field::text("btn_title", TEXT))
         .add(Field::textarea("description", TextField { max_length: None }).kind(|| FieldKind::RichText))
         .add(Field::text("icon", TEXT))
+        .add(Field::image("image_media_id").label("field.image"))
         .add(Field::text("link", TEXT).extra_msg("form.linkOrArticleHelp"))
         .add(Field::checkbox("is_one_time", false))
         .add(Field::checkbox("is_active", true))

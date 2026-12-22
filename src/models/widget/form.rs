@@ -5,9 +5,10 @@ use serde_json::{Map, Value};
 
 use super::{Widget, WidgetInput};
 use crate::admin_fields::resolve_optional;
-use crate::admin_form::{AdminForm, AdminSection, FieldKind, FormField};
+use crate::admin_form::{self, AdminForm, AdminSection, FieldKind, FormField};
 use crate::config::website_locales::WebsiteLocales;
 use crate::models::date_fields::{parse_date, parse_optional};
+use crate::models::media::claim_media;
 use crate::models::{AdminUser, drop_blank};
 
 impl AdminForm for Widget {
@@ -15,7 +16,10 @@ impl AdminForm for Widget {
 
     /// `code` is read-only on an existing record for anyone but `su`, as eraCms PHP `Widget::getFieldSpec()`.
     async fn fields(record: Option<&Self>, actor: &AdminUser) -> laravel::Result<Vec<FormField>> {
-        let mut fields = Self::field_spec().form_fields();
+        let spec = Self::field_spec();
+        let stored = record.and_then(|widget| widget.image_media_id);
+        let image = admin_form::media_upload(Self::SECTION, "image_media_id", &spec, stored).await?;
+        let mut fields = spec.form_fields_with([("image_media_id", image)]);
         if record.is_some() && !actor.is_su() {
             for code in fields.iter_mut().filter(|field| field.key == "code") {
                 code.kind = FieldKind::ReadOnly;
@@ -36,14 +40,17 @@ impl AdminForm for Widget {
         let date_start = resolve_optional(parse_optional(&input.date_start, parse_date)?, None);
         let date_end = resolve_optional(parse_optional(&input.date_end, parse_date)?, None);
         let icon = resolve_text(input.icon, None);
+        let image = resolve_optional(input.image_media_id, None);
         let sort = resolve_optional(input.sort, None);
 
         db::transaction(async |_| {
+            claim_media::<Self>(None, &[("image_media_id", image)]).await?;
             let widget = create!(Widget {
                 code: code.clone(),
                 date_start: date_start,
                 date_end: date_end,
                 icon: icon.clone(),
+                image_media_id: image,
                 is_one_time: input.is_one_time,
                 is_active: input.is_active,
                 sort: sort,
@@ -69,14 +76,17 @@ impl AdminForm for Widget {
         let date_start = resolve_optional(parse_optional(&input.date_start, parse_date)?, self.date_start);
         let date_end = resolve_optional(parse_optional(&input.date_end, parse_date)?, self.date_end);
         let icon = resolve_text(input.icon, self.icon.clone());
+        let image = resolve_optional(input.image_media_id, self.image_media_id);
         let sort = resolve_optional(input.sort, self.sort);
 
         db::transaction(async |_| {
+            claim_media::<Self>(Some(self.id), &[("image_media_id", image)]).await?;
             update!(self {
                 code: code.clone(),
                 date_start: date_start,
                 date_end: date_end,
                 icon: icon.clone(),
+                image_media_id: image,
                 is_one_time: input.is_one_time,
                 is_active: input.is_active,
                 sort: sort,

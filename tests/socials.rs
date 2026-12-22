@@ -1,8 +1,10 @@
 mod common;
 
-use app::models::{Social, SortedBuilder};
-use common::{authenticated, login};
+use app::models::{Article, Media, Social, SortedBuilder};
+use common::{PDF, absolute, authenticated, login, send, upload_media};
+use laravel::http::client::Attachment;
 use laravel::model::create;
+use laravel::storage;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
@@ -108,14 +110,14 @@ async fn a_social_is_created_reopened_and_edited_in_the_form(app: Application) -
         .component("Admin/Edit")
         .satisfies("fields", |fields: Vec<Value>| {
             fields.iter().map(|field| &field["key"]).collect::<Vec<_>>()
-                == ["title", "icon", "link", "sort", "is_active"]
+                == ["title", "icon", "link", "image_media_id", "sort", "is_active"]
         })
         .equals("fields.1.label", "field.socialIcon")
         .equals("fields.1.required", true)
         .equals("fields.2.required", true)
         .equals(
             "values",
-            json!({"title":"","icon":"","link":"","sort":null,"is_active":false}),
+            json!({"title":"","icon":"","link":"","image_media_id":null,"sort":null,"is_active":false}),
         );
     let body = json!({"title":"GitHub","icon":"github","link":"https://github.com","sort":30,"is_active":true});
     authenticated(app.post(CREATE), &session)
@@ -128,7 +130,10 @@ async fn a_social_is_created_reopened_and_edited_in_the_form(app: Application) -
         .with_cookies_from(&session)
         .await
         .assert_inertia()
-        .equals("values", body);
+        .equals(
+            "values",
+            json!({"title":"GitHub","icon":"github","link":"https://github.com","image_media_id":null,"sort":30,"is_active":true}),
+        );
     authenticated(app.put(&edit), &session)
         .json(json!({"title":"Issues","icon":"github-alt","link":"https://github.com/issues","is_active":false}))
         .await
@@ -424,6 +429,12 @@ async fn the_social_form_draws_the_php_field_spec_and_keeps_its_icon_rule(app: A
             "width": null, "modalWidth": null, "tab": "content",
         },
         {
+            "key": "image_media_id", "kind": "imageUpload", "label": "field.image", "required": false, "perLocale": false,
+            "width": null, "modalWidth": null, "tab": "content", "uploadUrl": absolute("/admin-era/media/socials/image_media_id"),
+            "accept": ["image/jpeg", "image/png", "image/gif", "image/webp"],
+            "extensions": ["jpeg", "jpg", "png", "gif", "webp"], "maxKilobytes": 2048, "maxDimension": 3000, "stored": null,
+        },
+        {
             "key": "sort", "kind": "integer", "min": 0, "max": null, "label": "field.sort", "required": false, "perLocale": false,
             "width": "col-span-4 sm:col-span-2 lg:col-span-1", "modalWidth": "col-span-4 sm:col-span-2 lg:col-span-1", "tab": "content",
         },
@@ -455,5 +466,89 @@ async fn the_social_form_draws_the_php_field_spec_and_keeps_its_icon_rule(app: A
             .assert_json_path("errors.icon", errors);
     }
     assert_eq!(Social::find_or_fail(social.id).await?.icon, social.icon);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_social_form_attaches_keeps_replaces_and_clears_its_image(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("media")?;
+    let session = login(&app, "user").await?;
+    let upload = "/admin-era/media/socials/image_media_id";
+    send(
+        &app,
+        &session,
+        upload,
+        Attachment::from_data(PDF.to_vec(), "scheda.pdf"),
+    )
+    .await
+    .assert_invalid(&["file"]);
+    let first = upload_media(&app, &session, upload, Attachment::fake_image("first.png", 64, 48)).await;
+    let second = upload_media(&app, &session, upload, Attachment::fake_image("second.png", 64, 48)).await;
+    let taken = upload_media(&app, &session, upload, Attachment::fake_image("taken.png", 64, 48)).await;
+    let document = upload_media(
+        &app,
+        &session,
+        "/admin-era/media/articles/doc_media_id",
+        Attachment::from_data(PDF.to_vec(), "scheda.pdf"),
+    )
+    .await;
+    create!(Article::factory() { image_media_id: Some(taken) }).await?;
+
+    let mut body = body("facebook");
+    for refused in [taken, document, 999_999] {
+        body["image_media_id"] = json!(refused);
+        authenticated(app.post(CREATE), &session)
+            .json(body.clone())
+            .await
+            .assert_invalid(&["image_media_id"]);
+    }
+    assert_eq!(Social::query().count().await?, 0);
+
+    body["image_media_id"] = json!(first);
+    authenticated(app.post(CREATE), &session)
+        .json(body.clone())
+        .await
+        .assert_redirect();
+    let id = Social::query().sole().await?.id;
+    let edit = format!("/admin-era/edit/socials/{id}");
+    app.get(&edit)
+        .with_cookies_from(&session)
+        .await
+        .assert_inertia()
+        .equals("values.image_media_id", first)
+        .equals("fields.3.kind", "imageUpload")
+        .equals("fields.3.label", "field.image")
+        .equals("fields.3.uploadUrl", absolute(upload))
+        .equals("fields.3.stored.name", "first.png");
+
+    // Kept, omitted, replaced, cleared.
+    for (submitted, expected) in [
+        (Some(json!(first)), Some(first)),
+        (None, Some(first)),
+        (Some(json!(second)), Some(second)),
+        (Some(Value::Null), None),
+    ] {
+        let mut body = body.clone();
+        match submitted {
+            Some(image) => body["image_media_id"] = image,
+            None => drop(body.as_object_mut().unwrap().remove("image_media_id")),
+        }
+        authenticated(app.put(&edit), &session)
+            .json(body)
+            .await
+            .assert_redirect_to(&edit);
+        assert_eq!(Social::find_or_fail(id).await?.image_media_id, expected);
+    }
+
+    body["image_media_id"] = json!(taken);
+    authenticated(app.put(&edit), &session)
+        .json(body)
+        .await
+        .assert_invalid(&["image_media_id"]);
+    assert_eq!(Social::find_or_fail(id).await?.image_media_id, None);
+    for name in ["first", "second"] {
+        disk.assert_exists(&format!("images/socials/{name}.png")).await;
+    }
+    assert_eq!(Media::query().count().await?, 4);
     Ok(())
 }

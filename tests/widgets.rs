@@ -1,7 +1,7 @@
 mod common;
 
-use app::models::{AdminUser, Widget, WidgetTranslation};
-use common::{authenticated, login_in_italian as login, single_website_locale};
+use app::models::{AdminUser, Article, Media, Widget, WidgetTranslation};
+use common::{PDF, absolute, authenticated, login_in_italian as login, send, single_website_locale, upload_media};
 use laravel::http::client::Attachment;
 use laravel::model::{create, update};
 use laravel::storage;
@@ -374,6 +374,7 @@ async fn the_widget_form_declares_its_fields_creates_and_reopens_both_locales(ap
                     ("btn_title", "input"),
                     ("description", "richText"),
                     ("icon", "input"),
+                    ("image_media_id", "imageUpload"),
                     ("link", "input"),
                     ("is_one_time", "checkbox"),
                     ("is_active", "checkbox"),
@@ -391,10 +392,11 @@ async fn the_widget_form_declares_its_fields_creates_and_reopens_both_locales(ap
         .equals("fields.5.label", "field.btnTitle")
         .equals("fields.6.label", "field.description")
         .equals("fields.7.label", "field.icon")
-        .equals("fields.8.label", "field.link")
-        .equals("fields.8.extraMsg", "form.linkOrArticleHelp")
-        .equals("fields.9.label", "field.isOneTime")
-        .equals("fields.10.label", "field.isActive");
+        .equals("fields.8.label", "field.image")
+        .equals("fields.9.label", "field.link")
+        .equals("fields.9.extraMsg", "form.linkOrArticleHelp")
+        .equals("fields.10.label", "field.isOneTime")
+        .equals("fields.11.label", "field.isActive");
 
     let mut payload = payload();
     payload["seo_no_index"] = json!(true);
@@ -1271,5 +1273,89 @@ async fn a_missing_title_and_a_taken_code_are_reported_with_the_other_errors(app
             ("code", "list.codeTaken"),
             ("sort", "at least 0"),
         ]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_widget_form_attaches_keeps_replaces_and_clears_its_image(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("media")?;
+    let session = login(&app, "su").await?;
+    let upload = "/admin-era/media/widgets/image_media_id";
+    send(
+        &app,
+        &session,
+        upload,
+        Attachment::from_data(PDF.to_vec(), "scheda.pdf"),
+    )
+    .await
+    .assert_invalid(&["file"]);
+    let first = upload_media(&app, &session, upload, Attachment::fake_image("first.png", 64, 48)).await;
+    let second = upload_media(&app, &session, upload, Attachment::fake_image("second.png", 64, 48)).await;
+    let taken = upload_media(&app, &session, upload, Attachment::fake_image("taken.png", 64, 48)).await;
+    let document = upload_media(
+        &app,
+        &session,
+        "/admin-era/media/articles/doc_media_id",
+        Attachment::from_data(PDF.to_vec(), "scheda.pdf"),
+    )
+    .await;
+    create!(Article::factory() { image_media_id: Some(taken) }).await?;
+
+    let mut body = payload();
+    for refused in [taken, document, 999_999] {
+        body["image_media_id"] = json!(refused);
+        authenticated(app.post(CREATE), &session)
+            .json(body.clone())
+            .await
+            .assert_invalid(&["image_media_id"]);
+    }
+    assert_eq!(Widget::query().count().await?, 0);
+
+    body["image_media_id"] = json!(first);
+    authenticated(app.post(CREATE), &session)
+        .json(body.clone())
+        .await
+        .assert_redirect();
+    let id = Widget::query().sole().await?.id;
+    let edit = format!("/admin-era/edit/widgets/{id}");
+    app.get(&edit)
+        .with_cookies_from(&session)
+        .await
+        .assert_inertia()
+        .equals("values.image_media_id", first)
+        .equals("fields.8.kind", "imageUpload")
+        .equals("fields.8.label", "field.image")
+        .equals("fields.8.uploadUrl", absolute(upload))
+        .equals("fields.8.stored.name", "first.png");
+
+    // Kept, omitted, replaced, cleared.
+    for (submitted, expected) in [
+        (Some(json!(first)), Some(first)),
+        (None, Some(first)),
+        (Some(json!(second)), Some(second)),
+        (Some(Value::Null), None),
+    ] {
+        let mut body = body.clone();
+        match submitted {
+            Some(image) => body["image_media_id"] = image,
+            None => drop(body.as_object_mut().unwrap().remove("image_media_id")),
+        }
+        authenticated(app.put(&edit), &session)
+            .json(body)
+            .await
+            .assert_redirect_to(&edit);
+        assert_eq!(Widget::find_or_fail(id).await?.image_media_id, expected);
+    }
+
+    body["image_media_id"] = json!(taken);
+    authenticated(app.put(&edit), &session)
+        .json(body)
+        .await
+        .assert_invalid(&["image_media_id"]);
+    assert_eq!(Widget::find_or_fail(id).await?.image_media_id, None);
+    for name in ["first", "second"] {
+        disk.assert_exists(&format!("images/widgets/{name}.png")).await;
+    }
+    assert_eq!(Media::query().count().await?, 4);
     Ok(())
 }
