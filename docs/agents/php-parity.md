@@ -28,6 +28,12 @@ Departures decided in #234, for every Admin Section:
 - **Sort parameters**: at most three distinct sort columns, as PHP. An unknown column is ignored, and a missing or unknown direction is ascending, where PHP rejects the column and takes the section's default direction.
 - **Cache**: PHP flushes the `file` cache store when a `ClearsCache` model is saved from the form or inline. Rust has no website cache. Whoever introduces one must also invalidate it on both kinds of save.
 
+Approved by the maintainer in #313, for every Admin Section:
+
+- **Page size on mobile**: always behind the Filters button, where PHP shows it when the section has no filters.
+- **Empty list**: `page` stays in the URL, where PHP removes it.
+- **Record label**: blank when the title is blank, where PHP falls back to `#id`.
+
 ## Where each area lives
 
 | Area in this repo | eraCms PHP counterpart |
