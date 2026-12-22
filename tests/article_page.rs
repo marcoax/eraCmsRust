@@ -7,7 +7,7 @@ fn about_us() -> ArticleInput {
     ArticleInput {
         is_active: true,
         slug: sent("about-us"),
-        title: "About us".into(),
+        title: Some("About us".into()),
         menu_title: sent("Who we are"),
         subtitle: sent("Since 1990"),
         r#abstract: sent("<p>In <em>short</em></p>"),
@@ -142,7 +142,7 @@ async fn an_unknown_slug_is_not_found_and_the_home_keeps_its_own_address(app: Ap
     Article::compose(ArticleInput {
         is_active: true,
         slug: sent("home"),
-        title: "Welcome".into(),
+        title: Some("Welcome".into()),
         ..Default::default()
     })
     .await?;
@@ -178,7 +178,7 @@ async fn the_breadcrumb_passes_through_a_parent_with_a_page_in_the_website_local
         is_active: true,
         parent_id: Some(company.id),
         slug: sent("history"),
-        title: "History".into(),
+        title: Some("History".into()),
         secondary: italian("Storia", "storia"),
         ..Default::default()
     })
@@ -210,7 +210,7 @@ async fn the_breadcrumb_skips_a_parent_without_a_page(app: Application) -> larav
     let home = Article::compose(ArticleInput {
         is_active: true,
         slug: sent("home"),
-        title: "Welcome".into(),
+        title: Some("Welcome".into()),
         ..Default::default()
     })
     .await?;
@@ -219,7 +219,7 @@ async fn the_breadcrumb_skips_a_parent_without_a_page(app: Application) -> larav
             is_active: true,
             parent_id: Some(parent),
             slug: sent(slug),
-            title: slug.into(),
+            title: Some(slug.into()),
             ..Default::default()
         })
         .await?;
@@ -246,7 +246,7 @@ async fn the_breadcrumb_skips_a_published_parent_without_text_in_the_website_loc
         is_active: true,
         parent_id: Some(company.id),
         slug: sent("history"),
-        title: "History".into(),
+        title: Some("History".into()),
         secondary: italian("Storia", "storia"),
         ..Default::default()
     })
@@ -276,7 +276,7 @@ async fn the_language_links_lead_to_the_same_article_in_each_website_locale(app:
     Article::compose(ArticleInput {
         is_active: true,
         slug: sent("chi-siamo"),
-        title: "Another page".into(),
+        title: Some("Another page".into()),
         ..Default::default()
     })
     .await?;
@@ -325,7 +325,7 @@ fn only_italian() -> Application {
 async fn a_single_website_locale_serves_the_page_without_a_locale_prefix(app: Application) -> laravel::Result<()> {
     Article::compose(ArticleInput {
         slug: sent("chi-siamo"),
-        title: "Chi siamo".into(),
+        title: Some("Chi siamo".into()),
         ..about_us()
     })
     .await?;
@@ -347,7 +347,7 @@ async fn a_single_website_locale_serves_the_page_without_a_locale_prefix(app: Ap
 async fn a_single_website_locale_keeps_serving_the_public_files(app: Application) -> laravel::Result<()> {
     Article::compose(ArticleInput {
         slug: sent("chi-siamo"),
-        title: "Chi siamo".into(),
+        title: Some("Chi siamo".into()),
         ..about_us()
     })
     .await?;
@@ -379,7 +379,7 @@ async fn with_a_single_website_locale_a_percent_encoded_address_leads_to_the_art
 ) -> laravel::Result<()> {
     Article::compose(ArticleInput {
         slug: sent("chi-siamo"),
-        title: "Chi siamo".into(),
+        title: Some("Chi siamo".into()),
         ..about_us()
     })
     .await?;

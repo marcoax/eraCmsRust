@@ -1,108 +1,53 @@
-//! The Article's admin form, after eraCms PHP `Article::getFieldSpec`: fields in the same order and rows.
-
-use std::collections::HashMap;
-
 use serde_json::{Map, Value, json};
 
-use super::{Article, ArticleHasChildren, ArticleInput, ArticleTranslation};
-use crate::admin_form::{self, AdminForm, AdminSection, FieldKind, FormField, TreeNode};
-use crate::config::website_locales::WebsiteLocales;
-use crate::field_spec::FieldSpec;
-
-impl AdminSection for Article {
-    const SECTION: &'static str = "articles";
-    const PAGE_TITLE: &'static str = "Pages";
-
-    fn field_spec() -> FieldSpec {
-        super::fields::field_spec()
-    }
-
-    fn id(&self) -> u64 {
-        self.id
-    }
-
-    async fn find_with_title(id: u64) -> laravel::Result<Self> {
-        Article::with_translation().find_or_fail(id).await
-    }
-
-    fn title(&self) -> &str {
-        &self.translation.title
-    }
-
-    fn attached_media(&self) -> Vec<u64> {
-        [self.image_media_id, self.doc_media_id].into_iter().flatten().collect()
-    }
-
-    async fn delete_record(self) -> laravel::Result<()> {
-        self.delete().await
-    }
-
-    fn refused_deletion(error: &laravel::Error) -> Option<&'static str> {
-        error.is::<ArticleHasChildren>().then_some("list.hasChildren")
-    }
-}
+use super::{Article, ArticleInput, templates};
+use crate::admin_form::{self, AdminForm, AdminSection, FieldKind, FormField, RelationOption};
+use crate::models::{AdminUser, Domain};
 
 impl AdminForm for Article {
     type Input = ArticleInput;
 
-    async fn fields(article: Option<&Article>, _: &crate::models::AdminUser) -> laravel::Result<Vec<FormField>> {
+    async fn fields(article: Option<&Article>, _: &AdminUser) -> laravel::Result<Vec<FormField>> {
         let spec = Self::field_spec();
-        let mut fields = vec![
-            spec.relation_field(
-                "parent_id",
-                admin_form::parent_tree(Article::tree_nodes().await?, article.map(|article| article.id)),
-            ),
-            FormField::new("color", "field.color", FieldKind::Colour),
-            FormField::new("menu_title", "field.menuTitle", FieldKind::Input),
-            spec.form_field("title"),
-            FormField::new("subtitle", "field.subtitle", FieldKind::Input)
-                .width("col-span-12 md:col-span-4")
-                .start_row(),
-            FormField::new("slug", "field.slug", FieldKind::ClearableInput)
-                .stop_row()
-                .width("col-span-12 md:col-span-4"),
-            FormField::new("description", "field.description", FieldKind::RichText),
-            FormField::new("abstract", "field.additional", FieldKind::RichText),
-            FormField::new("link", "field.extUrl", FieldKind::Link),
-            FormField::new(
+        let parents = admin_form::parent_tree(Article::tree_nodes().await?, article.map(|article| article.id));
+        let templates = templates()
+            .with(Domain::translation)
+            .order_by(Domain::id)
+            .get()
+            .await?
+            .into_iter()
+            .map(|template| RelationOption {
+                value: template.id,
+                label: template.translation.title.clone(),
+            })
+            .collect();
+        let upload =
+            async |key, media_id: Option<u64>| admin_form::media_upload(Article::SECTION, key, &spec, media_id).await;
+        let populated = [
+            ("parent_id", parents),
+            ("template_id", FieldKind::Select { options: templates }),
+            (
                 "image_media_id",
-                "field.image",
-                admin_form::media_upload(
-                    Article::SECTION,
-                    "image_media_id",
-                    &spec,
-                    article.and_then(|article| article.image_media_id),
-                )
-                .await?,
+                upload("image_media_id", article.and_then(|article| article.image_media_id)).await?,
             ),
-            FormField::new(
+            (
                 "doc_media_id",
-                "field.doc",
-                admin_form::media_upload(
-                    Article::SECTION,
-                    "doc_media_id",
-                    &spec,
-                    article.and_then(|article| article.doc_media_id),
-                )
-                .await?,
+                upload("doc_media_id", article.and_then(|article| article.doc_media_id)).await?,
             ),
-            FormField::new("video", "field.video", FieldKind::Input),
-            FormField::new("top_menu", "field.topMenu", FieldKind::Checkbox).width("col-span-12 md:col-span-2"),
-            FormField::integer("sort", "field.sort", &super::SORT).start_row(),
-            FormField::new("is_active", "field.isActive", FieldKind::Checkbox)
-                .width("col-span-12 md:col-span-2 justify-end")
-                .stop_row(),
         ];
-        fields.extend(spec.seo_fields());
-        Ok(fields)
+
+        Ok(spec.form_fields_with(populated))
     }
 
     /// The per-locale fields come from the translated text block: `translation` must be loaded. A new Article starts
-    /// in the top menu.
+    /// with the checkbox defaults of the field spec.
     async fn extra_values(article: Option<&Article>) -> laravel::Result<Map<String, Value>> {
         let mut values = Article::text_form_values(article).await?;
         if article.is_none() {
-            values.insert("top_menu".into(), json!(true));
+            let spec = Self::field_spec();
+            for key in ["top_menu", "footer_menu", "ignore_slug_translation"] {
+                values.insert(key.into(), json!(spec.checkbox_default(key)));
+            }
         }
 
         Ok(values)
@@ -117,49 +62,11 @@ impl AdminForm for Article {
         Some(format!("{}{path}", laravel::config().app.url))
     }
 
-    /// The template is not part of the form yet: whatever template id is posted is ignored.
-    async fn create_record(input: ArticleInput, _: &crate::models::AdminUser) -> laravel::Result<Self> {
-        Article::compose(ArticleInput {
-            template_id: None,
-            ..input
-        })
-        .await
+    async fn create_record(input: ArticleInput, _: &AdminUser) -> laravel::Result<Self> {
+        Article::compose(input).await
     }
 
-    /// The template is not part of the form yet: the Article keeps its own whatever is posted.
-    async fn update_record(mut self, input: ArticleInput, _: &crate::models::AdminUser) -> laravel::Result<()> {
-        let template_id = self.template_id;
-
-        self.revise(ArticleInput { template_id, ..input }).await
-    }
-}
-
-impl Article {
-    /// Every Article titled in the Primary Locale, read with two queries whatever the size of the tree.
-    ///
-    /// Titles are matched here rather than eager loaded: `with(Article::translation)` grew quadratically past a thousand Articles...
-    pub(in crate::models) async fn tree_nodes() -> laravel::Result<Vec<TreeNode>> {
-        let config = laravel::config();
-        let primary = &config.section::<WebsiteLocales>().primary;
-        let mut titles: HashMap<u64, String> = ArticleTranslation::query()
-            .filter(ArticleTranslation::locale.eq(primary))
-            .get()
-            .await?
-            .into_iter()
-            .map(|text| (text.article_id, text.title))
-            .collect();
-        let nodes = Article::query()
-            .get()
-            .await?
-            .into_iter()
-            .map(|node| TreeNode {
-                id: node.id,
-                parent_id: node.parent_id,
-                sort: node.sort,
-                title: titles.remove(&node.id).unwrap_or_default(),
-            })
-            .collect();
-
-        Ok(nodes)
+    async fn update_record(mut self, input: ArticleInput, _: &AdminUser) -> laravel::Result<()> {
+        self.revise(input).await
     }
 }

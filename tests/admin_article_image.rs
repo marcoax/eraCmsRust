@@ -97,7 +97,7 @@ async fn save(
 
 async fn article_with(image: Option<u64>, doc: Option<u64>) -> laravel::Result<Article> {
     Article::compose(ArticleInput {
-        title: "Chi siamo".into(),
+        title: Some("Chi siamo".into()),
         image_media_id: image,
         doc_media_id: doc,
         ..Default::default()

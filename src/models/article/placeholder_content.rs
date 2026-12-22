@@ -160,7 +160,7 @@ impl Article {
                 None => None,
             };
             Self::compose(ArticleInput {
-                title: value_or_none(text.title).expect("generated text has a title"),
+                title: value_or_none(text.title),
                 subtitle: text.subtitle,
                 description: text.description,
                 r#abstract: text.r#abstract,

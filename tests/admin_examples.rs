@@ -373,13 +373,13 @@ async fn an_example_exclusively_owns_and_removes_its_attachments(app: Applicatio
 async fn the_example_form_lists_and_saves_all_four_article_relations(app: Application) -> laravel::Result<()> {
     let login = logged_in(&app).await?;
     let parent = Article::compose(ArticleInput {
-        title: "Parent".into(),
+        title: Some("Parent".into()),
         is_active: true,
         ..Default::default()
     })
     .await?;
     let zebra = Article::compose(ArticleInput {
-        title: "Zebra".into(),
+        title: Some("Zebra".into()),
         parent_id: Some(parent.id),
         sort: Some(1),
         secondary: Some(ArticleTextInput {
@@ -390,7 +390,7 @@ async fn the_example_form_lists_and_saves_all_four_article_relations(app: Applic
     })
     .await?;
     let apple = Article::compose(ArticleInput {
-        title: "Apple".into(),
+        title: Some("Apple".into()),
         parent_id: Some(parent.id),
         sort: Some(2),
         ..Default::default()
@@ -539,7 +539,7 @@ async fn deleting_a_referenced_article_clears_the_example_relations_and_requires
 ) -> laravel::Result<()> {
     let login = logged_in(&app).await?;
     let article = Article::compose(ArticleInput {
-        title: "Referenced".into(),
+        title: Some("Referenced".into()),
         ..Default::default()
     })
     .await?;

@@ -74,7 +74,7 @@ async fn save(app: &Application, login: &TestResponse, url: &str, doc: Option<u6
 
 async fn article_with(doc: Option<u64>) -> laravel::Result<Article> {
     Article::compose(ArticleInput {
-        title: "Chi siamo".into(),
+        title: Some("Chi siamo".into()),
         doc_media_id: doc,
         ..Default::default()
     })

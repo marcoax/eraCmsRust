@@ -1,8 +1,8 @@
 use app::models::{Article, ArticleHasChildren, ArticleInput, ArticleTextInput, ArticleTranslation, sent};
 use laravel::model::create;
 use laravel::testing::prelude::*;
+use laravel::validation::InvalidInput;
 use laravel::validation::Sometimes::Present;
-use laravel::validation::{InvalidInput, Validate};
 
 fn rejections<T: std::fmt::Debug>(result: laravel::Result<T>) -> Vec<(String, Vec<String>)> {
     let error = result.expect_err("the input should be rejected");
@@ -61,11 +61,7 @@ async fn article_input_reports_primary_and_other_validation_errors_together(app:
     };
     let expected = ["color", "secondary.slug", "secondary.title", "slug", "title"];
 
-    let mut fields = rejected_fields(Article::compose(input.clone()).await);
-    fields.sort_unstable();
-    assert_eq!(fields, expected);
-
-    let mut fields = rejected_fields(input.validate().await.map_err(Into::into));
+    let mut fields = rejected_fields(Article::compose(input).await);
     fields.sort_unstable();
     assert_eq!(fields, expected);
 
@@ -284,13 +280,15 @@ const INCOMPLETE_OR_UNSAFE_ADDRESSES: [&str; 6] = [
 ];
 
 #[laravel::test]
-async fn a_link_is_accepted_only_as_a_complete_http_address(_app: Application) -> laravel::Result<()> {
+async fn a_link_is_accepted_as_a_complete_http_address_or_an_article_id(_app: Application) -> laravel::Result<()> {
     let linked = |link: &str| ArticleInput {
         link: sent(link),
         ..ArticleInput::titled("Chi siamo")
     };
 
-    for link in ["http://example.com", "https://example.com/chi-siamo?x=1"] {
+    let target = Article::compose(ArticleInput::titled("Contatti")).await?;
+    let target_id = target.id.to_string();
+    for link in ["http://example.com", "https://example.com/chi-siamo?x=1", &target_id] {
         let article = Article::compose(linked(link)).await?;
 
         assert_eq!(article.link.as_deref(), Some(link));
@@ -302,27 +300,47 @@ async fn a_link_is_accepted_only_as_a_complete_http_address(_app: Application) -
         assert_eq!(rejected_fields(result), ["link"], "{link}");
     }
 
+    let missing = (target.id + 1000).to_string();
+    let result = Article::compose(linked(&missing)).await;
+    assert_eq!(rejected_fields(result), ["link"]);
+
     Ok(())
 }
 
 #[laravel::test]
-async fn a_video_is_accepted_only_as_a_complete_http_address(_app: Application) -> laravel::Result<()> {
+async fn a_video_is_any_text_that_fits_its_column(_app: Application) -> laravel::Result<()> {
     let with_video = |video: &str| ArticleInput {
         video: sent(video),
         ..ArticleInput::titled("Chi siamo")
     };
 
-    for video in ["http://example.com/v.mp4", "https://example.com/watch?v=abc"] {
+    for video in ["dQw4w9WgXcQ", "https://example.com/watch?v=abc"] {
         let article = Article::compose(with_video(video)).await?;
 
         assert_eq!(article.video.as_deref(), Some(video));
     }
 
-    for video in INCOMPLETE_OR_UNSAFE_ADDRESSES {
-        let result = Article::compose(with_video(video)).await;
+    let result = Article::compose(with_video(&"a".repeat(256))).await;
+    assert_eq!(rejected_fields(result), ["video"]);
 
-        assert_eq!(rejected_fields(result), ["video"], "{video}");
-    }
+    Ok(())
+}
+
+#[laravel::test]
+async fn revising_without_the_menu_and_slug_choices_keeps_them(_app: Application) -> laravel::Result<()> {
+    let mut article = Article::compose(ArticleInput::titled("Storia")).await?;
+    assert_eq!((article.footer_menu, article.ignore_slug_translation), (false, false));
+
+    article
+        .revise(ArticleInput {
+            footer_menu: Some(true),
+            ignore_slug_translation: Some(true),
+            ..ArticleInput::titled("Storia")
+        })
+        .await?;
+    article.revise(ArticleInput::titled("La nostra storia")).await?;
+    let stored = Article::find_or_fail(article.id).await?;
+    assert_eq!((stored.footer_menu, stored.ignore_slug_translation), (true, true));
 
     Ok(())
 }
@@ -1141,7 +1159,7 @@ async fn the_abstract_is_cleaned_like_the_description(_app: Application) -> lara
 #[laravel::test]
 async fn the_titles_are_plain_text_saved_as_they_are_written(_app: Application) -> laravel::Result<()> {
     let written = ArticleInput {
-        title: "<b>Chi</b> siamo <script>alert(1)</script>".into(),
+        title: Some("<b>Chi</b> siamo <script>alert(1)</script>".into()),
         menu_title: sent(r#"<a href="javascript:alert(1)">Chi siamo</a>"#),
         subtitle: sent(r#"<p onclick="alert(1)">Dal 1980</p>"#),
         slug: sent("chi-siamo"),
@@ -1151,7 +1169,7 @@ async fn the_titles_are_plain_text_saved_as_they_are_written(_app: Application) 
 
     let article = Article::with_translation().find_or_fail(created.id).await?;
 
-    assert_eq!(article.translation.title, written.title);
+    assert_eq!(Some(&article.translation.title), written.title.as_ref());
     assert_eq!(
         article.translation.menu_title.as_deref(),
         written.menu_title.present().and_then(Option::as_deref)
@@ -1162,7 +1180,7 @@ async fn the_titles_are_plain_text_saved_as_they_are_written(_app: Application) 
     );
 
     let rewritten = ArticleInput {
-        title: r#"<i>Dove</i> siamo <iframe src="https://example.com/"></iframe>"#.into(),
+        title: Some(r#"<i>Dove</i> siamo <iframe src="https://example.com/"></iframe>"#.into()),
         menu_title: sent(r#"<img src="x" onerror="alert(1)">Dove siamo"#),
         subtitle: sent(r#"<p style="position:fixed">Dal 1990</p>"#),
         ..written
@@ -1171,7 +1189,7 @@ async fn the_titles_are_plain_text_saved_as_they_are_written(_app: Application) 
 
     let article = Article::with_translation().find_or_fail(created.id).await?;
 
-    assert_eq!(article.translation.title, rewritten.title);
+    assert_eq!(Some(&article.translation.title), rewritten.title.as_ref());
     assert_eq!(
         article.translation.menu_title.as_deref(),
         rewritten.menu_title.present().and_then(Option::as_deref)

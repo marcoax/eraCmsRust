@@ -53,7 +53,7 @@ impl Section {
         Ok(match self {
             Self::Articles => {
                 Article::compose(ArticleInput {
-                    title: title.into(),
+                    title: Some(title.into()),
                     sort: Some(sort),
                     ..Default::default()
                 })
@@ -157,12 +157,12 @@ fn image_cell(section: Section, name: &str, id: u64) -> Value {
 /// An Example carrying a value in every column of the list, as the Examples factory builds it.
 async fn full_example(title: &str, image: Option<u64>) -> laravel::Result<Example> {
     let article = Article::compose(ArticleInput {
-        title: format!("{title} articolo"),
+        title: Some(format!("{title} articolo")),
         ..Default::default()
     })
     .await?;
     let second = Article::compose(ArticleInput {
-        title: format!("{title} articolo 2"),
+        title: Some(format!("{title} articolo 2")),
         ..Default::default()
     })
     .await?;
@@ -330,7 +330,7 @@ async fn the_examples_list_leaves_the_related_title_empty_if_its_primary_transla
 ) -> laravel::Result<()> {
     let login = logged_in(&app).await?;
     let related = Article::compose(ArticleInput {
-        title: "Primary title".into(),
+        title: Some("Primary title".into()),
         secondary: Some(ArticleTextInput {
             title: Present(Some("Titolo secondario".into())),
             ..Default::default()
@@ -451,7 +451,7 @@ async fn the_articles_list_shows_the_image_thumbnail_after_the_id(app: Applicati
     let login = logged_in(&app).await?;
     let image = upload_image(&app, &login, Section::Articles, "copertina").await;
     let with_image = Article::compose(ArticleInput {
-        title: "Con immagine".into(),
+        title: Some("Con immagine".into()),
         image_media_id: Some(image),
         sort: Some(0),
         ..Default::default()
@@ -622,7 +622,7 @@ async fn example_suggestions_are_bounded_primary_titles_for_a_declared_admin_fil
     app.get(format!("{url}?term=needle")).await.assert_redirect_to(LOGIN);
     let login = logged_in(&app).await?;
     let article = Article::compose(ArticleInput {
-        title: "A Needle".into(),
+        title: Some("A Needle".into()),
         secondary: Some(ArticleTextInput {
             title: Present(Some("Ago".into())),
             ..Default::default()
