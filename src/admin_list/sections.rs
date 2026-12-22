@@ -31,11 +31,37 @@ pub struct SectionMenu {
     pub visible: bool,
     pub title: &'static str,
     pub icon: &'static str,
-    pub group: &'static str,
+    pub group: DashboardGroup,
     pub home: bool,
     pub top_bar: TopBar,
     /// The section's place in the Tool Menu, as PHP `menu.tool.order`; `None` keeps it out.
     pub tool: Option<u32>,
+}
+
+/// A Dashboard Group, declared once for all its sections, as an entry of `groups` in eraCms PHP
+/// `config/eraCms/admin/list.php`.
+#[derive(Clone, Copy)]
+pub struct DashboardGroup {
+    /// The translation key of the label.
+    pub label: &'static str,
+    /// Keeps the Sidebar Group closed until toggled, even on the page of one of its sections.
+    pub start_closed: bool,
+}
+
+impl DashboardGroup {
+    pub const fn new(label: &'static str) -> Self {
+        Self {
+            label,
+            start_closed: false,
+        }
+    }
+
+    pub const fn start_closed(self) -> Self {
+        Self {
+            start_closed: true,
+            ..self
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -100,7 +126,7 @@ pub struct TopBar {
 }
 
 impl SectionMenu {
-    pub const fn new(title: &'static str, icon: &'static str, group: &'static str) -> Self {
+    pub const fn new(title: &'static str, icon: &'static str, group: DashboardGroup) -> Self {
         Self {
             visible: true,
             title,

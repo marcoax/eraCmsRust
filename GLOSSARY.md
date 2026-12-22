@@ -92,6 +92,10 @@ _Avoid_: Backend language, user locale
 The part of the administration interface devoted to one kind of record: its list and its form, the form opening as a page or as a modal depending on the section.
 _Avoid_: Module, section (alone), CRUD
 
+**Dashboard Group**:
+A set of Admin Sections under a common label, such as Cms or Communications, declared once with the label and whether its Sidebar Group starts closed.
+_Avoid_: Category, section group
+
 **Sidebar Group**:
 An expandable menu in the admin sidebar that gathers links to Admin Sections under a common label, such as Cms.
 _Avoid_: Parent section

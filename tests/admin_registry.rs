@@ -1,7 +1,9 @@
 use app::admin_list::{
     ActionAvailability, Actions, FilterKind, ListSection, SearchField, SectionMenu, SectionRoutes, Sections,
 };
-use app::config::admin_list::{ARTICLES, EXAMPLES, ROLES, SECTIONS, SETTINGS};
+use app::config::admin_list::{
+    ADMIN_CMS_GROUP, ARTICLES, COMMUNICATIONS_GROUP, EXAMPLES, NEWSLETTERS, ROLES, SECTIONS, SETTINGS,
+};
 use app::models::{AdminUser, Role, Setting};
 use laravel::model::create;
 use laravel::testing::{TestRequest, TestResponse, prelude::*};
@@ -87,6 +89,73 @@ async fn store_respects_section_access(app: Application) -> laravel::Result<()> 
         .assert_redirect();
     assert!(Setting::query().filter(Setting::key.eq("testkey")).exists().await?);
     Ok(())
+}
+
+#[laravel::test]
+async fn only_communications_starts_closed(app: Application) -> laravel::Result<()> {
+    let session = login(&app, "su").await?;
+    app.get("/admin-era/list/newsletters")
+        .with_cookies_from(&session)
+        .await
+        .assert_inertia()
+        .satisfies("sections", |sections: Vec<Value>| {
+            sections.len() == SECTIONS.len()
+                && sections.iter().all(|section| {
+                    let expected = (section["group"] == "group.communications").then_some(&Value::Bool(true));
+                    section.get("startClosed") == expected
+                })
+        });
+    Ok(())
+}
+
+/// A second member of Communications, which declares only its group.
+const SECOND_MEMBER: ListSection = ListSection {
+    menu: SectionMenu::new("section.settings", "fas fa-wrench", COMMUNICATIONS_GROUP),
+    ..SETTINGS
+};
+
+fn second_member_last() -> Application {
+    app::testing::with_sections(&[&NEWSLETTERS, &SECOND_MEMBER]).create()
+}
+
+fn second_member_first() -> Application {
+    app::testing::with_sections(&[&SECOND_MEMBER, &NEWSLETTERS]).create()
+}
+
+fn first_member_for_su_only() -> Application {
+    const RESTRICTED: ListSection = ListSection {
+        roles: &["su"],
+        ..NEWSLETTERS
+    };
+    app::testing::with_sections(&[&RESTRICTED, &SECOND_MEMBER]).create()
+}
+
+async fn assert_all_start_closed(app: &Application, role: &'static str, keys: &[&str]) -> laravel::Result<()> {
+    let session = login(app, role).await?;
+    let page = app.get("/admin-era").with_cookies_from(&session).await.assert_inertia();
+    let sections = page.prop("sections").and_then(Value::as_array).unwrap();
+    let shared: Vec<_> = sections
+        .iter()
+        .map(|s| (s["key"].as_str().unwrap(), &s["startClosed"]))
+        .collect();
+    let expected: Vec<_> = keys.iter().map(|key| (*key, &Value::Bool(true))).collect();
+    assert_eq!(shared, expected);
+    Ok(())
+}
+
+#[laravel::test(app = second_member_last)]
+async fn a_second_member_inherits_the_closed_start_of_its_group(app: Application) -> laravel::Result<()> {
+    assert_all_start_closed(&app, "admin", &["newsletters", "settings"]).await
+}
+
+#[laravel::test(app = second_member_first)]
+async fn the_closed_start_does_not_depend_on_the_order_of_the_members(app: Application) -> laravel::Result<()> {
+    assert_all_start_closed(&app, "admin", &["settings", "newsletters"]).await
+}
+
+#[laravel::test(app = first_member_for_su_only)]
+async fn the_closed_start_survives_a_first_member_hidden_by_role(app: Application) -> laravel::Result<()> {
+    assert_all_start_closed(&app, "admin", &["settings"]).await
 }
 
 const LIST: &str = "/admin-era/list/roles";
@@ -543,7 +612,7 @@ mod image_only {
     pub fn registered() -> Application {
         const BANNERS: ListSection = ListSection {
             routes: SectionRoutes::with_form::<Banner>(),
-            menu: SectionMenu::new("section.banners", "fas fa-image", "group.admincms"),
+            menu: SectionMenu::new("section.banners", "fas fa-image", ADMIN_CMS_GROUP),
             columns: Banner::COLUMNS,
             ..ROLES
         };
