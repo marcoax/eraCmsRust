@@ -40,7 +40,7 @@ A new Field Kind or Column Kind extends shared infrastructure once. Its second u
 ### Add a list, then enable its form
 
 1. Implement `AdminSection` and `AdminList` for the model. Choose one unique, explicit `SECTION` key. For example, Article uses `articles` even though its page title is Pages. Keep this key stable across model renames.
-2. Declare the columns with `list_columns!` in the model's `list.rs`. In `src/config/admin_list.rs`, declare the model type once on `ListSection`. Derive the key, model metadata, typed handlers and links from it. Point to the model's columns (`columns: Country::COLUMNS`) and supply the filters, section roles and only the action overrides needed. Keep menu labels, placement and visibility in `SectionMenu`.
+2. Declare the columns with `list_columns!` in the model's `list.rs`. In `src/config/admin_list.rs`, declare the model type once on `ListSection`. Derive the key, model metadata, typed handlers and links from it. Point to the model's columns (`columns: Country::COLUMNS`) and filters (`search: Country::FILTERS`, or `&[]` without any), and supply the section roles and only the action overrides needed. Keep menu labels, placement and visibility in `SectionMenu`.
 3. Add the declaration once to `SECTIONS`. Check the generated list links and direct requests, including when the menu entry is hidden. No per-model registration belongs in `src/routes/admin.rs`.
 4. To add the form later, follow [the form steps](#opting-a-section-into-the-form-flow) and opt in on the same typed declaration. Require `AdminForm` at compile time. Keep list-only sections usable without that trait.
 
@@ -57,7 +57,7 @@ For a model that implements both traits, the entire routing change to enable its
 +    routes: SectionRoutes::with_form::<Role>(),
 ```
 
-Set `menu.visible` to false to hide the navigation entry while keeping direct access. Use `Actions::DEFAULT` for standard access and override only local exceptions. A suggestion filter carries its lookup function in `FilterKind::Suggest`. The same field key may have a different lookup in another section.
+Set `menu.visible` to false to hide the navigation entry while keeping direct access. Use `Actions::DEFAULT` for standard access and override only local exceptions. A suggestion filter declares its lookup in `Filter::suggest`. The same field key may have a different lookup in another section.
 
 Paths below are relative to the configured Admin Path. Substitute the section key and retain each existing model binding parameter, for example `/list/settings/{setting}`.
 
@@ -69,6 +69,25 @@ Paths below are relative to the configured Admin Path. Substitute the section ke
 | DELETE `/list/{section}` | Every list | Both `delete` and `selectable` |
 | GET and POST `/create/{section}` | Enabled form | `create` for opening and storing |
 | GET and PUT `/edit/{section}/{record}` | Enabled form | `edit` for opening and updating. `AdminSection::is_own_record` replaces the section role: Admin User uses it for the Profile |
+
+### Declare the filters
+
+A model declares its filters once, with `list_filters!` in its `list.rs`, as `src/models/example/list.rs` does. The macro generates the typed query input (`ExampleFilters`, named in `type Filters`) and `Example::FILTERS`, in the order the search bar shows them. A section without filters sets `type Filters = NoFilters`.
+
+```rust
+list_filters!(
+    #[laravel::query]
+    Country,
+    CountryFilters,
+    name: String => Filter::text("column.name", |query, name| query.filter(Country::name.contains(name))),
+);
+```
+
+Keep the `#[laravel::query]` line: the macro cannot write it itself. Each entry is `key: Type => Filter`, with any `#[validate]` above it. `dates(...)` declares a date range and takes no `#[validate]`. The key is the query string parameter. `Filter` has one constructor per kind, which requires its query operation and its options or lookup, so a missing binding or a wrong type does not compile: `text`, `number`, `active_status`, `relation`, `distinct` and `suggest`.
+
+`dates(from_date, to_date): Date => DateFilter::new(Example::date, DateMode::OpenEnded)` declares both bounds of a date range. With both bounds the interval is inclusive, with neither there is no constraint. With one bound, `OpenEnded` is an inclusive lower or upper limit and `SingleDay` matches that day.
+
+Chain `.roles(&["su", "admin"])` on a `Filter` to restrict it; date bounds have no roles. `ListSection::search_for` applies it to the field drawn, the query and the suggestion URL: a hidden filter's value in the URL changes nothing. A key no filter declares is ignored. A filter in `SECTIONS` whose model differs from its section's fails to compile.
 
 ### Required timestamps
 

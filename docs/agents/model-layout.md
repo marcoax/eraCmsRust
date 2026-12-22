@@ -14,7 +14,7 @@ The model lives in `src/models/<model>/`. Each file exists only when it has cont
 | `fields.rs` | Field constants (rules, transformations, messages), then `pub(super) fn field_spec() -> FieldSpec`, which composes them. PHP `getFieldSpec()` and `addValidation()`. The only place where a field's rule is declared. |
 | `input.rs` | The request input struct, its `Default` when not derived, constructors for code outside a request (`ExampleInput::titled`), `From<&Model>` (the values the form shows), input checks that need the database (`ExampleInput::validate_articles`) and `impl ValidatesRequest`, whose `rules()` calls `Model::field_spec().rules(…)`. Rules come from `fields.rs`, never declared again. The one exception is the per-locale text input (`ArticleTextInput`), which `translated_fields!` in `mod.rs` generates with the translation model. |
 | `form.rs` | `impl AdminForm` and nothing else: `fields()` from `Self::field_spec()`, populating values, relations and previews for a record and an Admin User, and the typed `create!` and `update!` saves in `create_record` and `update_record`. Private helpers of the form stay here. |
-| `list.rs` | `impl AdminSection` (section key, page title, `field_spec()` delegating to `super::fields::field_spec()`, id, title, deletion, attached media), then the list's page data and `#[laravel::query]` filters struct, `impl AdminList` (query, filters, cells, selection) and its helpers, and last the section's columns with `list_columns!`, whose writable cells reuse the constants of `fields.rs`. |
+| `list.rs` | `impl AdminSection` (section key, page title, `field_spec()` delegating to `super::fields::field_spec()`, id, title, deletion, attached media), then the list's page data and filters, declared with `list_filters!`, `impl AdminList` (query, cells, selection) and its helpers, and last the section's columns with `list_columns!`, whose writable cells reuse the constants of `fields.rs`. |
 | `builder.rs` | Typed query extensions of the model (PHP `#[UseEloquentBuilder]`), such as `RoleBuilder`. |
 | `translation.rs` | Code specific to the translation model, when it outgrows `mod.rs`. The translated attributes stay declared in `mod.rs`. |
 | `factory.rs` | The `#[factory]` struct, its `definition` and its states (PHP `#[UseFactory]`, `database/factories/`). `mod.rs` re-exports it only when code outside the model names it, as `newsletter/mod.rs` does with `NewsletterFactory`; `Country::factory()` needs no re-export. |
@@ -25,7 +25,7 @@ Keep existing domain modules, such as `article/placeholder_content.rs`.
 
 Shared mechanisms stay in shared code: a model declares data, never a second implementation. Copying a record, when it is implemented, follows PHP `HasModelReplicator`: the model declares what is copied, a shared mechanism copies it. Today the `copy` action is disabled in every section.
 
-`src/config/admin_list.rs` keeps the `SECTIONS` registry and each section's `ListSection`: routes, menu, search fields, actions, order, page sizes and roles. It points to the columns the model declares (`columns: Country::COLUMNS`).
+`src/config/admin_list.rs` keeps the `SECTIONS` registry and each section's `ListSection`: routes, menu, search fields, actions, order, page sizes and roles. It points to the columns and filters the model declares (`columns: Country::COLUMNS`, `search: Country::FILTERS`).
 
 ## Keep `mod.rs` readable
 
@@ -42,7 +42,7 @@ Every model follows the same steps, one model per PR, with no change in behaviou
 5. Re-export from `mod.rs` every symbol callers imported before, and nothing more.
 6. Update the model's row in the [adoption matrix](../architecture/admin.html#adozione) and add its second-use paragraph.
 
-Media ids wait for [#236](https://github.com/marcoax/eraCmsRust/issues/236) and filters for [#287](https://github.com/marcoax/eraCmsRust/issues/287).
+Media ids wait for [#236](https://github.com/marcoax/eraCmsRust/issues/236).
 
 ### Cases a model brings
 

@@ -2,9 +2,10 @@
 //! and its actions. Examples is `su` only and Articles is open to `su`, `admin` and `user`.
 
 use app::admin_form::AdminSection;
-use app::admin_list::{ActionAvailability, Actions, Column, ColumnKind, FilterKind, ListSection, SearchField};
+use app::admin_list::{ActionAvailability, Actions, Column, ColumnKind, ListSection};
 use app::config::admin_list::EXAMPLES;
 use app::models::{AdminUser, Article, Example, ExampleTranslation};
+use app::testing::list_filter;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
@@ -210,20 +211,11 @@ async fn an_admin_user_without_roles_opens_no_section(app: Application) -> larav
 
 /// The Examples entry opened to every role, so its column and action roles decide alone, with a filter for `su`.
 const OPEN_EXAMPLES: ListSection = ListSection {
-    search: &[
-        SearchField {
-            key: "title",
-            label: "column.title",
-            kind: FilterKind::Text,
-            roles: &[],
-        },
-        SearchField {
-            key: "slug",
-            label: "column.slug",
-            kind: FilterKind::Text,
-            roles: &["su"],
-        },
-    ],
+    search: &[list_filter(&EXAMPLES, "title"), {
+        let mut slug = list_filter(&EXAMPLES, "slug");
+        slug.roles = &["su"];
+        slug
+    }],
     roles: &["su", "admin", "user"],
     ..EXAMPLES
 };
@@ -244,7 +236,7 @@ async fn columns_filters_and_actions_follow_their_own_roles(_app: Application) -
         OPEN_EXAMPLES
             .search_for(admin_user)
             .iter()
-            .map(|field| field.key)
+            .map(|field| field.key())
             .collect::<Vec<_>>()
     };
     assert_eq!(filters(&su), ["title", "slug"]);
@@ -302,6 +294,54 @@ async fn the_list_ignores_an_order_by_a_column_the_roles_hide(_app: Application)
 
     assert_eq!(sorted_by(&admin_user("su").await?), ["color", "title"]);
     assert_eq!(sorted_by(&admin_user("user").await?), ["title"]);
+
+    Ok(())
+}
+
+/// Examples opened to every role with its own filters, so the filter's roles decide alone.
+fn examples_for_every_role() -> Application {
+    const OPEN: ListSection = ListSection {
+        roles: &["su", "admin", "user"],
+        ..EXAMPLES
+    };
+    app::testing::with_sections(&[&OPEN]).create()
+}
+
+#[laravel::test(app = examples_for_every_role)]
+async fn a_filter_hidden_by_its_roles_is_neither_drawn_applied_nor_suggested(app: Application) -> laravel::Result<()> {
+    let article = Article::factory().create().await?;
+    let other = Article::factory().create().await?;
+    Example::factory().create().await?;
+    create!(Example::factory() { article_2_id: article.id }).await?;
+    Example::factory().create().await?;
+    let list = format!("/admin-era/list/examples?article_2_id={}", article.id);
+    let suggest = format!("/admin-era/list/examples/suggest/article_2_id?term={}", other.id);
+
+    for (role, allowed) in [("su", true), ("admin", true), ("user", false)] {
+        let email = format!("{role}@example.com");
+        create!(AdminUser::factory().role(role) { email: email.clone(), password: PASSWORD }).await?;
+        let session = app
+            .post(LOGIN)
+            .from(LOGIN)
+            .form([("email", email.as_str()), ("password", PASSWORD)])
+            .await;
+
+        app.get(&list)
+            .with_cookies_from(&session)
+            .await
+            .assert_inertia()
+            .equals("pagination.total", if allowed { 1 } else { 3 })
+            .equals("search.activeCount", u64::from(allowed))
+            .satisfies("search.fields", |fields: Vec<serde_json::Value>| {
+                fields.iter().any(|field| field["key"] == "article_2_id") == allowed
+            });
+        let response = app.get(&suggest).with_cookies_from(&session).await;
+        if allowed {
+            response.assert_ok();
+        } else {
+            response.assert_not_found();
+        }
+    }
 
     Ok(())
 }

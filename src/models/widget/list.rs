@@ -1,12 +1,14 @@
 use laravel::db::Builder;
 use laravel::time::civil::Date;
-use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::{Widget, WidgetTranslation};
 use crate::admin_fields::{BooleanField, SortField};
 use crate::admin_form::AdminSection;
-use crate::admin_list::{self, AdminList, Column, ColumnKind, SORT, Thumbnails, cell_writer, list_columns};
+use crate::admin_list::{
+    self, AdminList, Column, ColumnKind, DateFilter, DateMode, Filter, SORT, Thumbnails, cell_writer, list_columns,
+    list_filters,
+};
 use crate::config::website_locales::WebsiteLocales;
 use crate::field_spec::FieldSpec;
 use crate::models::AdminUser;
@@ -36,18 +38,20 @@ impl AdminSection for Widget {
     }
 }
 
-#[laravel::query]
-#[derive(Serialize)]
-pub struct WidgetFilters {
+list_filters!(
+    #[laravel::query]
+    Widget,
+    WidgetFilters,
     #[validate(max_length(255))]
-    code: Option<String>,
+    code: String => Filter::text("column.code", |query, code| query.filter(Widget::code.contains(code))),
     #[validate(max_length(255))]
-    title: Option<String>,
-    from_date: Option<Date>,
-    to_date: Option<Date>,
+    title: String => Filter::text("column.title", |query, title| {
+        query.filter(WidgetTranslation::title.contains(title))
+    }),
+    dates(from_date, to_date): Date => DateFilter::new(Widget::date_start, DateMode::SingleDay),
     #[validate(max_value(1))]
-    is_active: Option<u8>,
-}
+    is_active: u8 => Filter::active_status("column.isActive"),
+);
 
 impl AdminList for Widget {
     type Filters = WidgetFilters;
@@ -66,30 +70,6 @@ impl AdminList for Widget {
 
     async fn list_page(widgets: &[Self]) -> laravel::Result<Thumbnails> {
         Thumbnails::of(widgets.iter().map(|widget| widget.image_media_id)).await
-    }
-
-    fn filter(query: Builder<Self>, key: &str, filters: &Self::Filters) -> Builder<Self> {
-        match key {
-            "code" => query.filter(filters.code.as_deref().map(|code| Widget::code.contains(code))),
-            "title" => query.filter(
-                filters
-                    .title
-                    .as_deref()
-                    .map(|title| WidgetTranslation::title.contains(title)),
-            ),
-            "from_date" => match (filters.from_date, filters.to_date) {
-                (Some(from), Some(_)) => query.filter(Widget::date_start.ge(from)),
-                (Some(day), None) => query.filter(Widget::date_start.eq(day)),
-                _ => query,
-            },
-            "to_date" => match (filters.from_date, filters.to_date) {
-                (Some(_), Some(to)) => query.filter(Widget::date_start.le(to)),
-                (None, Some(day)) => query.filter(Widget::date_start.eq(day)),
-                _ => query,
-            },
-            "is_active" => admin_list::filter_status(query, filters.is_active),
-            _ => query,
-        }
     }
 
     fn cell(&self, key: &str, thumbnails: &Thumbnails) -> laravel::Result<Value> {

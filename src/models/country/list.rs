@@ -1,11 +1,10 @@
 use laravel::db::Builder;
-use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::{Country, ISO_CODE, NAME, VAT};
 use crate::admin_fields::BooleanField;
 use crate::admin_form::AdminSection;
-use crate::admin_list::{self, AdminList, Column, ColumnKind, cell_writer, list_columns};
+use crate::admin_list::{self, AdminList, Column, ColumnKind, Filter, cell_writer, list_columns, list_filters};
 use crate::field_spec::FieldSpec;
 use crate::models::AdminUser;
 
@@ -34,12 +33,13 @@ impl AdminSection for Country {
     }
 }
 
-#[laravel::query]
-#[derive(Serialize)]
-pub struct CountryFilters {
-    name: Option<String>,
-    iso_code: Option<String>,
-}
+list_filters!(
+    #[laravel::query]
+    Country,
+    CountryFilters,
+    name: String => Filter::text("column.name", |query, name| query.filter(Country::name.contains(name))),
+    iso_code: String => Filter::text("column.code", |query, code| query.filter(Country::iso_code.contains(code))),
+);
 
 impl AdminList for Country {
     type Filters = CountryFilters;
@@ -51,14 +51,6 @@ impl AdminList for Country {
 
     async fn list_page(_: &[Self]) -> laravel::Result<()> {
         Ok(())
-    }
-
-    fn filter(query: Builder<Self>, key: &str, filters: &Self::Filters) -> Builder<Self> {
-        match key {
-            "name" => query.filter(filters.name.as_deref().map(|name| Self::name.contains(name))),
-            "iso_code" => query.filter(filters.iso_code.as_deref().map(|code| Self::iso_code.contains(code))),
-            _ => query,
-        }
     }
 
     fn cell(&self, key: &str, _: &()) -> laravel::Result<Value> {

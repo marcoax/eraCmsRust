@@ -1,7 +1,7 @@
 use app::admin_list::{
     ActionAvailability, Actions, FilterKind, ListSection, SearchField, SectionMenu, SectionRoutes, Sections,
 };
-use app::config::admin_list::{EXAMPLES, ROLES, SECTIONS, SETTINGS};
+use app::config::admin_list::{ARTICLES, EXAMPLES, ROLES, SECTIONS, SETTINGS};
 use app::models::{AdminUser, Role, Setting};
 use laravel::model::create;
 use laravel::testing::{TestRequest, TestResponse, prelude::*};
@@ -293,52 +293,43 @@ async fn restricted_actions_match_direct_requests_for_a_section_member(app: Appl
 
 fn suggestions() -> Application {
     use app::admin_list::Suggestion;
+    use app::testing::list_filter;
+
+    const fn suggestion(mut field: SearchField, lookup: fn(String) -> app::admin_list::Suggestions) -> SearchField {
+        field.kind = FilterKind::Suggest(lookup);
+        field
+    }
+
     const SECTIONS: &[&ListSection] = &[
         &ListSection {
-            search: &[SearchField {
-                key: "name",
-                label: "column.name",
-                roles: &[],
-                kind: FilterKind::Suggest(|term| {
-                    Box::pin(async move {
-                        Ok(vec![Suggestion {
-                            value: 1,
-                            caption: format!("Role {term}"),
-                        }])
-                    })
-                }),
-            }],
-            ..ROLES
+            search: &[suggestion(list_filter(&EXAMPLES, "title"), |term| {
+                Box::pin(async move {
+                    Ok(vec![Suggestion {
+                        value: 1,
+                        caption: format!("Example {term}"),
+                    }])
+                })
+            })],
+            ..EXAMPLES
         },
         &ListSection {
             search: &[
-                SearchField {
-                    key: "name",
-                    label: "column.name",
-                    roles: &[],
-                    kind: FilterKind::Suggest(|term| {
-                        Box::pin(async move {
-                            Ok(vec![Suggestion {
-                                value: 2,
-                                caption: format!("Setting {term}"),
-                            }])
-                        })
-                    }),
+                suggestion(list_filter(&ARTICLES, "title"), |term| {
+                    Box::pin(async move {
+                        Ok(vec![Suggestion {
+                            value: 2,
+                            caption: format!("Article {term}"),
+                        }])
+                    })
+                }),
+                {
+                    let mut slug = suggestion(list_filter(&ARTICLES, "slug"), |_| Box::pin(async { Ok(vec![]) }));
+                    slug.roles = &["su"];
+                    slug
                 },
-                SearchField {
-                    key: "hidden",
-                    label: "column.name",
-                    roles: &["su"],
-                    kind: FilterKind::Suggest(|_| Box::pin(async { Ok(vec![]) })),
-                },
-                SearchField {
-                    key: "domain",
-                    label: "column.domain",
-                    roles: &[],
-                    kind: FilterKind::Text,
-                },
+                list_filter(&ARTICLES, "sort"),
             ],
-            ..SETTINGS
+            ..ARTICLES
         },
     ];
     app::testing::with_sections(SECTIONS).create()
@@ -349,9 +340,9 @@ async fn suggestion_links_resolve_the_same_field_against_the_requested_section(
     app: Application,
 ) -> laravel::Result<()> {
     let session = login(&app, "su").await?;
-    for (key, id, caption) in [("roles", 1, "Role abc"), ("settings", 2, "Setting abc")] {
+    for (key, id, caption) in [("examples", 1, "Example abc"), ("articles", 2, "Article abc")] {
         let path = format!("/admin-era/list/{key}");
-        let url = format!("{path}/suggest/name");
+        let url = format!("{path}/suggest/title");
         app.get(&path)
             .with_cookies_from(&session)
             .await
@@ -369,15 +360,15 @@ async fn suggestion_links_resolve_the_same_field_against_the_requested_section(
 #[laravel::test(app = suggestions)]
 async fn suggestions_check_section_and_visible_filter_kind(app: Application) -> laravel::Result<()> {
     let session = login(&app, "admin").await?;
-    app.get("/admin-era/list/roles/suggest/name?term=q")
+    app.get("/admin-era/list/examples/suggest/title?term=q")
         .with_cookies_from(&session)
         .await
         .assert_redirect_to("/admin-era");
     for path in [
-        "unknown/suggest/name",
-        "settings/suggest/hidden",
-        "settings/suggest/nope",
-        "settings/suggest/domain",
+        "unknown/suggest/title",
+        "articles/suggest/slug",
+        "articles/suggest/nope",
+        "articles/suggest/sort",
     ] {
         app.get(format!("/admin-era/list/{path}?term=q"))
             .with_cookies_from(&session)
@@ -445,7 +436,7 @@ async fn enabling_a_form_preserves_the_list_and_uses_the_configured_admin_path(
 mod image_only {
     use super::*;
     use app::admin_form::{AdminForm, AdminSection, FormField, media_upload};
-    use app::admin_list::{AdminList, Column, ColumnBinding, ListColumns};
+    use app::admin_list::{AdminList, Column, ColumnBinding, ListColumns, NoFilters};
     use app::field_spec::{Field, FieldSpec};
     use app::models::UploadField;
     use laravel::db::Builder;
@@ -489,17 +480,13 @@ mod image_only {
         }
     }
 
-    #[laravel::query]
-    #[derive(Serialize)]
-    pub struct Filters {}
-
     impl ListColumns for Banner {
         const BINDINGS: &'static [ColumnBinding<Self>] = &[];
         const COLUMNS: &'static [Column] = &[];
     }
 
     impl AdminList for Banner {
-        type Filters = Filters;
+        type Filters = NoFilters;
         type Page = ();
 
         fn list_query(_: &AdminUser) -> Builder<Self> {
@@ -507,9 +494,6 @@ mod image_only {
         }
         async fn list_page(_: &[Self]) -> laravel::Result<()> {
             Ok(())
-        }
-        fn filter(query: Builder<Self>, _: &str, _: &Filters) -> Builder<Self> {
-            query
         }
         fn cell(&self, _: &str, _: &()) -> laravel::Result<Value> {
             unreachable!()
@@ -773,4 +757,52 @@ async fn image_only_section_ignores_client_destination_and_validation_rules(app:
     disk.assert_missing("images/promotions/banner.png").await;
     disk.assert_missing("docs/banners/banner.png").await;
     Ok(())
+}
+
+#[test]
+fn every_section_shows_the_filters_its_model_declares_in_order() {
+    let inventory: Vec<String> = SECTIONS
+        .iter()
+        .flat_map(|section| {
+            section.search.iter().map(|field| {
+                let kind = match field.kind {
+                    FilterKind::Text => "text",
+                    FilterKind::Number => "number",
+                    FilterKind::Select(_) => "select",
+                    FilterKind::Relation => "relation",
+                    FilterKind::Suggest(_) => "suggest",
+                    FilterKind::DateRange => "date_range",
+                    FilterKind::Distinct => "distinct",
+                };
+                let (section, key, label) = (section.routes.key, field.key(), field.label);
+                format!("{section} {key} {label} {kind} {:?}", field.roles)
+            })
+        })
+        .collect();
+
+    assert_eq!(
+        inventory,
+        [
+            "articles parent_id column.parent relation []",
+            "articles is_active column.isActive select []",
+            "articles title column.title text []",
+            "articles slug column.slug text []",
+            "articles sort column.sort number []",
+            "examples article_id column.article relation []",
+            r#"examples article_2_id column.article2 suggest ["su", "admin"]"#,
+            "examples from_date list.dateFrom date_range []",
+            "examples to_date list.dateTo date_range []",
+            "examples title column.title text []",
+            "examples slug column.slug text []",
+            "examples sort column.sort number []",
+            "settings domain column.domain distinct []",
+            "countries name column.name text []",
+            "countries iso_code column.code text []",
+            "widgets code column.code text []",
+            "widgets title column.title text []",
+            "widgets from_date list.dateFrom date_range []",
+            "widgets to_date list.dateTo date_range []",
+            "widgets is_active column.isActive select []",
+        ]
+    );
 }

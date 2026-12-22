@@ -1,11 +1,10 @@
 use laravel::db::Builder;
-use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::{Domain, DomainTranslation, VALUE};
 use crate::admin_fields::{BooleanField, SortField};
 use crate::admin_form::AdminSection;
-use crate::admin_list::{self, AdminList, Column, ColumnKind, SORT, cell_writer, list_columns};
+use crate::admin_list::{self, AdminList, Column, ColumnKind, NoFilters, SORT, cell_writer, list_columns};
 use crate::config::website_locales::WebsiteLocales;
 use crate::field_spec::FieldSpec;
 
@@ -34,13 +33,8 @@ impl AdminSection for Domain {
     }
 }
 
-/// The Domain list has no filters.
-#[laravel::query]
-#[derive(Serialize)]
-pub struct DomainFilters {}
-
 impl AdminList for Domain {
-    type Filters = DomainFilters;
+    type Filters = NoFilters;
 
     type Page = ();
 
@@ -58,10 +52,6 @@ impl AdminList for Domain {
 
     async fn list_page(_domains: &[Domain]) -> laravel::Result<()> {
         Ok(())
-    }
-
-    fn filter(query: Builder<Domain>, _key: &str, _filters: &DomainFilters) -> Builder<Domain> {
-        query
     }
 
     fn cell(&self, key: &str, _page: &()) -> laravel::Result<Value> {

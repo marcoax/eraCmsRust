@@ -1,13 +1,14 @@
 use laravel::db::{self, Builder};
 use laravel::model::update;
-use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::fields::{Email, FIRST_NAME, LAST_NAME};
 use super::{AdminUser, reject_taken_email};
 use crate::admin_fields::BooleanField;
 use crate::admin_form::AdminSection;
-use crate::admin_list::{self, AdminList, CellSave, CellWriter, Column, ColumnKind, cell_writer, list_columns};
+use crate::admin_list::{
+    self, AdminList, CellSave, CellWriter, Column, ColumnKind, NoFilters, cell_writer, list_columns,
+};
 use crate::field_spec::FieldSpec;
 use crate::models::Role;
 
@@ -57,12 +58,8 @@ impl AdminSection for AdminUser {
     }
 }
 
-#[laravel::query]
-#[derive(Serialize)]
-pub struct AdminUserFilters {}
-
 impl AdminList for AdminUser {
-    type Filters = AdminUserFilters;
+    type Filters = NoFilters;
     type Page = ();
 
     fn list_query(user: &AdminUser) -> Builder<Self> {
@@ -76,10 +73,6 @@ impl AdminList for AdminUser {
 
     async fn list_page(_: &[Self]) -> laravel::Result<()> {
         Ok(())
-    }
-
-    fn filter(query: Builder<Self>, _: &str, _: &Self::Filters) -> Builder<Self> {
-        query
     }
 
     fn cell(&self, key: &str, _: &()) -> laravel::Result<Value> {

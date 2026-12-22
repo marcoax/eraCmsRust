@@ -15,6 +15,18 @@ pub fn with_sections(sections: &'static [&'static crate::admin_list::ListSection
     without_database(sections).refresh_database()
 }
 
+/// Selects a declared filter by key when a test customizes a section.
+pub const fn list_filter(section: &crate::admin_list::ListSection, key: &str) -> crate::admin_list::SearchField {
+    let mut fields = section.search;
+    while let Some((field, rest)) = fields.split_first() {
+        if crate::config::admin_list::same(field.key(), key) {
+            return *field;
+        }
+        fields = rest;
+    }
+    panic!("unknown list filter")
+}
+
 /// The connection to the server's own `postgres` database, to create and drop the one of `on_committed_database` from.
 pub const SERVER_CONNECTION: &str = "server";
 
