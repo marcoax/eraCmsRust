@@ -14,7 +14,7 @@ use super::{AdminList, ListSection, filter_status};
 use crate::models::{AdminUser, HasActiveStatus};
 
 pub type Suggestions = Pin<Box<dyn Future<Output = laravel::Result<Vec<Suggestion>>> + Send>>;
-pub type FilterOptions = Pin<Box<dyn Future<Output = laravel::Result<Vec<FilterOption>>> + Send>>;
+pub(crate) type FilterOptions = Pin<Box<dyn Future<Output = laravel::Result<Vec<FilterOption>>> + Send>>;
 
 const ACTIVE_OPTIONS: &[(&str, &str)] = &[("0", "list.no"), ("1", "list.yes")];
 
@@ -124,7 +124,7 @@ pub enum FilterKind {
 
 /// What one bound of a date range does when the other is empty. With both, the range is inclusive either way.
 #[derive(Clone, Copy)]
-pub enum DateMode {
+pub(crate) enum DateMode {
     /// The bound is an inclusive lower or upper limit.
     OpenEnded,
     /// The bound matches that exact day.

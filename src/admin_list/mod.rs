@@ -22,8 +22,8 @@ pub use columns::{
     Thumbnails, calendar_date, date,
 };
 pub(crate) use columns::{cell_writer, list_columns};
-pub(crate) use filters::{DateFilter, Filter, FilterOperation, list_filters};
-pub use filters::{DateMode, FilterKind, FilterOption, FilterOptions, NoFilters, SearchField, Suggestion, Suggestions};
+pub(crate) use filters::{DateFilter, DateMode, Filter, FilterOperation, FilterOptions, list_filters};
+pub use filters::{FilterKind, FilterOption, NoFilters, SearchField, Suggestion, Suggestions};
 pub use sections::{FormUrls, ListSection, SectionMenu, SectionRoutes, Sections, TopBar};
 
 use crate::admin_form::AdminSection;

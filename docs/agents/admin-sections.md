@@ -83,11 +83,11 @@ list_filters!(
 );
 ```
 
-Keep the `#[laravel::query]` line: the macro cannot write it itself. Each entry is `key: Type => Filter`, with any `#[validate]` above it. The key is the query string parameter. `Filter` has one constructor per kind, which requires its query operation and its options or lookup, so a missing binding or a wrong type does not compile: `text`, `number`, `active_status`, `relation`, `distinct` and `suggest`.
+Keep the `#[laravel::query]` line: the macro cannot write it itself. Each entry is `key: Type => Filter`, with any `#[validate]` above it. `dates(...)` declares a date range and takes no `#[validate]`. The key is the query string parameter. `Filter` has one constructor per kind, which requires its query operation and its options or lookup, so a missing binding or a wrong type does not compile: `text`, `number`, `active_status`, `relation`, `distinct` and `suggest`.
 
 `dates(from_date, to_date): Date => DateFilter::new(Example::date, DateMode::OpenEnded)` declares both bounds of a date range. With both bounds the interval is inclusive, with neither there is no constraint. With one bound, `OpenEnded` is an inclusive lower or upper limit and `SingleDay` matches that day.
 
-Chain `.roles(&["su", "admin"])` to restrict a filter. `ListSection::search_for` applies it to the field drawn, the query and the suggestion URL: a hidden filter's value in the URL changes nothing. A key no filter declares is ignored. The registry fails to compile when a section selects another model's filters.
+Chain `.roles(&["su", "admin"])` on a `Filter` to restrict it; date bounds have no roles. `ListSection::search_for` applies it to the field drawn, the query and the suggestion URL: a hidden filter's value in the URL changes nothing. A key no filter declares is ignored. A filter in `SECTIONS` whose model differs from its section's fails to compile.
 
 ### Required timestamps
 
