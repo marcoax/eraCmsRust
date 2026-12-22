@@ -30,7 +30,7 @@ Before review, give each row one outcome:
 | Outcome | Evidence |
 | --- | --- |
 | Ported | A passing test or HTTP check, plus the Rust file and symbol |
-| Approved departure | Where it was approved: plan, issue or ADR |
+| Approved departure | A link or quote of the approval for this very function: plan, issue or ADR. "Shared row", or the precedent of another section, is not an approval |
 | Not supported | The issue covering the missing capability |
 | Missing | None: the work is not finished |
 
