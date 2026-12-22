@@ -27,6 +27,8 @@ struct SectionNavigation {
     title: &'static str,
     icon: &'static str,
     group: &'static str,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    start_closed: bool,
     home: bool,
     top_bar: bool,
     group_in_sidebar: bool,
@@ -59,7 +61,8 @@ impl SectionNavigation {
             key: section.routes.key,
             title: menu.title,
             icon: menu.icon,
-            group: menu.group,
+            group: menu.group.label,
+            start_closed: menu.group.start_closed,
             home: menu.home,
             top_bar: menu.top_bar.show,
             group_in_sidebar: menu.top_bar.group,

@@ -914,7 +914,7 @@ async fn admin_navigation_shares_ordered_sections_and_counts_only_on_the_dashboa
             "listUrl": absolute("/admin-era/list/articles"), "createUrl": absolute("/admin-era/create/articles"),
         }))
         .equals("sections.1", json!({
-            "key": "newsletters", "title": "section.newsletters", "icon": "fas fa-envelope-open-text", "group": "group.communications",
+            "key": "newsletters", "title": "section.newsletters", "icon": "fas fa-envelope-open-text", "group": "group.communications", "startClosed": true,
             "home": true, "topBar": true, "groupInSidebar": true, "tool": null,
             "submenu": [],
             "listUrl": absolute("/admin-era/list/newsletters"), "createUrl": null,

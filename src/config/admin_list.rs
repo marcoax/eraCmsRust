@@ -2,7 +2,8 @@
 //! (`section.*`) and `config/eraCms/admin/option.php`. A new Admin Section adds an entry here, not a list page.
 
 use crate::admin_list::{
-    ActionAvailability, Actions, Direction, ListColumns, ListSection, SectionMenu, SectionRoutes, TopBar,
+    ActionAvailability, Actions, DashboardGroup, Direction, ListColumns, ListSection, SectionMenu, SectionRoutes,
+    TopBar,
 };
 use crate::models::{
     AdminUser, Article, Country, Domain, Example, Metric, Newsletter, Role, Setting, Social, State, Tag, Widget,
@@ -11,6 +12,11 @@ use crate::models::{
 /// PHP `item_per_pages`.
 const DEFAULT_PAGE_SIZE: u64 = 25;
 const PAGE_SIZES: &[u64] = &[5, 25, 50, 100, 250, 500];
+
+pub const ADMIN_CMS_GROUP: DashboardGroup = DashboardGroup::new("group.admincms");
+pub const CMS_GROUP: DashboardGroup = DashboardGroup::new("group.cms");
+pub const EXAMPLE_GROUP: DashboardGroup = DashboardGroup::new("group.example");
+pub const COMMUNICATIONS_GROUP: DashboardGroup = DashboardGroup::new("group.communications").start_closed();
 
 pub const SECTIONS: &[&ListSection] = &[
     &ARTICLES,
@@ -51,7 +57,7 @@ pub const ARTICLES: ListSection = ListSection {
             group: true,
             submodels: &["tags", "socials", "metrics"],
         },
-        ..SectionMenu::new("section.articles", "fas fa-newspaper", "group.cms")
+        ..SectionMenu::new("section.articles", "fas fa-newspaper", CMS_GROUP)
     },
     columns: Article::COLUMNS,
     search: Article::FILTERS,
@@ -77,7 +83,7 @@ pub const EXAMPLES: ListSection = ListSection {
             group: false,
             submodels: &[],
         },
-        ..SectionMenu::new("section.examples", "fas fa-graduation-cap", "group.example")
+        ..SectionMenu::new("section.examples", "fas fa-graduation-cap", EXAMPLE_GROUP)
     },
     columns: Example::COLUMNS,
     search: Example::FILTERS,
@@ -98,7 +104,7 @@ pub const DOMAINS: ListSection = ListSection {
     routes: SectionRoutes::with_form::<Domain>(),
     menu: SectionMenu {
         tool: Some(3),
-        ..SectionMenu::new("section.domains", "fas fa-folder", "group.admincms")
+        ..SectionMenu::new("section.domains", "fas fa-folder", ADMIN_CMS_GROUP)
     },
     columns: Domain::COLUMNS,
     search: &[],
@@ -117,7 +123,7 @@ pub const SETTINGS: ListSection = ListSection {
     routes: SectionRoutes::with_form::<Setting>(),
     menu: SectionMenu {
         tool: Some(2),
-        ..SectionMenu::new("section.settings", "fas fa-wrench", "group.admincms")
+        ..SectionMenu::new("section.settings", "fas fa-wrench", ADMIN_CMS_GROUP)
     },
     columns: Setting::COLUMNS,
     search: Setting::FILTERS,
@@ -135,7 +141,7 @@ pub const ROLES: ListSection = ListSection {
     routes: SectionRoutes::with_form::<Role>(),
     menu: SectionMenu {
         tool: Some(5),
-        ..SectionMenu::new("section.roles", "fas fa-graduation-cap", "group.admincms")
+        ..SectionMenu::new("section.roles", "fas fa-graduation-cap", ADMIN_CMS_GROUP)
     },
     columns: Role::COLUMNS,
     search: &[],
@@ -153,7 +159,7 @@ pub const ADMIN_USERS: ListSection = ListSection {
     routes: SectionRoutes::with_form::<AdminUser>(),
     menu: SectionMenu {
         tool: Some(1),
-        ..SectionMenu::new("section.adminusers", "fas fa-users", "group.admincms")
+        ..SectionMenu::new("section.adminusers", "fas fa-users", ADMIN_CMS_GROUP)
     },
     columns: AdminUser::COLUMNS,
     search: &[],
@@ -168,7 +174,7 @@ pub const COUNTRIES: ListSection = ListSection {
     routes: SectionRoutes::with_form::<Country>(),
     menu: SectionMenu {
         tool: Some(4),
-        ..SectionMenu::new("section.countries", "fas fa-folder", "group.admincms")
+        ..SectionMenu::new("section.countries", "fas fa-folder", ADMIN_CMS_GROUP)
     },
     columns: Country::COLUMNS,
     search: Country::FILTERS,
@@ -186,7 +192,7 @@ pub const STATES: ListSection = ListSection {
     routes: SectionRoutes::with_form::<State>(),
     menu: SectionMenu {
         tool: Some(6),
-        ..SectionMenu::new("section.states", "fas fa-flag", "group.admincms")
+        ..SectionMenu::new("section.states", "fas fa-flag", ADMIN_CMS_GROUP)
     },
     columns: State::COLUMNS,
     search: &[],
@@ -201,7 +207,7 @@ pub const SOCIALS: ListSection = ListSection {
     routes: SectionRoutes::with_form::<Social>(),
     menu: SectionMenu {
         home: true,
-        ..SectionMenu::new("section.socials", "fas fa-share-alt", "group.cms")
+        ..SectionMenu::new("section.socials", "fas fa-share-alt", CMS_GROUP)
     },
     columns: Social::COLUMNS,
     search: &[],
@@ -215,7 +221,7 @@ pub const SOCIALS: ListSection = ListSection {
 /// PHP shows Metrics only nested under Pages in the sidebar (#227): until then the section has no menu entry.
 pub const METRICS: ListSection = ListSection {
     routes: SectionRoutes::with_form::<Metric>(),
-    menu: SectionMenu::new("section.metrics", "fas fa-sort-numeric-up", "group.cms"),
+    menu: SectionMenu::new("section.metrics", "fas fa-sort-numeric-up", CMS_GROUP),
     columns: Metric::COLUMNS,
     search: &[],
     actions: Actions {
@@ -238,11 +244,7 @@ pub const NEWSLETTERS: ListSection = ListSection {
             group: true,
             submodels: &[],
         },
-        ..SectionMenu::new(
-            "section.newsletters",
-            "fas fa-envelope-open-text",
-            "group.communications",
-        )
+        ..SectionMenu::new("section.newsletters", "fas fa-envelope-open-text", COMMUNICATIONS_GROUP)
     },
     columns: Newsletter::COLUMNS,
     search: &[],
@@ -259,7 +261,7 @@ pub const NEWSLETTERS: ListSection = ListSection {
 
 pub const TAGS: ListSection = ListSection {
     routes: SectionRoutes::with_form::<Tag>(),
-    menu: SectionMenu::new("section.tags", "fas fa-tag", "group.cms"),
+    menu: SectionMenu::new("section.tags", "fas fa-tag", CMS_GROUP),
     columns: Tag::COLUMNS,
     search: &[],
     actions: Actions::DEFAULT,
@@ -274,7 +276,7 @@ pub const WIDGETS: ListSection = ListSection {
     routes: SectionRoutes::with_form::<Widget>(),
     menu: SectionMenu {
         home: true,
-        ..SectionMenu::new("section.widgets", "fas fa-gift", "group.cms")
+        ..SectionMenu::new("section.widgets", "fas fa-gift", CMS_GROUP)
     },
     columns: Widget::COLUMNS,
     search: Widget::FILTERS,
