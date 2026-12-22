@@ -1,12 +1,10 @@
 mod common;
 
-use app::models::{
-    AdminUser, Article, ArticleInput, ArticleTextInput, Example, ExampleInput, ExampleTextInput, Media, sent,
-};
-use common::{authenticated, send, single_website_locale};
+use app::models::{Article, ArticleInput, ArticleTextInput, Example, ExampleInput, ExampleTextInput, Media, sent};
+use common::{authenticated, italian_superuser as logged_in, send, single_website_locale};
 use laravel::db;
 use laravel::http::client::Attachment;
-use laravel::model::{create, update};
+use laravel::model::update;
 use laravel::storage;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -17,7 +15,6 @@ const LOGIN: &str = "/admin-era/login";
 const CREATE: &str = "/admin-era/create/examples";
 const UPLOAD: &str = "/admin-era/media/examples/image_media_id";
 const DOC_UPLOAD: &str = "/admin-era/media/examples/doc_media_id";
-const PASSWORD: &str = "Str0ng!Passw0rd";
 const PDF: &[u8] = b"%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n";
 
 fn bilingual_form(title: &str, article_id: u64, mut fields: Value) -> Value {
@@ -26,23 +23,6 @@ fn bilingual_form(title: &str, article_id: u64, mut fields: Value) -> Value {
     fields["article_2_id"] = json!(article_id);
     fields["is_active"] = json!(true);
     fields
-}
-
-async fn logged_in(app: &Application) -> laravel::Result<TestResponse> {
-    create!(AdminUser::factory().su() {
-        first_name: "Ada",
-        last_name: "Lovelace",
-        email: "ada@example.com",
-        password: PASSWORD,
-        locale: "it",
-    })
-    .await?;
-
-    Ok(app
-        .post(LOGIN)
-        .from(LOGIN)
-        .form([("email", "ada@example.com"), ("password", PASSWORD)])
-        .await)
 }
 
 fn edit(id: u64) -> String {

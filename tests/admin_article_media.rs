@@ -5,7 +5,7 @@ use app::admin_list::{ActionAvailability, Actions, ListSection};
 use app::config::admin_list::ARTICLES;
 use app::field_spec::{Field, FieldSpec};
 use app::models::{AdminUser, Article, ArticleInput, Media, UploadField};
-use common::{absolute, logged_in, send};
+use common::{absolute, edit_article as edit, logged_in, send};
 use laravel::http::client::Attachment;
 use laravel::model::create;
 use laravel::storage;
@@ -18,10 +18,6 @@ const CREATE: &str = "/admin-era/create/articles";
 const UPLOAD: &str = "/admin-era/media/articles/doc_media_id";
 const PASSWORD: &str = "Str0ng!Passw0rd";
 const PDF: &[u8] = b"%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n";
-
-fn edit(id: u64) -> String {
-    format!("/admin-era/edit/articles/{id}")
-}
 
 /// Uploads a pdf as the document field of the Article form does, answering with the new media id.
 async fn upload(app: &Application, login: &TestResponse, name: &str) -> u64 {

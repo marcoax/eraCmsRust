@@ -1,7 +1,7 @@
 mod common;
 
 use app::models::{Article, ArticleInput, sent};
-use common::logged_in;
+use common::{article, logged_in};
 use laravel::db;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -11,14 +11,6 @@ use serde_json::{Map, Value};
 
 const LOGIN: &str = "/admin-era/login";
 const LIST: &str = "/admin-era/list/articles";
-
-fn article(title: &str, sort: i32) -> ArticleInput {
-    ArticleInput {
-        title: Some(title.into()),
-        sort: Some(sort),
-        ..Default::default()
-    }
-}
 
 fn under(parent: &Article, title: &str, sort: i32) -> ArticleInput {
     ArticleInput {

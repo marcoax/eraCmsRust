@@ -3,7 +3,7 @@ mod common;
 use std::io::Cursor;
 
 use app::models::{Article, ArticleInput, Media};
-use common::{absolute, logged_in, send};
+use common::{absolute, edit_article as edit, logged_in, send};
 use image::{ImageFormat, RgbImage};
 use laravel::db;
 use laravel::http::client::Attachment;
@@ -16,10 +16,6 @@ const CREATE: &str = "/admin-era/create/articles";
 const UPLOAD: &str = "/admin-era/media/articles/image_media_id";
 const DOC_UPLOAD: &str = "/admin-era/media/articles/doc_media_id";
 const PDF: &[u8] = b"%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n";
-
-fn edit(id: u64) -> String {
-    format!("/admin-era/edit/articles/{id}")
-}
 
 /// Uploads a PNG as the image field of the Article form does, answering with the new media id.
 async fn upload(app: &Application, login: &TestResponse, name: &str) -> u64 {

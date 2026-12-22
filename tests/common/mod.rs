@@ -1,9 +1,9 @@
-//! What the test files share: applications in another Website Locale, logged-in sessions and requests, and list rows.
+//! What the test files share: applications in another Website Locale, logged-in sessions and requests, list rows and Article fixtures.
 
 // Every file in `tests/` compiles this module on its own and uses only some of it.
 #![allow(dead_code)]
 
-use app::models::AdminUser;
+use app::models::{AdminUser, ArticleInput};
 use laravel::Application;
 use laravel::http::client::Attachment;
 use laravel::model::create;
@@ -49,6 +49,18 @@ pub async fn logged_in(app: &Application) -> laravel::Result<TestResponse> {
     Ok(submit_login(app, "ada@example.com").await)
 }
 
+pub async fn italian_superuser(app: &Application) -> laravel::Result<TestResponse> {
+    create!(AdminUser::factory().su() {
+        first_name: "Ada",
+        last_name: "Lovelace",
+        email: "ada@example.com",
+        password: PASSWORD,
+        locale: "it",
+    })
+    .await?;
+    Ok(submit_login(app, "ada@example.com").await)
+}
+
 async fn submit_login(app: &Application, email: &str) -> TestResponse {
     app.post(LOGIN)
         .from(LOGIN)
@@ -84,4 +96,16 @@ pub fn ids(page: &TestResponse) -> Vec<u64> {
 
 pub fn at(moment: &str) -> Timestamp {
     moment.parse().expect("a valid timestamp")
+}
+
+pub fn edit_article(id: u64) -> String {
+    format!("/admin-era/edit/articles/{id}")
+}
+
+pub fn article(title: &str, sort: i32) -> ArticleInput {
+    ArticleInput {
+        title: Some(title.into()),
+        sort: Some(sort),
+        ..Default::default()
+    }
 }
