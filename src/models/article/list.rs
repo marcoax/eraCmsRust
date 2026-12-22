@@ -2,6 +2,7 @@ use std::cmp::Reverse;
 use std::collections::HashMap;
 
 use laravel::db::Builder;
+use laravel::model::Column as ModelColumn;
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
@@ -18,6 +19,7 @@ use crate::field_spec::FieldSpec;
 impl AdminSection for Article {
     const SECTION: &'static str = "articles";
     const PAGE_TITLE: &'static str = "Pages";
+    const ATTACHED_MEDIA: &'static [ModelColumn<Self, Option<u64>>] = &[Article::image_media_id, Article::doc_media_id];
 
     fn field_spec() -> FieldSpec {
         super::fields::field_spec()
@@ -33,10 +35,6 @@ impl AdminSection for Article {
 
     fn title(&self) -> &str {
         &self.translation.title
-    }
-
-    fn attached_media(&self) -> Vec<u64> {
-        [self.image_media_id, self.doc_media_id].into_iter().flatten().collect()
     }
 
     fn refused_deletion(error: &laravel::Error) -> Option<&'static str> {

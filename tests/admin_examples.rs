@@ -3,8 +3,9 @@ mod common;
 use app::models::{Article, ArticleInput, ArticleTextInput, Example, ExampleInput, ExampleTextInput, Media, sent};
 use common::{authenticated, italian_superuser as logged_in, send, single_website_locale};
 use laravel::db;
+use laravel::event::Event;
 use laravel::http::client::Attachment;
-use laravel::model::update;
+use laravel::model::{Updated, update};
 use laravel::storage;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -245,7 +246,7 @@ async fn an_example_can_keep_a_legacy_zip_but_cannot_attach_one_from_articles(ap
 }
 
 #[laravel::test]
-async fn an_example_exclusively_owns_and_removes_its_attachments(app: Application) -> laravel::Result<()> {
+async fn an_example_exclusively_holds_its_attachments_and_never_deletes_them(app: Application) -> laravel::Result<()> {
     let disk = storage::fake("media")?;
     let login = logged_in(&app).await?;
     let article = Article::factory().create().await?;
@@ -289,16 +290,17 @@ async fn an_example_exclusively_owns_and_removes_its_attachments(app: Applicatio
         .json(&replaced)
         .await
         .assert_redirect();
-    disk.assert_missing(&thumb).await;
-    disk.assert_missing("images/examples/first.png").await;
-    disk.assert_missing("docs/examples/scheda.pdf").await;
-    assert!(Media::find(image).await?.is_none() && Media::find(doc).await?.is_none());
+    disk.assert_exists("images/examples/first.png").await;
+    disk.assert_exists("docs/examples/scheda.pdf").await;
+    assert!(Media::find(image).await?.is_some() && Media::find(doc).await?.is_some());
     authenticated(app.put(edit(record.id)), &login)
         .json(bilingual_form("Sample", article.id, json!({})))
         .await
         .assert_redirect();
-    disk.assert_missing("images/examples/second.png").await;
-    disk.assert_missing(&doc_path).await;
+    let cleared = Example::find_or_fail(record.id).await?;
+    assert_eq!((cleared.image_media_id, cleared.doc_media_id), (None, None));
+    disk.assert_exists("images/examples/second.png").await;
+    disk.assert_exists(&doc_path).await;
     let third = upload(&app, &login, "third.png").await;
     let third_doc = upload_doc(&app, &login).await;
     let last = bilingual_form(
@@ -330,8 +332,9 @@ async fn an_example_exclusively_owns_and_removes_its_attachments(app: Applicatio
         .await
         .assert_redirect_to(format!("{LIST}?page=2"));
     assert!(Example::find(record.id).await?.is_none());
-    disk.assert_missing(&final_path).await;
-    disk.assert_missing("images/examples/final.png").await;
+    disk.assert_exists(&final_path).await;
+    disk.assert_exists("images/examples/final.png").await;
+    assert!(Media::find(final_image).await?.is_some() && Media::find(final_doc).await?.is_some());
     disk.assert_exists("images/examples/third.png").await;
     Ok(())
 }
@@ -1276,15 +1279,16 @@ async fn an_example_saves_replaces_and_clears_its_cropped_image(app: Application
         .assert_redirect();
     let second = Example::find_or_fail(example.id).await?.image_crop_media_id.unwrap();
     assert_ne!(second, first.id);
-    assert!(Media::find(first.id).await?.is_none());
-    disk.assert_missing(&first.file_name).await;
+    assert!(Media::find(first.id).await?.is_some());
+    disk.assert_exists(&first.file_name).await;
 
     authenticated(app.put(edit(example.id)), &login)
         .json(values(Value::Null, Value::Null))
         .await
         .assert_redirect();
     assert_eq!(Example::find_or_fail(example.id).await?.image_crop_media_id, None);
-    assert!(Media::find(second).await?.is_none());
+    let second = Media::find_or_fail(second).await?;
+    disk.assert_exists(&second.file_name).await;
     Ok(())
 }
 
@@ -1382,8 +1386,20 @@ async fn cropped_media_is_reserved_for_the_crop_field(app: Application) -> larav
     Ok(())
 }
 
-#[laravel::test]
-async fn the_new_crop_survives_a_cleanup_error_after_commit(app: Application) -> laravel::Result<()> {
+async fn fail_after_the_example_is_updated(_: Event<Updated<Example>>) -> laravel::Result<()> {
+    Err(std::io::Error::other("a listener that fails once the save has committed").into())
+}
+
+fn with_a_failing_listener() -> Application {
+    app::testing::configure()
+        .with_events(|events, _| {
+            events.listen(fail_after_the_example_is_updated);
+        })
+        .create()
+}
+
+#[laravel::test(app = with_a_failing_listener)]
+async fn the_new_crop_survives_an_error_after_commit(app: Application) -> laravel::Result<()> {
     let disk = storage::fake("media")?;
     let login = logged_in(&app).await?;
     let article = Article::factory().create().await?;
@@ -1393,8 +1409,7 @@ async fn the_new_crop_survives_a_cleanup_error_after_commit(app: Application) ->
         .await
         .assert_redirect();
     let example = Example::query().first_or_fail().await?;
-    let mut old = Media::find_or_fail(example.image_crop_media_id.unwrap()).await?;
-    update!(old { disk: "unavailable" }).await?;
+    let old = example.image_crop_media_id.unwrap();
 
     authenticated(app.put(edit(example.id)), &login)
         .json(values("new.png"))
@@ -1404,7 +1419,7 @@ async fn the_new_crop_survives_a_cleanup_error_after_commit(app: Application) ->
     let saved = Example::find_or_fail(example.id).await?;
     let new = Media::find_or_fail(saved.image_crop_media_id.unwrap()).await?;
     assert_eq!(new.name(), "new.jpg");
-    assert!(Media::find(old.id).await?.is_none());
+    assert!(Media::find(old).await?.is_some());
     disk.assert_exists(&new.file_name).await;
     Ok(())
 }

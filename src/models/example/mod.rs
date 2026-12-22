@@ -3,7 +3,7 @@ use super::{
     article::lock_article_writes,
     coordinates::parse_coordinate,
     date_fields::{parse_date, parse_optional, parse_time},
-    media::{CroppedImage, Media, delete_unless_kept},
+    media::{CroppedImage, Media, claim_media},
     translated_text::{no_reserved_slug, translated_fields},
 };
 use crate::{
@@ -92,15 +92,15 @@ impl Example {
         let saved = db::transaction_with_attempts(3, async |_| {
             lock_article_writes().await?;
             input.validate_articles().await?;
-            super::media::validate_attachments::<Self>(input.image_media_id, input.doc_media_id, None, id).await?;
+            let kept_crop = input.image_crop_media_id.filter(|_| cropped.is_none());
+            let claims = [
+                ("image_media_id", input.image_media_id),
+                ("doc_media_id", input.doc_media_id),
+                ("image_crop_media_id", kept_crop),
+            ];
+            claim_media::<Self>(id, &claims).await?;
             let example = if let Some(id) = id {
                 let mut record = Example::find_or_fail(id).await?;
-                let old_image = record.image_media_id;
-                let old_doc = record.doc_media_id;
-                let old_crop = record.image_crop_media_id;
-                if cropped.is_none() && input.image_crop_media_id.is_some_and(|kept| Some(kept) != old_crop) {
-                    return Err(InvalidInput::new().with("image_crop_media_id", "media.taken").into());
-                }
                 let sort = input.sort.unwrap_or(record.sort);
                 update!(record {
                     article_id: input.article_id,
@@ -122,14 +122,8 @@ impl Example {
                     is_active: input.is_active
                 })
                 .await?;
-                delete_unless_kept(old_image, input.image_media_id).await?;
-                delete_unless_kept(old_doc, input.doc_media_id).await?;
-                delete_unless_kept(old_crop, image_crop_media_id).await?;
                 record
             } else {
-                if cropped.is_none() && input.image_crop_media_id.is_some() {
-                    return Err(InvalidInput::new().with("image_crop_media_id", "media.taken").into());
-                }
                 let sort = match input.sort {
                     Some(sort) => sort,
                     None => Example::query()

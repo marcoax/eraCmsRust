@@ -6,7 +6,7 @@ use serde_json::{Map, Value};
 use super::{Article, ArticleTextInput};
 use crate::admin_fields::{RequiredTextField, serialize_optional};
 use crate::admin_form::AdminSection;
-use crate::models::media::attachment_rules;
+use crate::models::media::claim_media;
 use crate::models::page_link::PageLink;
 
 /// What `Article::compose` and `Article::revise` take: the Article's own fields and its required Primary Locale text, plus optional Secondary Locale text.
@@ -18,8 +18,7 @@ use crate::models::page_link::PageLink;
 /// A panel whose sent fields are all empty, its title among them, removes the translation on `revise`.
 ///
 /// Validation reports Article, Primary Locale, and Secondary Locale field errors together.
-/// `image_media_id: None` and `doc_media_id: None` remove the Article's image and document; replacing or removing
-/// one deletes it on save.
+/// `image_media_id: None` and `doc_media_id: None` detach the Article's image and document, whose files stay.
 #[laravel::input]
 #[derive(Debug, Clone, Serialize)]
 pub struct ArticleInput {
@@ -102,21 +101,30 @@ impl ArticleInput {
     }
 
     /// The field spec's rules, plus `PageLink`, which the spec cannot express.
-    fn with_field_rules(rules: Rules) -> Rules {
+    fn with_field_rules(rules: Rules, current_id: Option<u64>) -> Rules {
         Article::field_spec()
-            .rules(rules, None)
+            .rules(rules, current_id)
             .field("link", [Rule::custom(PageLink)])
     }
 
+    /// Claims the Attached Media for the Article `id`, or for a new one, in the transaction that saves it.
+    pub(super) async fn claim_media(&self, id: Option<u64>) -> laravel::Result<()> {
+        let claims = [
+            ("image_media_id", self.image_media_id),
+            ("doc_media_id", self.doc_media_id),
+        ];
+        claim_media::<Article>(id, &claims).await
+    }
+
     /// The same rules for a write outside a request, the errors of both locales together.
-    pub(super) async fn validate_own_fields(&self) -> laravel::Result<()> {
+    pub(super) async fn validate_own_fields(&self, current_id: Option<u64>) -> laravel::Result<()> {
         let mut values = serde_json::from_value::<Map<String, Value>>(serde_json::to_value(self)?)?;
         // An omitted field shows as `null`, which the rules would check as a value...
         values.retain(|_, value| !value.is_null());
 
         let mut errors = InvalidInput::new();
         for result in [
-            Self::with_field_rules(Rules::new()).validate(&values).await,
+            Self::with_field_rules(Rules::new(), current_id).validate(&values).await,
             self.validate().await,
         ] {
             match result {
@@ -163,6 +171,7 @@ impl ValidatesRequest for ArticleInput {
     }
 
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
-        attachment_rules(request, Self::with_field_rules(rules))
+        let current_id = request.route("article").and_then(|id| id.parse().ok());
+        Ok(Self::with_field_rules(rules, current_id))
     }
 }

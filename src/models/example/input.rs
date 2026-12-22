@@ -11,7 +11,7 @@ use crate::models::{
     Article,
     coordinates::coordinate_text,
     date_fields::{date_text, time_text},
-    media::{ValidCrop, attachment_rules},
+    media::ValidCrop,
 };
 #[laravel::input]
 #[derive(Debug, Default, Clone, Serialize)]
@@ -148,6 +148,7 @@ impl ValidatesRequest for ExampleInput {
         Ok(true)
     }
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
-        attachment_rules(request, Example::field_spec().rules(rules, None))
+        let current_id = request.route("example").and_then(|id| id.parse().ok());
+        Ok(Example::field_spec().rules(rules, current_id))
     }
 }

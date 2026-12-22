@@ -4,8 +4,8 @@ use super::{ICON, LINK, Social, SocialInput, TITLE};
 use crate::admin_form::{AdminForm, AdminSection, FormField};
 use crate::models::AdminUser;
 
-/// eraCms PHP `Social::getFieldSpec()`. The image upload waits for both #158 and the shared media ownership and
-/// cleanup (no issue yet); `description` is never drawn there.
+/// eraCms PHP `Social::getFieldSpec()`. The form does not offer the image upload yet; `description` is never drawn
+/// there.
 impl AdminForm for Social {
     type Input = SocialInput;
 

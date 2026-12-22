@@ -1,4 +1,5 @@
 use laravel::db::Builder;
+use laravel::model::Column as ModelColumn;
 use serde_json::{Value, json};
 
 use super::{ICON, LINK, Social, TITLE};
@@ -11,6 +12,7 @@ use crate::models::AdminUser;
 impl AdminSection for Social {
     const SECTION: &'static str = "socials";
     const PAGE_TITLE: &'static str = "Social";
+    const ATTACHED_MEDIA: &'static [ModelColumn<Self, Option<u64>>] = &[Social::image_media_id];
 
     fn field_spec() -> FieldSpec {
         super::fields::field_spec()

@@ -3,13 +3,20 @@
 // Every file in `tests/` compiles this module on its own and uses only some of it.
 #![allow(dead_code)]
 
+use std::future::poll_fn;
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
+use std::pin::{Pin, pin};
+use std::task::Poll;
+
 use app::models::{AdminUser, ArticleInput};
+use app::testing::SERVER_CONNECTION;
 use laravel::Application;
 use laravel::http::client::Attachment;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
-use laravel::time::Timestamp;
+use laravel::time::{Timestamp, ToSpan};
+use laravel::{db, task};
 use serde_json::Value;
 
 const LOGIN: &str = "/admin-era/login";
@@ -108,4 +115,36 @@ pub fn article(title: &str, sort: i32) -> ArticleInput {
         sort: Some(sort),
         ..Default::default()
     }
+}
+
+/// Runs `statement` on the server's own database, for an application of `on_committed_database`.
+pub async fn on_server(statement: String) -> laravel::Result<()> {
+    let server = db::connection(SERVER_CONNECTION)?;
+    let query = server.query(db::AssertSqlSafe(statement));
+    task::timeout(30.seconds(), query.statement()).await?.map(drop)
+}
+
+/// Creates the database `name` of `on_committed_database`, runs `test` within a minute and drops it. The test comes
+/// boxed: moved here by value, a long one overflows the stack.
+pub async fn on_created_database(
+    name: &str,
+    test: Pin<Box<dyn Future<Output = laravel::Result<()>> + '_>>,
+) -> laravel::Result<()> {
+    // Fails if the database exists, so the test and the cleanup only touch one created here.
+    on_server(format!("CREATE DATABASE {name}")).await?;
+
+    let mut test = pin!(task::timeout(60.seconds(), test));
+    let outcome = poll_fn(|context| {
+        // A panic must not skip the cleanup.
+        match catch_unwind(AssertUnwindSafe(|| test.as_mut().poll(context))) {
+            Ok(progress) => progress.map(Ok),
+            Err(panic) => Poll::Ready(Err(panic)),
+        }
+    })
+    .await;
+
+    // `FORCE` closes the connections that a panic or the time limit left open.
+    let dropped = on_server(format!("DROP DATABASE {name} WITH (FORCE)")).await;
+    outcome.unwrap_or_else(|panic| resume_unwind(panic))??;
+    dropped
 }

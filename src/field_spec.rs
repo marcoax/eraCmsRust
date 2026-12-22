@@ -6,6 +6,7 @@ use crate::config::media::UploadLimits;
 use crate::config::website_locales::WebsiteLocales;
 use crate::models::coordinates::{Latitude, Longitude};
 use crate::models::date_fields::{ClockTime, FormDate, OnOrAfterDate};
+use crate::models::media::AttachableMedia;
 use crate::models::{AdminUser, UploadField};
 use laravel::str::Str;
 use laravel::validation::{Rule, Rules};
@@ -627,8 +628,14 @@ impl FieldSpec {
                 Definition::Link => rules = rules.field(key, [Rule::url(["http", "https"]), Rule::max_length(255)]),
                 Definition::Colour => rules = rules.field(key, [pattern(r"\A#[0-9a-fA-F]{6}\z")]),
                 Definition::Slug => rules = rules.field(key, [pattern(r"\A[a-z0-9-]+\z"), Rule::max_length(255)]),
-                Definition::Upload(..)
-                | Definition::Checkbox(_)
+                Definition::Upload(..) => {
+                    let attachable = AttachableMedia {
+                        section: self.section,
+                        record: current_id,
+                    };
+                    rules = rules.field(key, [Rule::custom(attachable)]);
+                }
+                Definition::Checkbox(_)
                 | Definition::Relation { .. }
                 | Definition::ImageCrop
                 | Definition::Control(_) => {}

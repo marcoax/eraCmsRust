@@ -34,7 +34,14 @@ pub const SERVER_CONNECTION: &str = "server";
 /// connection stays in a transaction the others cannot see into. The test creates `database` on the configured
 /// PostgreSQL server, migrates it and drops it.
 pub fn on_committed_database(database: &'static str) -> ApplicationBuilder {
-    without_database(crate::config::admin_list::SECTIONS).with_config(move |config, _| {
+    on_committed_database_with_sections(database, crate::config::admin_list::SECTIONS)
+}
+
+pub fn on_committed_database_with_sections(
+    database: &'static str,
+    sections: &'static [&'static crate::admin_list::ListSection],
+) -> ApplicationBuilder {
+    without_database(sections).with_config(move |config, _| {
         let connections = config.section_mut::<Database>();
         let Some(Source::Url(configured)) = connections.connections.get(&connections.default).map(|c| &c.source) else {
             panic!("the test database is configured by URL");

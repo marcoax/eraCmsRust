@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use laravel::db::{self, Builder};
+use laravel::model::Column as ModelColumn;
 use laravel::time::civil::Date;
 use serde_json::{Value, json};
 
@@ -18,6 +19,11 @@ use crate::models::ArticleTranslation;
 impl AdminSection for Example {
     const SECTION: &'static str = "examples";
     const PAGE_TITLE: &'static str = "Examples";
+    const ATTACHED_MEDIA: &'static [ModelColumn<Self, Option<u64>>] = &[
+        Example::image_media_id,
+        Example::doc_media_id,
+        Example::image_crop_media_id,
+    ];
 
     fn field_spec() -> FieldSpec {
         super::fields::field_spec()
@@ -33,13 +39,6 @@ impl AdminSection for Example {
 
     fn title(&self) -> &str {
         &self.translation.title
-    }
-
-    fn attached_media(&self) -> Vec<u64> {
-        [self.image_media_id, self.doc_media_id, self.image_crop_media_id]
-            .into_iter()
-            .flatten()
-            .collect()
     }
 }
 

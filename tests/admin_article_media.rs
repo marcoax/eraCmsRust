@@ -307,7 +307,7 @@ async fn saving_again_with_the_same_document_keeps_it(app: Application) -> larav
 }
 
 #[laravel::test]
-async fn replacing_the_document_deletes_the_old_row_and_file(app: Application) -> laravel::Result<()> {
+async fn replacing_the_document_keeps_the_old_row_and_file(app: Application) -> laravel::Result<()> {
     let disk = storage::fake("media")?;
     let login = logged_in(&app).await?;
     let old = upload(&app, &login, "scheda.pdf").await;
@@ -319,15 +319,15 @@ async fn replacing_the_document_deletes_the_old_row_and_file(app: Application) -
         .assert_redirect();
 
     assert_eq!(Article::find_or_fail(article.id).await?.doc_media_id, Some(new));
-    assert!(Media::find(old).await?.is_none());
-    disk.assert_missing("docs/articles/scheda.pdf").await;
+    assert!(Media::find(old).await?.is_some());
+    disk.assert_exists("docs/articles/scheda.pdf").await;
     disk.assert_exists("docs/articles/listino.pdf").await;
 
     Ok(())
 }
 
 #[laravel::test]
-async fn removing_the_document_clears_the_field_and_deletes_row_and_file(app: Application) -> laravel::Result<()> {
+async fn removing_the_document_clears_the_field_and_keeps_row_and_file(app: Application) -> laravel::Result<()> {
     let disk = storage::fake("media")?;
     let login = logged_in(&app).await?;
     let doc = upload(&app, &login, "scheda.pdf").await;
@@ -338,8 +338,8 @@ async fn removing_the_document_clears_the_field_and_deletes_row_and_file(app: Ap
         .assert_redirect();
 
     assert_eq!(Article::find_or_fail(article.id).await?.doc_media_id, None);
-    assert_eq!(media_count().await?, 0);
-    disk.assert_missing("docs/articles/scheda.pdf").await;
+    assert_eq!(media_count().await?, 1);
+    disk.assert_exists("docs/articles/scheda.pdf").await;
 
     Ok(())
 }
@@ -387,7 +387,7 @@ async fn a_missing_foreign_or_already_used_document_is_refused(app: Application)
 }
 
 #[laravel::test]
-async fn deleting_the_article_deletes_its_document(app: Application) -> laravel::Result<()> {
+async fn deleting_the_article_keeps_its_document(app: Application) -> laravel::Result<()> {
     let disk = storage::fake("media")?;
     let login = logged_in(&app).await?;
     let doc = upload(&app, &login, "scheda.pdf").await;
@@ -402,8 +402,8 @@ async fn deleting_the_article_deletes_its_document(app: Application) -> laravel:
         .assert_redirect();
 
     assert!(Article::find(article.id).await?.is_none());
-    assert!(Media::find(doc).await?.is_none());
-    disk.assert_missing("docs/articles/scheda.pdf").await;
+    assert!(Media::find(doc).await?.is_some());
+    disk.assert_exists("docs/articles/scheda.pdf").await;
     assert!(Media::find(other).await?.is_some());
     disk.assert_exists("docs/articles/listino.pdf").await;
 

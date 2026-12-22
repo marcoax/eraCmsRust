@@ -64,7 +64,7 @@ Se i test confermano la differenza, riusare le regole dei campi prima delle scri
 
 ## Interventi indipendenti
 
-**Media.** [Article](../../src/models/article/mod.rs#L244) e [Example](../../src/models/example/mod.rs#L95) passano l'ID del proprietario in posizioni diverse. [Media](../../src/models/media/mod.rs#L361) conosce le colonne di entrambi. Qui esistono già due Adapter reali. Per [#236](https://github.com/marcoax/eraCmsRust/issues/236) il criterio di riuscita è che una terza sezione dichiari localmente i propri allegati mantenendo l'esclusività fra sezioni. Solo dopo rivalutare la collocazione del salvataggio indicata in [model-layout.md](../agents/model-layout.md).
+**Media.** Fatto con la [#236](https://github.com/marcoax/eraCmsRust/issues/236): ogni sezione dichiara i propri allegati in `ATTACHED_MEDIA` e [attachment.rs](../../src/models/media/attachment.rs) mantiene l'esclusività fra sezioni.
 
 **Lista dimostrativa.** [Example::list_page](../../src/models/example/list.rs#L91) carica tutti i titoli della lingua primaria per ogni pagina non vuota. La [pagina React](../../resources/js/pages/Admin/List.tsx#L135) li concatena e la [cella](../../resources/js/components/admin/list/cells.tsx#L159) li mostra. Isolare questa eccezione migliora la Locality. Limitare i titoli alla pagina corrente cambierebbe il risultato visibile e richiede una decisione separata.
 

@@ -10,7 +10,7 @@ mod parent_tree;
 use crate::field_spec::FieldSpec;
 use laravel::db::Builder;
 use laravel::http::Request;
-use laravel::model::Model;
+use laravel::model::{Column, Model};
 use laravel::routing::RouteModel;
 use laravel::validation::ValidatesRequest;
 use serde::Serialize;
@@ -36,6 +36,9 @@ pub trait AdminSection: Model<Key = u64> + RouteModel {
     const SECTION: &'static str;
     /// The section's name in the page title if its Label is missing from both catalogs.
     const PAGE_TITLE: &'static str;
+    /// Every column that refers to an Attached Media, whether the form shows it or not: no record of any section can
+    /// attach a media one of them refers to. Each has the name of its field.
+    const ATTACHED_MEDIA: &'static [Column<Self, Option<u64>>] = &[];
 
     fn id(&self) -> u64;
 
@@ -46,11 +49,6 @@ pub trait AdminSection: Model<Key = u64> + RouteModel {
 
     /// The title in the Primary Locale: `find_with_title` loads it.
     fn title(&self) -> &str;
-
-    /// The Attached Media the record owns, deleted with it.
-    fn attached_media(&self) -> Vec<u64> {
-        Vec::new()
-    }
 
     fn delete_record(self) -> impl Future<Output = laravel::Result<()>> + Send {
         laravel::model::__delete(self)

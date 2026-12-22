@@ -1,12 +1,10 @@
-use std::future::poll_fn;
-use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
-use std::pin::pin;
+mod common;
+
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, LazyLock};
-use std::task::Poll;
 
 use app::models::{AdminUser, Role, User};
-use app::testing::{SERVER_CONNECTION, on_committed_database, on_empty_database};
+use app::testing::{on_committed_database, on_empty_database};
 use laravel::auth::Auth;
 use laravel::db::DatabaseError;
 use laravel::model::{create, update};
@@ -215,12 +213,6 @@ fn with_repeatable_read() -> Application {
     on_committed_database(&REPEATABLE_READ_DATABASE).create()
 }
 
-async fn on_server(statement: String) -> laravel::Result<()> {
-    let server = db::connection(SERVER_CONNECTION)?;
-    let query = server.query(db::AssertSqlSafe(statement));
-    task::timeout(30.seconds(), query.statement()).await?.map(drop)
-}
-
 /// Here the write has authenticated and waits for the lock when the password change commits, so checking the actor
 /// before the lock would let it through.
 #[laravel::test(app = with_read_committed)]
@@ -254,29 +246,17 @@ async fn refuse_waiting_writes(
     isolation: &str,
     assert_refused: fn(&TestResponse),
 ) -> laravel::Result<()> {
-    // Fails if the database exists, so everything below only touches one this test created.
-    on_server(format!("CREATE DATABASE {name}")).await?;
-
-    let mut test = pin!(task::timeout(60.seconds(), async {
-        on_server(format!(
-            "ALTER DATABASE {name} SET default_transaction_isolation TO '{isolation}'"
-        ))
-        .await?;
-        writes_overtaken_by_a_password_change(app, name, assert_refused).await
-    }));
-    let outcome = poll_fn(|context| {
-        // A panic must not skip the cleanup.
-        match catch_unwind(AssertUnwindSafe(|| test.as_mut().poll(context))) {
-            Ok(progress) => progress.map(Ok),
-            Err(panic) => Poll::Ready(Err(panic)),
-        }
-    })
-    .await;
-
-    // `FORCE` closes the connections that a panic or the time limit left open.
-    let dropped = on_server(format!("DROP DATABASE {name} WITH (FORCE)")).await;
-    outcome.unwrap_or_else(|panic| resume_unwind(panic))??;
-    dropped
+    common::on_created_database(
+        name,
+        Box::pin(async {
+            common::on_server(format!(
+                "ALTER DATABASE {name} SET default_transaction_isolation TO '{isolation}'"
+            ))
+            .await?;
+            writes_overtaken_by_a_password_change(app, name, assert_refused).await
+        }),
+    )
+    .await
 }
 
 async fn writes_overtaken_by_a_password_change(

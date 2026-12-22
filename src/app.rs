@@ -9,8 +9,7 @@ use crate::config::website_locales::WebsiteLocales;
 use crate::http::guards::AdminSessionEnded;
 use crate::http::handlers::admin::sessions;
 use crate::http::middleware::{HandleInertiaRequests, example_middleware};
-use crate::listeners::delete_attached_media;
-use crate::models::{Article, Example, User};
+use crate::models::User;
 use crate::routes;
 
 laravel::db::migrations!(fn migrations = "database/migrations");
@@ -27,11 +26,6 @@ pub(crate) fn configure_sections(sections: crate::admin_list::Sections) -> Appli
             auth.session::<model::Users<User>>();
         })
         .with_config(|config, _| config.section::<WebsiteLocales>().validate())
-        .with_events(|events, _| {
-            events
-                .listen(delete_attached_media::<Article>)
-                .listen(delete_attached_media::<Example>);
-        })
         .with_services(move |app| {
             app.instance(sections);
             let password_rule = app.config().section::<PasswordPolicy>().rule();

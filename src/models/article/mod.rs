@@ -6,7 +6,6 @@ use laravel::model::{BelongsTo, Changes, Draft, HasMany, HasOne, Hooks, create, 
 use laravel::time::Timestamp;
 use laravel::validation::{InvalidInput, Rule, Validate};
 
-use super::media::delete_unless_kept;
 use super::translated_text::translated_fields;
 use crate::admin_fields::resolve_optional;
 use crate::admin_form::{AdminSection, TreeNode};
@@ -147,13 +146,13 @@ impl Article {
     ///
     /// Generates the slug from the title when none is given and puts the Article after the last of its siblings.
     pub async fn compose(mut input: ArticleInput) -> laravel::Result<Article> {
-        input.validate_own_fields().await?;
+        input.validate_own_fields(None).await?;
         let config = laravel::config();
         let texts = input.take_validated_texts(config.section::<WebsiteLocales>()).await?;
 
         db::transaction_with_attempts(3, async |_| {
             lock_article_writes().await?;
-            super::media::validate_attachments::<Self>(input.image_media_id, input.doc_media_id, None, None).await?;
+            input.claim_media(None).await?;
             let input = input.clone();
             reject_missing_parent(input.parent_id).await?;
             let template_id = resolve_optional(input.template_id, None);
@@ -196,15 +195,14 @@ impl Article {
     /// Rejects a parent that is the Article itself or one of its descendants.
     /// The slug never follows a changed title: only a blank one is generated again, from the current title.
     pub async fn revise(&mut self, mut input: ArticleInput) -> laravel::Result<()> {
-        input.validate_own_fields().await?;
+        input.validate_own_fields(Some(self.id)).await?;
         let config = laravel::config();
         let texts = input.take_validated_texts(config.section::<WebsiteLocales>()).await?;
         let id = self.id;
 
         let article = db::transaction_with_attempts(3, async |_| {
             lock_article_writes().await?;
-            super::media::validate_attachments::<Self>(input.image_media_id, input.doc_media_id, Some(id), None)
-                .await?;
+            input.claim_media(Some(id)).await?;
             let input = input.clone();
             reject_missing_parent(input.parent_id).await?;
 
@@ -220,8 +218,6 @@ impl Article {
                 reject_unavailable_template(template_id).await?;
             }
             let sort = input.sort.unwrap_or(article.sort);
-            let stored_image = article.image_media_id;
-            let stored_doc = article.doc_media_id;
 
             update!(article {
                 parent_id: input.parent_id,
@@ -238,8 +234,6 @@ impl Article {
                 ignore_slug_translation: input.ignore_slug_translation.unwrap_or(article.ignore_slug_translation),
             })
             .await?;
-            delete_unless_kept(stored_image, input.image_media_id).await?;
-            delete_unless_kept(stored_doc, input.doc_media_id).await?;
 
             article.save_texts(&texts).await?;
 

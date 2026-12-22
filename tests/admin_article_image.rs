@@ -250,7 +250,7 @@ async fn saving_the_form_stores_the_uploaded_image(app: Application) -> laravel:
 }
 
 #[laravel::test]
-async fn replacing_or_removing_the_image_deletes_the_old_row_and_file(app: Application) -> laravel::Result<()> {
+async fn replacing_or_removing_the_image_keeps_the_old_row_and_file(app: Application) -> laravel::Result<()> {
     let disk = storage::fake("media")?;
     let login = logged_in(&app).await?;
     let old = upload(&app, &login, "vecchia.png").await;
@@ -265,10 +265,9 @@ async fn replacing_or_removing_the_image_deletes_the_old_row_and_file(app: Appli
         .assert_redirect();
 
     assert_eq!(Article::find_or_fail(article.id).await?.image_media_id, Some(new));
-    assert!(Media::find(old).await?.is_none());
-    disk.assert_missing("images/articles/vecchia.png").await;
-    disk.assert_missing(&variant("vecchia", old, "admin")).await;
-    disk.assert_missing(&variant("vecchia", old, "medium")).await;
+    assert!(Media::find(old).await?.is_some());
+    disk.assert_exists("images/articles/vecchia.png").await;
+    disk.assert_exists(&variant("vecchia", old, "admin")).await;
     disk.assert_exists("images/articles/nuova.png").await;
     open_edit(&app, &login, article.id).await;
 
@@ -278,10 +277,8 @@ async fn replacing_or_removing_the_image_deletes_the_old_row_and_file(app: Appli
 
     let article = Article::find_or_fail(article.id).await?;
     assert_eq!((article.image_media_id, article.doc_media_id), (None, Some(doc)));
-    assert!(Media::find(new).await?.is_none());
-    disk.assert_missing("images/articles/nuova.png").await;
-    disk.assert_missing(&variant("nuova", new, "admin")).await;
-    disk.assert_missing(&variant("nuova", new, "medium")).await;
+    assert!(Media::find(new).await?.is_some());
+    disk.assert_exists("images/articles/nuova.png").await;
     disk.assert_exists("docs/articles/scheda.pdf").await;
 
     Ok(())
@@ -352,7 +349,7 @@ async fn changing_the_article_title_then_sort_keeps_both_media_references(app: A
 }
 
 #[laravel::test]
-async fn deleting_the_article_deletes_its_image_and_document(app: Application) -> laravel::Result<()> {
+async fn deleting_the_article_keeps_its_image_and_document(app: Application) -> laravel::Result<()> {
     let disk = storage::fake("media")?;
     let login = logged_in(&app).await?;
     let image = upload(&app, &login, "foto.png").await;
@@ -367,11 +364,10 @@ async fn deleting_the_article_deletes_its_image_and_document(app: Application) -
         .await
         .assert_redirect();
 
-    assert_eq!(Media::query().count().await?, 0);
-    disk.assert_missing("images/articles/foto.png").await;
-    disk.assert_missing(&variant("foto", image, "admin")).await;
-    disk.assert_missing(&variant("foto", image, "medium")).await;
-    disk.assert_missing("docs/articles/scheda.pdf").await;
+    assert!(Article::find(article.id).await?.is_none());
+    assert_eq!(Media::query().count().await?, 2);
+    disk.assert_exists("images/articles/foto.png").await;
+    disk.assert_exists("docs/articles/scheda.pdf").await;
 
     Ok(())
 }
@@ -452,9 +448,7 @@ async fn a_new_upload_with_a_deleted_image_name_never_shows_its_leftover_variant
     let old = upload(&app, &login, "foto.png").await;
     let article = article_with(Some(old), None).await?;
     let leftover = b"a variant written after its image was deleted";
-    save(&app, &login, &edit(article.id), None, None, true)
-        .await
-        .assert_redirect();
+    Media::find_or_fail(old).await?.delete().await?;
     storage::disk("media")?
         .put(&variant("foto", old, "admin"), leftover.as_slice())
         .await?;
