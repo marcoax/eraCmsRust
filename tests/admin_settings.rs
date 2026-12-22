@@ -1,14 +1,15 @@
+mod common;
+
 use app::admin_form::{AdminSection, FieldKind};
-use app::models::{AdminUser, Setting};
+use app::models::Setting;
+use common::{authenticated, login as logged_in_as};
 use laravel::model::create;
 use laravel::testing::prelude::*;
-use laravel::testing::{TestRequest, TestResponse};
 use serde_json::{Value, json};
 
 const LOGIN: &str = "/admin-era/login";
 const LIST: &str = "/admin-era/list/settings";
 const CREATE: &str = "/admin-era/create/settings";
-const PASSWORD: &str = "Str0ng!Passw0rd";
 
 #[test]
 fn setting_declares_each_field_once_in_one_spec() {
@@ -44,22 +45,6 @@ fn setting_declares_each_field_once_in_one_spec() {
 
 fn edit(id: u64) -> String {
     format!("/admin-era/edit/settings/{id}")
-}
-
-fn authenticated(request: TestRequest, login: &TestResponse) -> TestRequest {
-    request
-        .with_cookies_from(login)
-        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
-}
-
-async fn logged_in_as(app: &Application, role: &'static str) -> laravel::Result<TestResponse> {
-    let user = create!(AdminUser::factory().role(role) { password: PASSWORD }).await?;
-
-    Ok(app
-        .post(LOGIN)
-        .from(LOGIN)
-        .form([("email", user.email.as_str()), ("password", PASSWORD)])
-        .await)
 }
 
 fn filled_in() -> Vec<(&'static str, &'static str)> {

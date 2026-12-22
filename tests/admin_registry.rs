@@ -1,3 +1,5 @@
+mod common;
+
 use app::admin_list::{
     ActionAvailability, Actions, FilterKind, ListSection, SearchField, SectionMenu, SectionRoutes, Sections,
 };
@@ -5,8 +7,9 @@ use app::config::admin_list::{
     ADMIN_CMS_GROUP, ARTICLES, COMMUNICATIONS_GROUP, EXAMPLES, NEWSLETTERS, ROLES, SECTIONS, SETTINGS,
 };
 use app::models::{AdminUser, Role, Setting};
+use common::{authenticated, login};
 use laravel::model::create;
-use laravel::testing::{TestRequest, TestResponse, prelude::*};
+use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
 #[test]
@@ -19,20 +22,6 @@ fn nested_sections_exist_in_the_registry() {
             assert_ne!(*key, section.routes.key)
         }
     }
-}
-
-async fn login(app: &Application, role: &'static str) -> laravel::Result<TestResponse> {
-    let actor = create!(AdminUser::factory().role(role) { password: "Str0ng!Passw0rd" }).await?;
-    Ok(app
-        .post("/admin-era/login")
-        .form([("email", actor.email.as_str()), ("password", "Str0ng!Passw0rd")])
-        .await)
-}
-
-fn authenticated(request: TestRequest, session: &TestResponse) -> TestRequest {
-    request
-        .with_cookies_from(session)
-        .header("X-CSRF-TOKEN", session.cookie("XSRF-TOKEN").unwrap())
 }
 
 fn restricted_domain_column() -> Application {

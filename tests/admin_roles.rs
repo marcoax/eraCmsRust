@@ -1,14 +1,17 @@
 //! The `roles` of the central list configuration, as eraCms PHP applies them: on the section, its columns, its filters
 //! and its actions. Examples is `su` only and Articles is open to `su`, `admin` and `user`.
 
+mod common;
+
 use app::admin_form::AdminSection;
 use app::admin_list::{ActionAvailability, Actions, Column, ColumnKind, ListSection};
 use app::config::admin_list::EXAMPLES;
 use app::models::{AdminUser, Article, Example, ExampleTranslation};
 use app::testing::list_filter;
+use common::authenticated;
 use laravel::model::create;
+use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
-use laravel::testing::{TestRequest, TestResponse};
 use serde_json::json;
 
 const LOGIN: &str = "/admin-era/login";
@@ -27,12 +30,6 @@ async fn logged_in(app: &Application, role: Option<&'static str>) -> laravel::Re
         .from(LOGIN)
         .form([("email", "ada@example.com"), ("password", PASSWORD)])
         .await)
-}
-
-fn authenticated(request: TestRequest, login: &TestResponse) -> TestRequest {
-    request
-        .with_cookies_from(login)
-        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
 }
 
 /// An Admin User holding `role`, read with its roles as the admin session reads it.

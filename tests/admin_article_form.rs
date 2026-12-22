@@ -1,4 +1,7 @@
+mod common;
+
 use app::models::{AdminUser, Article, ArticleInput, ArticleTextInput, Domain, sent};
+use common::{absolute, single_website_locale};
 use laravel::model::{create, update};
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -29,10 +32,6 @@ async fn logged_in(app: &Application) -> laravel::Result<TestResponse> {
 
 fn edit(id: u64) -> String {
     format!("/admin-era/edit/articles/{id}")
-}
-
-fn absolute(path: &str) -> String {
-    format!("{}{path}", laravel::config().app.url)
 }
 
 fn article(title: &str, sort: i32) -> ArticleInput {
@@ -1350,10 +1349,6 @@ async fn on_update_an_empty_slug_is_generated_again_from_the_title_and_a_changed
     );
 
     Ok(())
-}
-
-fn single_website_locale() -> Application {
-    app::testing::configure().with_env("WEBSITE_LOCALES", "en").create()
 }
 
 #[laravel::test(app = single_website_locale)]

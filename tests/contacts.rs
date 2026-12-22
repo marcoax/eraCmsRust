@@ -1,8 +1,9 @@
-use app::models::{AdminUser, Contact};
+mod common;
+
+use app::models::Contact;
+use common::{at, authenticated, ids, login};
 use laravel::model::create;
 use laravel::testing::prelude::*;
-use laravel::testing::{TestRequest, TestResponse};
-use laravel::time::Timestamp;
 use serde_json::{Value, json};
 
 const LIST: &str = "/admin-era/list/contacts";
@@ -10,34 +11,8 @@ const CREATE: &str = "/admin-era/create/contacts";
 const DASHBOARD: &str = "/admin-era";
 const LOGIN: &str = "/admin-era/login";
 
-async fn login(app: &Application, role: &'static str) -> laravel::Result<TestResponse> {
-    let password = "Str0ng!Passw0rd";
-    let user = create!(AdminUser::factory().role(role) { password: password }).await?;
-    Ok(app
-        .post(LOGIN)
-        .form([("email", user.email.as_str()), ("password", password)])
-        .await)
-}
-
-fn authenticated(request: TestRequest, session: &TestResponse) -> TestRequest {
-    request
-        .with_cookies_from(session)
-        .header("sec-fetch-site", "same-origin")
-        .header("X-CSRF-TOKEN", session.cookie("XSRF-TOKEN").unwrap())
-}
-
-fn at(moment: &str) -> Timestamp {
-    moment.parse().expect("a valid timestamp")
-}
-
 fn some(text: &str) -> Option<String> {
     Some(text.to_owned())
-}
-
-fn ids(page: &TestResponse) -> Vec<u64> {
-    let page = page.assert_inertia();
-    let rows = page.prop("rows").and_then(Value::as_array).unwrap();
-    rows.iter().map(|row| row["id"].as_u64().unwrap()).collect()
 }
 
 /// Everything the admin must leave alone.

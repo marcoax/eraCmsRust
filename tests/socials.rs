@@ -1,7 +1,10 @@
-use app::models::{AdminUser, Social, SortedBuilder};
+mod common;
+
+use app::models::{Social, SortedBuilder};
+use common::{authenticated, login};
 use laravel::model::create;
+use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
-use laravel::testing::{TestRequest, TestResponse};
 use laravel::time::Timestamp;
 use serde_json::{Value, json};
 
@@ -21,22 +24,6 @@ const HOSTILE_ICONS: [&str; 8] = [
     "circle,user,plus",
 ];
 const VALID_ICONS: [&str; 5] = ["facebook", "share-alt", "arrow_back", "x-twitter2", "circle,user"];
-
-async fn login(app: &Application, role: &'static str) -> laravel::Result<TestResponse> {
-    let password = "Str0ng!Passw0rd";
-    let user = create!(AdminUser::factory().role(role) { password: password }).await?;
-    Ok(app
-        .post(LOGIN)
-        .form([("email", user.email.as_str()), ("password", password)])
-        .await)
-}
-
-fn authenticated(request: TestRequest, session: &TestResponse) -> TestRequest {
-    request
-        .with_cookies_from(session)
-        .header("sec-fetch-site", "same-origin")
-        .header("X-CSRF-TOKEN", session.cookie("XSRF-TOKEN").unwrap())
-}
 
 fn body(icon: &str) -> Value {
     json!({"title":"Facebook","icon":icon,"link":"https://example.test/facebook","sort":1,"is_active":true})

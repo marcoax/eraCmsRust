@@ -1,28 +1,14 @@
-use app::models::{AdminUser, Country, State};
+mod common;
+
+use app::models::{Country, State};
+use common::{authenticated, login};
 use laravel::model::create;
 use laravel::testing::prelude::*;
-use laravel::testing::{TestRequest, TestResponse};
 use serde_json::{Value, json};
 
 const LIST: &str = "/admin-era/list/states";
 const CREATE: &str = "/admin-era/create/states";
 const LOGIN: &str = "/admin-era/login";
-
-async fn login(app: &Application, role: &'static str) -> laravel::Result<TestResponse> {
-    let password = "Str0ng!Passw0rd";
-    let user = create!(AdminUser::factory().role(role) { password: password }).await?;
-    Ok(app
-        .post(LOGIN)
-        .form([("email", user.email.as_str()), ("password", password)])
-        .await)
-}
-
-fn authenticated(request: TestRequest, session: &TestResponse) -> TestRequest {
-    request
-        .with_cookies_from(session)
-        .header("sec-fetch-site", "same-origin")
-        .header("X-CSRF-TOKEN", session.cookie("XSRF-TOKEN").unwrap())
-}
 
 #[laravel::test]
 async fn only_su_can_see_and_manage_states(app: Application) -> laravel::Result<()> {
