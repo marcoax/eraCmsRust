@@ -71,6 +71,7 @@ pub(super) fn field_spec() -> FieldSpec {
         .add(Field::required_text("title", TITLE))
         .add(Field::required_text("icon", IconField::TEXT).label("field.socialIcon"))
         .add(Field::required_text("link", LINK).label("field.socialLink"))
+        .add(Field::image("image_media_id").label("field.image"))
         .add(Field::integer("sort", SORT))
         .add(Field::checkbox("is_active", false))
 }

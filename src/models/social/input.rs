@@ -18,6 +18,9 @@ pub struct SocialInput {
     #[fill(skip)]
     #[serde(serialize_with = "RequiredTextField::serialize")]
     pub link: Option<String>,
+    /// Omitted keeps the stored image, `null` detaches it.
+    #[serde(serialize_with = "serialize_optional")]
+    pub image_media_id: Sometimes<Option<u64>>,
     #[serde(serialize_with = "serialize_optional")]
     pub sort: Sometimes<Option<i32>>,
     pub is_active: bool,
@@ -30,6 +33,7 @@ impl Default for SocialInput {
             title: None,
             icon: None,
             link: None,
+            image_media_id: Sometimes::default(),
             sort: Sometimes::default(),
             is_active: Social::field_spec().checkbox_default("is_active"),
         }
@@ -42,6 +46,7 @@ impl From<&Social> for SocialInput {
             title: Some(social.title.clone()),
             icon: social.icon.clone(),
             link: social.link.clone(),
+            image_media_id: Sometimes::Present(social.image_media_id),
             sort: Sometimes::Present(social.sort),
             is_active: social.is_active,
         }
@@ -53,9 +58,11 @@ impl ValidatesRequest for SocialInput {
         Ok(true)
     }
 
-    async fn rules(&self, _: &Request, rules: Rules) -> laravel::Result<Rules> {
+    async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
+        let current_id = request.route("social").and_then(|id| id.parse().ok());
+
         Ok(Social::field_spec()
-            .rules(rules, None)
+            .rules(rules, current_id)
             .field("icon", ICON.pattern_rules()))
     }
 }
