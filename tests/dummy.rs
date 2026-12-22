@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use app::config::media::{ADMIN, MEDIUM};
 use app::models::{
     AdminUser, Article, ArticleTranslation, Example, ExampleTranslation, Faq, FaqTranslation, Media, Metric,
-    MetricTranslation, Role, Social, Tag, TagTranslation, Widget, WidgetTranslation,
+    MetricTranslation, News, NewsTranslation, Role, Social, Tag, TagTranslation, Widget, WidgetTranslation,
 };
 use app::seeders;
 use laravel::db::{self, AssertSqlSafe};
@@ -114,6 +114,9 @@ async fn force_switches_between_the_profiles(app: Application) -> laravel::Resul
         "widget_translations",
         "faqs",
         "faq_translations",
+        "news",
+        "news_translations",
+        "news_tag",
     ] {
         app.assert_database_empty(table).await;
     }
@@ -304,6 +307,54 @@ async fn the_sample_content_is_connected_on_the_website_and_in_the_admin(app: Ap
     assert_eq!(title(&faqs[1], "en"), "What do I need to install eraCms?");
     assert_eq!(title(&faqs[1], "it"), "Quali sono i requisiti per installare eraCms?");
     assert_eq!(FaqTranslation::query().count().await?, 4);
+
+    let news = News::query()
+        .with((News::translations, News::tags))
+        .order_by(News::published_at)
+        .get()
+        .await?;
+    assert_eq!(
+        news.iter()
+            .map(|news| {
+                let text = |locale: &str| {
+                    news.translations
+                        .iter()
+                        .find(|text| text.locale == locale)
+                        .map(|text| text.title.clone())
+                        .unwrap_or_default()
+                };
+                let mut tags: Vec<_> = news.tags.iter().filter_map(|tag| tag.slug.clone()).collect();
+                tags.sort();
+                (
+                    news.published_at.map(|date| date.to_string()).unwrap_or_default(),
+                    text("en"),
+                    text("it"),
+                    tags.join(" "),
+                )
+            })
+            .collect::<Vec<_>>(),
+        [
+            (
+                "2026-11-10",
+                "How the eraCms homepage is built",
+                "Come è costruita la Home di eraCms",
+                "",
+            ),
+            (
+                "2026-11-20",
+                "One page, two languages",
+                "Una pagina in italiano e inglese",
+                "artisan php",
+            ),
+            (
+                "2026-12-01",
+                "From catalogue to cart",
+                "Dal catalogo al carrello",
+                "artisan php tag",
+            ),
+        ]
+        .map(|(date, en, it, tags)| (date.to_owned(), en.to_owned(), it.to_owned(), tags.to_owned()))
+    );
     Ok(())
 }
 
@@ -321,6 +372,7 @@ async fn a_single_website_locale_gets_no_text_in_the_other(app: Application) -> 
         .chain(TagTranslation::query().pluck(TagTranslation::locale).await?)
         .chain(WidgetTranslation::query().pluck(WidgetTranslation::locale).await?)
         .chain(FaqTranslation::query().pluck(FaqTranslation::locale).await?)
+        .chain(NewsTranslation::query().pluck(NewsTranslation::locale).await?)
         .collect();
     assert_eq!(locales, HashSet::from(["it".to_owned()]));
     assert_every_page_opens(&app).await
@@ -415,6 +467,9 @@ async fn assert_dummy_refused(app: &Application) {
         "widget_translations",
         "faqs",
         "faq_translations",
+        "news",
+        "news_translations",
+        "news_tag",
     ] {
         app.assert_database_empty(table).await;
     }

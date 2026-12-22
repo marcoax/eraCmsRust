@@ -1,4 +1,4 @@
-//! The Dummy profile: the pages, the Example, the Socials, the Metrics, the Tags, the Widgets and the FAQs of eraCms PHP `db/era_install.sql`, limited to what this
+//! The Dummy profile: the pages, the Example, the Socials, the Metrics, the Tags, the Widgets, the FAQs and the News of eraCms PHP `db/era_install.sql`, limited to what this
 //! port offers.
 //! No Setting or Domain Value is here, because no feature reads one yet.
 
@@ -13,8 +13,8 @@ use crate::admin_form::AdminSection;
 use crate::config::website_locales::WebsiteLocales;
 use crate::models::{
     Article, ArticleInput, ArticleTextInput, ArticleTranslation, Example, ExampleInput, ExampleTextInput, Faq,
-    FaqTranslation, HOME_SLUG, Media, Metric, MetricTranslation, Social, Tag, TagTranslation, UploadField, Widget,
-    WidgetTranslation, sent, value_or_none,
+    FaqTranslation, HOME_SLUG, Media, Metric, MetricTranslation, News, NewsTranslation, Social, Tag, TagTranslation,
+    UploadField, Widget, WidgetTranslation, sent, value_or_none,
 };
 use laravel::time::civil::date;
 
@@ -185,7 +185,8 @@ pub async fn dummy() -> laravel::Result<()> {
     sample_metrics().await?;
     sample_tags().await?;
     sample_widgets().await?;
-    sample_faqs().await
+    sample_faqs().await?;
+    sample_news().await
 }
 
 /// Dummy overwrites the Home, so run by name it must not meet content an operator wrote.
@@ -198,6 +199,7 @@ async fn untouched_home() -> laravel::Result<Article> {
         && !Social::query().exists().await?
         && !Metric::query().exists().await?
         && !Widget::query().exists().await?
+        && !News::query().exists().await?
         && !Media::query().exists().await?;
     for text in &texts {
         untouched &= holds_only(text, json!({ "title": HOME_TITLE, "slug": HOME_SLUG }))?;
@@ -582,6 +584,96 @@ async fn sample_faqs() -> laravel::Result<()> {
             })
             .await?;
         }
+    }
+
+    Ok(())
+}
+
+/// The three News of the PHP dump, tagged as there, without their images, which are not in the dump.
+async fn sample_news() -> laravel::Result<()> {
+    let config = laravel::config();
+    let locales = config.section::<WebsiteLocales>();
+    let news = [
+        (
+            date(2026, 11, 10),
+            None,
+            Some(0),
+            &[][..],
+            (
+                "how-the-eracms-homepage-is-built",
+                "How the eraCms homepage is built",
+                "<p>The homepage of this site is made of reusable parts: a slider, a page introduction, metrics, content blocks, a product carousel and a final banner.</p>\n<p>Each part reads its text from the admin panel: the slider from the Home slider module, metrics from Metrics, the blocks from the Home page. Changing a text never requires touching the template.</p>",
+            ),
+            (
+                "come-e-costruita-la-home-di-eracms",
+                "Come è costruita la Home di eraCms",
+                "<p>La Home di questo sito è composta da parti riutilizzabili: uno slider, un’introduzione, le metriche, i blocchi di contenuto, un carosello prodotti e un banner finale.</p>\n<p>Ogni parte prende i testi dal pannello di amministrazione: lo slider dal modulo Slider Home, le metriche da Metriche, i blocchi dalla pagina Home. Per cambiare un testo non serve toccare il template.</p>",
+            ),
+        ),
+        (
+            date(2026, 11, 20),
+            Some("3LXr89pMU2Q"),
+            None,
+            &["artisan", "php"][..],
+            (
+                "one-page-two-languages",
+                "One page, two languages",
+                "<p>Every page in eraCms has one version per language. In the admin panel the language selector switches between English and Italian on the same form.</p>\n<p>Each version has its own title, text, URL and SEO data. The language switcher on the site opens the matching version of the page you are reading.</p>",
+            ),
+            (
+                "una-pagina-in-italiano-e-inglese",
+                "Una pagina in italiano e inglese",
+                "<p>Ogni pagina di eraCms ha una versione per lingua. Nel pannello di amministrazione il selettore lingua passa dall’inglese all’italiano nello stesso modulo.</p>\n<p>Ogni versione ha titolo, testo, URL e dati SEO propri. Il selettore lingua del sito apre la versione corrispondente della pagina che stai leggendo.</p>",
+            ),
+        ),
+        (
+            date(2026, 12, 1),
+            None,
+            None,
+            &["artisan", "php", "tag"][..],
+            (
+                "from-catalogue-to-cart",
+                "From catalogue to cart",
+                "<p>The demo store shows the path of a visitor: from a category to a product page, then to the cart.</p>\n<p>Products, categories and prices are managed in the admin panel. In this demo the journey ends at the cart: no real purchases are made.</p>",
+            ),
+            (
+                "dal-catalogo-al-carrello",
+                "Dal catalogo al carrello",
+                "<p>Lo Store dimostrativo mostra il percorso di un visitatore: da una categoria alla scheda prodotto, poi al carrello.</p>\n<p>Prodotti, categorie e prezzi si gestiscono dal pannello di amministrazione. In questa demo il percorso si ferma al carrello: nessun acquisto è reale.</p>",
+            ),
+        ),
+    ];
+
+    for (published_at, video, sort, tags, en, it) in news {
+        let news = create!(News {
+            published_at: Some(published_at),
+            video: video.map(str::to_owned),
+            sort: sort,
+            is_active: true,
+        })
+        .await?;
+        for locale in &locales.locales {
+            let (slug, title, description) = if locale == "it" { it } else { en };
+            create!(NewsTranslation {
+                news_id: news.id,
+                locale: locale,
+                title: title,
+                subtitle: if locale == "it" {
+                    "Articolo dimostrativo"
+                } else {
+                    "Sample article"
+                },
+                slug: slug,
+                description: description,
+                seo_title: title,
+            })
+            .await?;
+        }
+        let tags = Tag::query()
+            .filter(Tag::slug.is_in(tags.iter().copied()))
+            .pluck(Tag::id)
+            .await?;
+        news.tags().sync(&tags).await?;
     }
 
     Ok(())
