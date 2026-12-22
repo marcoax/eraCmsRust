@@ -269,7 +269,15 @@ async fn only_the_status_is_written_and_only_with_a_boolean(app: Application) ->
     assert!(!saved.status);
     assert_eq!(content(saved), before);
 
-    change("status", json!(true)).await.assert_redirect_to(LIST);
+    change("status", json!(true))
+        .follow_redirects()
+        .await
+        .assert_inertia()
+        .component("Admin/List")
+        .flash(
+            "notice",
+            json!({ "kind": "success", "label": "message.dataUpdated", "params": {} }),
+        );
     let saved = Contact::find_or_fail(contact.id).await?;
     assert!(saved.status);
     assert_eq!(content(saved), before);

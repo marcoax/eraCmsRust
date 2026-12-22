@@ -20,7 +20,7 @@ pub(crate) mod state;
 mod tag;
 mod translated_text;
 mod widget;
-pub use contact::{Contact, ContactFactory};
+pub use contact::Contact;
 pub use country::Country;
 pub use domain::{Domain, DomainBuilder, DomainFactory, DomainTranslation};
 pub use example::{Example, ExampleFactory, ExampleInput, ExampleTextInput, ExampleTranslation};
