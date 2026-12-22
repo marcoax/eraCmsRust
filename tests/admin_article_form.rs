@@ -156,7 +156,7 @@ fn declared_fields(parents: Value) -> Value {
     let plain = |key: &str, kind: &str, label: &str, per_locale: bool| {
         json!({
             "key": key, "kind": kind, "label": label, "required": false, "perLocale": per_locale,
-            "width": null, "modalWidth": null, "rowItem": null, "tab": "content",
+            "width": null, "modalWidth": null, "tab": "content",
         })
     };
     let with = |mut field: Value, changes: Value| {

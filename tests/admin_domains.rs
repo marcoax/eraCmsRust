@@ -432,26 +432,24 @@ async fn the_domain_form_draws_the_php_field_spec(app: Application) -> laravel::
                         field["kind"],
                         field["required"],
                         field["width"],
-                        field["rowItem"],
                         field.get("row"),
                     ])
                 })
                 .collect();
             drawn
                 == [
-                    json!(["domain", "field.domain", "input", true, null, null, null]),
-                    json!(["title", "field.title", "input", true, null, null, null]),
-                    json!(["value", "field.value", "input", true, null, null, null]),
+                    json!(["domain", "field.domain", "input", true, null, null]),
+                    json!(["title", "field.title", "input", true, null, null]),
+                    json!(["value", "field.value", "input", true, null, null]),
                     json!([
                         "sort",
                         "field.sort",
                         "integer",
                         false,
                         "col-span-4 sm:col-span-2 lg:col-span-1",
-                        null,
                         null
                     ]),
-                    json!(["is_active", "field.isActive", "checkbox", false, null, null, null]),
+                    json!(["is_active", "field.isActive", "checkbox", false, null, null]),
                 ]
         });
 

@@ -133,38 +133,12 @@ function valueAt(values: AdminFormValues, name: string): FieldValue {
 
 function rowsOf(fields: FormField[]): FormField[][] {
     const rows: FormField[][] = [];
-    let open: FormField[] | null = null;
     for (const field of fields) {
-        if (field.row !== undefined) {
-            const previous = rows.at(-1);
-            if (previous?.[0].row === field.row) previous.push(field);
-            else rows.push([field]);
-            open = null;
-            continue;
-        }
-        // Older forms delimit a shared row with start, column and stop.
-        if (open === null || (field.rowItem !== 'stop' && field.rowItem !== 'column')) {
-            open = [];
-            rows.push(open);
-        }
-        open.push(field);
-        if (field.rowItem !== 'start' && field.rowItem !== 'column') open = null;
+        const previous = rows.at(-1);
+        if (field.row !== undefined && previous?.[0].row === field.row) previous.push(field);
+        else rows.push([field]);
     }
     return rows;
-}
-
-/** A row holding both panel fields and other fields would lose half of itself to the panels, so each of its fields takes a row of its own. */
-function withoutSplitRows(fields: FormField[], inPanels: (field: FormField) => boolean): FormField[] {
-    const split = new Set<string>();
-    let row: FormField[] = [];
-    for (const field of fields) {
-        if (field.rowItem === null) continue;
-        row = field.rowItem === 'start' ? [field] : [...row, field];
-        if (field.rowItem !== 'stop') continue;
-        const inside = row.filter(inPanels).length;
-        if (inside > 0 && inside < row.length) row.forEach((rowField) => split.add(rowField.key));
-    }
-    return fields.map((field) => (split.has(field.key) ? { ...field, rowItem: null } : field));
 }
 
 /** A field as drawn: its posted name and the locale panel holding it, if any. */
@@ -177,10 +151,9 @@ function partsOf(fields: FormField[], locales: string[]): Part[] {
     if (locales.length < 2)
         return [{ kind: 'fields', fields: fields.map((field) => ({ field, name: field.key, locale: null })) }];
 
-    const spec = withoutSplitRows(fields, (field) => field.perLocale);
-    const inPanels = spec.filter((field) => field.perLocale);
+    const inPanels = fields.filter((field) => field.perLocale);
     const parts: Part[] = [];
-    for (const field of spec) {
+    for (const field of fields) {
         if (field.perLocale) {
             if (field !== inPanels[0]) continue;
             parts.push({

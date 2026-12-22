@@ -1,13 +1,13 @@
 ---
 name: eracms-rust-migrate-model
-description: "Migrate an existing eraCmsRust Admin Section to the Model layout under issue #262 (Field constructors, old form rows), or close its box after the merge. New sections use eracms-rust-admin-module."
+description: "Migrate an existing eraCmsRust Admin Section to the Model layout under issue #262 (Field constructors, form rows), or close its box after the merge. New sections use eracms-rust-admin-module."
 ---
 
 # Migrate an existing Admin Section
 
 Invoke as `/eracms-rust-migrate-model Country` (Codex: `$eracms-rust-migrate-model Country`). Resolve the name against `SECTIONS` in `src/config/admin_list.rs`; ask which one when it matches several. When the PR is already merged, go to step 5. Asked only for a prompt, return a model-specific prompt carrying the current scope and the approval checkpoint, then stop.
 
-The goal is **the box**: the section's line in the "Adoption by section" checklist of [#262](https://github.com/marcoax/eraCmsRust/issues/262), tickable when the section has its [Model layout](../../../docs/agents/model-layout.md), its form declared only with `.add(Field::…)` (no `add_*`, no `start_row`/`in_row`/`stop_row`), and its media ids on the shared path of #236 where it has media. Each PR takes its section as far toward the box as its dependencies allow. One PR per model, unless the approved plan groups several small ones: then one branch, one commit per model and one final full check. Filters stay in #287.
+The goal is **the box**: the section's line in the "Adoption by section" checklist of [#262](https://github.com/marcoax/eraCmsRust/issues/262), tickable when the section has its [Model layout](../../../docs/agents/model-layout.md), its form declared only with `.add(Field::…)`, and its media ids on the shared path of #236 where it has media. Each PR takes its section as far toward the box as its dependencies allow. One PR per model, unless the approved plan groups several small ones: then one branch, one commit per model and one final full check. Filters stay in #287.
 
 ## 1. Establish what remains, read-only
 
@@ -24,7 +24,6 @@ Compare what they say with `main`, the current branch and the working tree, keep
 Inspect `src/models/<model>/`, its registry entry, callers and tests, and record each of these with its file:
 
 - every row of the Model layout table that the model does not yet satisfy, including a missing `field_spec()` (the form then builds `FormField`s by hand and the input declares its own rules), and code that was already misplaced, such as a `pub(super)` method in `form.rs` that `list.rs` calls too, which belongs in `mod.rs`;
-- every `add_*` call and old row;
 - media ownership;
 - every shared item whose last caller is this model.
 
@@ -46,7 +45,7 @@ Work on a dedicated branch from updated `main` unless told otherwise. When `git 
 
 Then follow "Moving a model to this layout" in Model layout; it holds the per-file rules, including the cases a model brings with it (creating `field_spec()`, a rule the spec cannot express, checkbox defaults, factory re-exports).
 
-The baseline stays green, unedited, through the migration: that is the proof that every field and rule is **identical**. Edit an expectation only for what the plan named, and report it: a behaviour change, or the row and width keys when an old row becomes `.row([…])`. Remove a shared item only when the plan named it and a search shows no caller left, the React renderer included for old rows.
+The baseline stays green, unedited, through the migration: that is the proof that every field and rule is **identical**. Edit an expectation only for what the plan named, and report it: a behaviour change. Remove a shared item only when the plan named it and a search shows no caller left, the React renderer included.
 
 Cover with tests the create, reopen, update, rejected writes, omitted versus cleared values, inline authorization and unchanged siblings that the section supports. When rows change, compare the form rendered through `running-the-app` with PHP: side by side when the maintainer has given a PHP login, otherwise against the PHP source, saying so in the PR.
 

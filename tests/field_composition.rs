@@ -81,31 +81,31 @@ fn a_row_cannot_shadow_a_group_field() {
 #[should_panic(expected = "duplicate field key expires")]
 fn the_second_date_is_reserved() {
     FieldSpec::new("pages")
-        .add_date_range(DateRange::new().end_key("expires"))
-        .add_checkbox("expires", false);
+        .add(Field::date_range(DateRange::new().end_key("expires")))
+        .add(Field::checkbox("expires", false));
 }
 
 #[test]
 #[should_panic(expected = "duplicate field key departure_lng")]
 fn longitude_cannot_take_an_existing_key() {
     FieldSpec::new("places")
-        .add_checkbox("departure_lng", false)
-        .add_coordinates(coordinates!("departure"));
+        .add(Field::checkbox("departure_lng", false))
+        .add(Field::coordinates(coordinates!("departure")));
 }
 
 #[test]
 #[should_panic(expected = "duplicate field key lat")]
 fn a_pair_cannot_repeat_its_own_key() {
-    FieldSpec::new("places").add_coordinates(Coordinates::new().lng_key("lat"));
+    FieldSpec::new("places").add(Field::coordinates(Coordinates::new().lng_key("lat")));
 }
 
 #[laravel::test]
 async fn each_override_preserves_the_other_key_and_only_one_control(_app: Application) {
     let fields = FieldSpec::new("places")
-        .add_date_range(DateRange::new().end_key("expires"))
-        .add_date_range(DateRange::new().start_key("begins"))
-        .add_coordinates(Coordinates::new().lat_key("north"))
-        .add_coordinates(Coordinates::new().lng_key("east"))
+        .add(Field::date_range(DateRange::new().end_key("expires")))
+        .add(Field::date_range(DateRange::new().start_key("begins")))
+        .add(Field::coordinates(Coordinates::new().lat_key("north")))
+        .add(Field::coordinates(Coordinates::new().lng_key("east")))
         .form_fields();
     assert_eq!(
         fields.iter().map(|f| f.key).collect::<Vec<_>>(),
@@ -120,11 +120,13 @@ async fn each_override_preserves_the_other_key_and_only_one_control(_app: Applic
 #[laravel::test]
 async fn each_pair_validates_its_own_values_and_reports_the_effective_key(_app: Application) {
     let spec = FieldSpec::new("trips")
-        .add_date_range(date_range!("booking"))
-        .add_date_range(date_range!("stay"))
-        .add_date_range(DateRange::new().start_key("valid_from").end_key("valid_until"))
-        .add_coordinates(coordinates!("departure"))
-        .add_coordinates(coordinates!("arrival"));
+        .add(Field::date_range(date_range!("booking")))
+        .add(Field::date_range(date_range!("stay")))
+        .add(Field::date_range(
+            DateRange::new().start_key("valid_from").end_key("valid_until"),
+        ))
+        .add(Field::coordinates(coordinates!("departure")))
+        .add(Field::coordinates(coordinates!("arrival")));
     let rules = spec.rules(Rules::new(), None);
     let valid = json!({
         "booking_date_start":"11-01-2027", "booking_date_end":"11-01-2027",

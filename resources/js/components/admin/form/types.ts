@@ -14,8 +14,6 @@ export type FormField = {
     width: string | null;
     /** The control's grid width in a modal form. */
     modalWidth: string | null;
-    /** Opens, continues or closes a row shared with its neighbours; `null` is a row of its own. */
-    rowItem: 'start' | 'column' | 'stop' | null;
     /** Explicit grid rows keep their identity when the server omits unreadable fields. */
     row?: number;
     span?: number;
