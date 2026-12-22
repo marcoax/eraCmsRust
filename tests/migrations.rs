@@ -22,6 +22,9 @@ async fn the_migrations_alone_leave_every_application_table_empty(app: Applicati
             "settings",
             "faqs",
             "faq_translations",
+            "news",
+            "news_translations",
+            "news_tag",
             "widgets",
             "widget_translations",
             "contacts"

@@ -6,8 +6,8 @@ use crate::admin_list::{
     TopBar,
 };
 use crate::models::{
-    AdminUser, Article, Contact, Country, Domain, Example, Faq, Metric, Newsletter, Role, Setting, Social, State, Tag,
-    Widget,
+    AdminUser, Article, Contact, Country, Domain, Example, Faq, Metric, News, Newsletter, Role, Setting, Social, State,
+    Tag, Widget,
 };
 
 /// PHP `item_per_pages`.
@@ -33,6 +33,7 @@ pub const SECTIONS: &[&ListSection] = &[
     &SOCIALS,
     &METRICS,
     &TAGS,
+    &NEWS,
     &FAQS,
     &WIDGETS,
 ];
@@ -58,7 +59,7 @@ pub const ARTICLES: ListSection = ListSection {
         top_bar: TopBar {
             show: true,
             group: true,
-            submodels: &["tags", "socials", "metrics", "faqs"],
+            submodels: &["news", "tags", "socials", "metrics", "faqs"],
         },
         ..SectionMenu::new("section.articles", "fas fa-newspaper", CMS_GROUP)
     },
@@ -295,6 +296,25 @@ pub const TAGS: ListSection = ListSection {
     search: &[],
     actions: Actions::DEFAULT,
     default_order: &[("id", Direction::Asc)],
+    page_sizes: PAGE_SIZES,
+    default_page_size: DEFAULT_PAGE_SIZE,
+    roles: &["su", "admin", "user"],
+};
+
+pub const NEWS: ListSection = ListSection {
+    routes: SectionRoutes::with_form::<News>(),
+    menu: SectionMenu {
+        home: true,
+        ..SectionMenu::new("section.news", "fas fa-bullhorn", CMS_GROUP)
+    },
+    columns: News::COLUMNS,
+    search: News::FILTERS,
+    actions: Actions {
+        export: ActionAvailability::Enabled,
+        copy: ActionAvailability::Enabled,
+        ..Actions::DEFAULT
+    },
+    default_order: &[("published_at", Direction::Desc)],
     page_sizes: PAGE_SIZES,
     default_page_size: DEFAULT_PAGE_SIZE,
     roles: &["su", "admin", "user"],

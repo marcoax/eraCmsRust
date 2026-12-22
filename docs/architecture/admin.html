@@ -86,7 +86,7 @@
             <section id="architettura" class="space-y-5">
                 <h2 class="font-serif text-3xl"><span class="text-emerald-700">1.</span> Architettura Rust attuale</h2>
                 <p>
-                    Un registro tipizzato, <code>SECTIONS</code>, dichiara le quindici Admin Section. Da lì nascono route,
+                    Un registro tipizzato, <code>SECTIONS</code>, dichiara le sedici Admin Section. Da lì nascono route,
                     menu, permessi e URL. Handler generici eseguono lista e form; ogni modello fornisce query, celle,
                     campi e scrittura. React disegna una sola pagina lista e una sola pagina form.
                 </p>
@@ -564,7 +564,7 @@ flowchart TD
   V -->|PUT| U["update_from_request<br/>di norma chiama update_record"]
   C --> T["Transazione:<br/>record, traduzioni, relazioni, media"]
   U --> T
-  T --> TT["translated_fields!<br/>Domain Value, Metric, Tag, Article, Example, Widget, Faq"]
+  T --> TT["translated_fields!<br/>Domain Value, Metric, Tag, Article, Example, Widget, News, Faq"]
   TT --> ST["Entrambe le lingue<br/>Sometimes conserva i campi opzionali omessi"]
   ST --> D{"Titolo secondario svuotato<br/>e nessun altro contenuto inviato?"}
   D -->|Sì, se consentito| R["Elimina la traduzione secondaria"]
@@ -593,7 +593,7 @@ flowchart TD
                         decodificato in una <code>Vec</code>, il salvataggio controlla anche <code>can_write</code>.
                     </li>
                     <li>
-                        Le tredici sezioni con un form passano dallo stesso flusso; Contact e Newsletter hanno solo la lista. <code>create!</code> e <code>update!</code> restano
+                        Le quattordici sezioni con un form passano dallo stesso flusso; Contact e Newsletter hanno solo la lista. <code>create!</code> e <code>update!</code> restano
                         nel modello, così il compilatore controlla le colonne.
                     </li>
                     <li>
@@ -604,9 +604,9 @@ flowchart TD
                         prima della validazione. Metric aggiorna il titolo primario anche dalla lista.
                     </li>
                     <li>
-                        In Article, Example, Widget e Faq i campi tradotti opzionali omessi restano invariati in entrambe
+                        In Article, Example, Widget, News e Faq i campi tradotti opzionali omessi restano invariati in entrambe
                         le lingue, compreso <code>seo_no_index</code>. Un testo inviato vuoto si cancella.
-                        Article ed Example rigenerano lo slug dal titolo quando lo ricevono vuoto.
+                        Article, Example e News rigenerano lo slug dal titolo quando lo ricevono vuoto.
                     </li>
                     <li>
                         Prima della validazione <code>prepare_form</code> rimuove da entrambi i pannelli le chiavi
@@ -673,7 +673,7 @@ flowchart LR
                         <code>Poster</code> in <code>tests/<wbr />attached_media.rs</code>.
                     </li>
                     <li>
-                        Un media appartiene a un solo record fra tutte le sezioni, Social, Widget e Faq compresi. Sostituire,
+                        Un media appartiene a un solo record fra tutte le sezioni, Social, Widget, News e Faq compresi. Sostituire,
                         svuotare o cancellare toglie solo il riferimento.
                     </li>
                     <li>
@@ -1317,7 +1317,20 @@ flowchart LR
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/199">#199</a>.
                                     Voce sotto Pagine, lista di sola lettura, form a pagina intera e cancellazione singola e multipla
                                     per <code>su</code>, <code>admin</code> e <code>user</code>. Titolo obbligatorio per lingua
-                                    e slug condiviso. La modale aspetta #59; le associazioni appartengono a News (#198) e Project (#204).
+                                    e slug condiviso. La modale aspetta #59; News li associa con <code>news_tag</code> (#198); Project aspetta #204.
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">News (<code>news</code>)</td>
+                                <td class="px-3 py-2">parziale</td>
+                                <td class="px-3 py-2"><code>src/<wbr />models/<wbr />news/</code></td>
+                                <td class="px-3 py-2"><code>app/<wbr />Models/<wbr />News.php</code></td>
+                                <td class="px-3 py-2">
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/198">#198</a>. Lista dalla più
+                                    recente, con filtri per date, titolo e tag, <code>is_active</code> e <code>sort</code>
+                                    inline; form a pagina con testo tradotto, slug, tag, link, immagine, documento e SEO;
+                                    cancellazione singola e multipla per <code>su</code>, <code>admin</code> e
+                                    <code>user</code>. La modale aspetta #59, la copia #60, il file manager #224.
                                 </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
@@ -1390,6 +1403,7 @@ flowchart LR
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Social</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2"><code>ATTACHED_MEDIA</code>: immagine, con upload nel form</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Metric</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Tag</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">News</td><td class="px-3 py-2">nata nel layout (#198)</td><td class="px-3 py-2"><code>ATTACHED_MEDIA</code>: immagine e documento, con upload nel form</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Faq</td><td class="px-3 py-2">nata nel layout (#203)</td><td class="px-3 py-2"><code>ATTACHED_MEDIA</code>: immagine, con upload nel form</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Widget</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2"><code>ATTACHED_MEDIA</code>: immagine, con upload nel form</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                         </tbody>

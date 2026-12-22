@@ -2,6 +2,23 @@
 
 The history of the ports made with this skill, newest first. [php-port.md](php-port.md) says how to score a run and classify an error. Rules live in `SKILL.md`, `php-port.md` and the guide; nothing here is a rule.
 
+## 2026-12-22: News (#198)
+
+```text
+Score: 75/76 (0 missing, 1 wrong) on the first independent comparison. After the correction the row was confirmed.
+Implementation skill: eracms-rust-admin-module
+Agent: implement | Claude Code | claude-opus-5-6 | effort unknown
+Agent: review | Codex | gpt-6-sol | effort medium
+```
+
+The first ported section with a many-to-many relation in its list, filter and form. The reviewer found no code defect.
+
+| # | Error | Found by | Cause | Action |
+| --- | --- | --- | --- | --- |
+| 1 | The issue, the plan and row 31 said create and edit wait for the modal of #59. PHP enables no `create-modal` or `edit-modal` for News: it opens pages, as Rust does | Reviewer | Instruction present but not followed: a shared row is copied only when it applies to the section | Row and `php-parity.md` corrected |
+| 2 | The list of changed files left out `tests/admin_registry.rs`, which names every filter of every section | Full test suite | Gap in `docs/agents/admin-sections.md`: registering a section with filters changes that inventory | Test updated; guide change to propose |
+| 3 | The mobile roles and the factory had no assertion | Implementer, checking this file before the review | Instruction present but not followed: recurs from Faq (#203) rows 1 and 2 | Assertions added to `tests/news.rs` |
+
 ## 2026-12-22: Faq (#203)
 
 ```text

@@ -338,6 +338,11 @@ pub fn date(timestamp: &Timestamp) -> laravel::Result<Value> {
     Ok(Value::from(timestamp.in_tz(TIME_ZONE)?.format(DATE_FORMAT).to_string()))
 }
 
+/// The current date in the admin's timezone.
+pub fn today() -> laravel::Result<Date> {
+    Ok(laravel::now().in_tz(TIME_ZONE)?.date())
+}
+
 /// A date cell of a calendar date, empty without one.
 pub fn calendar_date(date: Option<Date>) -> Value {
     date.map_or(Value::Null, |date| Value::from(date.strftime(DATE_FORMAT).to_string()))

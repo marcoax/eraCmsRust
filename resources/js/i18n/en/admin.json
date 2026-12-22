@@ -56,7 +56,8 @@
         "contacts": "Contacts",
         "newsletters": "Newsletter subscriptions",
         "widgets": "Widgets",
-        "faqs": "FAQ"
+        "faqs": "FAQ",
+        "news": "News"
     },
     "group": {
         "cms": "Cms",
@@ -106,7 +107,9 @@
         "unit": "Unit",
         "company": "Company",
         "message": "Message",
-        "status": "Status"
+        "status": "Status",
+        "publishedAt": "Publish date",
+        "tags": "Tags"
     },
     "placeholderContent": {
         "open": "Dummy item",
@@ -195,7 +198,8 @@
         "copyToClipboard": "Copy content to clipboard",
         "copied": "Text copied: {{text}}",
         "copyFailed": "Unable to copy",
-        "metricValueInvalid": "The value must be a whole number from -2,147,483,648 to 2,147,483,647."
+        "metricValueInvalid": "The value must be a whole number from -2,147,483,648 to 2,147,483,647.",
+        "searchByTags": "Search by tags"
     },
     "dialog": {
         "deleteItem": "Delete item",
@@ -264,7 +268,9 @@
         "domain": "Domain",
         "value": "Value",
         "key": "Key",
-        "unit": "Unit"
+        "unit": "Unit",
+        "publishedAt": "Publish date",
+        "tags": "Tags"
     },
     "media": {
         "drop": "Drop files here or",
@@ -286,6 +292,7 @@
     "form": {
         "invalidRoles": "Select at least one permitted role.",
         "invalidTemplate": "Select a published template.",
+        "invalidTags": "Select existing tags only.",
         "invalidCountry": "Select an existing country.",
         "invalidLocale": "Select an available language.",
         "passwordRequired": "A password is required.",

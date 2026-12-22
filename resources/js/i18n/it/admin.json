@@ -56,7 +56,8 @@
         "contacts": "Contatti",
         "newsletters": "Iscrizioni newsletter",
         "widgets": "Widget",
-        "faqs": "FAQ"
+        "faqs": "FAQ",
+        "news": "News"
     },
     "group": {
         "cms": "Cms",
@@ -106,7 +107,9 @@
         "unit": "Unità di misura",
         "company": "Azienda",
         "message": "Messaggio",
-        "status": "Stato"
+        "status": "Stato",
+        "publishedAt": "Data di pubblicazione",
+        "tags": "Tags"
     },
     "placeholderContent": {
         "open": "Dummy item",
@@ -195,7 +198,8 @@
         "copyToClipboard": "Copia il contenuto negli appunti",
         "copied": "Testo copiato: {{text}}",
         "copyFailed": "Impossibile copiare",
-        "metricValueInvalid": "Il valore deve essere un numero intero da -2.147.483.648 a 2.147.483.647."
+        "metricValueInvalid": "Il valore deve essere un numero intero da -2.147.483.648 a 2.147.483.647.",
+        "searchByTags": "Cerca per tag"
     },
     "dialog": {
         "deleteItem": "Elimina elemento",
@@ -264,7 +268,9 @@
         "domain": "Dominio",
         "value": "Valore",
         "key": "Chiave",
-        "unit": "Unità di misura"
+        "unit": "Unità di misura",
+        "publishedAt": "Data di pubblicazione",
+        "tags": "Tags"
     },
     "media": {
         "drop": "Trascina qui i file o",
@@ -286,6 +292,7 @@
     "form": {
         "invalidRoles": "Seleziona almeno un ruolo consentito.",
         "invalidTemplate": "Seleziona un template pubblicato.",
+        "invalidTags": "Seleziona solo tag esistenti.",
         "invalidCountry": "Seleziona una nazione esistente.",
         "invalidLocale": "Seleziona una lingua disponibile.",
         "passwordRequired": "La password è obbligatoria.",
