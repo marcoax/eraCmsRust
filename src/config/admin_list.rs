@@ -1,14 +1,12 @@
 //! The central list configuration of every Admin Section, ported from eraCms PHP `config/eraCms/admin/list.php`
 //! (`section.*`) and `config/eraCms/admin/option.php`. A new Admin Section adds an entry here, not a list page.
 
-use crate::admin_fields::{BooleanField, SortField};
 use crate::admin_list::{
-    ActionAvailability, Actions, Column, ColumnKind, Direction, FilterKind, ListColumns, ListSection, SORT,
-    SearchField, SectionMenu, SectionRoutes, TopBar, cell_writer, list_columns,
+    ActionAvailability, Actions, Direction, FilterKind, ListColumns, ListSection, SearchField, SectionMenu,
+    SectionRoutes, TopBar,
 };
 use crate::models::{
-    AdminUser, Article, ArticleTranslation, Country, Domain, Example, Metric, Newsletter, Role, Setting, Social, State,
-    Tag, Widget,
+    AdminUser, Article, Country, Domain, Example, Metric, Newsletter, Role, Setting, Social, State, Tag, Widget,
 };
 
 /// PHP `item_per_pages`.
@@ -31,36 +29,6 @@ pub const SECTIONS: &[&ListSection] = &[
     &TAGS,
     &WIDGETS,
 ];
-
-list_columns!(
-    Article,
-    Column::new("id", "column.id", ColumnKind::Text)
-        .orderable(|direction| direction.of(Article::id))
-        .read_only(),
-    Column::new("image", "column.image", ColumnKind::Image).read_only(),
-    Column::new("parent", "column.parent", ColumnKind::Relation).read_only(),
-    Column::new("title", "column.title", ColumnKind::Text)
-        .orderable(|direction| direction.of(ArticleTranslation::title))
-        .class("w-2/12")
-        .read_only(),
-    Column::new("slug", "column.slug", ColumnKind::Text)
-        .orderable(|direction| direction.of(ArticleTranslation::slug))
-        .read_only(),
-    Column::new("is_active", "column.isActive", ColumnKind::Boolean)
-        .orderable(|direction| direction.of(Article::is_active))
-        .writable(&cell_writer!(Article, is_active, BooleanField)),
-    Column::new("top_menu", "column.topMenu", ColumnKind::Boolean)
-        .orderable(|direction| direction.of(Article::top_menu))
-        .writable(&cell_writer!(Article, top_menu, BooleanField)),
-    SORT.orderable(|direction| direction.of(Article::sort))
-        .writable(&cell_writer!(Article, sort, SortField)),
-    Column::new("created_at", "column.createdAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(Article::created_at))
-        .read_only(),
-    Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(Article::updated_at))
-        .read_only(),
-);
 
 pub const ARTICLES: ListSection = ListSection {
     routes: SectionRoutes::with_form::<Article>(),

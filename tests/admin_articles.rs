@@ -29,7 +29,7 @@ async fn logged_in(app: &Application) -> laravel::Result<TestResponse> {
 
 fn article(title: &str, sort: i32) -> ArticleInput {
     ArticleInput {
-        title: title.into(),
+        title: Some(title.into()),
         sort: Some(sort),
         ..Default::default()
     }

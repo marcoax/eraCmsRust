@@ -234,6 +234,9 @@
         "sort": "Ordinamento",
         "isActive": "Pubblico",
         "topMenu": "Menu",
+        "footerMenu": "Mostra nel menu del footer",
+        "ignoreSlugTranslation": "Ignora traduzione per slug",
+        "template": "Template",
         "doc": "Documento",
         "image": "Immagine",
         "description2": "Testo formattato",
@@ -277,6 +280,7 @@
     },
     "form": {
         "invalidRoles": "Seleziona almeno un ruolo consentito.",
+        "invalidTemplate": "Seleziona un template pubblicato.",
         "invalidCountry": "Seleziona una nazione esistente.",
         "invalidLocale": "Seleziona una lingua disponibile.",
         "passwordRequired": "La password è obbligatoria.",

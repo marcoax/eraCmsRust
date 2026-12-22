@@ -234,6 +234,9 @@
         "sort": "Sort",
         "isActive": "Active",
         "topMenu": "Show on main menu",
+        "footerMenu": "Show on footer menu",
+        "ignoreSlugTranslation": "Ignore slug translation",
+        "template": "Template",
         "doc": "Document",
         "image": "Image",
         "description2": "Rich text",
@@ -277,6 +280,7 @@
     },
     "form": {
         "invalidRoles": "Select at least one permitted role.",
+        "invalidTemplate": "Select a published template.",
         "invalidCountry": "Select an existing country.",
         "invalidLocale": "Select an available language.",
         "passwordRequired": "A password is required.",

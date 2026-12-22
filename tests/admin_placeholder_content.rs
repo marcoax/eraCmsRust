@@ -158,7 +158,7 @@ fn fallback_pool() -> Application {
 async fn missing_italian_pool_uses_fallback_and_slug_suffixes_are_local(app: Application) -> laravel::Result<()> {
     let login = login(&app, "su").await?;
     Article::compose(ArticleInput {
-        title: "Existing".into(),
+        title: Some("Existing".into()),
         slug: sent("lorem-ipsum-harbour"),
         ..Default::default()
     })

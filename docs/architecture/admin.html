@@ -472,10 +472,6 @@ sequenceDiagram
                         <a href="https://github.com/marcoax/eraCmsRust/issues/146">#146</a>.
                     </li>
                     <li>
-                        Alcune regole di Article restano in <code>#[validate]</code>; l’asterisco
-                        <code>.required()</code> si dichiara a parte e può divergere.
-                    </li>
-                    <li>
                         In React, <code>cells.tsx:92</code> sceglie la textarea dal nome di campo
                         <code>description</code>.
                     </li>
@@ -510,9 +506,8 @@ flowchart TD
                 <ol class="list-decimal space-y-2 pl-5">
                     <li>
                         <strong>Dichiarazione.</strong> Il modello registra la chiave della relazione con
-                        <code>Field::relation</code>, Article ancora con
-                        <code>add_relation</code>. Risolvere la chiave non richiede query sulle opzioni.
-                        In Country, Role, Setting, Admin User ed Example la specifica determina anche ordine ed etichette dei campi.
+                        <code>Field::relation</code>. Risolvere la chiave non richiede query sulle opzioni.
+                        In Country, Role, Setting, Admin User, Article ed Example la specifica determina anche ordine ed etichette dei campi.
                         In Role ogni cella conserva il numero di riga e lo spazio assegnato anche se una
                         cella vicina viene omessa. Article ed Example dichiarano lo stesso gruppo SEO.
                         In Example ogni intervallo e posizione ha un controllo che riserva due chiavi.
@@ -521,11 +516,12 @@ flowchart TD
                     </li>
                     <li>
                         <strong>Popolamento.</strong> In <code>fields</code>, Article costruisce l’albero di
-                        <code>parent_id</code> in base al record. Admin User interroga i ruoli assegnabili solo se
+                        <code>parent_id</code> in base al record e legge i template dai valori attivi del Domain
+                        <code>template</code>. Admin User interroga i ruoli assegnabili solo se
                         <code>can_read("role", actor)</code> lo consente. In modifica, <code>extra_values</code>
                         legge separatamente gli ID dei ruoli già assegnati.
-                        Example passa relazioni, allegati e ritaglio a <code>form_fields_with</code>, che li
-                        integra nell’ordine dichiarato insieme ai campi statici e al gruppo SEO.
+                        Article ed Example passano relazioni e allegati, Example anche il ritaglio, a
+                        <code>form_fields_with</code>, che li integra nell’ordine dichiarato insieme ai campi statici e al gruppo SEO.
                     </li>
                     <li>
                         <strong>Lettura.</strong> Per ogni campo vietato, <code>omit_unreadable</code> rimuove il
@@ -608,7 +604,7 @@ flowchart TD
                         Omettere il titolo conserva quello esistente.
                     </li>
                     <li>
-                        La stessa distinzione tra omissione e svuotamento vale per colore, link e video in Article
+                        La stessa distinzione tra omissione e svuotamento vale per template, colore, link e video in Article
                         e per codice, colore, link, data e ora in Example. L’intervallo di date di Example ha una
                         regola propria. Omettere entrambi gli estremi cancella l’intervallo.
                     </li>
@@ -1127,11 +1123,12 @@ flowchart LR
                                     <code>app/<wbr />Models/<wbr />Article.php</code>
                                 </td>
                                 <td class="px-3 py-2">
-                                    Template <a href="https://github.com/marcoax/eraCmsRust/issues/129">#129</a>, copia
+                                    Copia
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/60">#60</a>, export
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/54">#54</a>.
-                                    <code>footer_menu</code>, <code>ignore_slug_translation</code>, galleria e Blocks:
-                                    nessuna issue trovata.
+                                    Il form salva <code>template_id</code>, <code>footer_menu</code> e
+                                    <code>ignore_slug_translation</code>, ma il sito non li usa ancora. Per questo, per la
+                                    galleria e per i Blocks: nessuna issue trovata.
                                 </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
@@ -1340,7 +1337,7 @@ flowchart LR
                             <tr><th class="px-3 py-2 text-left font-semibold" style="width: 12%">Sezione</th><th class="px-3 py-2 text-left font-semibold" style="width: 26%">Layout per modello</th><th class="px-3 py-2 text-left font-semibold" style="width: 10%">Righe <code>start_row</code></th><th class="px-3 py-2 text-left font-semibold" style="width: 20%"><code>FieldSpec::add_*</code></th><th class="px-3 py-2 text-left font-semibold" style="width: 16%">Media (#236)</th><th class="px-3 py-2 text-left font-semibold" style="width: 16%">Stato</th></tr>
                         </thead>
                         <tbody>
-                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Article</td><td class="px-3 py-2">colonne nel registro, factory e input in <code>mod.rs</code></td><td class="px-3 py-2">sì</td><td class="px-3 py-2"><code>add_relation</code></td><td class="px-3 py-2">sì</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-900">da fare</span></td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Article</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">sì: ID locali in <code>mod.rs</code> e <code>attachment_rules</code></td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-amber-100 text-amber-900">media in attesa della #236</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Newsletter</td><td class="px-3 py-2">fatto (#260), solo lista</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Example</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">sì: ID locali in <code>save_form</code> e <code>attachment_rules</code></td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-amber-100 text-amber-900">media in attesa della #236</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Domain</td><td class="px-3 py-2">fatto (#262)</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
@@ -1356,6 +1353,21 @@ flowchart LR
                         </tbody>
                     </table>
                 </div>
+                <p>
+                    Secondo uso di Article: cambiano <code>src/models/article/</code> e il registro, da cui escono il
+                    blocco delle colonne e l’import di <code>ArticleTranslation</code>. Fuori dal modello si aggiungono
+                    nella migrazione originale degli articoli <code>footer_menu</code> e <code>ignore_slug_translation</code> e le etichette dei
+                    tre campi nuovi. Il form usa <code>form_fields_with</code>; <code>compose</code> e
+                    <code>revise</code> applicano le stesse regole dello spec anche fuori da una richiesta. Eccezioni:
+                    <code>ArticleInput</code> aggiunge a <code>link</code> la regola <code>PageLink</code> e le regole
+                    degli allegati; <code>mod.rs</code> controlla nel database la pagina superiore e il template, che deve
+                    essere un valore attivo del Domain <code>template</code> o quello già salvato. Cambiamenti voluti, come
+                    in PHP: <code>link</code> accetta anche l’id di un Article, <code>video</code> è un testo libero fino a
+                    255 caratteri, si aggiungono <code>template_id</code> (relazione con Domain),
+                    <code>footer_menu</code> e <code>ignore_slug_translation</code>. Un titolo mancante riporta
+                    <code>list.titleRequired</code> insieme agli altri errori. Le righe usano <code>row</code> e
+                    <code>span</code>. Resta aperta la gestione dei media, che aspetta la #236.
+                </p>
                 <p>
                     Secondo uso di Example: cambiano solo <code>src/models/example/</code> e il registro, da cui esce
                     il blocco delle colonne. L’unica modifica condivisa porta la colonna <code>SORT</code> dal

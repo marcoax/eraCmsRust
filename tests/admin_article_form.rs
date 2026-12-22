@@ -1,4 +1,4 @@
-use app::models::{AdminUser, Article, ArticleInput, ArticleTextInput, sent};
+use app::models::{AdminUser, Article, ArticleInput, ArticleTextInput, Domain, sent};
 use laravel::model::{create, update};
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -37,7 +37,7 @@ fn absolute(path: &str) -> String {
 
 fn article(title: &str, sort: i32) -> ArticleInput {
     ArticleInput {
-        title: title.into(),
+        title: Some(title.into()),
         sort: Some(sort),
         ..Default::default()
     }
@@ -118,7 +118,9 @@ async fn form_writes_without_a_valid_csrf_token_are_refused(app: Application) ->
 }
 
 #[laravel::test]
-async fn the_create_page_draws_the_declared_fields(app: Application) -> laravel::Result<()> {
+async fn the_create_page_preserves_the_list_query_and_shows_the_initial_values(
+    app: Application,
+) -> laravel::Result<()> {
     let login = logged_in(&app).await?;
 
     app.get(format!("{CREATE}?title=chi&page=2"))
@@ -133,172 +135,213 @@ async fn the_create_page_draws_the_declared_fields(app: Application) -> laravel:
         .equals("listUrl", absolute(&format!("{LIST}?title=chi&page=2")))
         .equals("createUrl", absolute(&format!("{CREATE}?title=chi&page=2")))
         .equals("pageUrl", Value::Null)
-        .satisfies("fields", |fields: Vec<Value>| {
-            let keys: Vec<&str> = fields.iter().map(|field| field["key"].as_str().unwrap()).collect();
-            keys == [
-                "parent_id",
-                "color",
-                "menu_title",
-                "title",
-                "subtitle",
-                "slug",
-                "description",
-                "abstract",
-                "link",
-                "image_media_id",
-                "doc_media_id",
-                "video",
-                "top_menu",
-                "sort",
-                "is_active",
-                "seo_title",
-                "seo_description",
-                "seo_no_index",
-            ]
-        })
-        .first("fields", |field| {
-            field
-                .equals("key", "parent_id")
-                .equals("kind", "parentTree")
-                .equals("label", "field.parent")
-                .equals("required", false)
-                .equals("perLocale", false)
-                .equals("width", Value::Null)
-                .equals("rowItem", Value::Null)
-                .etc()
-        })
-        .contains(
-            "fields",
-            json!({
-                "key": "color",
-                "kind": "colour",
-                "label": "field.color",
-                "required": false,
-                "perLocale": false,
-                "width": null,
-                "modalWidth": null,
-                "rowItem": null,
-                "tab": "content",
-            }),
-        )
-        .contains(
-            "fields",
-            json!({
-                "key": "title",
-                "kind": "input",
-                "label": "field.title",
-                "required": true,
-                "perLocale": true,
-                "width": null,
-                "modalWidth": null,
-                "rowItem": null,
-                "tab": "content",
-            }),
-        )
-        .contains(
-            "fields",
-            json!({
-                "key": "subtitle",
-                "kind": "input",
-                "label": "field.subtitle",
-                "required": false,
-                "perLocale": true,
-                "width": "col-span-12 md:col-span-4",
-                "modalWidth": "col-span-12 md:col-span-6",
-                "rowItem": "start",
-                "tab": "content",
-            }),
-        )
-        .contains(
-            "fields",
-            json!({
-                "key": "slug",
-                "kind": "clearableInput",
-                "label": "field.slug",
-                "required": false,
-                "perLocale": true,
-                "width": "col-span-12 md:col-span-4",
-                "modalWidth": "col-span-12 md:col-span-6",
-                "rowItem": "stop",
-                "tab": "content",
-            }),
-        )
-        .contains(
-            "fields",
-            json!({
-                "key": "description",
-                "kind": "richText",
-                "label": "field.description",
-                "required": false,
-                "perLocale": true,
-                "width": null,
-                "modalWidth": null,
-                "rowItem": null,
-                "tab": "content",
-            }),
-        )
-        .contains(
-            "fields",
-            json!({
-                "key": "abstract",
-                "kind": "richText",
-                "label": "field.additional",
-                "required": false,
-                "perLocale": true,
-                "width": null,
-                "modalWidth": null,
-                "rowItem": null,
-                "tab": "content",
-            }),
-        )
-        .contains(
-            "fields",
-            json!({
-                "key": "link",
-                "kind": "link",
-                "label": "field.extUrl",
-                "required": false,
-                "perLocale": false,
-                "width": null,
-                "modalWidth": null,
-                "rowItem": null,
-                "tab": "content",
-            }),
-        )
-        .contains(
-            "fields",
-            json!({
-                "key": "sort",
-                "kind": "integer",
-                "min": 0,
-                "max": null,
-                "label": "field.sort",
-                "required": false,
-                "perLocale": false,
-                "width": "col-span-4 sm:col-span-2 lg:col-span-1",
-                "modalWidth": "col-span-4 sm:col-span-2 lg:col-span-1",
-                "rowItem": "start",
-                "tab": "content",
-            }),
-        )
-        .contains(
-            "fields",
-            json!({
-                "key": "is_active",
-                "kind": "checkbox",
-                "label": "field.isActive",
-                "required": false,
-                "perLocale": false,
-                "width": "col-span-12 md:col-span-2 justify-end",
-                "modalWidth": "col-span-12 md:col-span-6",
-                "rowItem": "stop",
-                "tab": "content",
-            }),
-        )
         .equals("values.title", "")
         .equals("values.top_menu", true)
         .equals("values.is_active", false)
-        .equals("values.sort", Value::Null);
+        .equals("values.template_id", Value::Null)
+        .equals("values.sort", Value::Null)
+        .equals("values.footer_menu", false)
+        .equals("values.ignore_slug_translation", false)
+        .equals("values.image_media_id", Value::Null)
+        .equals("values.doc_media_id", Value::Null)
+        .equals("values.seo_title", Value::Null)
+        .equals("values.seo_description", Value::Null)
+        .equals("values.seo_no_index", false);
+
+    Ok(())
+}
+
+/// The form's whole `fields`: `parents` are the options of the parent tree.
+fn declared_fields(parents: Value) -> Value {
+    let plain = |key: &str, kind: &str, label: &str, per_locale: bool| {
+        json!({
+            "key": key, "kind": kind, "label": label, "required": false, "perLocale": per_locale,
+            "width": null, "modalWidth": null, "rowItem": null, "tab": "content",
+        })
+    };
+    let with = |mut field: Value, changes: Value| {
+        field
+            .as_object_mut()
+            .unwrap()
+            .extend(changes.as_object().unwrap().clone());
+        field
+    };
+    let in_row = |field: Value, row: u8, span: u8| with(field, json!({ "row": row, "span": span }));
+    let upload = |key: &str, kind: &str, label: &str, changes: Value| {
+        let shared = json!({
+            "uploadUrl": absolute(&format!("/admin-era/media/articles/{key}")), "maxKilobytes": 2048, "stored": null,
+        });
+        with(with(plain(key, kind, label, false), shared), changes)
+    };
+
+    json!([
+        with(
+            plain("parent_id", "parentTree", "field.parent", false),
+            json!({ "options": parents })
+        ),
+        plain("color", "colour", "field.color", false),
+        with(
+            plain("template_id", "select", "field.template", false),
+            json!({ "options": [] })
+        ),
+        plain("menu_title", "input", "field.menuTitle", true),
+        with(
+            plain("title", "input", "field.title", true),
+            json!({ "required": true })
+        ),
+        in_row(plain("subtitle", "input", "field.subtitle", true), 5, 6),
+        in_row(plain("slug", "clearableInput", "field.slug", true), 5, 6),
+        plain("description", "richText", "field.description", true),
+        plain("abstract", "richText", "field.additional", true),
+        with(
+            plain("link", "link", "field.extUrl", false),
+            json!({ "extraMsg": "form.linkOrArticleHelp" })
+        ),
+        upload(
+            "image_media_id",
+            "imageUpload",
+            "field.image",
+            json!({
+                "accept": ["image/jpeg", "image/png", "image/gif", "image/webp"],
+                "extensions": ["jpeg", "jpg", "png", "gif", "webp"],
+                "maxDimension": 3000,
+            }),
+        ),
+        upload(
+            "doc_media_id",
+            "documentUpload",
+            "field.doc",
+            json!({
+                "accept": ["application/pdf", "application/zip", "application/x-zip-compressed", "application/msword"],
+                "extensions": ["pdf", "zip", "doc"],
+                "maxDimension": null,
+            }),
+        ),
+        plain("video", "input", "field.video", false),
+        in_row(plain("top_menu", "checkbox", "field.topMenu", false), 13, 4),
+        in_row(plain("footer_menu", "checkbox", "field.footerMenu", false), 13, 4),
+        in_row(
+            plain(
+                "ignore_slug_translation",
+                "checkbox",
+                "field.ignoreSlugTranslation",
+                false
+            ),
+            13,
+            4
+        ),
+        in_row(
+            with(
+                plain("sort", "integer", "field.sort", false),
+                json!({ "min": 0, "max": null, "width": "col-span-4 sm:col-span-2 lg:col-span-1", "modalWidth": "col-span-4 sm:col-span-2 lg:col-span-1" })
+            ),
+            16,
+            4
+        ),
+        in_row(plain("is_active", "checkbox", "field.isActive", false), 16, 4),
+        with(
+            plain("seo_title", "countedText", "seo.title", true),
+            json!({ "recommendedLength": 65, "lines": null, "hint": "seo.titleHint", "tab": "seo" }),
+        ),
+        with(
+            plain("seo_description", "countedText", "seo.description", true),
+            json!({ "recommendedLength": 160, "lines": 8, "hint": "seo.descriptionHint", "tab": "seo" }),
+        ),
+        with(
+            plain("seo_no_index", "switch", "seo.noIndex", true),
+            json!({ "tab": "seo" })
+        ),
+    ])
+}
+
+#[laravel::test]
+async fn create_and_edit_draw_the_article_field_spec(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let company = Article::compose(article("Azienda", 0)).await?;
+
+    for (url, itself) in [(CREATE.to_owned(), false), (edit(company.id), true)] {
+        app.get(&url).with_cookies_from(&login).await.assert_inertia().equals(
+            "fields",
+            declared_fields(json!([
+                { "value": null, "label": "", "disabled": false },
+                { "value": company.id, "label": "Azienda", "disabled": itself },
+            ])),
+        );
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn store_and_update_report_the_article_field_errors_together(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let company = Article::compose(article("Azienda", 0)).await?;
+    let long = "a".repeat(256);
+    let long_url = format!("https://example.com/{long}");
+    let refused: [(Vec<(&str, &str)>, Value); 3] = [
+        (
+            vec![
+                ("title", ""),
+                ("color", "verde"),
+                ("slug", "Non valido"),
+                ("link", "not a url"),
+                ("video", "not a url"),
+                ("sort", "-1"),
+            ],
+            json!({
+                "title": ["list.titleRequired"],
+                "color": ["The color field format is invalid."],
+                "slug": ["The slug field format is invalid."],
+                "link": ["form.invalidPageLink"],
+                "sort": ["The sort field must be at least 0."],
+            }),
+        ),
+        (
+            vec![
+                ("title", &long),
+                ("menu_title", &long),
+                ("subtitle", &long),
+                ("slug", &long),
+                ("link", &long_url),
+                ("video", &long_url),
+                ("seo_title", &long),
+                ("seo_description", &long),
+            ],
+            json!({
+                "title": ["The title field must not be greater than 255 characters."],
+                "menu_title": ["The menu title field must not be greater than 255 characters."],
+                "subtitle": ["The subtitle field must not be greater than 255 characters."],
+                "slug": ["The slug field must not be greater than 255 characters."],
+                "link": ["The link field must not be greater than 255 characters."],
+                "video": ["The video field must not be greater than 255 characters."],
+                "seo_title": ["The seo title field must not be greater than 255 characters."],
+                "seo_description": ["The seo description field must not be greater than 255 characters."],
+            }),
+        ),
+        (
+            vec![("color", "verde")],
+            json!({ "color": ["The color field format is invalid."], "title": ["list.titleRequired"] }),
+        ),
+    ];
+    for (mut input, messages) in refused {
+        input.push(("is_active", "1"));
+        for request in [
+            app.post(CREATE).from(CREATE),
+            app.put(edit(company.id)).from(&edit(company.id)),
+        ] {
+            let response = request
+                .with_cookies_from(&login)
+                .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+                .header("accept", "application/json")
+                .form(input.clone())
+                .await;
+            response.assert_unprocessable();
+            assert_eq!(response.json()["errors"], messages);
+        }
+    }
+
+    assert_eq!(Article::query().count().await?, 1);
+    assert_eq!(title_of(company.id).await?, "Azienda");
 
     Ok(())
 }
@@ -333,7 +376,6 @@ async fn the_edit_page_shows_the_saved_values(app: Application) -> laravel::Resu
         .equals("listUrl", absolute(&format!("{LIST}?page=3")))
         .equals("createUrl", absolute(&format!("{CREATE}?page=3")))
         .equals("pageUrl", absolute("/en/storia"))
-        .equals("fields.0.key", "parent_id")
         .scope("values", |values| {
             values
                 .equals("parent_id", company.id)
@@ -347,7 +389,10 @@ async fn the_edit_page_shows_the_saved_values(app: Application) -> laravel::Resu
                 .equals("image_media_id", Value::Null)
                 .equals("doc_media_id", Value::Null)
                 .equals("sort", 4)
+                .equals("template_id", Value::Null)
                 .equals("top_menu", true)
+                .equals("footer_menu", false)
+                .equals("ignore_slug_translation", false)
                 .equals("is_active", true)
                 .equals("abstract", "<ul><li>Uno</li></ul>")
                 .equals("description", "<p>Testo <strong>in grassetto</strong></p>")
@@ -1394,24 +1439,52 @@ async fn text_longer_than_its_column_is_refused_on_its_field_in_both_locales(app
     Ok(())
 }
 
-#[laravel::test]
-async fn the_form_never_writes_the_template(app: Application) -> laravel::Result<()> {
-    let login = logged_in(&app).await?;
-    let about = Article::compose(ArticleInput {
-        template_id: Some(3),
-        ..article("About us", 0)
+async fn template(title: &str, domain: &str, is_active: bool) -> laravel::Result<Domain> {
+    let template = create!(Domain::factory() {
+        domain: domain,
+        is_active: is_active,
     })
     .await?;
+    let mut text = template.translation().first_or_fail().await?;
+    update!(text { title: title }).await?;
 
-    app.get(edit(about.id))
-        .with_cookies_from(&login)
-        .await
-        .assert_inertia()
-        .missing("values.template_id");
+    Ok(template)
+}
 
-    let mut changed = filled_in();
-    changed.push(("template_id", "9".to_owned()));
-    for input in [changed.clone(), filled_in()] {
+#[laravel::test]
+async fn the_form_picks_changes_and_clears_a_published_template(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let normal = template("Normal", "template", true).await?;
+    let wide = template("Wide", "template", true).await?;
+    template("Draft", "template", false).await?;
+    template("Context", "context", true).await?;
+    let about = Article::compose(article("About us", 0)).await?;
+
+    for url in [CREATE.to_owned(), edit(about.id)] {
+        app.get(url)
+            .with_cookies_from(&login)
+            .await
+            .assert_inertia()
+            .satisfies("fields", |fields: Vec<Value>| {
+                let field = fields.iter().find(|field| field["key"] == "template_id").unwrap();
+                field["kind"] == "select"
+                    && field["options"]
+                        == json!([
+                            { "value": normal.id, "label": "Normal" },
+                            { "value": wide.id, "label": "Wide" },
+                        ])
+            });
+    }
+
+    // Picked, changed, left out, cleared.
+    for (sent, stored) in [
+        (Some(normal.id.to_string()), Some(normal.id)),
+        (Some(wide.id.to_string()), Some(wide.id)),
+        (None, Some(wide.id)),
+        (Some(String::new()), None),
+    ] {
+        let mut input = filled_in();
+        input.extend(sent.map(|id| ("template_id", id)));
         app.put(edit(about.id))
             .from(&edit(about.id))
             .with_cookies_from(&login)
@@ -1419,23 +1492,92 @@ async fn the_form_never_writes_the_template(app: Application) -> laravel::Result
             .form(input)
             .await
             .assert_redirect_to(absolute(&edit(about.id)));
-        assert_eq!(Article::find_or_fail(about.id).await?.template_id, Some(3));
+
+        assert_eq!(Article::find_or_fail(about.id).await?.template_id, stored);
+        app.get(edit(about.id))
+            .with_cookies_from(&login)
+            .await
+            .assert_inertia()
+            .equals("values.template_id", stored);
     }
 
-    changed.retain(|(name, _)| *name != "slug");
-    app.post(CREATE)
-        .from(CREATE)
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_template_that_is_not_a_published_template_value_is_refused(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let normal = template("Normal", "template", true).await?;
+    let draft = template("Draft", "template", false).await?;
+    let context = template("Context", "context", true).await?;
+    let about = Article::compose(ArticleInput {
+        template_id: Present(Some(normal.id)),
+        ..article("About us", 0)
+    })
+    .await?;
+
+    for id in [draft.id, context.id, context.id + 100] {
+        for (url, request) in [
+            (CREATE.to_owned(), app.post(CREATE)),
+            (edit(about.id), app.put(edit(about.id))),
+        ] {
+            let mut input = filled_in();
+            input.push(("template_id", id.to_string()));
+            request
+                .from(&url)
+                .with_cookies_from(&login)
+                .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+                .form(input)
+                .await
+                .assert_redirect_back_with_errors(&["template_id"]);
+        }
+    }
+    assert_eq!(Article::query().count().await?, 1);
+    assert_eq!(title_of(about.id).await?, "About us");
+    assert_eq!(Article::find_or_fail(about.id).await?.template_id, Some(normal.id));
+
+    // A template unpublished after it was picked does not block saving the Article.
+    let mut unpublished = normal;
+    update!(unpublished { is_active: false }).await?;
+    let mut input = filled_in();
+    input.push(("template_id", unpublished.id.to_string()));
+    app.put(edit(about.id))
+        .from(&edit(about.id))
         .with_cookies_from(&login)
         .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
-        .form(changed)
+        .form(input)
         .await
-        .assert_redirect();
-    let created = Article::query()
-        .filter(Article::id.ne(about.id))
-        .first()
-        .await?
-        .expect("the Article was created");
-    assert_eq!(created.template_id, None);
+        .assert_redirect_to(absolute(&edit(about.id)));
+    assert_eq!(Article::find_or_fail(about.id).await?.template_id, Some(unpublished.id));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_form_saves_the_footer_menu_and_slug_translation_choices(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let about = Article::compose(article("About us", 0)).await?;
+
+    for (sent, stored) in [("1", true), ("0", false)] {
+        let mut input = filled_in();
+        input.extend([
+            ("footer_menu", sent.to_owned()),
+            ("ignore_slug_translation", sent.to_owned()),
+        ]);
+        app.put(edit(about.id))
+            .from(&edit(about.id))
+            .with_cookies_from(&login)
+            .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+            .form(input)
+            .await
+            .assert_redirect_to(absolute(&edit(about.id)));
+        app.get(edit(about.id))
+            .with_cookies_from(&login)
+            .await
+            .assert_inertia()
+            .equals("values.footer_menu", stored)
+            .equals("values.ignore_slug_translation", stored);
+    }
 
     Ok(())
 }
@@ -1643,71 +1785,6 @@ fn with_seo(primary: [&str; 3], secondary: [&str; 3]) -> Vec<(&'static str, Stri
         .map(|(name, value)| (name, value.to_owned())),
     );
     input
-}
-
-#[laravel::test]
-async fn the_seo_tab_holds_a_counted_title_and_description_and_the_exclusion_switch_per_locale(
-    app: Application,
-) -> laravel::Result<()> {
-    let login = logged_in(&app).await?;
-
-    app.get(CREATE)
-        .with_cookies_from(&login)
-        .await
-        .assert_inertia()
-        .contains(
-            "fields",
-            json!({
-                "key": "seo_title",
-                "kind": "countedText",
-                "recommendedLength": 65,
-                "lines": null,
-                "hint": "seo.titleHint",
-                "label": "seo.title",
-                "required": false,
-                "perLocale": true,
-                "width": null,
-                "modalWidth": null,
-                "rowItem": null,
-                "tab": "seo",
-            }),
-        )
-        .contains(
-            "fields",
-            json!({
-                "key": "seo_description",
-                "kind": "countedText",
-                "recommendedLength": 160,
-                "lines": 8,
-                "hint": "seo.descriptionHint",
-                "label": "seo.description",
-                "required": false,
-                "perLocale": true,
-                "width": null,
-                "modalWidth": null,
-                "rowItem": null,
-                "tab": "seo",
-            }),
-        )
-        .contains(
-            "fields",
-            json!({
-                "key": "seo_no_index",
-                "kind": "switch",
-                "label": "seo.noIndex",
-                "required": false,
-                "perLocale": true,
-                "width": null,
-                "modalWidth": null,
-                "rowItem": null,
-                "tab": "seo",
-            }),
-        )
-        .equals("values.seo_title", Value::Null)
-        .equals("values.seo_description", Value::Null)
-        .equals("values.seo_no_index", false);
-
-    Ok(())
 }
 
 #[laravel::test]

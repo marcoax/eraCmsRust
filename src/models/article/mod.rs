@@ -1,28 +1,33 @@
-use super::translated_text::translated_fields;
+use std::collections::HashMap;
+
 use laravel::db::{self, Builder, Condition, Driver};
 use laravel::errors::Status;
-use laravel::http::Request;
-use laravel::model::{
-    BelongsTo, Changes, Draft, Faker, HasMany, HasOne, Hooks, IntoCreate, create, factory, model, update,
-};
+use laravel::model::{BelongsTo, Changes, Draft, HasMany, HasOne, Hooks, create, model, update};
 use laravel::time::Timestamp;
-use laravel::validation::{InvalidInput, Rule, Rules, Sometimes, Validate, ValidatesRequest};
-use serde::Serialize;
+use laravel::validation::{InvalidInput, Rule, Validate};
 
 use super::media::delete_unless_kept;
-use crate::admin_fields::{SORT, resolve_optional, serialize_optional};
-use crate::admin_form::AdminSection;
+use super::translated_text::translated_fields;
+use crate::admin_fields::resolve_optional;
+use crate::admin_form::{AdminSection, TreeNode};
 use crate::config::admin_path::{AdminPath, RESERVED_PREFIXES};
 use crate::config::website_locales::WebsiteLocales;
-use crate::models::StatusBuilder;
+use crate::models::{Domain, DomainBuilder, StatusBuilder};
 
 mod builder;
+mod factory;
 mod fields;
 mod form;
+mod input;
 mod list;
 pub(crate) mod placeholder_content;
 
+pub use factory::ArticleFactory;
+pub use input::ArticleInput;
+
 pub const HOME_SLUG: &str = "home";
+/// The Domain whose values an Article picks its template from.
+const TEMPLATE_DOMAIN: &str = "template";
 
 #[model(hooks)]
 pub struct Article {
@@ -40,6 +45,10 @@ pub struct Article {
     pub is_active: bool,
     #[default]
     pub top_menu: bool,
+    #[default]
+    pub footer_menu: bool,
+    #[default]
+    pub ignore_slug_translation: bool,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -49,6 +58,8 @@ pub struct Article {
     pub translation: HasOne<ArticleTranslation>,
     #[belongs_to(foreign_key = "parent_id")]
     pub parent: BelongsTo<Option<Article>>,
+    #[belongs_to(foreign_key = "template_id")]
+    pub template: BelongsTo<Option<Domain>>,
     #[has_many(foreign_key = "parent_id")]
     pub children: HasMany<Article>,
 }
@@ -68,92 +79,6 @@ translated_fields! {
     },
     slug_and_seo: slug(Some(is_reserved_slug)),
     rich_text: [r#abstract, description],
-}
-
-/// What `Article::compose` and `Article::revise` take: the Article's own fields and its required Primary Locale text, plus optional Secondary Locale text.
-///
-/// An omitted `slug` is generated on create and kept on update. Sending a blank slug regenerates it from the title.
-/// A `sort` left as `None` is filled in by `compose` and kept by `revise`.
-/// `parent_id: None` moves an Article to the root.
-/// `secondary: None` leaves any Secondary Locale text unchanged on `revise`, and a field the panel leaves out keeps its stored value.
-/// A panel whose sent fields are all empty, its title among them, removes the translation on `revise`.
-///
-/// Validation reports Article, Primary Locale, and Secondary Locale field errors together.
-/// `image_media_id: None` and `doc_media_id: None` remove the Article's image and document; replacing or removing
-/// one deletes it on save.
-#[laravel::input]
-#[derive(Debug, Default, Clone, Serialize)]
-pub struct ArticleInput {
-    pub parent_id: Option<u64>,
-    /// The form never writes or shows it.
-    #[serde(skip_serializing)]
-    pub template_id: Option<u64>,
-    #[serde(serialize_with = "serialize_optional")]
-    #[validate(regex(r"\A#[0-9a-fA-F]{6}\z"))]
-    pub color: Sometimes<Option<String>>,
-    #[serde(serialize_with = "serialize_optional")]
-    #[validate(url, max_length(255))]
-    pub link: Sometimes<Option<String>>,
-    #[serde(serialize_with = "serialize_optional")]
-    #[validate(url, max_length(255))]
-    pub video: Sometimes<Option<String>>,
-    pub image_media_id: Option<u64>,
-    pub doc_media_id: Option<u64>,
-    pub sort: Option<i32>,
-    pub top_menu: Option<bool>,
-    pub is_active: bool,
-    #[validate(required, max_length(255))]
-    pub title: String,
-    #[serde(serialize_with = "serialize_optional")]
-    #[validate(max_length(255))]
-    pub menu_title: Sometimes<Option<String>>,
-    #[serde(serialize_with = "serialize_optional")]
-    #[validate(max_length(255))]
-    pub subtitle: Sometimes<Option<String>>,
-    #[serde(serialize_with = "serialize_optional")]
-    #[validate(regex(r"\A[a-z0-9-]+\z"), max_length(255))]
-    pub slug: Sometimes<Option<String>>,
-    #[serde(serialize_with = "serialize_optional")]
-    pub r#abstract: Sometimes<Option<String>>,
-    #[serde(serialize_with = "serialize_optional")]
-    pub description: Sometimes<Option<String>>,
-    #[serde(serialize_with = "serialize_optional")]
-    pub seo_title: Sometimes<Option<String>>,
-    #[serde(serialize_with = "serialize_optional")]
-    pub seo_description: Sometimes<Option<String>>,
-    #[serde(skip_serializing)]
-    pub seo_no_index: Sometimes<bool>,
-    /// Shown by the form through `extra_values`.
-    #[serde(skip_serializing)]
-    pub secondary: Option<ArticleTextInput>,
-}
-
-impl ArticleInput {
-    /// An input with only its title, for code that builds one outside a request.
-    pub fn titled(title: &str) -> Self {
-        Self {
-            title: title.into(),
-            ..Self::default()
-        }
-    }
-}
-
-impl From<&Article> for ArticleInput {
-    /// The Article's own fields: its text comes from the translated text block.
-    fn from(article: &Article) -> Self {
-        Self {
-            parent_id: article.parent_id,
-            color: Sometimes::Present(article.color.clone()),
-            link: Sometimes::Present(article.link.clone()),
-            video: Sometimes::Present(article.video.clone()),
-            image_media_id: article.image_media_id,
-            doc_media_id: article.doc_media_id,
-            sort: Some(article.sort),
-            top_menu: Some(article.top_menu),
-            is_active: article.is_active,
-            ..Self::default()
-        }
-    }
 }
 
 impl Article {
@@ -190,11 +115,39 @@ impl Article {
             .order_by(Article::id)
     }
 
+    /// Every Article titled in the Primary Locale, read with two queries whatever the size of the tree.
+    ///
+    /// Titles are matched here rather than eager loaded: `with(Article::translation)` grew quadratically past a thousand Articles...
+    pub(in crate::models) async fn tree_nodes() -> laravel::Result<Vec<TreeNode>> {
+        let config = laravel::config();
+        let primary = &config.section::<WebsiteLocales>().primary;
+        let mut titles: HashMap<u64, String> = ArticleTranslation::query()
+            .filter(ArticleTranslation::locale.eq(primary))
+            .get()
+            .await?
+            .into_iter()
+            .map(|text| (text.article_id, text.title))
+            .collect();
+        let nodes = Article::query()
+            .get()
+            .await?
+            .into_iter()
+            .map(|node| TreeNode {
+                id: node.id,
+                parent_id: node.parent_id,
+                sort: node.sort,
+                title: titles.remove(&node.id).unwrap_or_default(),
+            })
+            .collect();
+
+        Ok(nodes)
+    }
+
     /// Creates an Article with its text: the only way to create one outside factories.
     ///
     /// Generates the slug from the title when none is given and puts the Article after the last of its siblings.
     pub async fn compose(mut input: ArticleInput) -> laravel::Result<Article> {
-        SORT.validate("sort", input.sort).await?;
+        input.validate_own_fields().await?;
         let config = laravel::config();
         let texts = input.take_validated_texts(config.section::<WebsiteLocales>()).await?;
 
@@ -203,14 +156,17 @@ impl Article {
             super::media::validate_attachments::<Self>(input.image_media_id, input.doc_media_id, None, None).await?;
             let input = input.clone();
             reject_missing_parent(input.parent_id).await?;
+            let template_id = resolve_optional(input.template_id, None);
+            reject_unavailable_template(template_id).await?;
 
             let sort = match input.sort {
                 Some(sort) => sort,
                 None => sort_after_children_of(input.parent_id).await?,
             };
+            let spec = Self::field_spec();
             let article = create!(Article {
                 parent_id: input.parent_id,
-                template_id: input.template_id,
+                template_id,
                 color: resolve_optional(input.color, None),
                 link: resolve_optional(input.link, None),
                 video: resolve_optional(input.video, None),
@@ -218,7 +174,13 @@ impl Article {
                 doc_media_id: input.doc_media_id,
                 sort: sort,
                 is_active: input.is_active,
-                top_menu: input.top_menu.unwrap_or(true),
+                top_menu: input.top_menu.unwrap_or_else(|| spec.checkbox_default("top_menu")),
+                footer_menu: input
+                    .footer_menu
+                    .unwrap_or_else(|| spec.checkbox_default("footer_menu")),
+                ignore_slug_translation: input
+                    .ignore_slug_translation
+                    .unwrap_or_else(|| spec.checkbox_default("ignore_slug_translation")),
             })
             .await?;
 
@@ -234,7 +196,7 @@ impl Article {
     /// Rejects a parent that is the Article itself or one of its descendants.
     /// The slug never follows a changed title: only a blank one is generated again, from the current title.
     pub async fn revise(&mut self, mut input: ArticleInput) -> laravel::Result<()> {
-        SORT.validate("sort", input.sort).await?;
+        input.validate_own_fields().await?;
         let config = laravel::config();
         let texts = input.take_validated_texts(config.section::<WebsiteLocales>()).await?;
         let id = self.id;
@@ -253,13 +215,17 @@ impl Article {
             }
 
             let mut article = Article::find_or_fail(id).await?;
+            let template_id = resolve_optional(input.template_id, article.template_id);
+            if template_id != article.template_id {
+                reject_unavailable_template(template_id).await?;
+            }
             let sort = input.sort.unwrap_or(article.sort);
             let stored_image = article.image_media_id;
             let stored_doc = article.doc_media_id;
 
             update!(article {
                 parent_id: input.parent_id,
-                template_id: input.template_id,
+                template_id,
                 color: resolve_optional(input.color, article.color.clone()),
                 link: resolve_optional(input.link, article.link.clone()),
                 video: resolve_optional(input.video, article.video.clone()),
@@ -268,6 +234,8 @@ impl Article {
                 sort: sort,
                 is_active: input.is_active,
                 top_menu: input.top_menu.unwrap_or(article.top_menu),
+                footer_menu: input.footer_menu.unwrap_or(article.footer_menu),
+                ignore_slug_translation: input.ignore_slug_translation.unwrap_or(article.ignore_slug_translation),
             })
             .await?;
             delete_unless_kept(stored_image, input.image_media_id).await?;
@@ -281,20 +249,6 @@ impl Article {
 
         *self = article;
         Ok(())
-    }
-}
-
-/// Any Admin User may submit it: the admin routes taking it already require the admin login.
-impl ValidatesRequest for ArticleInput {
-    async fn authorize(_request: &Request) -> laravel::Result<bool> {
-        Ok(true)
-    }
-
-    async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
-        super::media::attachment_rules(
-            request,
-            Article::field_spec().rules(rules.field("sort", SORT.rules()), None),
-        )
     }
 }
 
@@ -367,6 +321,23 @@ async fn reject_missing_parent(parent_id: Option<u64>) -> laravel::Result<()> {
     Ok(())
 }
 
+/// The Published Domain Values an Article may take as its template.
+fn templates() -> Builder<Domain> {
+    Domain::query().by_domain(TEMPLATE_DOMAIN)
+}
+
+async fn reject_unavailable_template(template_id: Option<u64>) -> laravel::Result<()> {
+    let Some(template_id) = template_id else {
+        return Ok(());
+    };
+
+    if !templates().filter(Domain::id.eq(template_id)).exists().await? {
+        return Err(InvalidInput::new().with("template_id", "form.invalidTemplate").into());
+    }
+
+    Ok(())
+}
+
 async fn ancestors_from(parent_id: Option<u64>) -> laravel::Result<Vec<u64>> {
     let mut ancestors = Vec::new();
     let mut next = parent_id;
@@ -387,25 +358,6 @@ fn rejected_parent(message: &str) -> laravel::Error {
 /// With a single Website Locale, pages sit at `/{slug}` beside the application's own first path segments, which win.
 pub(crate) fn is_reserved_slug(slug: &str) -> bool {
     RESERVED_PREFIXES.contains(&slug) || laravel::config().section::<AdminPath>().prefix.as_str() == slug
-}
-
-#[factory(Article)]
-pub struct ArticleFactory;
-
-impl ArticleFactory {
-    fn definition(fake: &mut Faker) -> impl IntoCreate<Article> {
-        create!(Article {
-            translation: ArticleTranslation {
-                locale: &laravel::config().section::<WebsiteLocales>().primary,
-                title: fake.sentence(),
-                slug: fake.unique().slug(),
-            },
-        })
-    }
-
-    pub fn published(self) -> Self {
-        self.state(|article, _| article.is_active(true))
-    }
 }
 
 impl ArticleTranslation {

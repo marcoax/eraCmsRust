@@ -6,7 +6,7 @@ use laravel::validation::Sometimes::Present;
 fn home_text() -> ArticleInput {
     ArticleInput {
         slug: sent("home"),
-        title: "Benvenuti".into(),
+        title: Some("Benvenuti".into()),
         subtitle: sent("Il sito di prova"),
         description: sent("<p>Un testo <strong>formattato</strong>.</p>"),
         ..Default::default()
@@ -236,7 +236,7 @@ async fn each_home_uses_the_published_article_with_home_slug_in_its_website_loca
     app: Application,
 ) -> laravel::Result<()> {
     Article::compose(published(ArticleInput {
-        title: "Welcome".into(),
+        title: Some("Welcome".into()),
         secondary: Some(ArticleTextInput {
             title: Present(Some("Altra pagina".into())),
             slug: Present(Some("altra-pagina".into())),
@@ -247,7 +247,7 @@ async fn each_home_uses_the_published_article_with_home_slug_in_its_website_loca
     .await?;
     Article::compose(published(ArticleInput {
         slug: sent("another-page"),
-        title: "Another page".into(),
+        title: Some("Another page".into()),
         secondary: Some(ArticleTextInput {
             title: Present(Some("Benvenuti".into())),
             slug: Present(Some("home".into())),
@@ -276,7 +276,7 @@ async fn the_secondary_home_never_falls_back_to_primary_content(app: Application
 
     let secondary_home = |is_active, slug: &str| ArticleInput {
         is_active,
-        title: "Another page".into(),
+        title: Some("Another page".into()),
         secondary: Some(ArticleTextInput {
             title: Present(Some("Testo secondario".into())),
             slug: Present(Some(slug.into())),

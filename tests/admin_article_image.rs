@@ -97,7 +97,7 @@ async fn save(
 
 async fn article_with(image: Option<u64>, doc: Option<u64>) -> laravel::Result<Article> {
     Article::compose(ArticleInput {
-        title: "Chi siamo".into(),
+        title: Some("Chi siamo".into()),
         image_media_id: image,
         doc_media_id: doc,
         ..Default::default()
@@ -241,40 +241,11 @@ async fn a_non_image_a_file_over_2_mb_or_an_image_over_3000_px_is_refused(app: A
 }
 
 #[laravel::test]
-async fn the_image_field_sits_between_link_and_document(app: Application) -> laravel::Result<()> {
+async fn the_edit_page_shows_the_saved_image_and_its_thumbnail(app: Application) -> laravel::Result<()> {
     storage::fake("media")?;
     let login = logged_in(&app).await?;
     let image = upload(&app, &login, "foto.png").await;
     let article = article_with(Some(image), None).await?;
-
-    app.get(CREATE)
-        .with_cookies_from(&login)
-        .await
-        .assert_inertia()
-        .equals("values.image_media_id", Value::Null)
-        .satisfies("fields", |fields: Vec<Value>| {
-            let keys: Vec<&str> = fields.iter().map(|field| field["key"].as_str().unwrap()).collect();
-            let link = keys.iter().position(|key| *key == "link").unwrap();
-            keys[link + 1..link + 3] == ["image_media_id", "doc_media_id"]
-                && field(&fields, "image_media_id")
-                    == json!({
-                        "key": "image_media_id",
-                        "kind": "imageUpload",
-                        "label": "field.image",
-                        "required": false,
-                        "perLocale": false,
-                        "width": null,
-                        "modalWidth": null,
-                        "rowItem": null,
-                        "tab": "content",
-                        "uploadUrl": absolute(UPLOAD),
-                        "accept": ["image/jpeg", "image/png", "image/gif", "image/webp"],
-                        "extensions": ["jpeg", "jpg", "png", "gif", "webp"],
-                        "maxKilobytes": 2048,
-                        "maxDimension": 3000,
-                        "stored": null,
-                    })
-        });
 
     app.get(edit(article.id))
         .with_cookies_from(&login)

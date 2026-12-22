@@ -74,7 +74,7 @@ async fn save(app: &Application, login: &TestResponse, url: &str, doc: Option<u6
 
 async fn article_with(doc: Option<u64>) -> laravel::Result<Article> {
     Article::compose(ArticleInput {
-        title: "Chi siamo".into(),
+        title: Some("Chi siamo".into()),
         doc_media_id: doc,
         ..Default::default()
     })
@@ -274,37 +274,11 @@ async fn an_unknown_section_or_a_field_without_upload_is_refused(app: Applicatio
 }
 
 #[laravel::test]
-async fn the_create_and_edit_pages_draw_the_document_field(app: Application) -> laravel::Result<()> {
+async fn the_edit_page_shows_the_saved_document_and_its_url(app: Application) -> laravel::Result<()> {
     storage::fake("media")?;
     let login = logged_in(&app).await?;
     let doc = upload(&app, &login, "scheda.pdf").await;
     let article = article_with(Some(doc)).await?;
-
-    app.get(CREATE)
-        .with_cookies_from(&login)
-        .await
-        .assert_inertia()
-        .equals("values.doc_media_id", Value::Null)
-        .satisfies("fields", |fields: Vec<Value>| {
-            doc_field(&fields)
-                == json!({
-                    "key": "doc_media_id",
-                    "kind": "documentUpload",
-                    "label": "field.doc",
-                    "required": false,
-                    "perLocale": false,
-                    "width": null,
-                    "modalWidth": null,
-                    "rowItem": null,
-                    "tab": "content",
-                    "uploadUrl": absolute(UPLOAD),
-                    "accept": ["application/pdf", "application/zip", "application/x-zip-compressed", "application/msword"],
-                    "extensions": ["pdf", "zip", "doc"],
-                    "maxKilobytes": 2048,
-                    "maxDimension": null,
-                    "stored": null,
-                })
-        });
 
     app.get(edit(article.id))
         .with_cookies_from(&login)
