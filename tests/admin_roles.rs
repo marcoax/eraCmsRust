@@ -117,15 +117,16 @@ async fn the_menu_and_the_dashboard_offer_only_the_sections_the_roles_open(app: 
         .component("Admin/Dashboard")
         .equals(
             "sectionCounts",
-            json!({ "articles": 2, "contacts": 0, "socials": 0, "widgets": 0 }),
+            json!({ "articles": 2, "contacts": 0, "faqs": 0, "socials": 0, "widgets": 0 }),
         )
-        .has_count("sections", 6)
+        .has_count("sections", 7)
         .equals("sections.0.key", "articles")
         .equals("sections.1.key", "contacts")
         .equals("sections.2.key", "socials")
         .equals("sections.3.key", "metrics")
         .equals("sections.4.key", "tags")
-        .equals("sections.5.key", "widgets");
+        .equals("sections.5.key", "faqs")
+        .equals("sections.6.key", "widgets");
 
     Ok(())
 }
@@ -193,7 +194,9 @@ async fn an_admin_user_without_roles_cannot_create_update_or_reorder_articles(ap
 }
 
 #[laravel::test]
-async fn an_admin_user_without_roles_opens_no_section(app: Application) -> laravel::Result<()> {
+async fn an_admin_user_without_roles_opens_only_the_section_that_asks_for_none(
+    app: Application,
+) -> laravel::Result<()> {
     let login = logged_in(&app, None).await?;
 
     app.get("/admin-era/list/articles")
@@ -204,8 +207,9 @@ async fn an_admin_user_without_roles_opens_no_section(app: Application) -> larav
         .with_cookies_from(&login)
         .await
         .assert_inertia()
-        .equals("sectionCounts", json!({}))
-        .has_count("sections", 0);
+        .equals("sectionCounts", json!({ "faqs": 0 }))
+        .has_count("sections", 1)
+        .equals("sections.0.key", "faqs");
 
     Ok(())
 }

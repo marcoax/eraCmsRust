@@ -2,6 +2,27 @@
 
 The history of the ports made with this skill, newest first. [php-port.md](php-port.md) says how to score a run and classify an error. Rules live in `SKILL.md`, `php-port.md` and the guide; nothing here is a rule.
 
+## 2026-12-22: Faq (#203)
+
+```text
+Score: 43/58 (5 missing, 10 wrong) on the first independent comparison. Three of the 5 missing were rows already marked Missing, as open questions for the maintainer. After the corrections every rechecked row was confirmed; the maintainer then approved rows 10, 30, 50 and 53.
+Implementation skill: eracms-rust-admin-module
+Agent: implement | Claude Code | claude-opus-5-6 | effort unknown
+Agent: review | Codex | gpt-6-sol | effort medium
+```
+
+The first section open to every role, and the first with a required rich text. The reviewer found no code defect: the errors were in the evidence of the parity table.
+
+| # | Error | Found by | Cause | Action |
+| --- | --- | --- | --- | --- |
+| 1 | Rows 1, 16, 25, 41, 52 and 56 (count, page-size fallback, edit 404, image limits, atomic save and notice, factory title) cited tests that did not assert the whole row | Reviewer | Instruction present but not followed: a Ported row needs the actual assertion; recurs from Contact (#221) row 6 | Assertions added to `tests/faqs.rs`; rows rechecked |
+| 2 | Rows 3, 20 and 22 (dashboard filters, loading indicator, mobile card) relied on reading shared code | Reviewer | Same | Checked in the browser; mobile roles asserted |
+| 3 | Row 50, the SEO status of each language, was marked Not supported, but the approved deferral names the search preview only | Reviewer | Instruction present but not followed: a departure needs its own approval; recurs from Contact (#221) row 2 | Deferral approved by the maintainer |
+| 4 | The Retry action and the outcomes of the selection (deletable rows, partial failure) were not named | Reviewer | Instruction present but not followed: every shared row carries its rules | Rows 21, 27 and 32 completed |
+| 5 | The plan did not ask about the inline clearing of `sort`, the destination of a single delete, the JSON endpoints and the SEO status | Implementer and reviewer, after the build | Instruction present but not followed: every unapproved difference is a question in the plan | Asked at the handoff and approved; recorded in `php-parity.md` |
+| 6 | A required `Sometimes` field left out of the request was accepted, because validation skips it | Implementer's test | Gap in `docs/agents/admin-sections.md` | Refused in `FaqInput::rules`; guide change proposed |
+| 7 | `mod.rs` re-exported `FaqFactory`, which no code outside the model names | Implementer, checking this file | Instruction present but not followed: recurs from Contact (#221) row 7 | Re-export removed |
+
 ## 2026-12-22: Contact (#221)
 
 ```text
