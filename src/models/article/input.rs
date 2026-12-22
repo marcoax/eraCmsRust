@@ -21,7 +21,7 @@ use crate::models::page_link::PageLink;
 /// `image_media_id: None` and `doc_media_id: None` remove the Article's image and document; replacing or removing
 /// one deletes it on save.
 #[laravel::input]
-#[derive(Debug, Default, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct ArticleInput {
     pub parent_id: Option<u64>,
     /// A Published Domain Value of the `template` Domain, or the one the Article already has.
@@ -61,6 +61,35 @@ pub struct ArticleInput {
     /// Shown by the form through `extra_values`.
     #[serde(skip_serializing)]
     pub secondary: Option<ArticleTextInput>,
+}
+
+impl Default for ArticleInput {
+    fn default() -> Self {
+        Self {
+            parent_id: None,
+            template_id: Sometimes::Missing,
+            color: Sometimes::Missing,
+            link: Sometimes::Missing,
+            video: Sometimes::Missing,
+            image_media_id: None,
+            doc_media_id: None,
+            sort: None,
+            top_menu: None,
+            footer_menu: None,
+            ignore_slug_translation: None,
+            is_active: Article::field_spec().checkbox_default("is_active"),
+            title: None,
+            menu_title: Sometimes::Missing,
+            subtitle: Sometimes::Missing,
+            slug: Sometimes::Missing,
+            r#abstract: Sometimes::Missing,
+            description: Sometimes::Missing,
+            seo_title: Sometimes::Missing,
+            seo_description: Sometimes::Missing,
+            seo_no_index: Sometimes::Missing,
+            secondary: None,
+        }
+    }
 }
 
 impl ArticleInput {
