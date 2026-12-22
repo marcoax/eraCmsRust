@@ -15,6 +15,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.string("video").nullable();
             table.integer("sort").default(0);
             table.boolean("is_active").default(false);
+            table.boolean("footer_menu").default(false);
+            table.boolean("ignore_slug_translation").default(false);
             table.timestamp("created_at");
             table.timestamp("updated_at");
         })
