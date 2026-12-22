@@ -32,10 +32,6 @@ impl AdminSection for Widget {
     fn title(&self) -> &str {
         &self.translation.title
     }
-
-    async fn delete_record(self) -> laravel::Result<()> {
-        self.delete().await
-    }
 }
 
 list_filters!(
@@ -84,10 +80,6 @@ impl AdminList for Widget {
             "sort" => json!(self.sort),
             _ => Value::Null,
         })
-    }
-
-    async fn selected(ids: &[u64]) -> laravel::Result<Vec<Self>> {
-        Self::query().filter(Self::id.is_in(ids)).get().await
     }
 }
 

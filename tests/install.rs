@@ -1,15 +1,18 @@
 //! Every database here is disposable: an empty in-memory one, or the test copy whose transaction is never committed.
 
+mod common;
+
 use std::fs;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use app::models::{AdminUser, Article, ArticleTranslation, Role};
 use app::seeders;
 use app::testing::on_empty_database;
+use common::authenticated;
 use laravel::db::{self, Driver};
 use laravel::model::create;
 use laravel::testing::prelude::*;
-use laravel::testing::{TestCommand, TestRequest, TestResponse};
+use laravel::testing::{TestCommand, TestResponse};
 use tempfile::TempDir;
 
 const INSTALL: &str = "eracms:install";
@@ -60,12 +63,6 @@ async fn log_in(app: &Application) -> TestResponse {
         .from(LOGIN)
         .form([("email", "ada@example.org"), ("password", PASSWORD)])
         .await
-}
-
-fn authenticated(request: TestRequest, login: &TestResponse) -> TestRequest {
-    request
-        .with_cookies_from(login)
-        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
 }
 
 async fn assert_skeleton(app: &Application) -> laravel::Result<()> {

@@ -27,10 +27,6 @@ impl AdminSection for Domain {
     fn title(&self) -> &str {
         &self.translation.title
     }
-
-    async fn delete_record(self) -> laravel::Result<()> {
-        self.delete().await
-    }
 }
 
 impl AdminList for Domain {
@@ -50,10 +46,6 @@ impl AdminList for Domain {
             .with(Domain::translation)
     }
 
-    async fn list_page(_domains: &[Domain]) -> laravel::Result<()> {
-        Ok(())
-    }
-
     fn cell(&self, key: &str, _page: &()) -> laravel::Result<Value> {
         Ok(match key {
             "id" => json!(self.id),
@@ -66,10 +58,6 @@ impl AdminList for Domain {
             "updated_at" => admin_list::date(&self.updated_at)?,
             _ => Value::Null,
         })
-    }
-
-    async fn selected(ids: &[u64]) -> laravel::Result<Vec<Domain>> {
-        Domain::query().filter(Domain::id.is_in(ids)).get().await
     }
 }
 

@@ -1,11 +1,11 @@
-use app::models::{
-    AdminUser, Article, ArticleInput, ArticleTextInput, Example, ExampleInput, ExampleTextInput, Media, sent,
-};
+mod common;
+
+use app::models::{Article, ArticleInput, ArticleTextInput, Example, ExampleInput, ExampleTextInput, Media, sent};
+use common::{authenticated, italian_superuser as logged_in, send, single_website_locale};
 use laravel::db;
 use laravel::http::client::Attachment;
-use laravel::model::{create, update};
+use laravel::model::update;
 use laravel::storage;
-use laravel::testing::TestRequest;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::validation::Sometimes::Present;
@@ -15,7 +15,6 @@ const LOGIN: &str = "/admin-era/login";
 const CREATE: &str = "/admin-era/create/examples";
 const UPLOAD: &str = "/admin-era/media/examples/image_media_id";
 const DOC_UPLOAD: &str = "/admin-era/media/examples/doc_media_id";
-const PASSWORD: &str = "Str0ng!Passw0rd";
 const PDF: &[u8] = b"%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n";
 
 fn bilingual_form(title: &str, article_id: u64, mut fields: Value) -> Value {
@@ -26,34 +25,8 @@ fn bilingual_form(title: &str, article_id: u64, mut fields: Value) -> Value {
     fields
 }
 
-async fn logged_in(app: &Application) -> laravel::Result<TestResponse> {
-    create!(AdminUser::factory().su() {
-        first_name: "Ada",
-        last_name: "Lovelace",
-        email: "ada@example.com",
-        password: PASSWORD,
-        locale: "it",
-    })
-    .await?;
-
-    Ok(app
-        .post(LOGIN)
-        .from(LOGIN)
-        .form([("email", "ada@example.com"), ("password", PASSWORD)])
-        .await)
-}
-
 fn edit(id: u64) -> String {
     format!("/admin-era/edit/examples/{id}")
-}
-
-async fn send(app: &Application, login: &TestResponse, url: &str, file: Attachment) -> TestResponse {
-    app.post(url)
-        .with_cookies_from(login)
-        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
-        .header("Accept", "application/json")
-        .attach("file", file)
-        .await
 }
 
 async fn upload(app: &Application, login: &TestResponse, name: &str) -> u64 {
@@ -75,12 +48,6 @@ async fn upload_doc(app: &Application, login: &TestResponse) -> u64 {
 }
 
 const LIST: &str = "/admin-era/list/examples";
-
-fn authenticated(request: TestRequest, login: &TestResponse) -> TestRequest {
-    request
-        .with_cookies_from(login)
-        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
-}
 
 #[laravel::test]
 async fn example_sort_is_optional_and_accepts_zero_but_not_negative_values(app: Application) -> laravel::Result<()> {
@@ -759,10 +726,6 @@ async fn the_rich_text_is_sanitized_on_create_and_update_in_both_locales(app: Ap
         assert_eq!(secondary.description_2.as_deref(), Some("<p>Secondary</p>"));
     }
     Ok(())
-}
-
-fn single_website_locale() -> Application {
-    app::testing::configure().with_env("WEBSITE_LOCALES", "en").create()
 }
 
 #[laravel::test(app = single_website_locale)]

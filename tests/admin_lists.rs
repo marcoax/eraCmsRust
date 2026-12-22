@@ -1,25 +1,26 @@
 //! The one list every Admin Section is drawn with, from its entry in the central list configuration, exercised for
 //! each section. `admin_articles.rs` covers the Articles list in depth.
 
+mod common;
+
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use app::models::{
-    AdminUser, Article, ArticleInput, ArticleTextInput, ArticleTranslation, Example, ExampleInput, ExampleTextInput,
-    sent,
+    Article, ArticleInput, ArticleTextInput, ArticleTranslation, Example, ExampleInput, ExampleTextInput, sent,
 };
+use common::{absolute, authenticated, logged_in, primary_italian};
 use laravel::db;
 use laravel::http::client::Attachment;
 use laravel::model::{create, update};
 use laravel::storage;
+use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
-use laravel::testing::{TestRequest, TestResponse};
 use laravel::time::{Timestamp, civil::date};
 use laravel::validation::Sometimes::Present;
 use serde_json::{Value, json};
 
 const LOGIN: &str = "/admin-era/login";
-const PASSWORD: &str = "Str0ng!Passw0rd";
 
 #[derive(Clone, Copy)]
 enum Section {
@@ -83,32 +84,6 @@ impl Section {
             Self::Examples => Example::find(id).await?.is_some(),
         })
     }
-}
-
-async fn logged_in(app: &Application) -> laravel::Result<TestResponse> {
-    create!(AdminUser::factory().su() {
-        first_name: "Ada",
-        last_name: "Lovelace",
-        email: "ada@example.com",
-        password: PASSWORD,
-    })
-    .await?;
-
-    Ok(app
-        .post(LOGIN)
-        .from(LOGIN)
-        .form([("email", "ada@example.com"), ("password", PASSWORD)])
-        .await)
-}
-
-fn authenticated(request: TestRequest, login: &TestResponse) -> TestRequest {
-    request
-        .with_cookies_from(login)
-        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
-}
-
-fn absolute(path: &str) -> String {
-    format!("{}{path}", laravel::config().app.url)
 }
 
 /// The row labels of the list at `url`.
@@ -285,12 +260,6 @@ async fn the_examples_list_is_drawn_from_its_configuration_entry(app: Applicatio
     );
 
     Ok(())
-}
-
-fn primary_italian() -> Application {
-    app::testing::configure()
-        .with_env("WEBSITE_PRIMARY_LOCALE", "it")
-        .create()
 }
 
 #[laravel::test(app = primary_italian)]

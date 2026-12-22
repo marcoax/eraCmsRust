@@ -1,30 +1,17 @@
+mod common;
+
 use app::models::{AdminUser, Widget, WidgetTranslation};
+use common::{authenticated, login_in_italian as login, single_website_locale};
 use laravel::http::client::Attachment;
 use laravel::model::{create, update};
 use laravel::storage;
 use laravel::testing::prelude::*;
-use laravel::testing::{TestRequest, TestResponse};
 use laravel::time::civil::{Date, date};
 use serde_json::{Value, json};
 
 const LOGIN: &str = "/admin-era/login";
 const LIST: &str = "/admin-era/list/widgets";
 const CREATE: &str = "/admin-era/create/widgets";
-const PASSWORD: &str = "Str0ng!Passw0rd";
-
-async fn login(app: &Application, role: &'static str) -> laravel::Result<TestResponse> {
-    let user = create!(AdminUser::factory().role(role) { password: PASSWORD, locale: "it" }).await?;
-    Ok(app
-        .post(LOGIN)
-        .form([("email", user.email.as_str()), ("password", PASSWORD)])
-        .await)
-}
-
-fn authenticated(request: TestRequest, login: &TestResponse) -> TestRequest {
-    request
-        .with_cookies_from(login)
-        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
-}
 
 fn edit(id: u64) -> String {
     format!("/admin-era/edit/widgets/{id}")
@@ -912,10 +899,6 @@ async fn a_widget_title_may_have_no_letters_or_digits(app: Application) -> larav
     assert_eq!(widget.translation.title, "!!!");
     assert_eq!(widget.translation_in("it").await?.unwrap().title, "???");
     Ok(())
-}
-
-fn single_website_locale() -> Application {
-    app::testing::configure().with_env("WEBSITE_LOCALES", "en").create()
 }
 
 #[laravel::test(app = single_website_locale)]

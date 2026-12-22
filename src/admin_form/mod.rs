@@ -8,6 +8,7 @@ mod media;
 mod parent_tree;
 
 use crate::field_spec::FieldSpec;
+use laravel::db::Builder;
 use laravel::http::Request;
 use laravel::model::Model;
 use laravel::routing::RouteModel;
@@ -22,9 +23,15 @@ pub use parent_tree::{TreeNode, TreeOption, parent_tree};
 
 use crate::models::AdminUser;
 
+/// `S::query()` for any section. `#[model]` generates `query` and `delete` on each struct, not on the `Model` trait, so
+/// the defaults of `AdminSection` and `AdminList` call the framework's hidden `__query` and `__delete`, as they do.
+pub(crate) fn model_query<S: AdminSection>() -> Builder<S> {
+    laravel::model::__query()
+}
+
 /// What every Admin Section supplies, with or without a form: its name, its list, the title of a record and how a
 /// record is deleted, with its own domain rules.
-pub trait AdminSection: Model + RouteModel {
+pub trait AdminSection: Model<Key = u64> + RouteModel {
     /// Names its upload routes and its media folder, and its Label `section.<SECTION>`.
     const SECTION: &'static str;
     /// The section's name in the page title if its Label is missing from both catalogs.
@@ -32,8 +39,10 @@ pub trait AdminSection: Model + RouteModel {
 
     fn id(&self) -> u64;
 
-    /// The record with its Primary Locale text loaded.
-    fn find_with_title(id: u64) -> impl Future<Output = laravel::Result<Self>> + Send;
+    /// The record with what `title` reads loaded. A section whose title is translated loads the translation here.
+    fn find_with_title(id: u64) -> impl Future<Output = laravel::Result<Self>> + Send {
+        model_query::<Self>().find_or_fail(id)
+    }
 
     /// The title in the Primary Locale: `find_with_title` loads it.
     fn title(&self) -> &str;
@@ -43,7 +52,9 @@ pub trait AdminSection: Model + RouteModel {
         Vec::new()
     }
 
-    fn delete_record(self) -> impl Future<Output = laravel::Result<()>> + Send;
+    fn delete_record(self) -> impl Future<Output = laravel::Result<()>> + Send {
+        laravel::model::__delete(self)
+    }
 
     /// The Label of the notice for a deletion the section's rules refuse, given the refusal.
     fn refused_deletion(_error: &laravel::Error) -> Option<&'static str> {

@@ -39,10 +39,6 @@ impl AdminSection for Article {
         [self.image_media_id, self.doc_media_id].into_iter().flatten().collect()
     }
 
-    async fn delete_record(self) -> laravel::Result<()> {
-        self.delete().await
-    }
-
     fn refused_deletion(error: &laravel::Error) -> Option<&'static str> {
         error.is::<ArticleHasChildren>().then_some("list.hasChildren")
     }

@@ -41,10 +41,6 @@ impl AdminSection for Example {
             .flatten()
             .collect()
     }
-
-    async fn delete_record(self) -> laravel::Result<()> {
-        self.delete().await
-    }
 }
 
 #[derive(Default)]
@@ -143,10 +139,6 @@ impl AdminList for Example {
             "updated_at" => admin_list::date(&self.updated_at)?,
             _ => Value::Null,
         })
-    }
-
-    async fn selected(ids: &[u64]) -> laravel::Result<Vec<Example>> {
-        Example::query().filter(Example::id.is_in(ids)).get().await
     }
 }
 

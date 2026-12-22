@@ -1,19 +1,16 @@
+mod common;
+
 use app::models::{AdminUser, Domain, DomainTranslation};
+use common::{authenticated, single_website_locale};
 use laravel::db;
 use laravel::model::create;
+use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
-use laravel::testing::{TestRequest, TestResponse};
 use serde_json::json;
 
 const LOGIN: &str = "/admin-era/login";
 const LIST: &str = "/admin-era/list/domains";
 const PASSWORD: &str = "Str0ng!Passw0rd";
-
-fn authenticated(request: TestRequest, login: &TestResponse) -> TestRequest {
-    request
-        .with_cookies_from(login)
-        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
-}
 
 async fn logged_in_as(app: &Application, role: &'static str) -> laravel::Result<TestResponse> {
     create!(AdminUser::factory().role(role) {
@@ -613,10 +610,6 @@ async fn a_failed_title_write_saves_nothing_of_the_domain_value(app: Application
     assert_eq!(title_in(&kept, "it").await?, None);
 
     Ok(())
-}
-
-fn single_website_locale() -> Application {
-    app::testing::configure().with_env("WEBSITE_LOCALES", "en").create()
 }
 
 #[laravel::test(app = single_website_locale)]

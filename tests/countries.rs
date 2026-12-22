@@ -1,9 +1,11 @@
+mod common;
+
 use app::admin_form::AdminSection;
-use app::models::{AdminUser, Country};
+use app::models::Country;
+use common::{authenticated, login as logged_in_as};
 use laravel::db;
 use laravel::model::create;
 use laravel::testing::prelude::*;
-use laravel::testing::{TestRequest, TestResponse};
 use serde_json::{Value, json};
 
 #[test]
@@ -69,21 +71,6 @@ async fn two_countries_cannot_share_an_iso_code(_app: Application) -> laravel::R
 
 const LIST: &str = "/admin-era/list/countries";
 const CREATE: &str = "/admin-era/create/countries";
-const PASSWORD: &str = "Str0ng!Passw0rd";
-
-async fn logged_in_as(app: &Application, role: &'static str) -> laravel::Result<TestResponse> {
-    let user = create!(AdminUser::factory().role(role) { password: PASSWORD }).await?;
-    Ok(app
-        .post("/admin-era/login")
-        .form([("email", user.email.as_str()), ("password", PASSWORD)])
-        .await)
-}
-
-fn authenticated(request: TestRequest, login: &TestResponse) -> TestRequest {
-    request
-        .with_cookies_from(login)
-        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
-}
 
 fn country(name: &str, iso_code: &str, vat: &str) -> Value {
     json!({"name": name, "iso_code": iso_code, "vat": vat, "eu": true, "is_active": false})

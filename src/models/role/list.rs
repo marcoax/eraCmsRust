@@ -18,16 +18,8 @@ impl AdminSection for Role {
         self.id
     }
 
-    async fn find_with_title(id: u64) -> laravel::Result<Self> {
-        Role::find_or_fail(id).await
-    }
-
     fn title(&self) -> &str {
         &self.name
-    }
-
-    async fn delete_record(self) -> laravel::Result<()> {
-        self.delete().await
     }
 
     fn refused_deletion(error: &laravel::Error) -> Option<&'static str> {
@@ -44,10 +36,6 @@ impl AdminList for Role {
         Role::query()
     }
 
-    async fn list_page(_setting: &[Role]) -> laravel::Result<()> {
-        Ok(())
-    }
-
     fn cell(&self, key: &str, _page: &()) -> laravel::Result<Value> {
         Ok(match key {
             "id" => json!(self.id),
@@ -59,10 +47,6 @@ impl AdminList for Role {
             "updated_at" => admin_list::date(&self.updated_at)?,
             _ => Value::Null,
         })
-    }
-
-    async fn selected(ids: &[u64]) -> laravel::Result<Vec<Role>> {
-        Role::query().filter(Role::id.is_in(ids)).get().await
     }
 }
 

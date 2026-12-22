@@ -1,3 +1,6 @@
+mod common;
+
+use common::primary_italian;
 use laravel::testing::prelude::*;
 
 #[test]
@@ -57,12 +60,6 @@ async fn alternate_addresses_keep_the_rest_of_the_page_url(app: Application) {
                 {"locale": "it", "href": "/it/missing/page?tab=2"}
             ]),
         );
-}
-
-fn primary_italian() -> Application {
-    app::testing::configure()
-        .with_env("WEBSITE_PRIMARY_LOCALE", "it")
-        .create()
 }
 
 #[laravel::test(app = primary_italian)]

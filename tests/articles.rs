@@ -1,4 +1,7 @@
+mod common;
+
 use app::models::{Article, ArticleHasChildren, ArticleInput, ArticleTextInput, ArticleTranslation, sent};
+use common::primary_italian;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::validation::InvalidInput;
@@ -199,12 +202,6 @@ async fn the_secondary_locale_has_the_same_title_and_slug_rules(app: Application
     }
     app.assert_database_empty("articles").await;
     app.assert_database_empty("article_translations").await;
-}
-
-fn primary_italian() -> Application {
-    app::testing::configure()
-        .with_env("WEBSITE_PRIMARY_LOCALE", "it")
-        .create()
 }
 
 #[laravel::test(app = primary_italian)]

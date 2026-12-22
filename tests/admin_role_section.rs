@@ -1,16 +1,16 @@
 //! The Roles Admin Section (#144): `su` only, in the Tool Menu after Country, with its list, inline edits and form.
 
+mod common;
+
 use app::admin_form::AdminSection;
-use app::models::{AdminUser, Domain, Role};
+use app::models::{Domain, Role};
+use common::{authenticated, login as logged_in_as};
 use laravel::model::create;
 use laravel::testing::prelude::*;
-use laravel::testing::{TestRequest, TestResponse};
 use serde_json::{Value, json};
 
-const LOGIN: &str = "/admin-era/login";
 const LIST: &str = "/admin-era/list/roles";
 const CREATE: &str = "/admin-era/create/roles";
-const PASSWORD: &str = "Str0ng!Passw0rd";
 
 #[test]
 fn role_declares_its_text_and_level_constraints_in_one_spec() {
@@ -27,22 +27,6 @@ fn edit(id: u64) -> String {
 
 fn row(id: u64) -> String {
     format!("{LIST}/{id}")
-}
-
-fn authenticated(request: TestRequest, login: &TestResponse) -> TestRequest {
-    request
-        .with_cookies_from(login)
-        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
-}
-
-async fn logged_in_as(app: &Application, role: &'static str) -> laravel::Result<TestResponse> {
-    let user = create!(AdminUser::factory().role(role) { password: PASSWORD }).await?;
-
-    Ok(app
-        .post(LOGIN)
-        .from(LOGIN)
-        .form([("email", user.email.as_str()), ("password", PASSWORD)])
-        .await)
 }
 
 fn filled_in() -> Vec<(&'static str, &'static str)> {

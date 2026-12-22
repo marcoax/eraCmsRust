@@ -1,8 +1,11 @@
+mod common;
+
 use app::models::{AdminUser, Role};
 use app::seeders;
+use common::authenticated;
 use laravel::model::create;
+use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
-use laravel::testing::{TestRequest, TestResponse};
 use serde_json::{Value, json};
 
 const LIST: &str = "/admin-era/list/adminusers";
@@ -17,12 +20,6 @@ async fn login(app: &Application, role: &'static str) -> laravel::Result<(AdminU
         .form([("email", actor.email.as_str()), ("password", PASSWORD)])
         .await;
     Ok((actor, session))
-}
-
-fn authenticated(request: TestRequest, session: &TestResponse) -> TestRequest {
-    request
-        .with_cookies_from(session)
-        .header("X-CSRF-TOKEN", session.cookie("XSRF-TOKEN").unwrap())
 }
 
 #[laravel::test]

@@ -1,6 +1,8 @@
-use app::models::{AdminUser, Article, ArticleInput, sent};
+mod common;
+
+use app::models::{Article, ArticleInput, sent};
+use common::{article, logged_in};
 use laravel::db;
-use laravel::model::create;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
@@ -9,31 +11,6 @@ use serde_json::{Map, Value};
 
 const LOGIN: &str = "/admin-era/login";
 const LIST: &str = "/admin-era/list/articles";
-const PASSWORD: &str = "Str0ng!Passw0rd";
-
-async fn logged_in(app: &Application) -> laravel::Result<TestResponse> {
-    create!(AdminUser::factory().su() {
-        first_name: "Ada",
-        last_name: "Lovelace",
-        email: "ada@example.com",
-        password: PASSWORD,
-    })
-    .await?;
-
-    Ok(app
-        .post(LOGIN)
-        .from(LOGIN)
-        .form([("email", "ada@example.com"), ("password", PASSWORD)])
-        .await)
-}
-
-fn article(title: &str, sort: i32) -> ArticleInput {
-    ArticleInput {
-        title: Some(title.into()),
-        sort: Some(sort),
-        ..Default::default()
-    }
-}
 
 fn under(parent: &Article, title: &str, sort: i32) -> ArticleInput {
     ArticleInput {

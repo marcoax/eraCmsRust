@@ -1,0 +1,111 @@
+//! What the test files share: applications in another Website Locale, logged-in sessions and requests, list rows and Article fixtures.
+
+// Every file in `tests/` compiles this module on its own and uses only some of it.
+#![allow(dead_code)]
+
+use app::models::{AdminUser, ArticleInput};
+use laravel::Application;
+use laravel::http::client::Attachment;
+use laravel::model::create;
+use laravel::testing::prelude::*;
+use laravel::testing::{TestRequest, TestResponse};
+use laravel::time::Timestamp;
+use serde_json::Value;
+
+const LOGIN: &str = "/admin-era/login";
+const PASSWORD: &str = "Str0ng!Passw0rd";
+
+pub fn single_website_locale() -> Application {
+    app::testing::configure().with_env("WEBSITE_LOCALES", "en").create()
+}
+
+pub fn primary_italian() -> Application {
+    app::testing::configure()
+        .with_env("WEBSITE_PRIMARY_LOCALE", "it")
+        .create()
+}
+
+/// Logs in a new Admin User holding `role`.
+pub async fn login(app: &Application, role: &'static str) -> laravel::Result<TestResponse> {
+    let user = create!(AdminUser::factory().role(role) { password: PASSWORD }).await?;
+    Ok(submit_login(app, &user.email).await)
+}
+
+/// Logs in a new Admin User holding `role`, whose Admin Locale is Italian.
+pub async fn login_in_italian(app: &Application, role: &'static str) -> laravel::Result<TestResponse> {
+    let user = create!(AdminUser::factory().role(role) { password: PASSWORD, locale: "it" }).await?;
+    Ok(submit_login(app, &user.email).await)
+}
+
+/// Logs in Ada Lovelace, a superuser.
+pub async fn logged_in(app: &Application) -> laravel::Result<TestResponse> {
+    create!(AdminUser::factory().su() {
+        first_name: "Ada",
+        last_name: "Lovelace",
+        email: "ada@example.com",
+        password: PASSWORD,
+    })
+    .await?;
+    Ok(submit_login(app, "ada@example.com").await)
+}
+
+pub async fn italian_superuser(app: &Application) -> laravel::Result<TestResponse> {
+    create!(AdminUser::factory().su() {
+        first_name: "Ada",
+        last_name: "Lovelace",
+        email: "ada@example.com",
+        password: PASSWORD,
+        locale: "it",
+    })
+    .await?;
+    Ok(submit_login(app, "ada@example.com").await)
+}
+
+async fn submit_login(app: &Application, email: &str) -> TestResponse {
+    app.post(LOGIN)
+        .from(LOGIN)
+        .form([("email", email), ("password", PASSWORD)])
+        .await
+}
+
+/// `request` with the session and the CSRF token of `session`.
+pub fn authenticated(request: TestRequest, session: &TestResponse) -> TestRequest {
+    request
+        .with_cookies_from(session)
+        .header("X-CSRF-TOKEN", session.cookie("XSRF-TOKEN").unwrap())
+}
+
+/// Uploads `file` to `url` as the form does.
+pub async fn send(app: &Application, login: &TestResponse, url: &str, file: Attachment) -> TestResponse {
+    authenticated(app.post(url), login)
+        .header("Accept", "application/json")
+        .attach("file", file)
+        .await
+}
+
+pub fn absolute(path: &str) -> String {
+    format!("{}{path}", laravel::config().app.url)
+}
+
+/// The ids of the list's rows, in the order shown.
+pub fn ids(page: &TestResponse) -> Vec<u64> {
+    let page = page.assert_inertia();
+    let rows = page.prop("rows").and_then(Value::as_array).unwrap();
+    rows.iter().map(|row| row["id"].as_u64().unwrap()).collect()
+}
+
+pub fn at(moment: &str) -> Timestamp {
+    moment.parse().expect("a valid timestamp")
+}
+
+pub fn edit_article(id: u64) -> String {
+    format!("/admin-era/edit/articles/{id}")
+}
+
+pub fn article(title: &str, sort: i32) -> ArticleInput {
+    ArticleInput {
+        title: Some(title.into()),
+        sort: Some(sort),
+        ..Default::default()
+    }
+}

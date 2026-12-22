@@ -1,13 +1,13 @@
 //! The one Create and Edit flow every Admin Section goes through, exercised for each of them.
 
-use app::models::{AdminUser, Article, Domain, Example, Role, Setting};
-use laravel::model::create;
+mod common;
+
+use app::models::{Article, Domain, Example, Role, Setting};
+use common::{absolute, logged_in};
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
-const LOGIN: &str = "/admin-era/login";
-const PASSWORD: &str = "Str0ng!Passw0rd";
 /// The list's page and filter, carried by every page and save of the form.
 const LIST_QUERY: &str = "?page=2&title=sto";
 
@@ -49,26 +49,6 @@ impl Section {
             _ => Example::query().order_by(Example::id.desc()).first_or_fail().await?.id,
         })
     }
-}
-
-async fn logged_in(app: &Application) -> laravel::Result<TestResponse> {
-    create!(AdminUser::factory().su() {
-        first_name: "Ada",
-        last_name: "Lovelace",
-        email: "ada@example.com",
-        password: PASSWORD,
-    })
-    .await?;
-
-    Ok(app
-        .post(LOGIN)
-        .from(LOGIN)
-        .form([("email", "ada@example.com"), ("password", PASSWORD)])
-        .await)
-}
-
-fn absolute(path: &str) -> String {
-    format!("{}{path}", laravel::config().app.url)
 }
 
 /// The form filled in both Website Locales.

@@ -1,4 +1,7 @@
-use app::models::{AdminUser, Article, ArticleInput, ArticleTextInput, Domain, sent};
+mod common;
+
+use app::models::{Article, ArticleInput, ArticleTextInput, Domain, sent};
+use common::{absolute, article, edit_article as edit, italian_superuser as logged_in, single_website_locale};
 use laravel::model::{create, update};
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -8,40 +11,6 @@ use serde_json::Value;
 const LOGIN: &str = "/admin-era/login";
 const LIST: &str = "/admin-era/list/articles";
 const CREATE: &str = "/admin-era/create/articles";
-const PASSWORD: &str = "Str0ng!Passw0rd";
-
-async fn logged_in(app: &Application) -> laravel::Result<TestResponse> {
-    create!(AdminUser::factory().su() {
-        first_name: "Ada",
-        last_name: "Lovelace",
-        email: "ada@example.com",
-        password: PASSWORD,
-        locale: "it",
-    })
-    .await?;
-
-    Ok(app
-        .post(LOGIN)
-        .from(LOGIN)
-        .form([("email", "ada@example.com"), ("password", PASSWORD)])
-        .await)
-}
-
-fn edit(id: u64) -> String {
-    format!("/admin-era/edit/articles/{id}")
-}
-
-fn absolute(path: &str) -> String {
-    format!("{}{path}", laravel::config().app.url)
-}
-
-fn article(title: &str, sort: i32) -> ArticleInput {
-    ArticleInput {
-        title: Some(title.into()),
-        sort: Some(sort),
-        ..Default::default()
-    }
-}
 
 /// What the page posts when every field is filled in correctly.
 fn filled_in() -> Vec<(&'static str, String)> {
@@ -1350,10 +1319,6 @@ async fn on_update_an_empty_slug_is_generated_again_from_the_title_and_a_changed
     );
 
     Ok(())
-}
-
-fn single_website_locale() -> Application {
-    app::testing::configure().with_env("WEBSITE_LOCALES", "en").create()
 }
 
 #[laravel::test(app = single_website_locale)]

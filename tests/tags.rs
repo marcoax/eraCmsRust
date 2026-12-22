@@ -1,28 +1,14 @@
-use app::models::{AdminUser, Tag, TagTranslation};
+mod common;
+
+use app::models::{Tag, TagTranslation};
+use common::{authenticated, login_in_italian as login, single_website_locale};
 use laravel::model::create;
 use laravel::testing::prelude::*;
-use laravel::testing::{TestRequest, TestResponse};
 use serde_json::{Value, json};
 
 const LIST: &str = "/admin-era/list/tags";
 const CREATE: &str = "/admin-era/create/tags";
 const LOGIN: &str = "/admin-era/login";
-
-async fn login(app: &Application, role: &'static str) -> laravel::Result<TestResponse> {
-    let password = "Str0ng!Passw0rd";
-    let user = create!(AdminUser::factory().role(role) { password: password, locale: "it" }).await?;
-    Ok(app
-        .post(LOGIN)
-        .form([("email", user.email.as_str()), ("password", password)])
-        .await)
-}
-
-fn authenticated(request: TestRequest, session: &TestResponse) -> TestRequest {
-    request
-        .with_cookies_from(session)
-        .header("sec-fetch-site", "same-origin")
-        .header("X-CSRF-TOKEN", session.cookie("XSRF-TOKEN").unwrap())
-}
 
 fn edit(id: u64) -> String {
     format!("/admin-era/edit/tags/{id}")
@@ -159,10 +145,6 @@ async fn malformed_primary_tag_title_reports_the_decode_error_with_the_secondary
         .assert_json_count_at("errors", 2);
     assert!(!Tag::query().exists().await?);
     Ok(())
-}
-
-fn single_website_locale() -> Application {
-    app::testing::configure().with_env("WEBSITE_LOCALES", "en").create()
 }
 
 #[laravel::test(app = single_website_locale)]

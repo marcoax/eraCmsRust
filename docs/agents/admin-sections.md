@@ -70,6 +70,19 @@ Paths below are relative to the configured Admin Path. Substitute the section ke
 | GET and POST `/create/{section}` | Enabled form | `create` for opening and storing |
 | GET and PUT `/edit/{section}/{record}` | Enabled form | `edit` for opening and updating. `AdminSection::is_own_record` replaces the section role: Admin User uses it for the Profile |
 
+### Write only what differs from the trait defaults
+
+`AdminSection` and `AdminList` supply these methods. Leave them out unless the section matches the last column.
+
+| Method | Default | Write it when |
+| --- | --- | --- |
+| `AdminSection::find_with_title` | Finds the record by id | `title()` reads a translation: load it, as `src/models/tag/list.rs` does |
+| `AdminSection::delete_record` | Deletes the record | Deletion has its own guard or transaction, as Admin User |
+| `AdminList::list_page` | `Page::default()` | `type Page` is not `()`: load it, as `src/models/widget/list.rs` does |
+| `AdminList::selected` | The selected records still there | They must be deleted in a given order, as Article |
+
+The compiler reports neither omission. Without `find_with_title`, a translated section panics when a record is opened or deleted, so test both. Without `list_page`, the cells that read the page stay empty, so test the value of one.
+
 ### Declare the filters
 
 A model declares its filters once, with `list_filters!` in its `list.rs`, as `src/models/example/list.rs` does. The macro generates the typed query input (`ExampleFilters`, named in `type Filters`) and `Example::FILTERS`, in the order the search bar shows them. A section without filters sets `type Filters = NoFilters`.
@@ -164,4 +177,4 @@ The handlers in `sections.rs` need no change.
 
 When a change affects responsibilities, request flows, architectural decisions or migration status, update the corresponding sections and diagrams in the [Admin architecture map](../architecture/admin.html). Keep proposals separate from verified behaviour and identify the revision covered by any test results.
 
-Use the existing HTTP feature suites for admin sections, forms, lists and the affected models. Assert visible values, errors, redirects and reloaded records, including unchanged siblings on failure. Verify authorization through direct requests. Include the second-use diff and explain any new shared capability or deliberate PHP departure. Passing tests alone cannot establish that the second use stays local.
+Use the existing HTTP feature suites for admin sections, forms, lists and the affected models. Take login, authenticated requests and list rows from `tests/common/mod.rs`: a helper stays in its own file only when it differs on purpose. Assert visible values, errors, redirects and reloaded records, including unchanged siblings on failure. Verify authorization through direct requests. Include the second-use diff and explain any new shared capability or deliberate PHP departure. Passing tests alone cannot establish that the second use stays local.

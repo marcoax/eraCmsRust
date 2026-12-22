@@ -1,29 +1,16 @@
-use app::models::{AdminUser, Metric, MetricTranslation, SortedBuilder};
+mod common;
+
+use app::models::{Metric, MetricTranslation, SortedBuilder};
+use common::{authenticated, login_in_italian as login, single_website_locale};
 use laravel::model::create;
+use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
-use laravel::testing::{TestRequest, TestResponse};
 use laravel::time::Timestamp;
 use serde_json::{Value, json};
 
 const LIST: &str = "/admin-era/list/metrics";
 const CREATE: &str = "/admin-era/create/metrics";
 const LOGIN: &str = "/admin-era/login";
-
-async fn login(app: &Application, role: &'static str) -> laravel::Result<TestResponse> {
-    let password = "Str0ng!Passw0rd";
-    let user = create!(AdminUser::factory().role(role) { password: password, locale: "it" }).await?;
-    Ok(app
-        .post(LOGIN)
-        .form([("email", user.email.as_str()), ("password", password)])
-        .await)
-}
-
-fn authenticated(request: TestRequest, session: &TestResponse) -> TestRequest {
-    request
-        .with_cookies_from(session)
-        .header("sec-fetch-site", "same-origin")
-        .header("X-CSRF-TOKEN", session.cookie("XSRF-TOKEN").unwrap())
-}
 
 fn edit(id: u64) -> String {
     format!("/admin-era/edit/metrics/{id}")
@@ -463,10 +450,6 @@ async fn metrics_and_their_translations_are_deleted_singly_and_in_bulk(app: Appl
     app.assert_database_empty("metrics").await;
     app.assert_database_empty("metric_translations").await;
     Ok(())
-}
-
-fn single_website_locale() -> Application {
-    app::testing::configure().with_env("WEBSITE_LOCALES", "en").create()
 }
 
 #[laravel::test(app = single_website_locale)]
