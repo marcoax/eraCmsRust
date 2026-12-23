@@ -1,16 +1,16 @@
-use laravel::db::Builder;
 use serde_json::{Value, json};
 
 use super::{Domain, DomainTranslation, VALUE};
 use crate::admin_fields::{BooleanField, SortField};
 use crate::admin_form::AdminSection;
 use crate::admin_list::{self, AdminList, Column, ColumnKind, NoFilters, SORT, cell_writer, list_columns};
-use crate::config::website_locales::WebsiteLocales;
 use crate::field_spec::FieldSpec;
+use crate::models::Translated;
 
 impl AdminSection for Domain {
     const SECTION: &'static str = "domains";
     const PAGE_TITLE: &'static str = "Domain";
+    const TRANSLATION: Option<Translated<Self>> = Some(Translated::RECORD);
 
     fn field_spec() -> FieldSpec {
         super::fields::field_spec()
@@ -19,32 +19,12 @@ impl AdminSection for Domain {
     fn id(&self) -> u64 {
         self.id
     }
-
-    async fn find_with_title(id: u64) -> laravel::Result<Self> {
-        Domain::query().with(Domain::translation).find_or_fail(id).await
-    }
-
-    fn title(&self) -> &str {
-        &self.translation.title
-    }
 }
 
 impl AdminList for Domain {
     type Filters = NoFilters;
 
     type Page = ();
-
-    fn list_query(_user: &crate::models::AdminUser) -> Builder<Domain> {
-        let config = laravel::config();
-        let primary = config.section::<WebsiteLocales>().primary.clone();
-
-        Domain::query()
-            .join(
-                "domain_translations",
-                DomainTranslation::domain_id.eq(Domain::id) & DomainTranslation::locale.eq(primary),
-            )
-            .with(Domain::translation)
-    }
 
     fn cell(&self, key: &str, _page: &()) -> laravel::Result<Value> {
         Ok(match key {

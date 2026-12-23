@@ -23,7 +23,7 @@ pub use media::{Cropper, ImageCrop, MediaUpload, SQUARE_CROPPER, StoredFile, ima
 pub use parent_tree::{TreeNode, TreeOption, parent_tree};
 pub use processor::AdminFormProcessor;
 
-use crate::models::AdminUser;
+use crate::models::{AdminUser, Translated, translated};
 
 /// `S::query()` for any section. `#[model]` generates `query` and `delete` on each struct, not on the `Model` trait, so
 /// the defaults of `AdminSection` and `AdminList` call the framework's hidden `__query` and `__delete`, as they do.
@@ -42,15 +42,26 @@ pub trait AdminSection: Model<Key = u64> + RouteModel {
     /// attach a media one of them refers to. Each has the name of its field.
     const ATTACHED_MEDIA: &'static [Column<Self, Option<u64>>] = &[];
 
+    /// `Some(Translated::RECORD)` when the title is translated.
+    const TRANSLATION: Option<Translated<Self>> = None;
+
     fn id(&self) -> u64;
 
-    /// The record with what `title` reads loaded. A section whose title is translated loads the translation here.
+    /// The record with what `title` reads loaded.
     fn find_with_title(id: u64) -> impl Future<Output = laravel::Result<Self>> + Send {
-        model_query::<Self>().find_or_fail(id)
+        let query = model_query::<Self>();
+        match Self::TRANSLATION {
+            Some(translation) => (translation.load)(query),
+            None => query,
+        }
+        .find_or_fail(id)
     }
 
-    /// The title in the Primary Locale: `find_with_title` loads it.
-    fn title(&self) -> &str;
+    /// The record's name, in the Primary Locale when translated: `find_with_title` loads it. A section without
+    /// `TRANSLATION` writes it.
+    fn title(&self) -> &str {
+        (const { translated(Self::TRANSLATION) }.title)(self)
+    }
 
     fn delete_record(self) -> impl Future<Output = laravel::Result<()>> + Send {
         laravel::model::__delete(self)

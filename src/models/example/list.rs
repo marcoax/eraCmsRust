@@ -14,7 +14,7 @@ use crate::admin_list::{
 };
 use crate::config::website_locales::WebsiteLocales;
 use crate::field_spec::FieldSpec;
-use crate::models::ArticleTranslation;
+use crate::models::{ArticleTranslation, Translated};
 
 impl AdminSection for Example {
     const SECTION: &'static str = "examples";
@@ -24,6 +24,7 @@ impl AdminSection for Example {
         Example::doc_media_id,
         Example::image_crop_media_id,
     ];
+    const TRANSLATION: Option<Translated<Self>> = Some(Translated::RECORD);
 
     fn field_spec() -> FieldSpec {
         super::fields::field_spec()
@@ -31,14 +32,6 @@ impl AdminSection for Example {
 
     fn id(&self) -> u64 {
         self.id
-    }
-
-    async fn find_with_title(id: u64) -> laravel::Result<Self> {
-        Example::query().with(Example::translation).find_or_fail(id).await
-    }
-
-    fn title(&self) -> &str {
-        &self.translation.title
     }
 }
 
@@ -108,18 +101,6 @@ impl AdminList for Example {
 
     type Page = ExamplesPage;
     const THUMBNAIL: ModelColumn<Self, Option<u64>> = Example::image_media_id;
-
-    fn list_query(_user: &crate::models::AdminUser) -> Builder<Example> {
-        let config = laravel::config();
-        let primary = config.section::<WebsiteLocales>().primary.clone();
-
-        Example::query()
-            .join(
-                "example_translations",
-                ExampleTranslation::example_id.eq(Example::id) & ExampleTranslation::locale.eq(primary),
-            )
-            .with(Example::translation)
-    }
 
     fn custom_titles(page: &ExamplesPage) -> &[String] {
         &page.custom_titles

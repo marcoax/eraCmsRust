@@ -5,11 +5,12 @@ use super::{Tag, TagTranslation};
 use crate::admin_form::AdminSection;
 use crate::admin_list::{self, AdminList, Column, ColumnKind, NoFilters, list_columns};
 use crate::field_spec::FieldSpec;
-use crate::models::{AdminUser, TranslationBuilder};
+use crate::models::{AdminUser, Translated, TranslationBuilder};
 
 impl AdminSection for Tag {
     const SECTION: &'static str = "tags";
     const PAGE_TITLE: &'static str = "Tags";
+    const TRANSLATION: Option<Translated<Self>> = Some(Translated::RECORD);
 
     fn field_spec() -> FieldSpec {
         super::fields::field_spec()
@@ -17,14 +18,6 @@ impl AdminSection for Tag {
 
     fn id(&self) -> u64 {
         self.id
-    }
-
-    async fn find_with_title(id: u64) -> laravel::Result<Self> {
-        Self::query().with_translation().find_or_fail(id).await
-    }
-
-    fn title(&self) -> &str {
-        self.translation.as_ref().map_or("", |text| &text.title)
     }
 }
 

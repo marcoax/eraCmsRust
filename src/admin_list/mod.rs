@@ -28,7 +28,7 @@ pub use filters::{FilterKind, FilterOption, NoFilters, SearchField, Suggestion, 
 pub use sections::{DashboardGroup, FormUrls, ListSection, SectionMenu, SectionRoutes, Sections, TopBar};
 
 use crate::admin_form::{AdminSection, model_query};
-use crate::models::{AdminUser, HasActiveStatus, StatusBuilder};
+use crate::models::{AdminUser, HasActiveStatus, StatusBuilder, translated};
 
 /// What an Admin Section supplies to the one list of `handlers::admin::lists`: its configuration entry and the typed
 /// queries and values behind its keys.
@@ -43,8 +43,11 @@ pub trait AdminList: AdminSection + ListColumns {
     /// list with [`Thumbnails`] does not.
     const THUMBNAIL: ModelColumn<Self, Option<u64>> = only_attached_media(Self::ATTACHED_MEDIA);
 
-    /// Every record the list may show, with what its cells read loaded.
-    fn list_query(user: &AdminUser) -> Builder<Self>;
+    /// Every record the list may show, with what its cells read loaded. By default, those of a section with
+    /// `AdminSection::TRANSLATION` that have a Primary Locale translation, joined for filters and ordering.
+    fn list_query(_user: &AdminUser) -> Builder<Self> {
+        (const { translated(Self::TRANSLATION) }.join)(model_query::<Self>())
+    }
 
     fn custom_titles(_page: &Self::Page) -> &[String] {
         &[]

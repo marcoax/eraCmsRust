@@ -120,6 +120,11 @@ macro_rules! translated_fields {
             fn load_primary_translation(query: laravel::db::Builder<Self>) -> laravel::db::Builder<Self> {
                 query.with(Self::translation)
             }
+
+            fn primary_title(&self) -> &str {
+                let text: Option<&$translation> = (&*self.translation).into();
+                text.map_or("", |text| &text.title)
+            }
         }
 
         impl $record {
