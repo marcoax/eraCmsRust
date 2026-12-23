@@ -2,6 +2,25 @@
 
 The history of the ports made with this skill, newest first. [php-port.md](php-port.md) says how to score a run and classify an error. Rules live in `SKILL.md`, `php-port.md` and the guide; nothing here is a rule.
 
+## 2026-12-23: HpSlider (#200)
+
+```text
+Score: 39/49 (1 missing, 9 wrong) on the first independent comparison.
+Implementation skill: eracms-rust-admin-module
+Agent: implement | Claude Code | claude-opus-5-6 | effort unknown
+Agent: review | Codex | gpt-6-sol | effort medium
+```
+
+The reviewer found one code defect, the label of the status filter.
+
+| # | Error | Found by | Cause | Action |
+| --- | --- | --- | --- | --- |
+| 1 | The status filter was labelled Active, copied from Widget, where PHP says Status | Reviewer | Instruction present but not followed: each PHP label is compared, not taken from the sibling section | Label corrected |
+| 2 | Rows 10, 11, 34, 42 and 47 (sort limit, page sizes, upload limits, timestamps, factory) cited tests that did not assert the whole row | Reviewer | Instruction present but not followed: recurs from Faq (#203) row 1 | Assertions added to `tests/hp_sliders.rs` |
+| 3 | Rows 3, 15 and 23 (dashboard filters, loading, selection) relied on shared code | Reviewer | Same; recurs from Faq (#203) row 2 | Checked in the browser |
+| 4 | The two slides of PHP `DemoSeeder` and the factory image were not in the plan | Reviewer | Skill instruction missing: `php-port.md` names the dump, not `DemoSeeder`, as a source of records | Questions for the maintainer; guide change to propose |
+| 5 | A slide could not be saved again with its own image: the input passed no current id to the rules | Implementer's test | Specific to this section | Fixed before the commit |
+
 ## 2026-12-22: News (#198)
 
 ```text

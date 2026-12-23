@@ -15,6 +15,7 @@ impl HpSliderFactory {
                 locale: &laravel::config().section::<WebsiteLocales>().primary,
                 title: fake.sentence(),
                 description: Some(fake.sentence()),
+                link: Some("https://example.test/slide".to_owned()),
                 btn_title: Some("Link title".to_owned()),
             },
         })

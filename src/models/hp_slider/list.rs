@@ -31,7 +31,7 @@ list_filters!(
     HpSlider,
     HpSliderFilters,
     #[validate(max_value(1))]
-    is_active: u8 => Filter::active_status("column.isActive"),
+    is_active: u8 => Filter::active_status("column.status"),
 );
 
 impl AdminList for HpSlider {

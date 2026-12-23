@@ -155,7 +155,8 @@ async fn the_dashboard_counts_the_slides_and_the_list_refuses_an_unlisted_page_s
             .with_cookies_from(&session)
             .await
             .assert_inertia()
-            .equals("pagination.perPage", used);
+            .equals("pagination.perPage", used)
+            .equals("pagination.pageSizes", json!([5, 25, 50, 100, 250, 500]));
     }
     Ok(())
 }
@@ -208,6 +209,20 @@ async fn the_list_sorts_by_position_first_and_by_every_orderable_column(app: App
             .await;
         assert_eq!(ids(&page)[place], b, "is_active {direction}");
     }
+    app.get(format!(
+        "{LIST}?order_by[]=is_active&order_by[]=title&order_by[]=sort&order_by[]=id&order_type[]=desc"
+    ))
+    .with_cookies_from(&session)
+    .await
+    .assert_inertia()
+    .satisfies("columns", |columns: Vec<Value>| {
+        columns
+            .iter()
+            .filter(|column| !column["sortDirection"].is_null())
+            .map(|column| column["key"].as_str().unwrap())
+            .collect::<Vec<_>>()
+            == ["title", "is_active", "sort"]
+    });
     Ok(())
 }
 
@@ -508,8 +523,16 @@ async fn an_edit_keeps_what_it_omits_and_clears_what_it_empties(app: Application
     authenticated(app.post(CREATE).json(payload()), &session)
         .await
         .assert_redirect();
-    let id = HpSlider::query().sole().await?.id;
+    let mut created = HpSlider::query().sole().await?;
+    let id = created.id;
     let url = edit(id);
+    let long_ago = at("2026-12-01T08:00:00Z");
+    assert!(created.created_at > long_ago && created.updated_at > long_ago);
+    update!(created {
+        created_at: long_ago,
+        updated_at: long_ago
+    })
+    .await?;
 
     authenticated(
         app.put(&url).json(json!({ "title": "Revised", "is_active": false })),
@@ -519,6 +542,7 @@ async fn an_edit_keeps_what_it_omits_and_clears_what_it_empties(app: Application
     .assert_redirect_to(&url);
     let saved = HpSlider::find_or_fail(id).await?;
     assert_eq!((saved.sort, saved.is_active), (Some(10), false));
+    assert!(saved.created_at == long_ago && saved.updated_at > long_ago);
     let en = text(id, "en").await?;
     assert_eq!(
         (en.title.as_str(), en.description.as_deref()),
@@ -755,6 +779,19 @@ async fn the_form_attaches_keeps_replaces_and_clears_the_image_the_list_shows(ap
     let session = login(&app, "user").await?;
     let pdf = || Attachment::from_data(PDF.to_vec(), "scheda.pdf");
     send(&app, &session, UPLOAD, pdf()).await.assert_invalid(&["file"]);
+    let mut too_large = b"\x89PNG\r\n\x1a\n".to_vec();
+    too_large.resize(2048 * 1024 + 1, 0);
+    let too_large = Attachment::from_data(too_large, "large.png");
+    for (file, message) in [
+        (too_large, "media.tooLarge"),
+        (Attachment::fake_image("wide.png", 3001, 10), "media.tooWide"),
+        (Attachment::fake_image("tall.png", 10, 3001), "media.tooWide"),
+    ] {
+        send(&app, &session, UPLOAD, file)
+            .await
+            .assert_unprocessable()
+            .assert_json_path("errors.file.0", message);
+    }
     let image = |name: &str| Attachment::fake_image(name, 64, 48);
     let first = upload_media(&app, &session, UPLOAD, image("first.png")).await;
     let second = upload_media(&app, &session, UPLOAD, image("second.png")).await;
@@ -856,6 +893,8 @@ async fn the_factory_makes_an_active_slide_with_a_position(_app: Application) ->
         let text = text(made.id, "en").await?;
         assert!(!text.title.is_empty());
         assert!(text.description.is_some_and(|description| !description.is_empty()));
+        assert_eq!(text.link.as_deref(), Some("https://example.test/slide"));
+        assert_eq!(text.btn_title.as_deref(), Some("Link title"));
     }
     Ok(())
 }
