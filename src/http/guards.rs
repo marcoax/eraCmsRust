@@ -22,6 +22,9 @@ struct LoggedInAdmin {
     id: u64,
     /// The password hash signed with the application's key, as the framework's own session guard keeps it.
     password_fingerprint: String,
+    /// The superuser impersonating this Admin User, whom stopping restores.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    impersonator: Option<Box<LoggedInAdmin>>,
 }
 
 /// A request whose admin session ended after it was authenticated. `src/app.rs` sends a browser to the admin login.
@@ -33,7 +36,8 @@ pub struct AdminSessionEnded;
 /// Resolves the Admin User from its own session key, since the framework allows one session guard (#2).
 ///
 /// The session is valid while the Admin User is active and their stored password hash is the one it was opened with.
-/// Without a valid session, the "Remember me" cookie opens one.
+/// Without a valid session, the "Remember me" cookie opens one. While a superuser impersonates someone, the session is
+/// the impersonated Admin User's and also keeps the superuser's login.
 #[singleton]
 pub struct AdminSession;
 
@@ -42,17 +46,46 @@ impl AdminSession {
     ///
     /// `admin_user` must carry the password hash as stored.
     pub fn log_in(request: &Request, admin_user: &AdminUser) -> laravel::Result<()> {
-        let password_fingerprint = fingerprint(request, admin_user)?;
-        let session = request.session()?;
-        session.regenerate()?;
-        session.put(
-            ADMIN_SESSION_KEY,
-            LoggedInAdmin {
-                id: admin_user.id,
-                password_fingerprint,
-            },
-        );
+        open(request, admin_user, None)
+    }
 
+    /// Opens a new session for the Admin User logged in here, for the password they have just changed. An
+    /// impersonation goes on.
+    pub fn stay_logged_in(request: &Request, admin_user: &AdminUser) -> laravel::Result<()> {
+        let impersonator = logged_in(request)?
+            .filter(|login| login.id == admin_user.id)
+            .and_then(|login| login.impersonator);
+        open(request, admin_user, impersonator)
+    }
+
+    pub fn is_impersonating(request: &Request) -> laravel::Result<bool> {
+        Ok(logged_in(request)?.is_some_and(|login| login.impersonator.is_some()))
+    }
+
+    /// Makes this session `target`'s, keeping the current login to return to. The caller checks
+    /// `AdminUser::may_be_impersonated_by`.
+    pub fn start_impersonation(request: &Request, target: &AdminUser) -> laravel::Result<()> {
+        let impersonator = logged_in(request)?.ok_or(AdminSessionEnded)?;
+        let (impersonator_id, impersonated_id) = (impersonator.id, target.id);
+        open(request, target, Some(Box::new(impersonator)))?;
+        tracing::info!(impersonator_id, impersonated_id, "Impersonation started");
+        Ok(())
+    }
+
+    /// Returns this session to the superuser, or logs it out when their login is no longer valid. Answers 403 without
+    /// an impersonation.
+    pub async fn stop_impersonation(request: &Request) -> laravel::Result<()> {
+        let login = logged_in(request)?;
+        let Some((impersonated_id, impersonator)) = login.and_then(|login| Some((login.id, login.impersonator?)))
+        else {
+            laravel::abort!(403);
+        };
+        let impersonator_id = impersonator.id;
+        match find_logged_in(request, impersonator.id, impersonator.password_fingerprint).await? {
+            Some(admin_user) => open(request, &admin_user, None)?,
+            None => close(request)?,
+        }
+        tracing::info!(impersonator_id, impersonated_id, "Impersonation stopped");
         Ok(())
     }
 
@@ -75,28 +108,60 @@ impl AdminSession {
         Ok(())
     }
 
-    /// Ends the remembered logins of `admin_user` on every device, and logs this browser out.
+    /// Ends the remembered logins of `admin_user` on every device, and logs this browser out. While they are
+    /// impersonated, ends the superuser's instead and leaves theirs.
     ///
     /// Forgets only the Admin User, so that a website User logged in on the same browser stays logged in.
     pub async fn log_out(request: &Request, admin_user: &AdminUser) -> laravel::Result<()> {
-        new_token(admin_user).await?;
+        let impersonator = logged_in(request)?.and_then(|login| login.impersonator);
+        new_token(impersonator.map_or(admin_user.id, |login| login.id)).await?;
         if let Some(cookie) = RememberCookie::of(request) {
             cookie.forget();
         }
-        let session = request.session()?;
-        session.forget(ADMIN_SESSION_KEY);
-        session.regenerate()
+        close(request)
     }
 
     pub async fn admin_user(&self, request: &Request) -> laravel::Result<Option<AdminUser>> {
-        if let Some(login) = request.session()?.get::<LoggedInAdmin>(ADMIN_SESSION_KEY)
-            && let Some(admin_user) = find_logged_in(request, login.id, login.password_fingerprint).await?
-        {
-            return Ok(Some(admin_user));
+        if let Some(login) = logged_in(request)? {
+            if let Some(admin_user) = find_logged_in(request, login.id, login.password_fingerprint).await? {
+                return Ok(Some(admin_user));
+            }
+            // Nothing of an interrupted impersonation stays behind, not even the superuser's login.
+            if login.impersonator.is_some() {
+                close(request)?;
+            }
         }
 
         recall(request).await
     }
+}
+
+fn logged_in(request: &Request) -> laravel::Result<Option<LoggedInAdmin>> {
+    Ok(request.session()?.get::<LoggedInAdmin>(ADMIN_SESSION_KEY))
+}
+
+/// Puts `admin_user` in the session under a new session id, keeping the rest of the session.
+fn open(request: &Request, admin_user: &AdminUser, impersonator: Option<Box<LoggedInAdmin>>) -> laravel::Result<()> {
+    let password_fingerprint = fingerprint(request, admin_user)?;
+    let session = request.session()?;
+    session.regenerate()?;
+    session.put(
+        ADMIN_SESSION_KEY,
+        LoggedInAdmin {
+            id: admin_user.id,
+            password_fingerprint,
+            impersonator,
+        },
+    );
+
+    Ok(())
+}
+
+/// Forgets only the Admin User, so that a website User logged in on the same browser stays logged in.
+fn close(request: &Request) -> laravel::Result<()> {
+    let session = request.session()?;
+    session.forget(ADMIN_SESSION_KEY);
+    session.regenerate()
 }
 
 /// Logs in the Admin User the remember cookie identifies, and removes a cookie that identifies none.

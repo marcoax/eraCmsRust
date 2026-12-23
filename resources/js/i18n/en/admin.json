@@ -150,7 +150,12 @@
         "failed": "Could not generate the item.",
         "noPool": "No placeholder text is available."
     },
+    "impersonation": {
+        "banner": "You are browsing as {{name}}",
+        "stop": "Back to your identity"
+    },
     "list": {
+        "impersonate": "Impersonate",
         "firstNameRequired": "First name is required.",
         "lastNameRequired": "Last name is required.",
         "emailInvalid": "Enter a valid email address.",

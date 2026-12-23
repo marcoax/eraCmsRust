@@ -178,7 +178,10 @@ pub const ADMIN_USERS: ListSection = ListSection {
     },
     columns: AdminUser::COLUMNS,
     search: &[],
-    actions: Actions::DEFAULT,
+    actions: Actions {
+        impersonate: ActionAvailability::WithRoles(&["su"]),
+        ..Actions::DEFAULT
+    },
     default_order: &[("first_name", Direction::Asc)],
     page_sizes: PAGE_SIZES,
     default_page_size: DEFAULT_PAGE_SIZE,

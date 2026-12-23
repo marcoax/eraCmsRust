@@ -150,7 +150,12 @@
         "failed": "Impossibile generare l’elemento.",
         "noPool": "Nessun testo segnaposto disponibile."
     },
+    "impersonation": {
+        "banner": "Stai navigando come {{name}}",
+        "stop": "Torna alla tua identità"
+    },
     "list": {
+        "impersonate": "Impersona",
         "firstNameRequired": "Il nome è obbligatorio.",
         "lastNameRequired": "Il cognome è obbligatorio.",
         "emailInvalid": "Inserisci un indirizzo email valido.",

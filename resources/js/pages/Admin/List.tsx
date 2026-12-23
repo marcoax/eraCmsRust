@@ -671,6 +671,7 @@ export default function List({
                                                                         record: row.label,
                                                                     })}
                                                                     onDelete={() => remove([row.id], false)}
+                                                                    onImpersonate={(url) => router.post(url)}
                                                                 />
                                                             ))}
                                                         </div>
@@ -890,7 +891,13 @@ function SearchInput({ field, label }: { field: SearchField; label: (key: string
     );
 }
 
-function RowAction(props: { action: Action; search: string; label: string; onDelete: () => void }) {
+function RowAction(props: {
+    action: Action;
+    search: string;
+    label: string;
+    onDelete: () => void;
+    onImpersonate: (url: string) => void;
+}) {
     const { action } = props;
     const icon = <i className={`fa-solid ${action.icon}`} aria-hidden="true" />;
     const canDelete = action.method === 'DELETE' && Boolean(action.url);
@@ -900,6 +907,20 @@ function RowAction(props: { action: Action; search: string; label: string; onDel
             <Link href={action.url + props.search} className="btn btn-outline" aria-label={props.label}>
                 {icon}
             </Link>
+        );
+    }
+
+    const { url } = action;
+    if (action.key === 'impersonate' && url) {
+        return (
+            <button
+                type="button"
+                className="btn btn-outline"
+                aria-label={props.label}
+                onClick={() => props.onImpersonate(url)}
+            >
+                {icon}
+            </button>
         );
     }
 

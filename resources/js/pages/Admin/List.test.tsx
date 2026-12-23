@@ -15,7 +15,7 @@ type VisitOptions = {
 };
 
 const inertia = vi.hoisted(() => ({
-    router: { get: vi.fn(), patch: vi.fn(), delete: vi.fn(), reload: vi.fn() },
+    router: { get: vi.fn(), patch: vi.fn(), delete: vi.fn(), post: vi.fn(), reload: vi.fn() },
     url: '/admin-era/list/articles?page=2',
 }));
 const ask = vi.hoisted(() => vi.fn());
@@ -257,4 +257,25 @@ it('a failed inline edit shows the alert and puts the saved value back', () => {
     expect(refreshButton(container)).not.toBeNull();
     expect(editableInput(container).value).toBe('Saved title');
     expect(notify).not.toHaveBeenCalled();
+});
+
+it('the impersonate action posts to its address', () => {
+    const props = makeProps();
+    props.rows[0]!.actions = [
+        {
+            key: 'impersonate',
+            label: 'list.impersonate',
+            icon: 'fa-users',
+            mode: 'link',
+            url: '/admin-era/impersonate/adminusers/7',
+            method: 'POST',
+        },
+    ];
+    const container = renderList(props);
+
+    const button = container.querySelector<HTMLButtonElement>('td.list-actions button')!;
+    flushSync(() => button.click());
+
+    expect(button.getAttribute('aria-label')).toContain('Impersonate');
+    expect(inertia.router.post).toHaveBeenCalledWith('/admin-era/impersonate/adminusers/7');
 });
