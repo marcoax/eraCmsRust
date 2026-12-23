@@ -10,6 +10,7 @@ use crate::admin_form::AdminSection;
 #[derive(Serialize)]
 pub struct StateInput {
     pub country_id: Option<u64>,
+    #[validate(label = "name")]
     #[serde(serialize_with = "RequiredTextField::serialize")]
     pub title: Option<String>,
     pub is_active: bool,

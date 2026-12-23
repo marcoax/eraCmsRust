@@ -1271,7 +1271,7 @@ async fn a_missing_title_and_a_taken_code_are_reported_with_the_other_errors(app
         .assert_invalid_messages(&[
             ("title", "list.titleRequired"),
             ("code", "list.codeTaken"),
-            ("sort", "at least 0"),
+            ("sort", "Ordinamento deve essere almeno 0."),
         ]);
     Ok(())
 }

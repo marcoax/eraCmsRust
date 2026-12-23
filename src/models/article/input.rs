@@ -28,6 +28,7 @@ pub struct ArticleInput {
     pub template_id: Sometimes<Option<u64>>,
     #[serde(serialize_with = "serialize_optional")]
     pub color: Sometimes<Option<String>>,
+    #[validate(label = "external url")]
     #[serde(serialize_with = "serialize_optional")]
     pub link: Sometimes<Option<String>>,
     #[serde(serialize_with = "serialize_optional")]

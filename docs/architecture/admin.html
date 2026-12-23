@@ -1096,7 +1096,11 @@ flowchart LR
                                 </td>
                                 <td class="px-3 py-2">
                                     Il middleware Inertia legge <code>AdminUser.locale</code> anche per le pagine di
-                                    errore. I titoli delle schede usano le stesse Label dell'interfaccia. Inglese al
+                                    errore. I titoli delle schede usano le stesse Label dell'interfaccia.
+                                    <code>authenticate_admin</code> lo imposta come lingua della richiesta: i messaggi
+                                    di validazione del framework vengono da <code>lang/it.json</code>, i nostri restano
+                                    chiavi tradotte da React
+                                    (<a href="https://github.com/marcoax/eraCmsRust/issues/174">#174</a>). Inglese al
                                     login e senza catalogo; lingue dal codice, non dal Domain <code>admin_lang</code>:
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/171">#171</a>.
                                 </td>

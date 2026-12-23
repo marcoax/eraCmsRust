@@ -131,7 +131,7 @@ impl Example {
                         .await?
                         .unwrap_or(-1_i32)
                         .checked_add(1)
-                        .ok_or_else(|| InvalidInput::new().with("sort", "No automatic sort value is available."))?,
+                        .ok_or_else(|| InvalidInput::new().with("sort", "form.sortUnavailable"))?,
                 };
                 create!(Example {
                     article_id: input.article_id,

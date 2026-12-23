@@ -190,6 +190,21 @@ it('a failed load keeps the rows and shows the alert for an HTTP error and a los
     expect(editableInput(container).value).toBe('Saved title');
 });
 
+it('a refused inline edit shows our key translated and a framework message as sent, colon included', () => {
+    const container = renderList(makeProps(), createAdminI18n('it'));
+    const input = editableInput(container);
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'Changed');
+    flushSync(() => input.dispatchEvent(new Event('input', { bubbles: true })));
+    flushSync(() => input.dispatchEvent(new Event('focusout', { bubbles: true })));
+    const { onError } = inertia.router.patch.mock.calls[0]![2] as { onError: (errors: object) => void };
+
+    flushSync(() => onError({ title: 'list.titleRequired' }));
+    expect(notify).toHaveBeenLastCalledWith('Il campo titolo è richiesto.', 'error');
+
+    flushSync(() => onError({ title: 'Titolo deve iniziare con uno dei seguenti: a, b.' }));
+    expect(notify).toHaveBeenLastCalledWith('Titolo deve iniziare con uno dei seguenti: a, b.', 'error');
+});
+
 it('asks the delete question in both languages and a failed delete offers a refresh that reloads the list', async () => {
     ask.mockResolvedValue(true);
     const container = renderList();

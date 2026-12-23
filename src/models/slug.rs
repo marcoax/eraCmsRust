@@ -13,12 +13,7 @@ pub(super) async fn slug_from_title<F: Future<Output = laravel::Result<bool>> + 
     let base = shorten_slug(&slug, SLUG_MAX_LENGTH);
 
     if base.is_empty() {
-        return Err(InvalidInput::new()
-            .with(
-                slug_field,
-                "The slug cannot be generated from the title, please enter one.",
-            )
-            .into());
+        return Err(InvalidInput::new().with(slug_field, "form.slugNotGenerated").into());
     }
 
     first_available(base, first_suffix, taken, shorten_slug).await

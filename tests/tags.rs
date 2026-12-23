@@ -428,7 +428,7 @@ async fn the_tag_form_draws_the_php_field_spec_and_keeps_its_slug_rule(app: Appl
             ("slug", &"a".repeat(256)),
         ])
         .await
-        .assert_invalid_messages(&[("slug", "The slug field must not be greater than 255 characters.")]);
+        .assert_invalid_messages(&[("slug", "Slug non può contenere più di 255 caratteri.")]);
     authenticated(app.put(edit(tag.id)).from(&edit(tag.id)), &session)
         .form([
             ("title", "Title"),
@@ -436,7 +436,7 @@ async fn the_tag_form_draws_the_php_field_spec_and_keeps_its_slug_rule(app: Appl
             ("slug", &"a".repeat(256)),
         ])
         .await
-        .assert_invalid_messages(&[("slug", "The slug field must not be greater than 255 characters.")]);
+        .assert_invalid_messages(&[("slug", "Slug non può contenere più di 255 caratteri.")]);
     let unchanged = Tag::find_or_fail(tag.id).await?;
     assert_eq!(unchanged.slug, tag.slug);
     assert_eq!(Tag::query().count().await?, 1);

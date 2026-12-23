@@ -49,7 +49,7 @@ The site is prepared locally and transferred with its database, so its accounts 
 1. Prepare the site locally: content, Admin Users, passwords.
 2. Delete the development accounts: `laravel eracms:remove-dev-users` lists every Admin User and website user. Select the ones to delete, then confirm. At least one active superuser must remain.
 3. Run the diagnostic: `laravel eracms:check-dev-users`. It exits with an error while any account, whatever its email, still uses the public development password. A development address alone is only a warning. It changes nothing.
-4. When it passes, transfer the site with its database and `storage/app/media`.
+4. When it passes, transfer the site with its database and `storage/app/media`. Besides `public/`, `resources/views/` and `storage/`, the server needs `lang/` in the application's directory: the binary reads it when it starts, and without it the framework's validation messages are in English. Restart the server after a change to `lang/`.
 
 ## About Laravel
 

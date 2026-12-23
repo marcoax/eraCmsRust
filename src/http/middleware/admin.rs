@@ -2,6 +2,7 @@ use laravel::auth::Authenticated;
 use laravel::http::middleware::PreventRequestForgery;
 use laravel::http::{Next, Response, middleware};
 use laravel::inertia::{self, props};
+use laravel::lang;
 use laravel::prelude::*;
 use serde::Serialize;
 
@@ -100,6 +101,7 @@ pub async fn authenticate_admin(
         }
         return Ok(redirect!(sessions::create).into_response());
     };
+    lang::set_locale(admin_user.admin_locale());
 
     inertia::share(
         "adminUser",

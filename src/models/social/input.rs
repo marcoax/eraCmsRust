@@ -11,8 +11,10 @@ use crate::admin_form::AdminSection;
 pub struct SocialInput {
     #[serde(serialize_with = "RequiredTextField::serialize")]
     pub title: Option<String>,
+    #[validate(label = "Font-Awesome class")]
     #[serde(serialize_with = "RequiredTextField::serialize")]
     pub icon: Option<String>,
+    #[validate(label = "social link")]
     #[serde(serialize_with = "RequiredTextField::serialize")]
     pub link: Option<String>,
     /// Omitted keeps the stored image, `null` detaches it.

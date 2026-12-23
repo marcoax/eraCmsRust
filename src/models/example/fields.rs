@@ -8,7 +8,7 @@ use crate::models::translated_text::TITLE;
 pub(super) fn field_spec() -> FieldSpec {
     FieldSpec::translated(Example::SECTION, Example::TRANSLATED_ATTRIBUTES)
         .add(Field::relation("article_id", false).label("field.articleRelation"))
-        .add(Field::required_relation("article_2_id", "Choose an Article.").label("field.searchableArticleRelation"))
+        .add(Field::required_relation("article_2_id", "form.articleRequired").label("field.searchableArticleRelation"))
         .add(Field::relation("article_3_id", false).label("field.articleRelationTree"))
         .add(Field::relation("multiple_articles", false).label("field.articleRelationMultiple"))
         .add(Field::control("language", languages).label("form.locale"))
