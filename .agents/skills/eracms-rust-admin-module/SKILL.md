@@ -9,6 +9,14 @@ Answer in the language of the request. [Extending Admin Sections](../../../docs/
 
 `--maintainer-test` adds a manual test by the user at the end of step 5. It is off by default.
 
+## The plan file
+
+One Markdown file outside the checkout carries the work across compactions and sessions. Create it in step 1 and write each finding when it is settled, with its file and line; the steps below say what it holds. Give the user its path with the plan.
+
+After a compaction, reopen the plan file, then only the sources that the current step needs.
+
+**Starting from an approved plan**, when the request names a plan file marked approved: read it, compare its base commit with `HEAD` for the files it names, and go to step 4. Read the guide sections the file lists instead of the whole guide. A change that contradicts the plan returns to step 3; without one, the approval stands.
+
 ## 1. Find what exists
 
 Search `SECTIONS` in `src/config/admin_list.rs`, `src/models/`, `database/migrations/`, `database/seeders/`, both `resources/js/i18n/*/admin.json` and, by glossary name, the PHP checkout (`docs/agents/php-parity.md` says where it is).
@@ -55,7 +63,9 @@ The plan is a preview: the working tree stays exactly as it was (`git status --s
 5. unsupported options: each with the functions that depend on it and the open issue that covers it, or a draft issue. The maintainer chooses to wait or to go on without it. When the record cannot be saved without the field, waiting is the only choice;
 6. the checks of step 5 that apply.
 
-Then wait for explicit approval, also when the request says to skip the plan. A changed plan is shown and approved again.
+The plan file holds these six points and what a new session needs to build from them: the base commit, the guide sections to read, and for each capability the declaration to follow, with path and symbol. For a port it also holds the parity table.
+
+Then wait for explicit approval, also when the request says to skip the plan. Record the approval, with its date and the user's answers, in the plan file. A changed plan is shown and approved again.
 
 ## 4. Build
 
@@ -90,8 +100,10 @@ A list-only section skips the create, store, edit and update checks; a disabled 
 - **Unused fields**: read the migration, the `translated_fields!` declaration and the input field by field, and name the list column, form field, filter, relation or save effect that uses each. Remove whatever has none.
 - **Labels**: every `section.`, `column.`, `field.` and `list.` key the section uses is in both catalogs.
 - **Browser review**, required for every section: with `running-the-app`, on a disposable database, drive the running app in the browser as the allowed role. Open the section from its menu, then the list, each sort, each inline edit, create, reopen, edit, a refused submission, single and bulk delete; open it as a refused role too. For a list-only section, the form routes answer 404. Record each action with what the page showed.
+  - Start the server with `APP_URL=http://127.0.0.1:8010` and open that address in place of `localhost:8010`: cookies ignore the port, so on `localhost` the maintainer's app on port 8000 and this one overwrite each other's session.
+  - Check the order of nullable columns on a disposable PostgreSQL database: `createdb -h 127.0.0.1 -U postgres eracms_review`, then `DATABASE_URL=postgres://postgres@127.0.0.1/eracms_review` on every command, and `dropdb -h 127.0.0.1 -U postgres eracms_review` at the end. Without the host and user the commands fail.
 - **Duplication**: take every function, rule, query expression and React block the diff adds, and search the other sections for the same behaviour, `src/models/*/`, `src/config/admin_list.rs` and `resources/js/` included. Code that differs only in names, columns or labels is one shared behaviour written twice. List each case with the path of every copy, the shared owner it belongs to (the guide's ownership table) and the open issue that covers it, or a draft issue. Ask the user whether to unify it now or in that issue. An empty result is reported too, with what was searched.
-- The checks of `.vite-hooks/pre-commit`, then the whole test suite.
+- The checks of `.vite-hooks/pre-commit`, then the whole test suite. When the linker crashes or rustc reports an incremental compilation error, run the same command again with `CARGO_INCREMENTAL=0`.
 
 Update the documents the guide and `docs/agents/php-parity.md` ask for, and add the section's row to the [capability matrix](../../../docs/architecture/admin.html#matrice). Done when every check has a result. For a port, run its separate review now.
 
