@@ -33,6 +33,7 @@ pub struct ExampleInput {
     pub lng: Option<String>,
     #[serde(serialize_with = "serialize_optional")]
     pub color: Sometimes<Option<String>>,
+    #[validate(label = "external url")]
     #[serde(serialize_with = "serialize_optional")]
     pub link: Sometimes<Option<String>>,
     pub image_media_id: Option<u64>,
@@ -126,15 +127,15 @@ impl ExampleInput {
 
         let mut errors = InvalidInput::new();
         if self.article_2_id.is_none() {
-            errors.add("article_2_id", "Choose an Article.");
+            errors.add("article_2_id", "form.articleRequired");
         }
         for (field, id) in singles {
             if id.is_some_and(|id| !existing.contains(&id)) {
-                errors.add(field, "The selected Article does not exist.");
+                errors.add(field, "form.invalidArticle");
             }
         }
         if self.example_articles.iter().any(|id| !existing.contains(id)) {
-            errors.add("example_articles", "One or more selected Articles do not exist.");
+            errors.add("example_articles", "form.invalidArticles");
         }
         if !errors.is_empty() {
             return Err(errors.into());

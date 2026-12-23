@@ -455,7 +455,7 @@ async fn the_social_form_draws_the_php_field_spec_and_keeps_its_icon_rule(app: A
         ("", ["list.iconRequired"]),
         (
             too_long_and_invalid.as_str(),
-            ["The icon field must not be greater than 64 characters."],
+            ["The Font-Awesome class field must not be greater than 64 characters."],
         ),
         ("fa-solid fa-user", ["list.iconInvalid"]),
     ] {

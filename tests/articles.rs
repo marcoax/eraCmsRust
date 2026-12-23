@@ -729,10 +729,7 @@ async fn a_title_with_no_usable_characters_asks_for_a_slug(app: Application) -> 
 
         assert_eq!(
             rejections(result),
-            [(
-                "slug".to_string(),
-                vec!["The slug cannot be generated from the title, please enter one.".to_string()]
-            )],
+            [("slug".to_string(), vec!["form.slugNotGenerated".to_string()])],
             "{title}"
         );
     }

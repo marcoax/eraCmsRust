@@ -215,9 +215,7 @@ impl Article {
             reject_missing_parent(input.parent_id).await?;
 
             if ancestors_from(input.parent_id).await?.contains(&id) {
-                return Err(rejected_parent(
-                    "An Article cannot sit under itself or one of its descendants.",
-                ));
+                return Err(rejected_parent("form.parentCycle"));
             }
 
             let mut article = Article::find_or_fail(id).await?;
@@ -304,11 +302,8 @@ async fn sort_after_children_of(parent_id: Option<u64>) -> laravel::Result<i32> 
         return Ok(0);
     };
 
-    last.checked_add(1).ok_or_else(|| {
-        InvalidInput::new()
-            .with("sort", "No automatic sort value is available for these siblings.")
-            .into()
-    })
+    last.checked_add(1)
+        .ok_or_else(|| InvalidInput::new().with("sort", "form.siblingSortUnavailable").into())
 }
 
 async fn reject_missing_parent(parent_id: Option<u64>) -> laravel::Result<()> {
@@ -317,7 +312,7 @@ async fn reject_missing_parent(parent_id: Option<u64>) -> laravel::Result<()> {
     };
 
     if Article::find(parent_id).await?.is_none() {
-        return Err(rejected_parent("The parent Article does not exist."));
+        return Err(rejected_parent("form.invalidParent"));
     }
 
     Ok(())

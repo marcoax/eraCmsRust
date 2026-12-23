@@ -13,9 +13,11 @@ pub struct SocialInput {
     #[serde(serialize_with = "RequiredTextField::serialize")]
     pub title: Option<String>,
     #[fill(skip)]
+    #[validate(label = "Font-Awesome class")]
     #[serde(serialize_with = "RequiredTextField::serialize")]
     pub icon: Option<String>,
     #[fill(skip)]
+    #[validate(label = "social link")]
     #[serde(serialize_with = "RequiredTextField::serialize")]
     pub link: Option<String>,
     /// Omitted keeps the stored image, `null` detaches it.

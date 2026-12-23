@@ -6,7 +6,7 @@ use super::{Faq, FaqTextInput};
 use crate::admin_fields::{RequiredTextField, serialize_optional};
 use crate::admin_form::AdminSection;
 
-const DESCRIPTION_REQUIRED: &str = "The description field is required.";
+const DESCRIPTION_REQUIRED: &str = "form.descriptionRequired";
 
 #[laravel::input]
 #[derive(Serialize)]

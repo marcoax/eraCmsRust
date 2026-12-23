@@ -281,7 +281,7 @@ async fn store_and_update_report_the_article_field_errors_together(app: Applicat
                 "menu_title": ["The menu title field must not be greater than 255 characters."],
                 "subtitle": ["The subtitle field must not be greater than 255 characters."],
                 "slug": ["The slug field must not be greater than 255 characters."],
-                "link": ["The link field must not be greater than 255 characters."],
+                "link": ["The external url field must not be greater than 255 characters."],
                 "video": ["The video field must not be greater than 255 characters."],
                 "seo_title": ["The seo title field must not be greater than 255 characters."],
                 "seo_description": ["The seo description field must not be greater than 255 characters."],

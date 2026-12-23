@@ -335,9 +335,7 @@ pub(crate) fn texts<T: LocaleText>(
         if let Some(locale) = locales.secondary() {
             written.push((locale, text));
         } else if !text.is_blank() || text.excludes_from_search_engines() {
-            return Err(InvalidInput::new()
-                .with("secondary", "No Secondary Locale is configured.")
-                .into());
+            return Err(InvalidInput::new().with("secondary", "form.noSecondaryLocale").into());
         }
     }
     Ok(Texts { written })
@@ -375,9 +373,9 @@ pub(crate) async fn chosen_slug<F: Future<Output = laravel::Result<bool>> + Send
     is_taken: impl Fn(String) -> F + Sync,
 ) -> laravel::Result<String> {
     match drop_blank(given) {
-        Some(slug) if is_reserved(&slug) && stored != Some(slug.as_str()) => Err(InvalidInput::new()
-            .with(slug_field, "The slug is the address of another part of the website.")
-            .into()),
+        Some(slug) if is_reserved(&slug) && stored != Some(slug.as_str()) => {
+            Err(InvalidInput::new().with(slug_field, "form.slugReserved").into())
+        }
         Some(slug) => Ok(slug),
         None => {
             slug_from_title(title, slug_field, 2, |slug| {
@@ -405,9 +403,7 @@ pub(crate) fn reject_taken_slug(error: laravel::Error, slug_field: &str) -> lara
         return error;
     }
 
-    InvalidInput::new()
-        .with(slug_field, "The slug has already been taken.")
-        .into()
+    InvalidInput::new().with(slug_field, "form.slugTaken").into()
 }
 
 pub(crate) fn clean_html(html: &Option<String>) -> Option<String> {
