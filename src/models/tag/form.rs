@@ -1,14 +1,13 @@
-use laravel::db;
-use laravel::model::{create, update};
+use laravel::model::{Fill, create, update};
 use laravel::validation::Sometimes;
 use serde_json::{Map, Value};
 
-use super::{Tag, TagInput};
-use crate::admin_form::{AdminForm, AdminSection, FormField};
+use super::{Tag, TagInput, TagTextInput};
+use crate::admin_form::{AdminForm, AdminFormProcessor, AdminSection, FormField};
 use crate::config::website_locales::WebsiteLocales;
 use crate::models::AdminUser;
 use crate::models::slug::{available_slug, slug_from_title};
-use crate::models::translated_text::{TITLE, drop_blank, reject_taken_slug};
+use crate::models::translated_text::{Texts, drop_blank, reject_taken_slug};
 
 impl AdminForm for Tag {
     type Input = TagInput;
@@ -21,37 +20,53 @@ impl AdminForm for Tag {
         Tag::text_form_values(tag).await
     }
 
-    async fn create_record(mut input: TagInput, _: &AdminUser) -> laravel::Result<Self> {
-        let config = laravel::config();
-        let title = TITLE.require("title", input.title.clone())?;
-        let titles = input.take_validated_texts(config.section::<WebsiteLocales>()).await?;
-        let slug = resolve_slug(input.slug, None, &title).await?;
-        db::transaction(async |_| {
-            let tag = create!(Tag { slug: Some(slug) })
-                .await
-                .map_err(|error| reject_taken_slug(error, "slug"))?;
-            tag.save_texts(&titles).await?;
-            Ok(tag)
-        })
-        .await
+    async fn create_record(input: TagInput, actor: &AdminUser) -> laravel::Result<Self> {
+        Self::process_create(input, actor).await
     }
 
-    async fn update_record(mut self, mut input: TagInput, _: &AdminUser) -> laravel::Result<()> {
+    async fn update_record(self, input: TagInput, actor: &AdminUser) -> laravel::Result<()> {
+        self.process_update(input, actor).await
+    }
+}
+
+#[derive(Fill)]
+#[fills(Tag)]
+pub struct TagValues {
+    slug: Option<String>,
+    #[fill(skip)]
+    texts: Texts<TagTextInput>,
+}
+
+impl AdminFormProcessor for Tag {
+    type Prepared = TagValues;
+
+    /// A new tag always gets a slug; a saved one keeps its own when the request leaves the field out.
+    async fn prepare(record: Option<&Self>, mut input: TagInput, _: &AdminUser) -> laravel::Result<TagValues> {
         let config = laravel::config();
-        let title = TITLE.require("title", input.title.clone())?;
-        let titles = input.take_validated_texts(config.section::<WebsiteLocales>()).await?;
-        db::transaction(async |_| {
-            if matches!(&input.slug, Sometimes::Present(_)) {
-                let slug = resolve_slug(input.slug, Some(self.id), &title).await?;
-                update!(self { slug: Some(slug) })
-                    .await
-                    .map_err(|error| reject_taken_slug(error, "slug"))?;
-            } else {
-                update!(self { ..input }).await?;
-            }
-            self.save_texts(&titles).await
-        })
-        .await
+        let title = Self::field_spec().submitted_text("title", input.title.clone())?;
+        let texts = input.take_validated_texts(config.section::<WebsiteLocales>()).await?;
+        let slug = match record {
+            Some(tag) if input.slug.is_missing() => tag.slug.clone(),
+            _ => Some(resolve_slug(input.slug, record.map(|tag| tag.id), &title).await?),
+        };
+
+        Ok(TagValues { slug, texts })
+    }
+
+    async fn insert(values: &TagValues) -> laravel::Result<Self> {
+        create!(Tag { ..values })
+            .await
+            .map_err(|error| reject_taken_slug(error, "slug"))
+    }
+
+    async fn change(&mut self, values: &TagValues) -> laravel::Result<()> {
+        update!(self { ..values })
+            .await
+            .map_err(|error| reject_taken_slug(error, "slug"))
+    }
+
+    async fn write_dependents(&self, values: &TagValues) -> laravel::Result<()> {
+        self.save_texts(&values.texts).await
     }
 }
 

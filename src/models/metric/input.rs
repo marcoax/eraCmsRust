@@ -6,13 +6,11 @@ use super::{Metric, MetricTextInput, VALUE};
 use crate::admin_fields::{RequiredTextField, serialize_optional};
 use crate::admin_form::AdminSection;
 
-#[laravel::input(fills = Metric)]
+#[laravel::input]
 #[derive(Serialize)]
 pub struct MetricInput {
-    #[fill(skip)]
     #[serde(serialize_with = "RequiredTextField::serialize")]
     pub title: Option<String>,
-    #[fill(skip)]
     pub value: Option<i32>,
     #[serde(serialize_with = "serialize_optional")]
     pub unit: Sometimes<Option<String>>,
@@ -20,7 +18,6 @@ pub struct MetricInput {
     pub sort: Sometimes<Option<i32>>,
     pub is_active: bool,
     /// Shown by the form through `extra_values`, never from the record alone.
-    #[fill(skip)]
     #[serde(skip_serializing)]
     pub secondary: Option<MetricTextInput>,
 }

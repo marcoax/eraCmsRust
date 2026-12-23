@@ -2,6 +2,7 @@ mod common;
 
 use app::models::{AdminUser, Article, Media, Widget, WidgetTranslation};
 use common::{PDF, absolute, authenticated, login_in_italian as login, send, single_website_locale, upload_media};
+use laravel::db;
 use laravel::http::client::Attachment;
 use laravel::model::{create, update};
 use laravel::storage;
@@ -1357,5 +1358,32 @@ async fn the_widget_form_attaches_keeps_replaces_and_clears_its_image(app: Appli
         disk.assert_exists(&format!("images/widgets/{name}.png")).await;
     }
     assert_eq!(Media::query().count().await?, 4);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_save_that_fails_on_its_texts_writes_nothing(app: Application) -> laravel::Result<()> {
+    let session = login(&app, "su").await?;
+    let id = widget(Some("beta"), true, Some(5), None).await?.id;
+    db::query!("ALTER TABLE widget_translations ADD CONSTRAINT not_refused CHECK (title <> 'Refused')")
+        .statement()
+        .await?;
+
+    let mut input = payload();
+    input["secondary"]["title"] = json!("Refused");
+    for request in [app.post(CREATE), app.put(edit(id))] {
+        authenticated(request.json(input.clone()), &session)
+            .await
+            .assert_status(500);
+    }
+
+    assert_eq!(Widget::query().count().await?, 1);
+    let saved = stored(id).await?;
+    assert_eq!(
+        (saved.code.as_deref(), saved.sort, saved.date_start),
+        (Some("beta"), Some(5), None)
+    );
+    assert_eq!(saved.translation.title, "beta");
+    assert_eq!(saved.translation_in("it").await?.unwrap().title, "Titolo beta");
     Ok(())
 }
