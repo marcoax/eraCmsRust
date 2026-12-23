@@ -22,7 +22,7 @@ pub struct Tag {
     #[has_many]
     pub translations: HasMany<TagTranslation>,
     #[has_one(filter = TagTranslation::locale.eq(&laravel::config().section::<WebsiteLocales>().primary))]
-    pub translation: HasOne<TagTranslation>,
+    pub translation: HasOne<Option<TagTranslation>>,
 }
 
 super::translated_text::translated_fields! {

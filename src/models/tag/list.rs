@@ -4,9 +4,8 @@ use serde_json::{Value, json};
 use super::{Tag, TagTranslation};
 use crate::admin_form::AdminSection;
 use crate::admin_list::{self, AdminList, Column, ColumnKind, NoFilters, list_columns};
-use crate::config::website_locales::WebsiteLocales;
 use crate::field_spec::FieldSpec;
-use crate::models::AdminUser;
+use crate::models::{AdminUser, TranslationBuilder};
 
 impl AdminSection for Tag {
     const SECTION: &'static str = "tags";
@@ -21,11 +20,11 @@ impl AdminSection for Tag {
     }
 
     async fn find_with_title(id: u64) -> laravel::Result<Self> {
-        Self::query().with(Self::translation).find_or_fail(id).await
+        Self::query().with_translation().find_or_fail(id).await
     }
 
     fn title(&self) -> &str {
-        &self.translation.title
+        self.translation.as_ref().map_or("", |text| &text.title)
     }
 }
 
@@ -34,13 +33,7 @@ impl AdminList for Tag {
     type Page = ();
 
     fn list_query(_: &AdminUser) -> Builder<Self> {
-        let primary = laravel::config().section::<WebsiteLocales>().primary.clone();
-        Self::query()
-            .left_join(
-                "tag_translations",
-                TagTranslation::tag_id.eq(Self::id) & TagTranslation::locale.eq(primary),
-            )
-            .with(Self::translation)
+        Self::query().left_join_translation()
     }
 
     fn cell(&self, key: &str, _: &()) -> laravel::Result<Value> {

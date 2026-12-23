@@ -1,7 +1,9 @@
 mod common;
 
-use app::models::{Tag, TagTranslation};
-use common::{authenticated, login_in_italian as login, single_website_locale};
+use app::admin_list::ListSection;
+use app::config::admin_list::TAGS;
+use app::models::{Tag, TagTranslation, TranslationBuilder};
+use common::{authenticated, ids, login_in_italian as login, single_website_locale};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
@@ -279,6 +281,76 @@ async fn tag_list_is_nested_sortable_read_only_and_deletes_only_selected_tags(ap
         .assert_redirect();
     assert_eq!(Tag::query().sole().await?.id, other.id);
     assert_eq!(TagTranslation::query().count().await?, 2);
+    Ok(())
+}
+
+const PAGES_OF_TWO: ListSection = ListSection {
+    page_sizes: &[2],
+    default_page_size: 2,
+    ..TAGS
+};
+
+fn with_pages_of_two() -> Application {
+    app::testing::with_sections(&[&PAGES_OF_TWO]).create()
+}
+
+async fn tag(titles: &[(&'static str, &'static str)]) -> laravel::Result<u64> {
+    let tag = create!(Tag { slug: None }).await?;
+    for &(locale, title) in titles {
+        create!(TagTranslation {
+            tag_id: tag.id,
+            locale: locale,
+            title: title
+        })
+        .await?;
+    }
+    Ok(tag.id)
+}
+
+#[laravel::test(app = with_pages_of_two)]
+async fn the_tag_list_keeps_a_row_without_its_primary_title_on_every_page(app: Application) -> laravel::Result<()> {
+    let session = login(&app, "user").await?;
+    let zulu = tag(&[("en", "Zulu"), ("it", "Alfa")]).await?;
+    let untitled = tag(&[("it", "Beta")]).await?;
+    let alpha = tag(&[("en", "Alpha"), ("it", "Zeta")]).await?;
+
+    for (page, expected, titles) in [
+        (1, vec![zulu, untitled], vec!["Zulu", ""]),
+        (2, vec![alpha], vec!["Alpha"]),
+    ] {
+        let list = app.get(format!("{LIST}?page={page}")).with_cookies_from(&session).await;
+        assert_eq!(ids(&list), expected);
+        list.assert_inertia()
+            .equals("pagination.total", 3)
+            .satisfies("rows", |rows: Vec<Value>| {
+                rows.iter().map(|row| &row["cells"][1]["value"]).eq(titles.iter())
+            });
+    }
+    let sorted = app
+        .get(format!("{LIST}?order_by[]=title&order_type[]=asc"))
+        .with_cookies_from(&session)
+        .await;
+    assert_eq!(ids(&sorted), [alpha, zulu]);
+
+    let filtered = Tag::query()
+        .left_join_translation()
+        .filter(TagTranslation::title.eq("Zulu"))
+        .get()
+        .await?;
+    assert_eq!(filtered.iter().map(|tag| tag.id).collect::<Vec<_>>(), [zulu]);
+
+    app.get(edit(untitled))
+        .with_cookies_from(&session)
+        .await
+        .assert_inertia()
+        .equals("values.title", "")
+        .equals("values.secondary.title", "Beta");
+    authenticated(app.put(edit(untitled)), &session)
+        .json(values("Bravo", "Beta", None))
+        .await
+        .assert_redirect_to(edit(untitled));
+    let repaired = Tag::query().with_translation().find_or_fail(untitled).await?;
+    assert_eq!(repaired.translation.as_ref().unwrap().title, "Bravo");
     Ok(())
 }
 

@@ -91,7 +91,7 @@ impl News {
     fn tag_titles(&self) -> String {
         let mut tags: Vec<_> = self.tags.iter().collect();
         tags.sort_by_key(|tag| tag.id);
-        let titles: Vec<_> = tags.iter().map(|tag| tag.translation.title.as_str()).collect();
+        let titles: Vec<_> = tags.iter().map(|tag| tag.title()).collect();
 
         titles.join(" ")
     }
@@ -101,10 +101,7 @@ impl News {
 pub(super) async fn tag_options<T>(option: impl Fn(u64, String) -> T) -> laravel::Result<Vec<T>> {
     let tags = Tag::query().with(Tag::translation).order_by(Tag::id).get().await?;
 
-    Ok(tags
-        .iter()
-        .map(|tag| option(tag.id, tag.translation.title.clone()))
-        .collect())
+    Ok(tags.iter().map(|tag| option(tag.id, tag.title().to_owned())).collect())
 }
 
 list_columns!(
