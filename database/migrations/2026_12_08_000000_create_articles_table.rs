@@ -1,4 +1,4 @@
-use laravel::db::Transaction;
+use laravel::db::{Transaction, col};
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
@@ -14,7 +14,9 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.string("link").nullable();
             table.string("video").nullable();
             table.integer("sort").default(0);
+            table.check("articles_sort_non_negative", col("sort").ge(0));
             table.boolean("is_active").default(false);
+            table.boolean("top_menu").default(true);
             table.boolean("footer_menu").default(false);
             table.boolean("ignore_slug_translation").default(false);
             table.timestamp("created_at");
@@ -33,6 +35,9 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.string("slug").nullable();
             table.text("abstract").nullable();
             table.text("description").nullable();
+            table.string("seo_title").nullable();
+            table.string("seo_description").nullable();
+            table.boolean("seo_no_index").default(false);
             table.timestamp("created_at");
             table.timestamp("updated_at");
 

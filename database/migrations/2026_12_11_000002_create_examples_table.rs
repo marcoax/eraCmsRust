@@ -11,7 +11,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                     .references("articles")
                     .null_on_delete();
             }
-            for column in ["image_media_id", "doc_media_id"] {
+            for column in ["image_media_id", "image_crop_media_id", "doc_media_id"] {
                 table.foreign_id(column).nullable().references("media").null_on_delete();
                 table.unique([column]);
             }

@@ -22,6 +22,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.string("name").unique();
             table.string("display_name").nullable();
             table.string("description").nullable();
+            table.integer("level").nullable();
             table.timestamp("created_at");
             table.timestamp("updated_at");
         })

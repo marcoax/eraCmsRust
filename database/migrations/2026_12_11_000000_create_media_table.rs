@@ -15,6 +15,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.integer("height").nullable();
             table.timestamp("created_at");
             table.timestamp("updated_at");
+            table.unique(["disk", "file_name"]);
         })
         .await?;
 
