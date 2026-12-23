@@ -854,6 +854,7 @@ fn every_section_shows_the_filters_its_model_declares_in_order() {
             "widgets from_date list.dateFrom date_range []",
             "widgets to_date list.dateTo date_range []",
             "widgets is_active column.isActive select []",
+            "hpsliders is_active column.isActive select []",
         ]
     );
 }

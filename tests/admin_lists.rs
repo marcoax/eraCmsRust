@@ -907,12 +907,13 @@ async fn admin_navigation_shares_ordered_sections_and_counts_only_on_the_dashboa
     dashboard
         .assert_inertia()
         .component("Admin/Dashboard")
-        .equals("sectionCounts", json!({"articles": 3, "contacts": 0, "examples": 1, "faqs": 0, "news": 0, "newsletters": 0, "socials": 0, "widgets": 0}))
-        .has_count("sections", 16)
+        .equals("sectionCounts", json!({"articles": 3, "contacts": 0, "examples": 1, "faqs": 0, "hpsliders": 0, "news": 0, "newsletters": 0, "socials": 0, "widgets": 0}))
+        .has_count("sections", 17)
         .equals("sections.0", json!({
             "key": "articles", "title": "section.articles", "icon": "fas fa-newspaper", "group": "group.cms",
             "home": true, "topBar": true, "groupInSidebar": true, "tool": null,
             "submenu": [
+                {"key": "hpsliders", "title": "section.hpsliders", "icon": "fas fa-image", "listUrl": absolute("/admin-era/list/hpsliders")},
                 {"key": "news", "title": "section.news", "icon": "fas fa-bullhorn", "listUrl": absolute("/admin-era/list/news")},
                 {"key": "tags", "title": "section.tags", "icon": "fas fa-tag", "listUrl": absolute("/admin-era/list/tags")},
                 {"key": "socials", "title": "section.socials", "icon": "fas fa-share-alt", "listUrl": absolute("/admin-era/list/socials")},
@@ -998,6 +999,12 @@ async fn admin_navigation_shares_ordered_sections_and_counts_only_on_the_dashboa
             "home": true, "topBar": false, "groupInSidebar": false, "tool": null,
             "submenu": [],
             "listUrl": absolute("/admin-era/list/widgets"), "createUrl": absolute("/admin-era/create/widgets"),
+        }))
+        .equals("sections.16", json!({
+            "key": "hpsliders", "title": "section.hpsliders", "icon": "fas fa-image", "group": "group.cms",
+            "home": true, "topBar": false, "groupInSidebar": false, "tool": null,
+            "submenu": [],
+            "listUrl": absolute("/admin-era/list/hpsliders"), "createUrl": absolute("/admin-era/create/hpsliders"),
         }));
 
     app.get("/admin-era/list/articles")
@@ -1005,7 +1012,7 @@ async fn admin_navigation_shares_ordered_sections_and_counts_only_on_the_dashboa
         .await
         .assert_inertia()
         .component("Admin/List")
-        .has_count("sections", 16)
+        .has_count("sections", 17)
         .missing("sectionCounts");
 
     Ok(())
