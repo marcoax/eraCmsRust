@@ -1,16 +1,16 @@
 use std::collections::HashMap;
 
-use laravel::db::{self, Builder, Condition, Driver};
+use laravel::db::{self, Builder, Condition};
 use laravel::errors::Status;
 use laravel::model::{BelongsTo, Changes, Draft, HasMany, HasOne, Hooks, model};
 use laravel::time::Timestamp;
 use laravel::validation::{InvalidInput, Rule, Validate};
 
 use super::translated_text::translated_fields;
-use crate::admin_form::TreeNode;
+use crate::admin_form::{TreeNode, ancestors_from};
 use crate::config::admin_path::{AdminPath, RESERVED_PREFIXES};
 use crate::config::website_locales::WebsiteLocales;
-use crate::models::{Domain, DomainBuilder, StatusBuilder};
+use crate::models::{Domain, DomainBuilder, StatusBuilder, lock_table_writes};
 
 mod builder;
 mod factory;
@@ -177,20 +177,9 @@ impl Hooks for Article {
     }
 }
 
+/// Before reading ancestors, sibling order, or available slugs.
 pub(super) async fn lock_article_writes() -> laravel::Result<()> {
-    // Take the write lock before reading ancestors, sibling order, or available slugs...
-    if db::default_connection()?.driver() == Driver::Postgres {
-        db::query!("LOCK TABLE articles IN SHARE ROW EXCLUSIVE MODE")
-            .statement()
-            .await?;
-    } else {
-        // SQLite enters a write transaction even when the update matches no rows...
-        db::query!("UPDATE articles SET sort = sort WHERE 1 = 0")
-            .update()
-            .await?;
-    }
-
-    Ok(())
+    lock_table_writes::<Article>().await
 }
 
 fn sits_under(parent_id: Option<u64>) -> Condition {
@@ -228,7 +217,8 @@ async fn reject_missing_parent(parent_id: Option<u64>) -> laravel::Result<()> {
 
 /// Refuses a parent that is the Article itself or one of its descendants.
 async fn reject_parent_cycle(id: u64, parent_id: Option<u64>) -> laravel::Result<()> {
-    if ancestors_from(parent_id).await?.contains(&id) {
+    let parent_of = async |id| Ok(Article::find(id).await?.and_then(|ancestor| ancestor.parent_id));
+    if ancestors_from(parent_id, parent_of).await?.contains(&id) {
         return Err(rejected_parent("form.parentCycle"));
     }
 
@@ -250,19 +240,6 @@ async fn reject_unavailable_template(template_id: Option<u64>) -> laravel::Resul
     }
 
     Ok(())
-}
-
-async fn ancestors_from(parent_id: Option<u64>) -> laravel::Result<Vec<u64>> {
-    let mut ancestors = Vec::new();
-    let mut next = parent_id;
-
-    // A cycle already in the data must end the walk, not loop forever.
-    while let Some(id) = next.filter(|id| !ancestors.contains(id)) {
-        ancestors.push(id);
-        next = Article::find(id).await?.and_then(|ancestor| ancestor.parent_id);
-    }
-
-    Ok(ancestors)
 }
 
 fn rejected_parent(message: &str) -> laravel::Error {

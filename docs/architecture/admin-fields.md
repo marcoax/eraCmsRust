@@ -207,7 +207,7 @@ Verificare che due lingue possano avere titoli diversi e che modificare un titol
 
 In PHP `Example::getFieldSpec()` applica a `title` sia `required` sia `field_locale`. La regola `app/eraCms/Rules/FieldLocale.php` verifica le altre lingue rispetto alla lingua corrente. Rust distingue le lingue del sito da quella dell'admin. Per la sola lingua principale usare la configurazione del sito.
 
-[translated_fields!](../../src/models/translated_text/mod.rs) genera gli attributi traducibili e i binding tipizzati per Domain, Metric, Tag, Article, Example, Widget, News, Faq, HpSlider e Project. [FieldSpec](../../src/field_spec.rs) applica l’obbligo alla lingua primaria del sito. Solo Tag lo estende esplicitamente con `required_in_each_locale()`. Un pannello secondario facoltativo con contenuto continua a richiedere un titolo.
+[translated_fields!](../../src/models/translated_text/mod.rs) genera gli attributi traducibili e i binding tipizzati per Domain, Metric, Tag, Article, Example, Widget, News, Faq, HpSlider, Project e Category. [FieldSpec](../../src/field_spec.rs) applica l’obbligo alla lingua primaria del sito. Solo Tag lo estende esplicitamente con `required_in_each_locale()`. Un pannello secondario facoltativo con contenuto continua a richiedere un titolo.
 
 **Decisione per Example.** Allineare il form a PHP. In creazione e modifica `title` usa `required_in_each_locale()`. Ogni lingua configurata deve avere un titolo nella richiesta, anche se la traduzione esiste già. In un sito monolingua basta il titolo principale. La scelta riguarda Example e lascia invariate le regole delle altre sezioni.
 

@@ -721,23 +721,51 @@ async fn sample_hp_slider(about: &Article) -> laravel::Result<()> {
     Ok(())
 }
 
+/// The categories of the PHP dump, the last two inactive as there. It names the images of the first three without
+/// shipping them, so each one takes a sample.
 async fn sample_categories() -> laravel::Result<Vec<u64>> {
     let config = laravel::config();
     let locales = config.section::<WebsiteLocales>();
+    let samples = [
+        (
+            ("website-kits", "Website kits"),
+            ("kit-siti", "Kit per siti"),
+            Some(HILLS),
+        ),
+        (
+            ("portfolio-kits", "Portfolio kits"),
+            ("kit-portfolio", "Kit portfolio"),
+            Some(LAKE),
+        ),
+        (
+            ("catalogue-kits", "Catalogue kits"),
+            ("kit-catalogo", "Kit catalogo"),
+            Some(HILLS),
+        ),
+        (("course", "Course"), ("corso", "Corso"), None),
+        (("update", "Update"), ("aggiornamento", "Aggiornamento"), None),
+    ];
+
     let mut categories = Vec::new();
-    for (en, it) in [
-        ("Website kits", "Kit per siti"),
-        ("Portfolio kits", "Kit portfolio"),
-        ("Catalogue kits", "Kit catalogo"),
-        ("Course", "Corso"),
-        ("Update", "Aggiornamento"),
-    ] {
-        let category = create!(Category {}).await?;
+    for (sort, (en, it, image)) in (10..).step_by(10).zip(samples) {
+        let category = create!(Category {
+            image_media_id: sample_image(Category::SECTION, image).await?,
+            sort: Some(sort),
+            is_active: image.is_some(),
+        })
+        .await?;
         for locale in &locales.locales {
+            let ((slug, title), description) = if locale == "it" {
+                (it, "<p>Categoria dimostrativa.</p>")
+            } else {
+                (en, "<p>Demo category.</p>")
+            };
             create!(CategoryTranslation {
                 category_id: category.id,
                 locale: locale,
-                title: if locale == "it" { it } else { en },
+                title: title,
+                slug: slug,
+                description: image.map(|_| description.to_owned()),
             })
             .await?;
         }
@@ -747,14 +775,29 @@ async fn sample_categories() -> laravel::Result<Vec<u64>> {
     Ok(categories)
 }
 
+type SampleImage = (&'static str, &'static [u8], &'static str);
+
+const HILLS: SampleImage = (
+    "sample-hills.jpg",
+    include_bytes!("media/sample-hills.jpg"),
+    "image/jpeg",
+);
+const LAKE: SampleImage = ("sample-lake.png", include_bytes!("media/sample-lake.png"), "image/png");
+
+async fn sample_image(section: &'static str, image: Option<SampleImage>) -> laravel::Result<Option<u64>> {
+    let Some((name, bytes, mime)) = image else {
+        return Ok(None);
+    };
+
+    Ok(Some(
+        Media::store_bytes(name, bytes, mime, UploadField::image(section))
+            .await?
+            .id,
+    ))
+}
+
 /// The projects of the PHP dump. It names their images without shipping them, so each one takes a sample.
 async fn sample_projects() -> laravel::Result<()> {
-    const HILLS: (&str, &[u8], &str) = (
-        "sample-hills.jpg",
-        include_bytes!("media/sample-hills.jpg"),
-        "image/jpeg",
-    );
-    const LAKE: (&str, &[u8], &str) = ("sample-lake.png", include_bytes!("media/sample-lake.png"), "image/png");
     const VIDEO: Option<&str> = Some("3LXr89pMU2Q");
 
     let config = laravel::config();
@@ -804,13 +847,7 @@ async fn sample_projects() -> laravel::Result<()> {
     ];
 
     for (sort, (category_id, image, video, tags, en, it)) in (10..).step_by(10).zip(projects) {
-        let image_media_id = match image {
-            Some((name, bytes, mime)) => {
-                let field = UploadField::image(Project::SECTION);
-                Some(Media::store_bytes(name, bytes, mime, field).await?.id)
-            }
-            None => None,
-        };
+        let image_media_id = sample_image(Project::SECTION, image).await?;
         let project = create!(Project {
             category_id: category_id,
             image_media_id: image_media_id,

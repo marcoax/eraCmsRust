@@ -25,6 +25,7 @@ pub(crate) mod setting;
 mod slug;
 pub(crate) mod social;
 pub(crate) mod state;
+mod table_lock;
 mod tag;
 mod translated_text;
 mod widget;
@@ -58,5 +59,6 @@ pub use translated_text::sent;
 pub(crate) use translated_text::{drop_blank, value_or_none};
 pub use user::{User, UserFactory};
 
+pub(crate) use table_lock::lock_table_writes;
 pub use tag::{Tag, TagFactory, TagTranslation};
 pub use widget::{Widget, WidgetFactory, WidgetInput, WidgetTextInput, WidgetTranslation};

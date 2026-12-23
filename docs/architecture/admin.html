@@ -1383,8 +1383,10 @@ flowchart LR
                                 <td class="px-3 py-2"><code>app/<wbr />Models/<wbr />Category.php</code></td>
                                 <td class="px-3 py-2">
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/206">#206</a>. Voce nel gruppo
-                                    Projects/Portfolio, lista di sola lettura, form a pagina con il solo titolo per lingua e
-                                    cancellazione singola e multipla. Gli altri campi PHP aspettano #206.
+                                    Projects/Portfolio; lista con miniatura e slug, <code>is_active</code> e <code>sort</code> inline;
+                                    form a pagina con Category madre, testi e slug per lingua, immagine e SEO; cancellazione singola
+                                    e multipla, che porta le figlie alla radice. La modale aspetta #59, il conteggio dei prodotti
+                                    #207.
                                 </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
@@ -1603,7 +1605,7 @@ flowchart LR
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Widget</td><td class="px-3 py-2">titolo tradotto</td><td class="px-3 py-2"><code>Thumbnails</code></td><td class="px-3 py-2">immagine</td><td class="px-3 py-2">processo comune con testi e media; <code>code</code> modificabile solo da <code>su</code>, messaggio se occupato; nessuna selezione multipla</td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">HpSlider</td><td class="px-3 py-2">titolo tradotto; filtro di stato</td><td class="px-3 py-2"><code>Thumbnails</code></td><td class="px-3 py-2">immagine</td><td class="px-3 py-2">processo comune con testi e media; copia disegnata disabilitata</td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Project</td><td class="px-3 py-2">titolo tradotto; query propria: Category, Tag</td><td class="px-3 py-2"><code>Thumbnails</code></td><td class="px-3 py-2">immagine, documento</td><td class="px-3 py-2">processo comune con testi, media, Category e Tag</td></tr>
-                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Category</td><td class="px-3 py-2">titolo tradotto; query propria: le Category senza titolo primario restano in lista</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">processo comune con testi</td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Category</td><td class="px-3 py-2">titolo tradotto; query propria: le Category senza titolo primario restano in lista</td><td class="px-3 py-2"><code>Thumbnails</code></td><td class="px-3 py-2">immagine</td><td class="px-3 py-2">processo comune con testi, media e madre; ciclo rifiutato con <code>lock_table_writes</code></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Contact</td><td class="px-3 py-2">titolo proprio</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">solo lista; modifica inline di <code>status</code></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Newsletter</td><td class="px-3 py-2">titolo proprio (email)</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">solo lista</td></tr>
                         </tbody>

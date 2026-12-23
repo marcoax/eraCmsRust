@@ -98,7 +98,7 @@ async fn tag(title: &str) -> laravel::Result<u64> {
 }
 
 async fn category(title: &str) -> laravel::Result<u64> {
-    let category = create!(Category {}).await?;
+    let category = create!(Category { is_active: true }).await?;
     for (locale, prefix) in [("en", ""), ("it", "Categoria ")] {
         create!(CategoryTranslation {
             category_id: category.id,

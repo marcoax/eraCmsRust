@@ -314,6 +314,7 @@
         "invalidTemplate": "Select a published template.",
         "invalidTags": "Select existing tags only.",
         "invalidCategory": "Select an existing category.",
+        "categoryCycle": "A category cannot sit under itself or one of its subcategories.",
         "invalidCountry": "Select an existing country.",
         "invalidLocale": "Select an available language.",
         "passwordRequired": "A password is required.",

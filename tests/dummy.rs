@@ -391,9 +391,44 @@ async fn the_sample_content_is_connected_on_the_website_and_in_the_admin(app: Ap
     assert_sample_projects().await
 }
 
-async fn assert_sample_projects() -> laravel::Result<()> {
-    assert_eq!(Category::query().count().await?, 5);
+async fn assert_sample_categories() -> laravel::Result<()> {
     assert_eq!(CategoryTranslation::query().count().await?, 10);
+    let categories = Category::query()
+        .with(Category::translations)
+        .order_by(Category::sort)
+        .get()
+        .await?;
+    let shown: Vec<_> = categories
+        .iter()
+        .map(|category| {
+            let text = |locale: &str| category.translations.iter().find(|text| text.locale == locale).unwrap();
+            assert_eq!(category.parent_id, None);
+            assert_eq!(category.image_media_id.is_some(), category.is_active);
+            assert_eq!(text("en").description.is_some(), category.is_active);
+            assert_eq!(text("it").description.is_some(), category.is_active);
+            (
+                category.sort.unwrap(),
+                category.is_active,
+                text("en").slug.as_deref().unwrap(),
+                text("it").slug.as_deref().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            (10, true, "website-kits", "kit-siti"),
+            (20, true, "portfolio-kits", "kit-portfolio"),
+            (30, true, "catalogue-kits", "kit-catalogo"),
+            (40, false, "course", "corso"),
+            (50, false, "update", "aggiornamento"),
+        ]
+    );
+    Ok(())
+}
+
+async fn assert_sample_projects() -> laravel::Result<()> {
+    assert_sample_categories().await?;
     let projects = Project::query()
         .with((
             Project::translations,
@@ -531,18 +566,25 @@ async fn sample_media_are_served_and_owned_by_one_content_each(app: Application)
     let media = Media::query().get().await?;
     owners.extend(HpSlider::query().sole().await?.image_media_id);
     owners.extend(
+        Category::query()
+            .pluck(Category::image_media_id)
+            .await?
+            .into_iter()
+            .flatten(),
+    );
+    owners.extend(
         Project::query()
             .pluck(Project::image_media_id)
             .await?
             .into_iter()
             .flatten(),
     );
-    assert_eq!(owners.len(), 9);
+    assert_eq!(owners.len(), 12);
     assert_eq!(
         owners.iter().copied().collect::<HashSet<_>>(),
         media.iter().map(|media| media.id).collect()
     );
-    assert_eq!(media.len(), 9);
+    assert_eq!(media.len(), 12);
 
     for media in &media {
         let served = app.get(media_path(&media.url().await?)).await;
