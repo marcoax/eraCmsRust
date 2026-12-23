@@ -399,7 +399,7 @@ flowchart LR
                     </li>
                     <li>
                         <code>AdminList</code> chiede al modello query, dati di pagina caricati una volta
-                        (<code>list_page</code>) e valore di cella. Titolo, eliminazione, selezione e pagina senza
+                        (<code>ListPage::load</code>, automatica per le miniature) e valore di cella. Titolo, eliminazione, selezione e pagina senza
                         dati propri hanno un default nei trait: la sezione scrive solo ciò che cambia (#312).
                     </li>
                     <li>

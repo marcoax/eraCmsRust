@@ -70,6 +70,7 @@ impl AdminList for Article {
     type Filters = ArticleFilters;
 
     type Page = Thumbnails;
+    const THUMBNAIL: ModelColumn<Self, Option<u64>> = Article::image_media_id;
 
     fn list_query(_user: &crate::models::AdminUser) -> Builder<Article> {
         let config = laravel::config();
@@ -83,14 +84,10 @@ impl AdminList for Article {
             .with((Article::translation, Article::parent.with(Article::translation)))
     }
 
-    async fn list_page(articles: &[Article]) -> laravel::Result<Thumbnails> {
-        Thumbnails::of(articles.iter().map(|article| article.image_media_id)).await
-    }
-
     fn cell(&self, key: &str, thumbnails: &Thumbnails) -> laravel::Result<Value> {
         Ok(match key {
             "id" => json!(self.id),
-            "image" => thumbnails.cell(self.image_media_id),
+            "image" => thumbnails.cell(self),
             "parent" => json!(self.parent.as_ref().map(|parent| &parent.translation.title)),
             "title" => json!(self.translation.title),
             "slug" => json!(self.translation.slug),

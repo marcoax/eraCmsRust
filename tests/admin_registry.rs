@@ -550,9 +550,6 @@ mod image_only {
         fn list_query(_: &AdminUser) -> Builder<Self> {
             Self::query()
         }
-        async fn list_page(_: &[Self]) -> laravel::Result<()> {
-            Ok(())
-        }
         fn cell(&self, _: &str, _: &()) -> laravel::Result<Value> {
             unreachable!()
         }

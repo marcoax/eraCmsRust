@@ -451,6 +451,41 @@ async fn the_articles_list_shows_the_image_thumbnail_after_the_id(app: Applicati
 }
 
 #[laravel::test]
+async fn the_examples_list_follows_a_replaced_image_and_keeps_its_shared_titles(
+    app: Application,
+) -> laravel::Result<()> {
+    storage::fake("media")?;
+    let login = logged_in(&app).await?;
+    let first = upload_image(&app, &login, Section::Examples, "prima").await;
+    let second = upload_image(&app, &login, Section::Examples, "seconda").await;
+    let crop = upload_image(&app, &login, Section::Examples, "ritaglio").await;
+    let mut example = full_example("Pieno", Some(first)).await?;
+    update!(example {
+        image_crop_media_id: Some(crop)
+    })
+    .await?;
+    let title = example.translation.title.clone();
+
+    for (image, shown) in [
+        (Some(first), image_cell(Section::Examples, "prima", first)),
+        (Some(second), image_cell(Section::Examples, "seconda", second)),
+        (None, Value::Null),
+    ] {
+        update!(example { image_media_id: image }).await?;
+        app.get(Section::Examples.list())
+            .with_cookies_from(&login)
+            .await
+            .assert_inertia()
+            .equals("rows.0.cells.4.value", shown)
+            .equals("rows.0.cells.2.value", "Pieno articolo")
+            .equals("rows.0.cells.3.value", "Pieno articolo 2")
+            .equals("customTitles", json!([title]));
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_examples_list_reads_by_title_then_sort_then_id_and_filters_by_title_and_slug(
     app: Application,
 ) -> laravel::Result<()> {

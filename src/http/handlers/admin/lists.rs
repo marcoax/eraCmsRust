@@ -12,8 +12,8 @@ use serde_json::Value;
 
 use super::{admin_label, list_changes, list_selections, list_suggestions, placeholder_content, sections};
 use crate::admin_list::{
-    AdminList, Column, ColumnKind, Direction, FilterKind, FilterOption, ListSection, ListSort, MobileRole, SearchField,
-    Sections,
+    AdminList, Column, ColumnKind, Direction, FilterKind, FilterOption, ListPage, ListSection, ListSort, MobileRole,
+    SearchField, Sections,
 };
 use crate::models::AdminUser;
 
@@ -147,7 +147,7 @@ pub async fn index<S: AdminList>(
         return Ok(Redirect::to(request.full_url_with_query([("page", last_page.as_str())])).into_response());
     }
 
-    let page = S::list_page(records.items()).await?;
+    let page = S::Page::load(records.items()).await?;
     let rows = records
         .items()
         .iter()

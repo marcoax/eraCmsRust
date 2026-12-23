@@ -9,8 +9,8 @@ use super::{Example, ExampleTranslation};
 use crate::admin_fields::SortField;
 use crate::admin_form::AdminSection;
 use crate::admin_list::{
-    self, AdminList, Column, ColumnKind, DateFilter, DateMode, Filter, FilterOption, FilterOptions, SORT, Suggestion,
-    Thumbnails, cell_writer, list_columns, list_filters,
+    self, AdminList, Column, ColumnKind, DateFilter, DateMode, Filter, FilterOption, FilterOptions, ListPage, SORT,
+    Suggestion, Thumbnails, cell_writer, list_columns, list_filters,
 };
 use crate::config::website_locales::WebsiteLocales;
 use crate::field_spec::FieldSpec;
@@ -79,24 +79,8 @@ list_filters!(
     sort: i32 => Filter::number("column.sort", |query, sort| query.filter(Example::sort.eq(sort))),
 );
 
-impl AdminList for Example {
-    type Filters = ExampleFilters;
-
-    type Page = ExamplesPage;
-
-    fn list_query(_user: &crate::models::AdminUser) -> Builder<Example> {
-        let config = laravel::config();
-        let primary = config.section::<WebsiteLocales>().primary.clone();
-
-        Example::query()
-            .join(
-                "example_translations",
-                ExampleTranslation::example_id.eq(Example::id) & ExampleTranslation::locale.eq(primary),
-            )
-            .with(Example::translation)
-    }
-
-    async fn list_page(examples: &[Example]) -> laravel::Result<ExamplesPage> {
+impl ListPage<Example> for ExamplesPage {
+    async fn load(examples: &[Example]) -> laravel::Result<Self> {
         let article_titles = article_titles().get::<(u64, String)>().await?.into_iter().collect();
         if examples.is_empty() {
             return Ok(ExamplesPage {
@@ -112,10 +96,29 @@ impl AdminList for Example {
             .await?;
 
         Ok(ExamplesPage {
-            thumbnails: Thumbnails::of(examples.iter().map(|example| example.image_media_id)).await?,
+            thumbnails: Thumbnails::load(examples).await?,
             article_titles,
             custom_titles,
         })
+    }
+}
+
+impl AdminList for Example {
+    type Filters = ExampleFilters;
+
+    type Page = ExamplesPage;
+    const THUMBNAIL: ModelColumn<Self, Option<u64>> = Example::image_media_id;
+
+    fn list_query(_user: &crate::models::AdminUser) -> Builder<Example> {
+        let config = laravel::config();
+        let primary = config.section::<WebsiteLocales>().primary.clone();
+
+        Example::query()
+            .join(
+                "example_translations",
+                ExampleTranslation::example_id.eq(Example::id) & ExampleTranslation::locale.eq(primary),
+            )
+            .with(Example::translation)
     }
 
     fn custom_titles(page: &ExamplesPage) -> &[String] {
@@ -128,7 +131,7 @@ impl AdminList for Example {
             "date" => admin_list::calendar_date(self.date),
             "article" => json!(self.article_id.and_then(|id| page.article_titles.get(&id))),
             "article_2" => json!(self.article_2_id.and_then(|id| page.article_titles.get(&id))),
-            "image" => page.thumbnails.cell(self.image_media_id),
+            "image" => page.thumbnails.cell(self),
             "title" | "readonly" | "custom" => json!(self.translation.title),
             "slug" => json!(self.translation.slug),
             "is_active" => json!(self.is_active),

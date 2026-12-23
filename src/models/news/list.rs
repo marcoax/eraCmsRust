@@ -55,6 +55,7 @@ list_filters!(
 impl AdminList for News {
     type Filters = NewsFilters;
     type Page = Thumbnails;
+    const THUMBNAIL: ModelColumn<Self, Option<u64>> = Self::image_media_id;
 
     fn list_query(_: &AdminUser) -> Builder<Self> {
         let primary = laravel::config().section::<WebsiteLocales>().primary.clone();
@@ -67,13 +68,9 @@ impl AdminList for News {
             .with((Self::translation, Self::tags.with(Tag::translation)))
     }
 
-    async fn list_page(records: &[Self]) -> laravel::Result<Thumbnails> {
-        Thumbnails::of(records.iter().map(|news| news.image_media_id)).await
-    }
-
     fn cell(&self, key: &str, thumbnails: &Thumbnails) -> laravel::Result<Value> {
         Ok(match key {
-            "image" => thumbnails.cell(self.image_media_id),
+            "image" => thumbnails.cell(self),
             "published_at" => admin_list::calendar_date(self.published_at),
             "title" => json!(self.translation.title),
             "slug" => json!(self.translation.slug),

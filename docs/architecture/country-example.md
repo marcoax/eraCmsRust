@@ -66,7 +66,7 @@ Se i test confermano la differenza, riusare le regole dei campi prima delle scri
 
 **Media.** Fatto con la [#236](https://github.com/marcoax/eraCmsRust/issues/236): ogni sezione dichiara i propri allegati in `ATTACHED_MEDIA` e [attachment.rs](../../src/models/media/attachment.rs) mantiene l'esclusività fra sezioni.
 
-**Lista dimostrativa.** [Example::list_page](../../src/models/example/list.rs#L91) carica tutti i titoli della lingua primaria per ogni pagina non vuota. La [pagina React](../../resources/js/pages/Admin/List.tsx#L135) li concatena e la [cella](../../resources/js/components/admin/list/cells.tsx#L159) li mostra. Isolare questa eccezione migliora la Locality. Limitare i titoli alla pagina corrente cambierebbe il risultato visibile e richiede una decisione separata.
+**Lista dimostrativa.** [ExamplesPage::load](../../src/models/example/list.rs#L82) carica tutti i titoli della lingua primaria per ogni pagina non vuota. La [pagina React](../../resources/js/pages/Admin/List.tsx#L135) li concatena e la [cella](../../resources/js/components/admin/list/cells.tsx#L159) li mostra. Isolare questa eccezione migliora la Locality. Limitare i titoli alla pagina corrente cambierebbe il risultato visibile e richiede una decisione separata.
 
 ## Evidenze da riutilizzare
 
