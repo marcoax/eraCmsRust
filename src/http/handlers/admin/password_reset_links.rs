@@ -13,7 +13,7 @@ use crate::models::admin_user::password_reset;
 #[laravel::input]
 #[validate(anyone)]
 pub struct ResetLinkRequest {
-    #[validate(required.message("passwordReset.emailRequired"))]
+    #[validate(required.message("passwordReset.emailRequired"), email.message("list.emailInvalid"))]
     email: String,
 }
 
@@ -25,8 +25,11 @@ pub async fn create() -> Page {
 
 /// Answers the same whether or not an email was sent, so that it does not tell who has an account.
 pub async fn store(session: Session, form: ValidRequest<ResetLinkRequest>) -> laravel::Result<Redirect> {
-    if let Some(admin_user) = AdminUser::find_active_by_email(&form.email).await? {
-        send_link(&admin_user, form.request()).await?;
+    if let Some(admin_user) = AdminUser::find_active_by_email(&form.email).await?
+        && send_link(&admin_user, form.request()).await.is_err()
+    {
+        // Mail errors can include the recipient or the reset URL.
+        tracing::error!("Failed to queue an admin password reset email");
     }
     session.flash("status", "passwordReset.sent");
 
@@ -39,7 +42,7 @@ async fn send_link(admin_user: &AdminUser, request: &Request) -> laravel::Result
     };
     let queued = queue_email(admin_user, request, &token).await;
     if queued.is_err() {
-        password_reset::discard(admin_user).await?;
+        password_reset::discard(admin_user, request.encrypter()?.key(), &token).await?;
     }
 
     queued

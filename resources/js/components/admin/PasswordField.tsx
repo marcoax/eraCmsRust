@@ -6,6 +6,7 @@ type PasswordFieldProps = {
     /** Without one the field is named by its placeholder, as on the PHP reset page. */
     label?: string;
     name?: string;
+    required?: boolean;
     placeholder?: string;
     autoComplete: 'current-password' | 'new-password';
     value: string;
@@ -31,6 +32,7 @@ export default function PasswordField(props: PasswordFieldProps) {
                 <input
                     id={props.id}
                     name={props.name ?? props.id}
+                    required={props.required}
                     className={`form-control h-[44px]${props.error ? ' error' : ''}`}
                     type={visible ? 'text' : 'password'}
                     value={props.value}

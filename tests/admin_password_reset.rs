@@ -319,7 +319,11 @@ async fn the_email_is_written_in_the_admin_locale(app: Application) -> laravel::
         let queued = mail.queued::<AdminResetPasswordEmail>();
         let email = queued.last().unwrap();
         assert!(email.subject().starts_with(subject), "{}", email.subject());
-        assert!(email.html().unwrap_or_default().contains(greeting));
+        let html = email.html().unwrap_or_default();
+        assert!(html.contains(greeting));
+        if locale == "it" {
+            assert!(html.contains("incolla questo URL nel browser"));
+        }
     }
 
     Ok(())
@@ -397,4 +401,76 @@ async fn the_link_respects_a_custom_admin_path(app: Application) -> laravel::Res
     assert!(links(&mail)[0].starts_with("/pannello-2026/password/reset/"));
 
     Ok(())
+}
+
+fn unavailable_queue() -> Application {
+    app::testing::configure()
+        .with_env("QUEUE_CONNECTION", "database")
+        .with_env("DB_QUEUE_TABLE", "unavailable_jobs")
+        .create()
+}
+
+#[laravel::test(app = unavailable_queue)]
+async fn failed_queueing_keeps_the_same_answer_and_allows_an_immediate_retry(app: Application) -> laravel::Result<()> {
+    ada().await?;
+    let response = ask_link(&app, "ada@example.com").await;
+    response.assert_redirect_to(FORGOT);
+    app.get(FORGOT)
+        .with_cookies_from(&response)
+        .await
+        .assert_inertia()
+        .equals("status", "passwordReset.sent")
+        .equals("errors", json!({}));
+
+    let mail = mail::fake();
+    ask_link(&app, "ada@example.com").await;
+    mail.assert_queued_to::<AdminResetPasswordEmail>("ada@example.com");
+    Ok(())
+}
+
+#[laravel::test]
+async fn redeeming_a_link_keeps_the_original_resend_deadline(app: Application) -> laravel::Result<()> {
+    ada().await?;
+    let mail = mail::fake();
+    app.freeze_second();
+    ask_link(&app, "ada@example.com").await;
+    let link = links(&mail).remove(0);
+    app.travel(59.seconds());
+    reset(&app, "ada@example.com", token_of(&link), NEW_PASSWORD)
+        .await
+        .assert_redirect_to(DASHBOARD);
+    ask_link(&app, "ada@example.com").await;
+    assert_eq!(links(&mail).len(), 1);
+    app.travel(1.second());
+    ask_link(&app, "ada@example.com").await;
+    assert_eq!(links(&mail).len(), 2);
+    Ok(())
+}
+
+#[laravel::test]
+async fn both_reset_pages_follow_the_browser_language(app: Application) {
+    for path in [FORGOT, "/admin-era/password/reset/example"] {
+        for (language, locale) in [("it-IT,it;q=0.9,en;q=0.8", "it"), ("en", "en"), ("de", "en")] {
+            app.get(path)
+                .header("accept-language", language)
+                .await
+                .assert_inertia()
+                .equals("adminLocale", locale);
+        }
+    }
+}
+
+#[laravel::test]
+async fn both_forms_reject_a_malformed_email(app: Application) {
+    for response in [
+        ask_link(&app, "invalid").await,
+        reset(&app, "invalid", "unused", NEW_PASSWORD).await,
+    ] {
+        response.assert_redirect_to(FORGOT);
+        app.get(FORGOT)
+            .with_cookies_from(&response)
+            .await
+            .assert_inertia()
+            .equals("errors.email", "list.emailInvalid");
+    }
 }

@@ -43,6 +43,7 @@ export default function ResetPassword({ token, email, passwordMinLength, year }:
                         id="password"
                         placeholder={t('passwordReset.password')}
                         autoComplete="new-password"
+                        required
                         value={form.data.password}
                         onChange={(password) => form.setData('password', password)}
                         error={form.errors.password && label(form.errors.password)}
@@ -54,6 +55,7 @@ export default function ResetPassword({ token, email, passwordMinLength, year }:
                         name="password_confirmation"
                         placeholder={t('field.passwordConfirmation')}
                         autoComplete="new-password"
+                        required
                         value={form.data.password_confirmation}
                         onChange={(confirmation) => form.setData('password_confirmation', confirmation)}
                         error={form.errors.password_confirmation && label(form.errors.password_confirmation)}

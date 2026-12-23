@@ -14,7 +14,7 @@ const RESEND_WINDOW_MS: i64 = 60_000;
 
 #[derive(Serialize, Deserialize)]
 struct Entry {
-    hash: String,
+    hash: Option<String>,
     created_ms: i64,
 }
 
@@ -31,7 +31,7 @@ pub(crate) async fn issue(admin_user: &AdminUser, key: &[u8]) -> laravel::Result
 
         let token = laravel::str::random(64);
         let entry = Entry {
-            hash: hex::encode(signature(key, admin_user, &token).finalize().into_bytes()),
+            hash: Some(hex::encode(signature(key, admin_user, &token).finalize().into_bytes())),
             created_ms: now,
         };
         cache::put(&cache_key, entry, 60.minutes()).await?;
@@ -42,9 +42,14 @@ pub(crate) async fn issue(admin_user: &AdminUser, key: &[u8]) -> laravel::Result
 }
 
 /// Forgets the token of a link that could not be sent, so that the Admin User can ask again at once.
-pub(crate) async fn discard(admin_user: &AdminUser) -> laravel::Result<()> {
-    cache::forget(&cache_key(admin_user)).await?;
+pub(crate) async fn discard(admin_user: &AdminUser, key: &[u8], token: &str) -> laravel::Result<()> {
+    consume(admin_user, &[key], token, Outcome::QueueFailed).await?;
     Ok(())
+}
+
+enum Outcome {
+    QueueFailed,
+    Redeemed,
 }
 
 /// Uses up the token, answering whether it was the Admin User's current one. A wrong token leaves it in place.
@@ -53,14 +58,18 @@ pub(crate) async fn redeem<'a>(
     keys: impl Iterator<Item = &'a [u8]>,
     token: &str,
 ) -> laravel::Result<bool> {
-    let cache_key = cache_key(admin_user);
     let keys: Vec<&[u8]> = keys.collect();
+    consume(admin_user, &keys, token, Outcome::Redeemed).await
+}
+
+async fn consume(admin_user: &AdminUser, keys: &[&[u8]], token: &str, outcome: Outcome) -> laravel::Result<bool> {
+    let cache_key = cache_key(admin_user);
 
     locked(&cache_key, async || {
-        let Some(entry) = cache::get::<Entry>(&cache_key).await? else {
+        let Some(mut entry) = cache::get::<Entry>(&cache_key).await? else {
             return Ok(false);
         };
-        let Ok(hash) = hex::decode(&entry.hash) else {
+        let Some(hash) = entry.hash.take().and_then(|value| hex::decode(value).ok()) else {
             return Ok(false);
         };
         if !keys
@@ -70,6 +79,12 @@ pub(crate) async fn redeem<'a>(
             return Ok(false);
         }
 
+        let remaining = entry.created_ms + RESEND_WINDOW_MS - laravel::now().timestamp().as_millisecond();
+        if matches!(outcome, Outcome::Redeemed) && remaining > 0 {
+            // Keep only the original resend deadline after consuming the token.
+            cache::put(&cache_key, entry, remaining.milliseconds()).await?;
+            return Ok(true);
+        }
         cache::forget(&cache_key).await
     })
     .await

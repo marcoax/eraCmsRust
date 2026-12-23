@@ -20,7 +20,7 @@ pub struct ResetLinkQuery {
 #[validate(anyone)]
 pub struct AdminPasswordReset {
     token: String,
-    #[validate(required.message("passwordReset.emailRequired"))]
+    #[validate(required.message("passwordReset.emailRequired"), email.message("list.emailInvalid"))]
     email: String,
     #[validate(required, password, confirmed)]
     password: Password,
