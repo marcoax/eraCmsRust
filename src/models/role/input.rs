@@ -6,10 +6,9 @@ use super::Role;
 use crate::admin_fields::{RequiredTextField, serialize_optional};
 use crate::admin_form::AdminSection;
 
-#[laravel::input(fills = Role)]
+#[laravel::input]
 #[derive(Debug, Default, Clone, Serialize)]
 pub struct RoleInput {
-    #[fill(skip)]
     #[serde(serialize_with = "RequiredTextField::serialize")]
     pub name: Option<String>,
     #[serde(serialize_with = "RequiredTextField::serialize")]

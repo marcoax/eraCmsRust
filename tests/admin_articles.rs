@@ -1,13 +1,13 @@
 mod common;
 
-use app::models::{Article, ArticleInput, sent};
+use app::models::{Article, ArticleInput, ArticleTextInput, ArticleTranslation, sent};
 use common::{article, logged_in};
 use laravel::db;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 use laravel::validation::Sometimes::Present;
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 const LOGIN: &str = "/admin-era/login";
 const LIST: &str = "/admin-era/list/articles";
@@ -410,6 +410,50 @@ async fn the_menu_switch_does_not_publish_the_article(app: Application) -> larav
         assert_eq!(saved.top_menu, enabled);
         assert!(!saved.is_active);
     }
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_inline_edit_changes_only_its_column(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let parent = Article::compose(article("Azienda", 0)).await?;
+    let page = Article::compose(ArticleInput {
+        color: sent("#a1b2c3"),
+        subtitle: sent("Dal 1950"),
+        secondary: Some(ArticleTextInput {
+            title: sent("History"),
+            ..Default::default()
+        }),
+        ..under(&parent, "Storia", 3)
+    })
+    .await?;
+    let stored = async || -> laravel::Result<Value> {
+        let saved = Article::find_or_fail(page.id).await?;
+        let texts = saved.translations().order_by(ArticleTranslation::locale).get().await?;
+        Ok(json!([saved, texts]))
+    };
+    let mut expected = stored().await?;
+    assert_eq!(expected[1].as_array().unwrap().len(), 2);
+
+    for (field, value) in [
+        ("sort", json!(7)),
+        ("is_active", json!(true)),
+        ("top_menu", json!(false)),
+    ] {
+        app.patch(row(page.id))
+            .from(LIST)
+            .with_cookies_from(&login)
+            .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+            .json(json!({ "field": field, "value": value }))
+            .await
+            .assert_redirect_to(LIST);
+        let saved = stored().await?;
+        assert_ne!(expected[0][field], value, "{field}");
+        expected[0][field] = value;
+        expected[0]["updated_at"] = saved[0]["updated_at"].clone();
+        assert_eq!(saved, expected, "{field}");
+    }
+
     Ok(())
 }
 
