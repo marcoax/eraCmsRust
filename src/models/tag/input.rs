@@ -6,15 +6,13 @@ use super::{Tag, TagTextInput};
 use crate::admin_fields::{RequiredTextField, serialize_optional};
 use crate::admin_form::AdminSection;
 
-#[laravel::input(fills = Tag)]
+#[laravel::input]
 #[derive(Default, Serialize)]
 pub struct TagInput {
-    #[fill(skip)]
     #[serde(serialize_with = "RequiredTextField::serialize")]
     pub title: Option<String>,
     #[serde(serialize_with = "serialize_optional")]
     pub slug: Sometimes<Option<String>>,
-    #[fill(skip)]
     #[serde(skip_serializing)]
     pub secondary: Option<TagTextInput>,
 }

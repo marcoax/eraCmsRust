@@ -1,16 +1,17 @@
 use serde_json::{Map, Value};
 
-use laravel::db;
-use laravel::model::{create, update};
+use laravel::model::{Fill, create, update};
 
-use super::{DOMAIN, Domain, DomainInput, VALUE};
-use crate::admin_form::{AdminForm, AdminSection, FormField};
+use super::{Domain, DomainInput, DomainTextInput};
+use crate::admin_form::{AdminForm, AdminFormProcessor, AdminSection, FormField};
 use crate::config::website_locales::WebsiteLocales;
+use crate::models::AdminUser;
+use crate::models::translated_text::Texts;
 
 impl AdminForm for Domain {
     type Input = DomainInput;
 
-    async fn fields(_record: Option<&Self>, _: &crate::models::AdminUser) -> laravel::Result<Vec<FormField>> {
+    async fn fields(_record: Option<&Self>, _: &AdminUser) -> laravel::Result<Vec<FormField>> {
         Ok(Self::field_spec().form_fields())
     }
 
@@ -18,44 +19,52 @@ impl AdminForm for Domain {
         Domain::text_form_values(domain).await
     }
 
-    async fn create_record(mut input: DomainInput, _: &crate::models::AdminUser) -> laravel::Result<Self> {
-        let config = laravel::config();
-        let texts = input.take_validated_texts(config.section::<WebsiteLocales>()).await?;
-
-        let domain = DOMAIN.require("domain", input.domain.take())?;
-        let value = VALUE.require("value", input.value.take())?;
-        db::transaction(async |_| {
-            let domain = create!(Domain {
-                domain: domain.clone(),
-                value: value.clone(),
-                sort: input.sort.unwrap_or_default(),
-                is_active: input.is_active,
-            })
-            .await?;
-            domain.save_texts(&texts).await?;
-
-            Ok(domain)
-        })
-        .await
+    async fn create_record(input: DomainInput, actor: &AdminUser) -> laravel::Result<Self> {
+        Self::process_create(input, actor).await
     }
 
-    async fn update_record(mut self, mut input: DomainInput, _: &crate::models::AdminUser) -> laravel::Result<()> {
+    async fn update_record(self, input: DomainInput, actor: &AdminUser) -> laravel::Result<()> {
+        self.process_update(input, actor).await
+    }
+}
+
+#[derive(Fill)]
+#[fills(Domain)]
+pub struct DomainValues {
+    domain: String,
+    value: String,
+    sort: i32,
+    is_active: bool,
+    #[fill(skip)]
+    texts: Texts<DomainTextInput>,
+}
+
+impl AdminFormProcessor for Domain {
+    type Prepared = DomainValues;
+
+    async fn prepare(record: Option<&Self>, mut input: DomainInput, _: &AdminUser) -> laravel::Result<DomainValues> {
         let config = laravel::config();
         let texts = input.take_validated_texts(config.section::<WebsiteLocales>()).await?;
-        let sort = input.sort.unwrap_or(self.sort);
+        let spec = Self::field_spec();
 
-        let domain = DOMAIN.require("domain", input.domain.take())?;
-        let value = VALUE.require("value", input.value.take())?;
-        db::transaction(async |_| {
-            update!(self {
-                domain: domain.clone(),
-                value: value.clone(),
-                sort: sort,
-                is_active: input.is_active,
-            })
-            .await?;
-            self.save_texts(&texts).await
+        Ok(DomainValues {
+            domain: spec.submitted_text("domain", input.domain)?,
+            value: spec.submitted_text("value", input.value)?,
+            sort: input.sort.or(record.map(|domain| domain.sort)).unwrap_or_default(),
+            is_active: input.is_active,
+            texts,
         })
-        .await
+    }
+
+    async fn insert(values: &DomainValues) -> laravel::Result<Self> {
+        create!(Domain { ..values }).await
+    }
+
+    async fn change(&mut self, values: &DomainValues) -> laravel::Result<()> {
+        update!(self { ..values }).await
+    }
+
+    async fn write_dependents(&self, values: &DomainValues) -> laravel::Result<()> {
+        self.save_texts(&values.texts).await
     }
 }

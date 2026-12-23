@@ -1,14 +1,15 @@
 use laravel::db;
-use laravel::model::{create, update};
+use laravel::model::{Fill, create, update};
+use laravel::time::civil::Date;
 use laravel::validation::{InvalidInput, Sometimes};
 use serde_json::{Map, Value};
 
-use super::{Widget, WidgetInput};
+use super::{Widget, WidgetInput, WidgetTextInput};
 use crate::admin_fields::resolve_optional;
-use crate::admin_form::{self, AdminForm, AdminSection, FieldKind, FormField};
+use crate::admin_form::{self, AdminForm, AdminFormProcessor, AdminSection, FieldKind, FormField};
 use crate::config::website_locales::WebsiteLocales;
 use crate::models::date_fields::{parse_date, parse_optional};
-use crate::models::media::claim_media;
+use crate::models::translated_text::Texts;
 use crate::models::{AdminUser, drop_blank};
 
 impl AdminForm for Widget {
@@ -33,69 +34,77 @@ impl AdminForm for Widget {
         Widget::text_form_values(widget).await
     }
 
-    async fn create_record(mut input: WidgetInput, _: &AdminUser) -> laravel::Result<Self> {
-        let config = laravel::config();
-        let texts = input.take_validated_texts(config.section::<WebsiteLocales>()).await?;
-        let code = resolve_text(input.code, None);
-        let date_start = resolve_optional(parse_optional(&input.date_start, parse_date)?, None);
-        let date_end = resolve_optional(parse_optional(&input.date_end, parse_date)?, None);
-        let icon = resolve_text(input.icon, None);
-        let image = resolve_optional(input.image_media_id, None);
-        let sort = resolve_optional(input.sort, None);
-
-        db::transaction(async |_| {
-            claim_media::<Self>(None, &[("image_media_id", image)]).await?;
-            let widget = create!(Widget {
-                code: code.clone(),
-                date_start: date_start,
-                date_end: date_end,
-                icon: icon.clone(),
-                image_media_id: image,
-                is_one_time: input.is_one_time,
-                is_active: input.is_active,
-                sort: sort,
-            })
-            .await
-            .map_err(reject_taken_code)?;
-            widget.save_texts(&texts).await?;
-
-            Ok(widget)
-        })
-        .await
+    async fn create_record(input: WidgetInput, actor: &AdminUser) -> laravel::Result<Self> {
+        Self::process_create(input, actor).await
     }
 
-    /// Only `su` changes `code`; any other save keeps the stored one.
-    async fn update_record(mut self, mut input: WidgetInput, actor: &AdminUser) -> laravel::Result<()> {
+    async fn update_record(self, input: WidgetInput, actor: &AdminUser) -> laravel::Result<()> {
+        self.process_update(input, actor).await
+    }
+}
+
+#[derive(Fill)]
+#[fills(Widget)]
+pub struct WidgetValues {
+    code: Option<String>,
+    date_start: Option<Date>,
+    date_end: Option<Date>,
+    icon: Option<String>,
+    image_media_id: Option<u64>,
+    is_one_time: bool,
+    is_active: bool,
+    sort: Option<i32>,
+    #[fill(skip)]
+    texts: Texts<WidgetTextInput>,
+}
+
+impl AdminFormProcessor for Widget {
+    type Prepared = WidgetValues;
+
+    /// Only `su` changes the `code` of a saved widget; any other save keeps the stored one.
+    async fn prepare(
+        record: Option<&Self>,
+        mut input: WidgetInput,
+        actor: &AdminUser,
+    ) -> laravel::Result<WidgetValues> {
         let config = laravel::config();
         let texts = input.take_validated_texts(config.section::<WebsiteLocales>()).await?;
-        let code = if actor.is_su() {
-            resolve_text(input.code, self.code.clone())
+        let stored_code = record.and_then(|widget| widget.code.clone());
+        let code = if record.is_none() || actor.is_su() {
+            resolve_text(input.code, stored_code)
         } else {
-            self.code.clone()
+            stored_code
         };
-        let date_start = resolve_optional(parse_optional(&input.date_start, parse_date)?, self.date_start);
-        let date_end = resolve_optional(parse_optional(&input.date_end, parse_date)?, self.date_end);
-        let icon = resolve_text(input.icon, self.icon.clone());
-        let image = resolve_optional(input.image_media_id, self.image_media_id);
-        let sort = resolve_optional(input.sort, self.sort);
+        let stored_start = record.and_then(|widget| widget.date_start);
+        let stored_end = record.and_then(|widget| widget.date_end);
 
-        db::transaction(async |_| {
-            claim_media::<Self>(Some(self.id), &[("image_media_id", image)]).await?;
-            update!(self {
-                code: code.clone(),
-                date_start: date_start,
-                date_end: date_end,
-                icon: icon.clone(),
-                image_media_id: image,
-                is_one_time: input.is_one_time,
-                is_active: input.is_active,
-                sort: sort,
-            })
-            .await
-            .map_err(reject_taken_code)?;
-            self.save_texts(&texts).await
+        Ok(WidgetValues {
+            code,
+            date_start: resolve_optional(parse_optional(&input.date_start, parse_date)?, stored_start),
+            date_end: resolve_optional(parse_optional(&input.date_end, parse_date)?, stored_end),
+            icon: resolve_text(input.icon, record.and_then(|widget| widget.icon.clone())),
+            image_media_id: resolve_optional(input.image_media_id, record.and_then(|widget| widget.image_media_id)),
+            is_one_time: input.is_one_time,
+            is_active: input.is_active,
+            sort: resolve_optional(input.sort, record.and_then(|widget| widget.sort)),
+            texts,
         })
-        .await
+    }
+
+    fn media_claims(values: &WidgetValues) -> Vec<(&'static str, Option<u64>)> {
+        vec![("image_media_id", values.image_media_id)]
+    }
+
+    async fn insert(values: &WidgetValues) -> laravel::Result<Self> {
+        create!(Widget { ..values }).await.map_err(reject_taken_code)
+    }
+
+    async fn change(&mut self, values: &WidgetValues) -> laravel::Result<()> {
+        update!(self { ..values }).await.map_err(reject_taken_code)
+    }
+
+    async fn write_dependents(&self, values: &WidgetValues) -> laravel::Result<()> {
+        self.save_texts(&values.texts).await
     }
 }
 

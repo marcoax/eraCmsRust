@@ -13,7 +13,7 @@ mod list;
 
 pub use builder::DomainBuilder;
 pub use factory::DomainFactory;
-pub(crate) use fields::{DOMAIN, VALUE};
+pub(crate) use fields::VALUE;
 pub use input::DomainInput;
 
 #[model]

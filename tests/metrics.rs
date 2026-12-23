@@ -2,6 +2,7 @@ mod common;
 
 use app::models::{Metric, MetricTranslation, SortedBuilder};
 use common::{authenticated, login_in_italian as login, single_website_locale};
+use laravel::db;
 use laravel::model::create;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -537,5 +538,32 @@ async fn the_metric_form_draws_the_php_field_spec(app: Application) -> laravel::
             .assert_inertia()
             .equals("fields", expected.clone());
     }
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_save_that_fails_on_its_texts_writes_nothing(app: Application) -> laravel::Result<()> {
+    let session = login(&app, "user").await?;
+    let kept = metric_with_italian("Kept", "Tenuta").await?;
+    db::query!("ALTER TABLE metric_translations ADD CONSTRAINT not_refused CHECK (title <> 'Refused')")
+        .statement()
+        .await?;
+
+    let mut input = body();
+    input["secondary"]["title"] = json!("Refused");
+    for request in [app.post(CREATE), app.put(edit(kept.id))] {
+        authenticated(request.json(input.clone()), &session)
+            .await
+            .assert_status(500);
+    }
+
+    assert_eq!(Metric::query().count().await?, 1);
+    let saved = Metric::find_or_fail(kept.id).await?;
+    assert_eq!(
+        (saved.value, saved.unit.as_deref(), saved.sort),
+        (13, Some("k"), Some(20))
+    );
+    assert_eq!(title_in(kept.id, "en").await?.as_deref(), Some("Kept"));
+    assert_eq!(title_in(kept.id, "it").await?.as_deref(), Some("Tenuta"));
     Ok(())
 }

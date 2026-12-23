@@ -577,8 +577,8 @@ flowchart TD
   V -->|PUT| U["update_from_request<br/>di norma chiama update_record"]
   C --> T["Transazione:<br/>record, traduzioni, relazioni, media"]
   U --> T
-  C -->|"Country, State, Social, Faq"| PR["AdminFormProcessor<br/>prepare una volta, prima della transazione"]
-  U -->|"Country, State, Social, Faq"| PR
+  C -->|"Country, State, Social, Faq,<br/>Domain Value, Metric, Tag, Widget"| PR["AdminFormProcessor<br/>prepare una volta, prima della transazione"]
+  U -->|"Country, State, Social, Faq,<br/>Domain Value, Metric, Tag, Widget"| PR
   PR --> T
   T --> TT["translated_fields!<br/>Domain Value, Metric, Tag, Article, Example, Widget, News, Faq"]
   TT --> ST["Entrambe le lingue<br/>Sometimes conserva i campi opzionali omessi"]
@@ -610,7 +610,7 @@ flowchart TD
                     </li>
                     <li>
                         Le quattordici sezioni con un form passano dallo stesso flusso; Contact e Newsletter hanno solo la lista. <code>create!</code> e <code>update!</code> restano
-                        nel modello, così il compilatore controlla le colonne. Country, State, Social e Faq salvano con
+                        nel modello, così il compilatore controlla le colonne. Country, State, Social, Faq, Domain Value, Metric, Tag e Widget salvano con
                         <code>AdminFormProcessor</code> (<code>src/admin_form/processor.rs</code>, #323); le altre
                         sezioni aprono ancora la propria transazione. Il <code>prepare</code> di Country, State e
                         Social legge testi, decimali e relazioni obbligatori con la regola dichiarata nel <code>FieldSpec</code>
@@ -622,7 +622,9 @@ flowchart TD
                         <code>translated_fields!</code> genera i binding tipizzati e <code>TRANSLATED_ATTRIBUTES</code>.
                         <code>FieldSpec</code> usa queste chiavi per i pannelli e i permessi in entrambe le lingue.
                         <code>required()</code> vale nella lingua primaria del sito. Tag ed Example usano
-                        <code>required_in_each_locale()</code>. Il middleware scarta il pannello non configurato
+                        <code>required_in_each_locale()</code>. Le sezioni su
+                        <code>AdminFormProcessor</code> validano i testi in <code>prepare</code> e li salvano in
+                        <code>write_dependents</code>, nella transazione del record (#326). Il middleware scarta il pannello non configurato
                         prima della validazione. Metric aggiorna il titolo primario anche dalla lista.
                     </li>
                     <li>
@@ -691,8 +693,8 @@ flowchart LR
                         <strong>Una nuova sezione con media</strong> dichiara le colonne in <code>ATTACHED_MEDIA</code>
                         e i campi nello spec; gli upload del form escono da <code>media_uploads</code> e, con
                         <code>AdminFormProcessor</code>, i riferimenti da <code>media_claims</code>, che il processo
-                        passa a <code>claim_media</code> prima di scrivere (#325). Social e Faq lo fanno già; Article,
-                        Example, Widget e News chiamano ancora <code>claim_media</code> nella propria transazione
+                        passa a <code>claim_media</code> prima di scrivere (#325). Social, Faq e Widget lo fanno già; Article,
+                        Example e News chiamano ancora <code>claim_media</code> nella propria transazione
                         (<a href="https://github.com/marcoax/eraCmsRust/issues/236">#236</a>). Regole, handler e altri modelli non cambiano:
                         <code>src/<wbr />models/<wbr />media/<wbr />attachment.rs</code>, provato da
                         <code>Poster</code> in <code>tests/<wbr />attached_media.rs</code>.

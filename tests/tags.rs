@@ -4,6 +4,7 @@ use app::admin_list::ListSection;
 use app::config::admin_list::TAGS;
 use app::models::{Tag, TagTranslation, TranslationBuilder};
 use common::{authenticated, ids, login_in_italian as login, single_website_locale};
+use laravel::db;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
@@ -440,5 +441,32 @@ async fn the_tag_form_draws_the_php_field_spec_and_keeps_its_slug_rule(app: Appl
     let unchanged = Tag::find_or_fail(tag.id).await?;
     assert_eq!(unchanged.slug, tag.slug);
     assert_eq!(Tag::query().count().await?, 1);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_save_that_fails_on_its_texts_writes_nothing(app: Application) -> laravel::Result<()> {
+    let session = login(&app, "user").await?;
+    authenticated(app.post(CREATE), &session)
+        .json(values("Kept", "Tenuto", None))
+        .await
+        .assert_redirect();
+    let url = edit(Tag::query().sole().await?.id);
+    db::query!("ALTER TABLE tag_translations ADD CONSTRAINT not_refused CHECK (title <> 'Refused')")
+        .statement()
+        .await?;
+
+    for request in [app.post(CREATE), app.put(&url)] {
+        authenticated(request.json(values("Changed", "Refused", Some("changed"))), &session)
+            .await
+            .assert_status(500);
+    }
+
+    assert_eq!(Tag::query().count().await?, 1);
+    app.get(&url)
+        .with_cookies_from(&session)
+        .await
+        .assert_inertia()
+        .equals("values", values("Kept", "Tenuto", Some("kept")));
     Ok(())
 }
