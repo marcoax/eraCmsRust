@@ -32,14 +32,9 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.string("btn_title").nullable();
             table.text("description").nullable();
             table.string("link").nullable();
-            table.string("slug").nullable();
-            table.string("seo_title").nullable();
-            table.string("seo_description").nullable();
-            table.boolean("seo_no_index").default(false);
             table.timestamp("created_at");
             table.timestamp("updated_at");
             table.unique(["widget_id", "locale"]);
-            table.unique(["locale", "slug"]);
         })
         .await
 }

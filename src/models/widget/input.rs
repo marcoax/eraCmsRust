@@ -36,18 +36,6 @@ pub struct WidgetInput {
     pub is_active: bool,
     #[serde(serialize_with = "serialize_optional")]
     pub sort: Sometimes<Option<i32>>,
-    // The form never shows the slug and the SEO texts, so the field spec holds no rules for them.
-    #[serde(serialize_with = "serialize_optional")]
-    #[validate(regex(r"\A[a-z0-9-]+\z"), max_length(255))]
-    pub slug: Sometimes<Option<String>>,
-    #[serde(serialize_with = "serialize_optional")]
-    #[validate(max_length(255))]
-    pub seo_title: Sometimes<Option<String>>,
-    #[serde(serialize_with = "serialize_optional")]
-    #[validate(max_length(255))]
-    pub seo_description: Sometimes<Option<String>>,
-    #[serde(skip_serializing)]
-    pub seo_no_index: Sometimes<bool>,
     /// Shown by the form through `extra_values`, never from the record alone.
     #[serde(skip_serializing)]
     pub secondary: Option<WidgetTextInput>,
@@ -71,10 +59,6 @@ impl Default for WidgetInput {
             is_one_time: spec.checkbox_default("is_one_time"),
             is_active: spec.checkbox_default("is_active"),
             sort: Sometimes::default(),
-            slug: Sometimes::default(),
-            seo_title: Sometimes::default(),
-            seo_description: Sometimes::default(),
-            seo_no_index: Sometimes::default(),
             secondary: None,
         }
     }
