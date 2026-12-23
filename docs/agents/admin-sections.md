@@ -1,6 +1,6 @@
 # Extending Admin Sections
 
-Article, Example, Domain, Setting and Role show current behaviour; take structure from the ownership table below. The completed migration is recorded in [specification #149](https://github.com/marcoax/eraCmsRust/issues/149).
+The [capability matrix](../architecture/admin.html#matrice) lists what every registered section declares and its exceptions; take structure from the ownership table below. The completed work is recorded in specifications [#149](https://github.com/marcoax/eraCmsRust/issues/149) and [#319](https://github.com/marcoax/eraCmsRust/issues/319).
 
 ## Before planning, teaching, implementing or reviewing
 
@@ -10,7 +10,7 @@ Start with the [Admin architecture map](../architecture/admin.html). If `docs/ar
 2. Identify the shared behaviour, the declaration that enables it and any genuine exception. Check a second section with the same capability. State which files the second use would touch.
 3. If the second use would not stay local, address the missing shared capability first. For a scoped task, report the gap and link the issue covering that gap, if one exists, before expanding scope. In a teach-mode ticket, teach the missing capability rather than implementing it.
 
-For form fields, use the [field inventory and PHP/Rust comparison](../architecture/admin-fields.md) to trace the declaration, population, renderer and accepted writes. Check the current code for each step. The [accepted design in ADR 0004](../adr/0004-model-field-specification.md) describes the target. Use the existing interfaces until the relevant migration lands.
+For form fields, use the [field inventory and PHP/Rust comparison](../architecture/admin-fields.md) to trace the declaration, population, renderer and accepted writes. Check the current code for each step. [ADR 0004](../adr/0004-model-field-specification.md) records the design, which every section uses.
 
 ## Where the code goes
 
@@ -33,6 +33,21 @@ Keep compiler-checked model access. Never turn a client-supplied key into unrest
 ## The second use stays local
 
 A new Field Kind or Column Kind extends shared infrastructure once. Its second use touches only local declarations, typed bindings where necessary, translations and tests. A second use that needs an edit to another section, a named branch in a shared handler or a second definition of a field rule is the signal of a missing shared capability.
+
+What a second use declares, all in the model's own files:
+
+| Capability | Declaration | Example |
+| --- | --- | --- |
+| Translated title, lookup, search and list | `TRANSLATION = Some(Translated::RECORD)` in `list.rs`, with no `title` or `list_query` | `src/models/faq/list.rs` |
+| Thumbnail column | `type Page = Thumbnails` and `thumbnails.cell(self)`; `THUMBNAIL` when `ATTACHED_MEDIA` has several columns | `src/models/faq/list.rs`, `src/models/news/list.rs` |
+| Create and update | `process_create`, `process_update` and `impl AdminFormProcessor` in `form.rs` | `src/models/country/form.rs` |
+| Submitted values | `field_spec().submitted_*` in `prepare` | `src/models/state/form.rs` |
+| Attached Media | `ATTACHED_MEDIA`, `media_uploads(record)` in `fields`, `media_claims` | `src/models/social/form.rs` |
+| Translated text | `Texts<…>` with `#[fill(skip)]`, `take_validated_texts` in `prepare`, `save_texts` in `write_dependents` | `src/models/metric/form.rs` |
+| Many-to-many relation | `sync` in `write_dependents` | `src/models/news/form.rs` |
+| Own locks or retries | own transaction around `write_new` and `write_changes` | `src/models/example/form.rs` |
+
+The map shows the [merged diff of each second use](../architecture/admin.html#secondo-uso). Update the matrix row when a section gains a capability or an exception.
 
 ## Registration and access
 
@@ -184,8 +199,8 @@ Every section with a form implements `AdminForm` (`src/admin_form/mod.rs`). The 
    - For unique text, declare the typed column in the field’s `unique` function. Use `rules_for(current_id)` in the form and bind the same field to the list writer. Test creation, retaining the current value and rejecting another record’s value.
    - For an optional one-line text like `Setting.value`, declare the field once as `TextField` and add it with `.add(Field::text(..))` (`Field::textarea` for a textarea). The form, the rules and the inline writer use that one constant. Decode it as `Sometimes<Option<String>>`, as above. For unique text with its own messages, follow `setting::KEY`: `RequiredTextField` with a `unique` function, decoded as `Option<String>` and read with `submitted_text`. Where the list column is read-only like `Setting.key`, the list writer is omitted.
    - For text saved in upper case, follow `country::ISO_CODE`. Declare `.uppercase()` once, register it with `.add(Field::transformed_text(..))` and bind the same definition to the authorized writer. Form middleware and inline parsing transform before the uniqueness check.
-   - For `DecimalField`, follow `CountryInput.vat`: decode into `Option<Value>`, so that text that is not a number reaches the shared rules and their message, then extract the number with the field’s `require`.
-   - For a required relation, follow `COUNTRY` in `src/models/state/mod.rs`: declare one `RequiredRelationField` with the field name, the related model’s typed column and the message. Decode into `Option<T>`, declare it with `Field::required_relation`, add its `exists` in the request rules and read the ID with `submitted_relation` in `prepare`.
+   - For `DecimalField`, follow `CountryInput.vat`: decode into `Option<Value>`, so that text that is not a number reaches the shared rules and their message, then read the number in `prepare` with `submitted_decimal`.
+   - For a required relation, follow `COUNTRY` in `src/models/state/fields.rs`: declare one `RequiredRelationField` with the field name, the related model’s typed column and the message. Decode into `Option<T>`, declare it with `Field::required_relation`, add its `exists` in the request rules and read the ID with `submitted_relation` in `prepare`.
    - For a relation whose options depend on the record or the Admin User, follow `role` in `src/models/admin_user/fields.rs`. Declare the key once with `Field::relation` and, where access differs, chain `readable_by` and `writable_by` on that field. `fields` loads the options only when `can_read` allows and passes the Field Kind to `form_fields_with`, with no options otherwise. The shared page omits an unreadable key from `fields` and `values` through `omit_unreadable`, also after a refused save. Before validation the form request drops every declared key the Admin User may not write, so the input must keep the stored value of an omitted key (`Sometimes`). Where omission alone would change stored data, as `role` decoded into a `Vec`, also check `can_write` in the save. Never rely on the layout.
    - For a scalar form like Country or Role, declare fields in display order in the model's `fields.rs` and return them from `AdminSection::field_spec`. Use `form_fields()` for rendering, `rules(rules, current_id)` for validation and `checkbox_default` for creation. Labels default to `field.<camelCaseKey>`. Chain `.label(...)` on a field to override its translation key. Role uses `.row([Field::required_text(...).span(6), ...])` for the names and `.add(Field::integer("level", LEVEL))` outside the row. Each cell includes its label, hint and errors. The default span is 12, as it is on mobile. Uploads use `.add(Field::upload("image_media_id", UploadField::image))` and still need record-specific population.
    - For a form with relations, uploads or crops, follow Example: declare every field in display order in `src/models/example/fields.rs`, with `Field::relation`, `Field::upload` and `Field::image_crop`. In `fields`, build only their Field Kinds for the record and the actor and pass them to `form_fields_with([(key, kind), ...])`, which keeps the declared order, label and requiredness. A populated key that is missing, undeclared or of a fixed kind panics. `Field::date`, `Field::time`, `Field::link`, `Field::colour` and `Field::slug` own their rules, and `Field::required_relation(key, message)` refuses a missing relation: keep no `#[validate]` on the input for a field whose rules the spec owns, so each rule is declared once. A value that cannot be decoded stops the spec rules from running, and the form shows only part of the errors: a required text therefore decodes into `Option<String>`, as `ExampleInput.title`. `Field::control(key, || FieldKind::X)` draws a fixed Field Kind with no rules, such as a value never saved: there `.required()` only draws the asterisk, and the input declares any rule the field needs, as `AdminUserInput` does for `password`. `.kind(...)` redraws a field keeping its rules (Example's copyable title), and `.tip`, `.width` and `.saved_record_only` set the layout.
