@@ -66,7 +66,7 @@ Lay out the model as [Model layout](../../../docs/agents/model-layout.md) requir
 | Optional one-line text, unique key with its own messages | `src/models/setting/`, `SETTINGS` in `src/config/admin_list.rs`, `tests/admin_settings.rs` |
 | Translated text (`TRANSLATION`, `translated_fields!`), sort | `src/models/domain/`; `src/models/tag/` when the Secondary title is required |
 | One image in the form | `src/models/social/`; `src/models/faq/` with translated text and a thumbnail column |
-| Two media, translated text, many-to-many relation | `src/models/news/` |
+| Two media, translated text, many-to-many relation | `src/models/news/`; build the upload controls with `media_uploads`, as `src/models/faq/` does, not column by column as News does |
 | Tree, crop, own locks | `src/models/article/`, `src/models/example/`: exceptions, only when the plan needs them |
 
 Use `database-and-models`, `validation-and-input` and `testing-laravel-rust-apps` for framework APIs. Each rule has one definition, used by the form and the inline writer. Every label and validation message key goes in both the Italian and the English `admin.json`.

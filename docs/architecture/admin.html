@@ -508,7 +508,8 @@ flowchart TD
                         <code>template</code>. Admin User interroga i ruoli assegnabili solo se
                         <code>can_read("role", actor)</code> lo consente. In modifica, <code>extra_values</code>
                         legge separatamente gli ID dei ruoli già assegnati.
-                        Article ed Example passano relazioni e allegati, Example anche il ritaglio, a
+                        Article, News, Widget, Faq, Social, State, Admin User ed Example passano opzioni di relazione o allegati
+                        (Example anche il ritaglio) a
                         <code>form_fields_with</code>, che li integra nell’ordine dichiarato insieme ai campi statici e al gruppo SEO.
                     </li>
                     <li>
@@ -1539,7 +1540,7 @@ flowchart LR
                     <code>ISO_CODE</code> e <code>VAT</code> condivise con la modifica inline.
                 </p>
                 <h3 id="matrice" class="font-serif text-xl pt-4">Matrice delle capacità (#319)</h3>
-                <p>Una riga per voce di <code>SECTIONS</code> (<code>src/config/admin_list.rs</code>), alla revisione <code>469a023</code> (<a href="https://github.com/marcoax/eraCmsRust/issues/329">#329</a>). Le colonne centrali dicono quale capacità comune la sezione dichiara; l’ultima elenca le eccezioni, che restano nei file del modello. Tutte le sezioni con form usano <code>AdminFormProcessor</code>: 11 con <code>process_create</code> e <code>process_update</code>, Article, Example e Admin User con una transazione propria.</p>
+                <p>Una riga per voce di <code>SECTIONS</code> (<code>src/config/admin_list.rs</code>), compilata alla revisione <code>469a023</code> (<a href="https://github.com/marcoax/eraCmsRust/issues/329">#329</a>) e aggiornata quando una sezione acquista una capacità o un’eccezione. Dice cosa dichiara ogni sezione; lo stato della migrazione al layout resta in <a href="#adozione">Adozione per sezione</a>. Le colonne centrali dicono quale capacità comune la sezione dichiara; l’ultima elenca le eccezioni, che restano nei file del modello. Tutte le sezioni con form usano <code>AdminFormProcessor</code>: 11 con <code>process_create</code> e <code>process_update</code>, Article, Example e Admin User con una transazione propria.</p>
                 <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
                     <table class="w-full min-w-[980px] text-sm">
                         <thead class="bg-slate-100 text-slate-700">
@@ -1557,7 +1558,7 @@ flowchart LR
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Social</td><td class="px-3 py-2">titolo proprio</td><td class="px-3 py-2">no: la lista non mostra l’immagine</td><td class="px-3 py-2">immagine</td><td class="px-3 py-2">processo comune con media; regex dell’icona nell’input</td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Metric</td><td class="px-3 py-2">titolo tradotto</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">processo comune con testi; writer proprio per il titolo primario</td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Tag</td><td class="px-3 py-2">titolo tradotto; query propria: i Tag senza titolo primario restano in lista</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">processo comune con testi; slug proprio e messaggio per slug occupato</td></tr>
-                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">News</td><td class="px-3 py-2">titolo tradotto; query propria: traduzione facoltativa e Tag</td><td class="px-3 py-2"><code>Thumbnails</code>, immagine indicata</td><td class="px-3 py-2">immagine, documento</td><td class="px-3 py-2">processo comune con testi, media e Tag; data di oggi in creazione</td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">News</td><td class="px-3 py-2">titolo tradotto; query propria: Tag</td><td class="px-3 py-2"><code>Thumbnails</code>, immagine indicata</td><td class="px-3 py-2">immagine, documento</td><td class="px-3 py-2">processo comune con testi, media e Tag; data di oggi in creazione</td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Faq</td><td class="px-3 py-2">titolo tradotto</td><td class="px-3 py-2"><code>Thumbnails</code></td><td class="px-3 py-2">immagine</td><td class="px-3 py-2">processo comune con testi e media; aperta a ogni Admin User</td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Widget</td><td class="px-3 py-2">titolo tradotto</td><td class="px-3 py-2"><code>Thumbnails</code></td><td class="px-3 py-2">immagine</td><td class="px-3 py-2">processo comune con testi e media; <code>code</code> modificabile solo da <code>su</code>, messaggio se occupato; nessuna selezione multipla</td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Contact</td><td class="px-3 py-2">titolo proprio</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">solo lista; modifica inline di <code>status</code></td></tr>
@@ -1567,7 +1568,7 @@ flowchart LR
                 </div>
                 <p>Nessun modulo condiviso dell’admin sceglie per nome di modello. <code>placeholder_content.rs</code> è un’operazione esplicita di Article, con route propria.</p>
                 <h3 id="confronto-php" class="font-serif text-xl pt-4">Capacità e corrispondenza PHP</h3>
-                <p>Confronto con PHP <code>77d2ddc</code>, <code>app/eraCms/Admin/</code>.</p>
+                <p>Confronto con PHP <code>77d2ddc</code>, <code>app/eraCms/Admin/</code>. Le dichiarazioni Rust fanno fede nella <a href="../agents/admin-sections.md">guida</a>; qui servono solo al confronto.</p>
                 <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
                     <table class="w-full min-w-[980px] text-sm">
                         <thead class="bg-slate-100 text-slate-700">
@@ -1611,10 +1612,14 @@ flowchart LR
 <span class="text-emerald-300">+            country_id: spec.submitted_relation(COUNTRY.name, input.country_id)?,</span>
 <span class="text-emerald-300">+            title: spec.submitted_text(&quot;title&quot;, input.title)?,</span></pre>
                 <p><strong>Processo di salvataggio</strong> (<code>ee5a40a</code>). State, <code>form.rs</code>, dopo Country. Con <code>469a023</code> lo seguono Role, Setting, News e Article.</p>
-                <pre class="overflow-x-auto rounded-lg bg-slate-900 p-4 text-xs"><span class="text-slate-300">     async fn create_record(input: StateInput, actor: &amp;AdminUser) -&gt; laravel::Result&lt;Self&gt; {</span>
+                <pre class="overflow-x-auto rounded-lg bg-slate-900 p-4 text-xs"><span class="text-red-300">-    async fn create_record(input: StateInput, _: &amp;AdminUser) -&gt; laravel::Result&lt;Self&gt; {</span>
+<span class="text-red-300">-        // controlli dei valori e create!</span>
+<span class="text-emerald-300">+    async fn create_record(input: StateInput, actor: &amp;AdminUser) -&gt; laravel::Result&lt;Self&gt; {</span>
 <span class="text-emerald-300">+        Self::process_create(input, actor).await</span>
 <span class="text-slate-300">     }</span>
-<span class="text-slate-300">     async fn update_record(self, input: StateInput, actor: &amp;AdminUser) -&gt; laravel::Result&lt;()&gt; {</span>
+<span class="text-red-300">-    async fn update_record(mut self, input: StateInput, _: &amp;AdminUser) -&gt; laravel::Result&lt;()&gt; {</span>
+<span class="text-red-300">-        // controlli dei valori e update!</span>
+<span class="text-emerald-300">+    async fn update_record(self, input: StateInput, actor: &amp;AdminUser) -&gt; laravel::Result&lt;()&gt; {</span>
 <span class="text-emerald-300">+        self.process_update(input, actor).await</span>
 <span class="text-slate-300">     }</span>
 <span class="text-emerald-300">+impl AdminFormProcessor for State {</span>
@@ -1648,9 +1653,8 @@ flowchart LR
                     <li>Revisione <code>469a023</code>, 23 dicembre 2026. <code>cargo test --no-fail-fast</code>: 712 superati, 0 falliti. <code>npm test</code>: 126 superati.</li>
                     <li>I nove commit della #319 non tolgono righe con <code>assert</code> o <code>expect(</code> da <code>tests</code>, <code>resources</code> e <code>scripts</code>.</li>
                     <li>Browser: le 16 liste e i 14 form di creazione a 1280 e 390 px, senza scorrimento orizzontale né immagini rotte. Faq: rifiuto, creazione, riapertura, sostituzione e distacco dell’immagine, svuotamento della traduzione, eliminazione. News: media, rimozione di un Tag, modifica inline valida e rifiutata. Salvataggi di Article, Example, Admin User, Country e State; titolo inline di Metric. Eseguito su SQLite, con larghezza simulata in un iframe ed eventi inviati dal DOM.</li>
-                    <li>Non provati nel browser: ritaglio di Example, cambio di ruolo e password di Admin User, eliminazione multipla, PHP in esecuzione (confronto sul sorgente). I primi tre sono coperti da <code>cargo test</code>.</li>
-                    <li>Differenze locali rimaste: News e Widget costruiscono i campi upload colonna per colonna, dove Article, Faq e Social usano <code>media_uploads</code>; le colonne <code>id</code>, <code>is_active</code> e le date sono ripetute in ogni lista (<a href="https://github.com/marcoax/eraCmsRust/issues/335">#335</a>).</li>
-                    <li>Le liste React scelgono la textarea dal nome di campo <code>description</code>.</li>
+                    <li>Non provati nel browser: ritaglio di Example, cambio di ruolo e password di Admin User, eliminazione multipla, PHP in esecuzione (confronto sul sorgente). I primi tre sono coperti da <code>cargo test</code>. Nessun salvataggio dal form nel browser per Domain, Setting, Role, Social, Tag, Widget e Metric (di Metric solo il titolo inline).</li>
+                    <li>Differenze locali rimaste: News, Widget ed Example costruiscono i campi upload colonna per colonna, dove Article, Faq e Social usano <code>media_uploads</code>; le colonne <code>id</code>, <code>is_active</code> e le date sono ripetute in ogni lista (<a href="https://github.com/marcoax/eraCmsRust/issues/335">#335</a>).</li>
                 </ul>
                 <h3 class="font-serif text-xl pt-4">Riferimenti storici</h3>
                 <p>
