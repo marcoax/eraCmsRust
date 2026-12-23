@@ -51,6 +51,5 @@ translated_fields! {
         #[validate(max_length(255), PageLink)]
         link,
     },
-    slug_and_seo: slug(None),
     rich_text: [description],
 }
