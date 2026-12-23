@@ -65,7 +65,7 @@ The plan is a preview: the working tree stays exactly as it was (`git status --s
 
 The plan file holds these six points and what a new session needs to build from them: the base commit, the guide sections to read, and for each capability the declaration to follow, with path and symbol. For a port it also holds the parity table.
 
-Then wait for explicit approval, also when the request says to skip the plan. Record the approval, with its date and the user's answers, in the plan file. A changed plan is shown and approved again.
+Then wait for explicit approval, also when the request says to skip the plan. Record the approval, with its date and the user's answers, in the plan file. Then recommend building in a new session that starts from the plan file, and give the request to paste there; go on here if the user prefers. A changed plan is shown and approved again.
 
 ## 4. Build
 
@@ -99,24 +99,23 @@ A list-only section skips the create, store, edit and update checks; a disabled 
 - **Schema**: one `create("<table>"` across `database/migrations/`, and the migrations run on an empty database.
 - **Unused fields**: read the migration, the `translated_fields!` declaration and the input field by field, and name the list column, form field, filter, relation or save effect that uses each. Remove whatever has none.
 - **Labels**: every `section.`, `column.`, `field.` and `list.` key the section uses is in both catalogs.
-- **Browser review**, required for every section: with `running-the-app`, on a disposable database, drive the running app in the browser as the allowed role. Open the section from its menu, then the list, each sort, each inline edit, create, reopen, edit, a refused submission, single and bulk delete; open it as a refused role too. For a list-only section, the form routes answer 404. Record each action with what the page showed.
+- **Browser review**, required for every section: with `running-the-app`, on a disposable database, drive the running app in the browser as the allowed role. Open the section from its menu, then the list, each sort, each inline edit, create, reopen, edit, a refused submission, single and bulk delete; open it as a refused role too. For a list-only section, the form routes answer 404. Record each action with what the page showed, read from the DOM; reserve reduced screenshots for the final appearance or a PHP comparison.
 - **Duplication**: take every function, rule, query expression and React block the diff adds, and search the other sections for the same behaviour, `src/models/*/`, `src/config/admin_list.rs` and `resources/js/` included. Code that differs only in names, columns or labels is one shared behaviour written twice. List each case with the path of every copy, the shared owner it belongs to (the guide's ownership table) and the open issue that covers it, or a draft issue. Ask the user whether to unify it now or in that issue. An empty result is reported too, with what was searched.
-- The checks of `.vite-hooks/pre-commit`, then the whole test suite. When the linker crashes or rustc reports an incremental compilation error, run the same command again with `CARGO_INCREMENTAL=0`.
+- The checks of `.vite-hooks/pre-commit`, then the whole test suite. Send long output to a file outside the checkout and print only the failures and the final summary, keeping the command's exit status. When the linker crashes or rustc reports an incremental compilation error, run the same command again with `CARGO_INCREMENTAL=0`.
 
-Update the documents the guide and `docs/agents/php-parity.md` ask for, and add the section's row to the [capability matrix](../../../docs/architecture/admin.html#matrice). Done when every check has a result. For a port, run its separate review now.
+Update the documents the guide and `docs/agents/php-parity.md` ask for, and add the section's row to the [capability matrix](../../../docs/architecture/admin.html#matrice). Done when every check has a result. For a port, the maintainer reviews it after the handoff: launch no reviewer, subagent or external model for it.
 
 **Maintainer test**, only with `--maintainer-test` or when the request asks for it in words. Leave the app running on the disposable database and ask the user to try the section: give the list and form URLs, a login of an allowed role and of a refused one, and the actions to try. Wait for the answer; a failure goes back to step 4. Stop the server afterwards.
 
 ## 6. Hand off
 
-Status is `ready_for_review` when everything above passes, the browser review included; `needs_work` when a check fails or a port has an open row, `blocked` when a prerequisite is missing. A browser review, a port's separate review or a requested maintainer test that could not run makes the status `needs_work`, with that check reported as pending.
+Status is `ready_for_review` when everything above passes, the browser review included; `needs_work` when a check fails or a port has an open row, `blocked` when a prerequisite is missing. A browser review or a requested maintainer test that could not run makes the status `needs_work`, with that check reported as pending.
 
-Report the browser review action by action, the files changed, what a second section with the same capabilities would touch, approved departures, unsupported options, duplications and test results. Say whether the new migration ran on the development database: until it does, the dashboard fails there. Put these lines in the PR description and in the issue update, with one `review` line per review and `unknown` for a value you cannot read:
+Report the browser review action by action, the files changed, what a second section with the same capabilities would touch, approved departures, unsupported options, duplications and test results. Say whether the new migration ran on the development database: until it does, the dashboard fails there. Put these lines in the PR description and in the issue update, with `unknown` for a value you cannot read:
 
 ```text
 Implementation skill: eracms-rust-admin-module
 Agent: implement | <harness> | <model ID> | effort <level>
-Agent: review | <harness> | <model ID> | effort <level>
 ```
 
 Commit, push, comment and open a PR or issue only when the caller authorized it. Without that, return the text to publish.

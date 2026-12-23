@@ -35,7 +35,7 @@ Choose checks by behavior:
 - For Inertia, check response props against the consuming TypeScript types and page. For visual or interaction criteria, use `running-the-app` and observe the affected state in the browser. For interactive saves, compare the displayed value, submitted payload and reloaded result. Inspect the DOM first. Reserve reduced screenshots for the final appearance or a PHP comparison.
 - For scheduled or queued work, verify dispatch at the boundary and the resulting behavior where the work executes.
 
-Run the ticket's requested tests and the applicable project checks from `.vite-hooks/pre-commit` and `.github/workflows/ci.yml`. Verify that a filtered test command actually ran the intended tests. If two attempted fixes fail the same check, verify their shared assumption against the code or failure before trying another.
+Run the ticket's requested tests and the applicable project checks from `.vite-hooks/pre-commit` and `.github/workflows/ci.yml`. Verify that a filtered test command actually ran the intended tests. Send long output to a file outside the checkout and print only the failures and the final summary, keeping the command's exit status. If two attempted fixes fail the same check, verify their shared assumption against the code or failure before trying another.
 
 ## Hand off for review
 
