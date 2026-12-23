@@ -6,8 +6,8 @@ use crate::admin_list::{
     TopBar,
 };
 use crate::models::{
-    AdminUser, Article, Contact, Country, Domain, Example, Faq, HpSlider, Metric, News, Newsletter, Project, Role,
-    Setting, Social, State, Tag, Widget,
+    AdminUser, Article, Category, Contact, Country, Domain, Example, Faq, HpSlider, Metric, News, Newsletter, Project,
+    Role, Setting, Social, State, Tag, Widget,
 };
 
 /// PHP `item_per_pages`.
@@ -16,6 +16,7 @@ const PAGE_SIZES: &[u64] = &[5, 25, 50, 100, 250, 500];
 
 pub const ADMIN_CMS_GROUP: DashboardGroup = DashboardGroup::new("group.admincms");
 pub const CMS_GROUP: DashboardGroup = DashboardGroup::new("group.cms");
+pub const SHOP_GROUP: DashboardGroup = DashboardGroup::new("group.shop");
 pub const EXAMPLE_GROUP: DashboardGroup = DashboardGroup::new("group.example");
 pub const COMMUNICATIONS_GROUP: DashboardGroup = DashboardGroup::new("group.communications").start_closed();
 
@@ -38,6 +39,7 @@ pub const SECTIONS: &[&ListSection] = &[
     &WIDGETS,
     &HP_SLIDERS,
     &PROJECTS,
+    &CATEGORIES,
 ];
 
 /// A section cannot select the filters of another model.
@@ -392,7 +394,6 @@ pub const HP_SLIDERS: ListSection = ListSection {
     roles: &["su", "admin", "user"],
 };
 
-/// PHP also links Categories under this menu entry: the link waits for their section (#206).
 pub const PROJECTS: ListSection = ListSection {
     routes: SectionRoutes::with_form::<Project>(),
     menu: SectionMenu {
@@ -400,7 +401,7 @@ pub const PROJECTS: ListSection = ListSection {
         top_bar: TopBar {
             show: true,
             group: false,
-            submodels: &[],
+            submodels: &["categories"],
         },
         ..SectionMenu::new("section.projects", "fas fa-project-diagram", CMS_GROUP)
     },
@@ -408,6 +409,19 @@ pub const PROJECTS: ListSection = ListSection {
     search: &[],
     actions: Actions::DEFAULT,
     default_order: &[("sort", Direction::Asc)],
+    page_sizes: PAGE_SIZES,
+    default_page_size: DEFAULT_PAGE_SIZE,
+    roles: &["su", "admin", "user"],
+};
+
+/// Reached from the Projects menu entry, as in PHP. Its other columns and fields are #206.
+pub const CATEGORIES: ListSection = ListSection {
+    routes: SectionRoutes::with_form::<Category>(),
+    menu: SectionMenu::new("section.categories", "fas fa-folder", SHOP_GROUP),
+    columns: Category::COLUMNS,
+    search: &[],
+    actions: Actions::DEFAULT,
+    default_order: &[("id", Direction::Asc)],
     page_sizes: PAGE_SIZES,
     default_page_size: DEFAULT_PAGE_SIZE,
     roles: &["su", "admin", "user"],

@@ -908,7 +908,7 @@ async fn admin_navigation_shares_ordered_sections_and_counts_only_on_the_dashboa
         .assert_inertia()
         .component("Admin/Dashboard")
         .equals("sectionCounts", json!({"articles": 3, "contacts": 0, "examples": 1, "faqs": 0, "hpsliders": 0, "news": 0, "newsletters": 0, "projects": 0, "socials": 0, "widgets": 0}))
-        .has_count("sections", 18)
+        .has_count("sections", 19)
         .equals("sections.0", json!({
             "key": "articles", "title": "section.articles", "icon": "fas fa-newspaper", "group": "group.cms",
             "home": true, "topBar": true, "groupInSidebar": true, "tool": null,
@@ -1009,8 +1009,16 @@ async fn admin_navigation_shares_ordered_sections_and_counts_only_on_the_dashboa
         .equals("sections.17", json!({
             "key": "projects", "title": "section.projects", "icon": "fas fa-project-diagram", "group": "group.cms",
             "home": true, "topBar": true, "groupInSidebar": false, "tool": null,
-            "submenu": [],
+            "submenu": [
+                {"key": "categories", "title": "section.categories", "icon": "fas fa-folder", "listUrl": absolute("/admin-era/list/categories")},
+            ],
             "listUrl": absolute("/admin-era/list/projects"), "createUrl": absolute("/admin-era/create/projects"),
+        }))
+        .equals("sections.18", json!({
+            "key": "categories", "title": "section.categories", "icon": "fas fa-folder", "group": "group.shop",
+            "home": false, "topBar": false, "groupInSidebar": false, "tool": null,
+            "submenu": [],
+            "listUrl": absolute("/admin-era/list/categories"), "createUrl": absolute("/admin-era/create/categories"),
         }));
 
     app.get("/admin-era/list/articles")
@@ -1018,7 +1026,7 @@ async fn admin_navigation_shares_ordered_sections_and_counts_only_on_the_dashboa
         .await
         .assert_inertia()
         .component("Admin/List")
-        .has_count("sections", 18)
+        .has_count("sections", 19)
         .missing("sectionCounts");
 
     Ok(())

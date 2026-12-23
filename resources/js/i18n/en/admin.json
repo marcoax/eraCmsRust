@@ -59,10 +59,12 @@
         "faqs": "FAQ",
         "hpsliders": "Slides",
         "news": "News",
-        "projects": "Projects/Portfolio"
+        "projects": "Projects/Portfolio",
+        "categories": "Categories"
     },
     "group": {
         "cms": "Cms",
+        "shop": "Shop",
         "communications": "Communications",
         "example": "Examples",
         "admincms": "Administration"
