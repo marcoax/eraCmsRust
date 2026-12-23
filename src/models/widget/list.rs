@@ -66,14 +66,10 @@ impl AdminList for Widget {
             .with(Self::translation)
     }
 
-    async fn list_page(widgets: &[Self]) -> laravel::Result<Thumbnails> {
-        Thumbnails::of(widgets.iter().map(|widget| widget.image_media_id)).await
-    }
-
     fn cell(&self, key: &str, thumbnails: &Thumbnails) -> laravel::Result<Value> {
         Ok(match key {
             "id" => json!(self.id),
-            "image" => thumbnails.cell(self.image_media_id),
+            "image" => thumbnails.cell(self),
             "code" => json!(self.code),
             "title" => json!(self.translation.title),
             "date_start" => admin_list::calendar_date(self.date_start),

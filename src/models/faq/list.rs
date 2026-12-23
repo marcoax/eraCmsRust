@@ -39,14 +39,10 @@ impl AdminList for Faq {
         Self::query().join_translation()
     }
 
-    async fn list_page(faqs: &[Self]) -> laravel::Result<Thumbnails> {
-        Thumbnails::of(faqs.iter().map(|faq| faq.image_media_id)).await
-    }
-
     fn cell(&self, key: &str, thumbnails: &Thumbnails) -> laravel::Result<Value> {
         Ok(match key {
             "id" => json!(self.id),
-            "image" => thumbnails.cell(self.image_media_id),
+            "image" => thumbnails.cell(self),
             "title" => json!(self.translation.title),
             "is_active" => json!(self.is_active),
             "sort" => json!(self.sort),

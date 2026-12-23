@@ -12,6 +12,7 @@ mod sections;
 
 use laravel::db::Builder;
 use laravel::http::QueryInput;
+use laravel::model::Column as ModelColumn;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -35,17 +36,15 @@ pub trait AdminList: AdminSection + ListColumns {
     /// The section's filters, as the query string carries them: `list_filters!` generates them, or [`NoFilters`].
     type Filters: QueryInput + DeserializeOwned + Serialize + Send + Sync;
 
-    /// What the cells of a page read beyond their own record, loaded once per page whatever its number of rows.
-    type Page: Default + Send + Sync;
+    /// What the cells of a page read beyond their own record: `()`, [`Thumbnails`], or the section's own [`ListPage`].
+    type Page: ListPage<Self>;
+
+    /// The Attached Media whose image the list shows. A section with several must choose one: the build fails when a
+    /// list with [`Thumbnails`] does not.
+    const THUMBNAIL: ModelColumn<Self, Option<u64>> = only_attached_media(Self::ATTACHED_MEDIA);
 
     /// Every record the list may show, with what its cells read loaded.
     fn list_query(user: &AdminUser) -> Builder<Self>;
-
-    /// Loads what the cells of `records`, one page of the list, share. A section whose `Page` holds anything loads it
-    /// here.
-    fn list_page(_records: &[Self]) -> impl Future<Output = laravel::Result<Self::Page>> + Send {
-        async { Ok(Self::Page::default()) }
-    }
 
     fn custom_titles(_page: &Self::Page) -> &[String] {
         &[]
@@ -57,6 +56,24 @@ pub trait AdminList: AdminSection + ListColumns {
     /// The selected records still there, in the order they can be deleted.
     fn selected(ids: &[u64]) -> impl Future<Output = laravel::Result<Vec<Self>>> + Send {
         model_query::<Self>().find_many(ids)
+    }
+}
+
+/// What the cells of one page of the list of `S` share, loaded once whatever its number of rows.
+pub trait ListPage<S>: Sized + Send + Sync {
+    fn load(records: &[S]) -> impl Future<Output = laravel::Result<Self>> + Send;
+}
+
+impl<S: Sync> ListPage<S> for () {
+    async fn load(_: &[S]) -> laravel::Result<()> {
+        Ok(())
+    }
+}
+
+const fn only_attached_media<S>(columns: &[ModelColumn<S, Option<u64>>]) -> ModelColumn<S, Option<u64>> {
+    match columns {
+        [column] => *column,
+        _ => panic!("AdminList::THUMBNAIL must name the image: ATTACHED_MEDIA does not have exactly one column"),
     }
 }
 

@@ -9,8 +9,8 @@ use laravel::time::{Dates, Timestamp, civil::Date};
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::ListSection;
 use super::actions::allows;
+use super::{AdminList, ListPage, ListSection};
 use crate::admin_fields::Field;
 use crate::admin_form::AdminSection;
 use crate::config::media as presets;
@@ -348,14 +348,15 @@ pub fn calendar_date(date: Option<Date>) -> Value {
     date.map_or(Value::Null, |date| Value::from(date.strftime(DATE_FORMAT).to_string()))
 }
 
-/// The image cells of a page: the `admin` thumbnail the form shows and the file it links to, keyed by media id.
+/// The image cells of a page, from the `AdminList::THUMBNAIL` of its records: the `admin` thumbnail the form shows and
+/// the file it links to, keyed by media id.
 #[derive(Default)]
 pub struct Thumbnails(HashMap<u64, Value>);
 
-impl Thumbnails {
+impl<S: AdminList> ListPage<S> for Thumbnails {
     /// Reads the images in one query, whatever the number of rows; an image whose thumbnail cannot be made has none.
-    pub async fn of(media_ids: impl IntoIterator<Item = Option<u64>>) -> laravel::Result<Self> {
-        let ids: Vec<u64> = media_ids.into_iter().flatten().collect();
+    async fn load(records: &[S]) -> laravel::Result<Self> {
+        let ids: Vec<u64> = records.iter().filter_map(|record| *S::THUMBNAIL.get(record)).collect();
         if ids.is_empty() {
             return Ok(Self::default());
         }
@@ -373,10 +374,16 @@ impl Thumbnails {
 
         Ok(Self(thumbnails))
     }
+}
 
-    /// The image cell of `media_id`, empty without an image.
-    pub fn cell(&self, media_id: Option<u64>) -> Value {
-        media_id.and_then(|id| self.0.get(&id)).cloned().unwrap_or(Value::Null)
+impl Thumbnails {
+    /// The image cell of `record`, empty without an image.
+    pub fn cell<S: AdminList>(&self, record: &S) -> Value {
+        S::THUMBNAIL
+            .get(record)
+            .and_then(|id| self.0.get(&id))
+            .cloned()
+            .unwrap_or(Value::Null)
     }
 }
 

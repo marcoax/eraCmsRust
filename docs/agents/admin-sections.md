@@ -79,10 +79,16 @@ Paths below are relative to the configured Admin Path. Substitute the section ke
 | --- | --- | --- |
 | `AdminSection::find_with_title` | Finds the record by id | `title()` reads a translation: load it with `with_translation()`, as `src/models/tag/list.rs` does |
 | `AdminSection::delete_record` | Deletes the record | Deletion has its own guard or transaction, as Admin User |
-| `AdminList::list_page` | `Page::default()` | `type Page` is not `()`: load it, as `src/models/widget/list.rs` does |
+| `AdminList::THUMBNAIL` | The only column of `ATTACHED_MEDIA` | The list shows an image and the section has several media: name the image column, as `src/models/news/list.rs` does |
 | `AdminList::selected` | The selected records still there | They must be deleted in a given order, as Article |
 
-The compiler reports neither omission. Without `find_with_title`, a translated section panics when a record is opened or deleted, so test both. Without `list_page`, the cells that read the page stay empty, so test the value of one.
+The compiler does not report a missing `find_with_title`: a translated section panics when a record is opened or deleted, so test both. A missing `THUMBNAIL` fails `cargo build`, though not `cargo check`.
+
+`type Page` is what the cells of a page share, loaded once by its `ListPage::load`:
+
+- `()` when each cell reads its own record.
+- `Thumbnails` for the image column: nothing to load by hand, and the cell is `thumbnails.cell(self)`, as in `src/models/widget/list.rs`.
+- The section's own type when the cells share more. Implement `ListPage` for it and load its images with `Thumbnails::load(records)`, as `ExamplesPage` does in `src/models/example/list.rs`.
 
 ### Query the Primary Locale translation
 
