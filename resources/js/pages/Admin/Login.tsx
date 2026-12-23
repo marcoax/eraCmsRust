@@ -1,7 +1,8 @@
 // Port of eraCmsPhp resources/views/admin/auth/login.blade.php and its BasePassword field.
-import { useForm, usePage } from '@inertiajs/react';
-import { useState, type CSSProperties, type FormEvent } from 'react';
+import { Link, useForm, usePage } from '@inertiajs/react';
+import { type CSSProperties, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import PasswordField from '../../components/admin/PasswordField';
 import AdminLayout from '../../layouts/AdminLayout';
 
 // eraCmsPhp config/eraCms/admin/option.php `login-mosaic`.
@@ -114,11 +115,21 @@ export default function Login({ year, retryAfter }: { year: number; retryAfter: 
                             </div>
                             <div>
                                 <PasswordField
+                                    id="password"
                                     label={t('login.password')}
+                                    autoComplete="current-password"
                                     value={form.data.password}
                                     onChange={(password) => form.setData('password', password)}
                                     error={form.errors.password && label(form.errors.password)}
                                 />
+                            </div>
+                            <div className="flex flex-wrap items-center justify-end gap-x-2">
+                                <Link
+                                    className="flex min-h-[44px] items-center font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                    href={`${url.split('?')[0].replace(/\/login$/, '')}/password/reset`}
+                                >
+                                    {t('passwordReset.forgot')}
+                                </Link>
                             </div>
                             <button type="submit" className="btn btn-login group" disabled={form.processing}>
                                 {t('login.signIn')}
@@ -137,50 +148,6 @@ export default function Login({ year, retryAfter }: { year: number; retryAfter: 
                 </div>
             </main>
         </div>
-    );
-}
-
-function PasswordField(props: { label: string; value: string; onChange: (value: string) => void; error?: string }) {
-    const [visible, setVisible] = useState(false);
-
-    return (
-        <>
-            <div className="form-label-wrapper flex justify-between">
-                <label className="form-label" htmlFor="password">
-                    {props.label}
-                </label>
-            </div>
-            <div className="input-group">
-                <input
-                    id="password"
-                    name="password"
-                    className={`form-control h-[44px]${props.error ? ' error' : ''}`}
-                    type={visible ? 'text' : 'password'}
-                    value={props.value}
-                    onChange={(event) => props.onChange(event.target.value)}
-                    autoComplete="current-password"
-                    aria-invalid={props.error ? true : false}
-                    aria-describedby={props.error ? 'password-error' : undefined}
-                />
-                <button
-                    type="button"
-                    className="input-group-text"
-                    aria-label={props.label}
-                    aria-controls="password"
-                    aria-pressed={visible}
-                    onClick={() => setVisible(!visible)}
-                >
-                    <i className={`fa-solid ${visible ? 'fa-eye-slash' : 'fa-eye'}`} aria-hidden="true" />
-                </button>
-            </div>
-            {props.error && (
-                <div>
-                    <div id="password-error" aria-live="assertive" className="text-destructive">
-                        {props.error}
-                    </div>
-                </div>
-            )}
-        </>
     );
 }
 

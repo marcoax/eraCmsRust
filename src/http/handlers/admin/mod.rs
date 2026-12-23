@@ -4,6 +4,8 @@ pub mod list_selections;
 pub mod list_suggestions;
 pub mod lists;
 pub mod media;
+pub mod password_reset_links;
+pub mod password_resets;
 pub mod placeholder_content;
 pub mod sections;
 pub mod sessions;

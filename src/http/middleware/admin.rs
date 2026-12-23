@@ -215,6 +215,17 @@ pub async fn redirect_authenticated_admin(
 }
 
 #[middleware]
+pub async fn reset_locale(request: Request, next: Next) -> laravel::Result<Response> {
+    let locale = match request.preferred_locale().as_str() {
+        "it" => "it",
+        _ => "en",
+    };
+    lang::set_locale(locale);
+    inertia::share("adminLocale", locale)?;
+    Ok(next.run(request).await)
+}
+
+#[middleware]
 pub async fn require_csrf_token(mut request: Request, next: Next) -> laravel::Result<Response> {
     // Force the framework's session-token check even for same-origin writes...
     request.headers_mut().remove("sec-fetch-site");

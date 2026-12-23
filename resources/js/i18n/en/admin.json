@@ -22,6 +22,17 @@
         "throttle_other": "Too many login attempts. Please try again in {{count}} seconds.",
         "passwordRequired": "The password field is required."
     },
+    "passwordReset": {
+        "forgot": "Forgot Your Password?",
+        "sendLink": "Send Password Reset Link",
+        "submit": "Reset Password",
+        "backToLogin": "Back to login",
+        "emailPlaceholder": "E-Mail Address",
+        "password": "Password",
+        "sent": "We have e-mailed your password reset link, if your e-mail address has been found in our database",
+        "token": "This password reset token is invalid.",
+        "emailRequired": "The email field is required."
+    },
     "error": {
         "forbidden": "Access denied",
         "notFound": "Page not found",

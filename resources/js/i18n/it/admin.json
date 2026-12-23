@@ -22,6 +22,17 @@
         "throttle_other": "Troppi tentativi di login. Riprova tra {{count}} secondi.",
         "passwordRequired": "Il campo password è richiesto."
     },
+    "passwordReset": {
+        "forgot": "Hai dimenticato la password?",
+        "sendLink": "Invia Link per reset password",
+        "submit": "Reset Password",
+        "backToLogin": "Torna al login",
+        "emailPlaceholder": "E-Mail Address",
+        "password": "Password",
+        "sent": "Se presente nel nostro database, abbiamo inviato all'indirizzo email da voi inserito un link per il reset della password!",
+        "token": "Token per il reset della password non valido",
+        "emailRequired": "Il campo email è richiesto."
+    },
     "error": {
         "forbidden": "Accesso negato",
         "notFound": "Pagina non trovata",

@@ -20,6 +20,8 @@ APP_URL=http://127.0.0.1:8010 SERVER_PORT=8010 cargo run > storage/logs/server.l
 - **Assets** come from `public/build`, so run `npm run build` again after changing `resources/`. A `public/hot` file left by `npm run dev:vite` makes the server load assets from the Vite dev server instead: delete it when that server is not running.
 - Do not read `.env`; it may hold secrets. To run against another database, set `DATABASE_URL` on the command line the same way.
 
+Emails, such as the admin password reset link, are queued: run `cargo run -- queue:work` with the same variables for them to leave. The default `log` mailer writes them to the log.
+
 Stop the server by its task or process id when done.
 
 ## Prepare the database
