@@ -6,16 +6,13 @@ use super::{ICON, Social};
 use crate::admin_fields::{RequiredTextField, serialize_optional};
 use crate::admin_form::AdminSection;
 
-#[laravel::input(fills = Social)]
+#[laravel::input]
 #[derive(Serialize)]
 pub struct SocialInput {
-    #[fill(skip)]
     #[serde(serialize_with = "RequiredTextField::serialize")]
     pub title: Option<String>,
-    #[fill(skip)]
     #[serde(serialize_with = "RequiredTextField::serialize")]
     pub icon: Option<String>,
-    #[fill(skip)]
     #[serde(serialize_with = "RequiredTextField::serialize")]
     pub link: Option<String>,
     /// Omitted keeps the stored image, `null` detaches it.

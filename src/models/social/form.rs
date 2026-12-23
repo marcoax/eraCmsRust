@@ -1,59 +1,64 @@
-use laravel::db;
-use laravel::model::{create, update};
+use laravel::model::{Fill, create, update};
 
-use super::{ICON, LINK, Social, SocialInput, TITLE};
+use super::{Social, SocialInput};
 use crate::admin_fields::resolve_optional;
-use crate::admin_form::{self, AdminForm, AdminSection, FormField};
+use crate::admin_form::{self, AdminForm, AdminFormProcessor, AdminSection, FormField};
 use crate::models::AdminUser;
-use crate::models::media::claim_media;
 
 /// eraCms PHP `Social::getFieldSpec()`. `description` is never drawn in the form.
 impl AdminForm for Social {
     type Input = SocialInput;
 
     async fn fields(social: Option<&Self>, _: &AdminUser) -> laravel::Result<Vec<FormField>> {
+        let uploads = admin_form::media_uploads(social).await?;
+
+        Ok(Self::field_spec().form_fields_with(uploads))
+    }
+
+    async fn create_record(input: SocialInput, actor: &AdminUser) -> laravel::Result<Self> {
+        Self::process_create(input, actor).await
+    }
+
+    async fn update_record(self, input: SocialInput, actor: &AdminUser) -> laravel::Result<()> {
+        self.process_update(input, actor).await
+    }
+}
+
+#[derive(Fill)]
+#[fills(Social)]
+pub struct SocialValues {
+    title: String,
+    icon: Option<String>,
+    link: Option<String>,
+    image_media_id: Option<u64>,
+    sort: Option<i32>,
+    is_active: bool,
+}
+
+impl AdminFormProcessor for Social {
+    type Prepared = SocialValues;
+
+    async fn prepare(record: Option<&Self>, input: SocialInput, _: &AdminUser) -> laravel::Result<SocialValues> {
         let spec = Self::field_spec();
-        let stored = social.and_then(|social| social.image_media_id);
-        let image = admin_form::media_upload(Self::SECTION, "image_media_id", &spec, stored).await?;
-
-        Ok(spec.form_fields_with([("image_media_id", image)]))
+        Ok(SocialValues {
+            title: spec.submitted_text("title", input.title)?,
+            icon: Some(spec.submitted_text("icon", input.icon)?),
+            link: Some(spec.submitted_text("link", input.link)?),
+            image_media_id: resolve_optional(input.image_media_id, record.and_then(|social| social.image_media_id)),
+            sort: resolve_optional(input.sort, record.and_then(|social| social.sort)),
+            is_active: input.is_active,
+        })
     }
 
-    async fn create_record(mut input: SocialInput, _: &AdminUser) -> laravel::Result<Self> {
-        let title = TITLE.require("title", input.title.take())?;
-        let icon = ICON.require("icon", input.icon.take())?;
-        let link = LINK.require("link", input.link.take())?;
-        let image = resolve_optional(input.image_media_id, None);
-
-        db::transaction(async |_| {
-            claim_media::<Self>(None, &[("image_media_id", image)]).await?;
-            create!(Social {
-                title: title,
-                icon: Some(icon),
-                link: Some(link),
-                ..input
-            })
-            .await
-        })
-        .await
+    fn media_claims(values: &SocialValues) -> Vec<(&'static str, Option<u64>)> {
+        vec![("image_media_id", values.image_media_id)]
     }
 
-    async fn update_record(mut self, mut input: SocialInput, _: &AdminUser) -> laravel::Result<()> {
-        let title = TITLE.require("title", input.title.take())?;
-        let icon = ICON.require("icon", input.icon.take())?;
-        let link = LINK.require("link", input.link.take())?;
-        let image = resolve_optional(input.image_media_id, self.image_media_id);
+    async fn insert(values: &SocialValues) -> laravel::Result<Self> {
+        create!(Social { ..values }).await
+    }
 
-        db::transaction(async |_| {
-            claim_media::<Self>(Some(self.id), &[("image_media_id", image)]).await?;
-            update!(self {
-                title: title,
-                icon: Some(icon),
-                link: Some(link),
-                ..input
-            })
-            .await
-        })
-        .await
+    async fn change(&mut self, values: &SocialValues) -> laravel::Result<()> {
+        update!(self { ..values }).await
     }
 }

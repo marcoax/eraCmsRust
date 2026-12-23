@@ -1,6 +1,7 @@
 use laravel::prelude::route;
 use serde::Serialize;
 
+use super::AdminSection;
 use super::fields::FieldKind;
 use crate::config::media as presets;
 use crate::field_spec::FieldSpec;
@@ -91,6 +92,22 @@ pub async fn media_upload(
         IMAGES => FieldKind::ImageUpload(field),
         _ => FieldKind::DocumentUpload(field),
     })
+}
+
+/// The upload controls of the saved `record`, or of a new one, for `FieldSpec::form_fields_with`: one for every column
+/// of `ATTACHED_MEDIA` the field spec declares an upload for, each showing the file of its own column.
+pub async fn media_uploads<S: AdminSection>(record: Option<&S>) -> laravel::Result<Vec<(&'static str, FieldKind)>> {
+    let spec = S::field_spec();
+    let mut uploads = Vec::new();
+    for column in S::ATTACHED_MEDIA {
+        let key = column.name();
+        if spec.get(key).is_some() {
+            let stored = record.and_then(|record| *column.get(record));
+            uploads.push((key, media_upload(S::SECTION, key, &spec, stored).await?));
+        }
+    }
+
+    Ok(uploads)
 }
 
 /// The image crop field whose new crop is posted as `cropped`, its stored crop read from `media_id`.

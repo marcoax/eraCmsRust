@@ -577,8 +577,8 @@ flowchart TD
   V -->|PUT| U["update_from_request<br/>di norma chiama update_record"]
   C --> T["Transazione:<br/>record, traduzioni, relazioni, media"]
   U --> T
-  C -->|"Country, State"| PR["AdminFormProcessor<br/>prepare una volta, prima della transazione"]
-  U -->|"Country, State"| PR
+  C -->|"Country, State, Social, Faq"| PR["AdminFormProcessor<br/>prepare una volta, prima della transazione"]
+  U -->|"Country, State, Social, Faq"| PR
   PR --> T
   T --> TT["translated_fields!<br/>Domain Value, Metric, Tag, Article, Example, Widget, News, Faq"]
   TT --> ST["Entrambe le lingue<br/>Sometimes conserva i campi opzionali omessi"]
@@ -610,10 +610,10 @@ flowchart TD
                     </li>
                     <li>
                         Le quattordici sezioni con un form passano dallo stesso flusso; Contact e Newsletter hanno solo la lista. <code>create!</code> e <code>update!</code> restano
-                        nel modello, così il compilatore controlla le colonne. Country e State salvano con
+                        nel modello, così il compilatore controlla le colonne. Country, State, Social e Faq salvano con
                         <code>AdminFormProcessor</code> (<code>src/admin_form/processor.rs</code>, #323); le altre
-                        sezioni aprono ancora la propria transazione. Il loro <code>prepare</code> legge ogni valore
-                        con la regola dichiarata nel <code>FieldSpec</code>
+                        sezioni aprono ancora la propria transazione. Il <code>prepare</code> di Country, State e
+                        Social legge testi, decimali e relazioni obbligatori con la regola dichiarata nel <code>FieldSpec</code>
                         (<code>src/field_spec/submitted.rs</code>, #324). Un checkbox protetto usa
                         <code>submitted_checkbox</code>, oggi provato solo da una sezione di test. Testi, decimali e
                         relazioni obbligatori non sono ancora proteggibili con <code>writable_by</code>.
@@ -689,7 +689,10 @@ flowchart LR
                     </li>
                     <li>
                         <strong>Una nuova sezione con media</strong> dichiara le colonne in <code>ATTACHED_MEDIA</code>
-                        e i campi nello spec, e chiama <code>claim_media</code> nella transazione che salva
+                        e i campi nello spec; gli upload del form escono da <code>media_uploads</code> e, con
+                        <code>AdminFormProcessor</code>, i riferimenti da <code>media_claims</code>, che il processo
+                        passa a <code>claim_media</code> prima di scrivere (#325). Social e Faq lo fanno già; Article,
+                        Example, Widget e News chiamano ancora <code>claim_media</code> nella propria transazione
                         (<a href="https://github.com/marcoax/eraCmsRust/issues/236">#236</a>). Regole, handler e altri modelli non cambiano:
                         <code>src/<wbr />models/<wbr />media/<wbr />attachment.rs</code>, provato da
                         <code>Poster</code> in <code>tests/<wbr />attached_media.rs</code>.

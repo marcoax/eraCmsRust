@@ -110,8 +110,8 @@ Both joins also load the relation. None filters by publication or by title.
 A media belongs to at most one record across all sections. Replacing it, clearing it or deleting the record only removes the reference: the row and the file stay.
 
 1. List every column that refers to `media` in `AdminSection::ATTACHED_MEDIA`, in `list.rs`, even one the form offers no upload for. The column name is the field key. The other sections then refuse its media.
-2. Declare the uploads in `fields.rs`. Their spec rules refuse a missing media, a wrong collection, one attached elsewhere, or one over the limits. Pass the record's id to `rules(rules, current_id)`, or a kept media is refused.
-3. Call `claim_media::<Self>(id, &claims)` first in the transaction that saves the record, with one claim per declared column. It locks the media and checks again, so of two saves at once only one gets it. A column left out of the claims panics.
+2. Declare the uploads in `fields.rs`, and pass `media_uploads(record)` to `form_fields_with`: each upload shows the file of its own column. Their spec rules refuse a missing media, a wrong collection, one attached elsewhere, or one over the limits. Pass the record's id to `rules(rules, current_id)`, or a kept media is refused.
+3. In a section that saves through [`AdminFormProcessor`](#save-through-the-shared-process), return one claim per declared column from `media_claims`. The process calls `claim_media` before it writes the record: it locks the media and checks again, so of two saves at once only one gets it. A column left out of the claims panics. A section with its own save calls `claim_media::<Self>(id, &claims)` first in its transaction.
 
 A column without an upload field, such as a crop, only keeps the media it already has. `tests/attached_media.rs` shows a whole image-only section, `Poster`.
 
@@ -207,6 +207,7 @@ The handlers in `sections.rs` need no change.
 | Step | What it does | Where it runs |
 | --- | --- | --- |
 | `prepare` | Checks and transforms the validated input into `type Prepared`, a struct that derives `Fill` for the model | Once, before the transaction |
+| `media_claims` | The media each column of `ATTACHED_MEDIA` is saved with. Left out without media | In the transaction, before the record |
 | `insert`, `change` | `create!(Model { ..values })` and `update!(self { ..values })`: the columns are named once, in the struct | In the transaction |
 | `write_dependents` | Translations and relations of the saved record. Left out when there are none | In the same transaction, after the record |
 
@@ -223,7 +224,7 @@ A checkbox everyone writes stays a plain `bool` on the input, which refuses a mi
 
 `process_create` and `process_update` run them in one transaction. An operation that takes a lock or retries calls `prepare` first, opens its own transaction and calls `write_new` or `write_changes` inside, loading the record it changes in each attempt: calling `process_*` there would nest a transaction. Effects outside the database go in `prepare` or after the commit.
 
-`src/models/country/form.rs` is the simple path and `tests/admin_form_processor.rs` shows dependent writes and retries. The other sections still write their own transaction ([#319](https://github.com/marcoax/eraCmsRust/issues/319)).
+`src/models/social/form.rs` adds an image, `src/models/faq/form.rs` an image and translations, `src/models/country/form.rs` is the simple path and `tests/admin_form_processor.rs` shows dependent writes and retries. The other sections still write their own transaction ([#319](https://github.com/marcoax/eraCmsRust/issues/319)).
 
 ## Departures from PHP
 
