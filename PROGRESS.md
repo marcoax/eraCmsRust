@@ -66,7 +66,7 @@ Non ancora specificato, vedi "Not yet specified" nella mappa #1:
 - Dati di installazione equivalenti a `db/era_install.sql`
 - Media e immagini, Domain e template, campi SEO
 - Ruoli e permessi completi
-- Reset password e "ricordami" per Admin User, controllo delle password compromesse
+- "Ricordami" per Admin User, controllo delle password compromesse
 
 ## Fatto
 

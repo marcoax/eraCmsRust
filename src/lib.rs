@@ -8,6 +8,7 @@ pub mod events;
 pub mod field_spec;
 pub mod http;
 pub mod listeners;
+pub mod mail;
 pub mod models;
 pub mod routes;
 #[path = "../database/seeders/mod.rs"]

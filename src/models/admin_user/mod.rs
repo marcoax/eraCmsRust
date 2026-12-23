@@ -14,6 +14,7 @@ mod fields;
 mod form;
 mod input;
 mod list;
+pub(crate) mod password_reset;
 
 pub use factory::AdminUserFactory;
 pub use input::AdminUserInput;
@@ -141,19 +142,23 @@ impl AdminUser {
     /// so the time to fail doesn't reveal which emails exist.
     /// The stored email is normalized in the query too, for rows written without the hooks.
     pub async fn find_by_credentials(email: &str, password: &str) -> laravel::Result<Option<AdminUser>> {
-        let email = AdminUser::normalize_email(email);
-        let admin_user = AdminUser::active()
-            // A replica could still hold the old password, or an account since deactivated.
-            .use_write_connection()
-            .filter(db::raw!("lower(trim(email)) = {email}"))
-            .first()
-            .await?;
-        let Some(admin_user) = admin_user else {
+        let Some(admin_user) = AdminUser::find_active_by_email(email).await? else {
             hash::make(password).await?;
             return Ok(None);
         };
 
         Ok(hash::check(password, &admin_user.password).await.then_some(admin_user))
+    }
+
+    /// The active Admin User with that email, however it is typed or stored, without its roles.
+    pub async fn find_active_by_email(email: &str) -> laravel::Result<Option<AdminUser>> {
+        let email = AdminUser::normalize_email(email);
+        AdminUser::active()
+            // A replica could still hold the old password, or an account since deactivated.
+            .use_write_connection()
+            .filter(db::raw!("lower(trim(email)) = {email}"))
+            .first()
+            .await
     }
 
     pub fn full_name(&self) -> String {
