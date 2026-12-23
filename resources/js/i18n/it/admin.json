@@ -71,7 +71,8 @@
         "hpsliders": "Slide",
         "news": "News",
         "projects": "Progetti/Portfolio",
-        "categories": "Categorie"
+        "categories": "Categorie",
+        "products": "Prodotti"
     },
     "group": {
         "cms": "Cms",
@@ -125,7 +126,12 @@
         "status": "Stato",
         "publishedAt": "Data di pubblicazione",
         "tags": "Tags",
-        "category": "Categoria"
+        "category": "Categoria",
+        "price": "Price",
+        "fullPrice": "Prezzo pieno",
+        "onSale": "In saldo",
+        "product": "Prodotto",
+        "products": "Prodotti"
     },
     "placeholderContent": {
         "open": "Dummy item",
@@ -215,7 +221,8 @@
         "copied": "Testo copiato: {{text}}",
         "copyFailed": "Impossibile copiare",
         "metricValueInvalid": "Il valore deve essere un numero intero da -2.147.483.648 a 2.147.483.647.",
-        "searchByTags": "Cerca per tag"
+        "searchByTags": "Cerca per tag",
+        "ean13Taken": "Il codice EAN13 è già in uso."
     },
     "dialog": {
         "deleteItem": "Elimina elemento",
@@ -289,7 +296,16 @@
         "tags": "Tags",
         "category": "Categoria",
         "abstract": "Introduzione",
-        "permalink": "Permalink"
+        "permalink": "Permalink",
+        "sku": "SKU/Codice",
+        "ean13": "EAN13",
+        "price": "Price",
+        "fullPrice": "Prezzo pieno",
+        "onSale": "In saldo",
+        "quantity": "Quantità",
+        "quantityStep": "Intervallo quantità",
+        "minQuantity": "Quantità minima",
+        "maxQuantity": "Quantità massima"
     },
     "media": {
         "drop": "Trascina qui i file o",
@@ -365,7 +381,14 @@
         "invalidLatitude": "Inserisci una latitudine da -90 a 90, con al massimo 7 decimali.",
         "invalidLongitude": "Inserisci una longitudine da -180 a 180, con al massimo 7 decimali.",
         "coordinatesIncomplete": "Inserisci sia la latitudine sia la longitudine, o nessuna delle due.",
-        "generatePassword": "Genera Password"
+        "generatePassword": "Genera Password",
+        "categoryRequired": "Il campo Categoria è richiesto.",
+        "priceInvalid": "Inserisci un prezzo da 0 a 99.999.999,99 con al massimo due cifre decimali.",
+        "quantityInvalid": "La quantità deve essere un numero intero da 0 a 2.147.483.647.",
+        "fullPriceHint": "Aggiungi il prezzo pieno se vuoi mostrare il prezzo scontato sul sito",
+        "quantityStepHint": "intervallo secondo cui i clienti possono aumentare la quantità",
+        "minQuantityHint": "quantità minima che deve essere aggiunta al carrello",
+        "maxQuantityHint": "quantità massima che può essere aggiunta al carrello - lasciare vuoto per ignorare"
     },
     "seo": {
         "title": "Titolo Seo",

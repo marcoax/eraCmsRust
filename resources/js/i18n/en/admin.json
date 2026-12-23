@@ -71,7 +71,8 @@
         "hpsliders": "Slides",
         "news": "News",
         "projects": "Projects/Portfolio",
-        "categories": "Categories"
+        "categories": "Categories",
+        "products": "Products"
     },
     "group": {
         "cms": "Cms",
@@ -125,7 +126,12 @@
         "status": "Status",
         "publishedAt": "Publish date",
         "tags": "Tags",
-        "category": "Category"
+        "category": "Category",
+        "price": "Price",
+        "fullPrice": "Full Price",
+        "onSale": "On sale",
+        "product": "Product",
+        "products": "Products"
     },
     "placeholderContent": {
         "open": "Dummy item",
@@ -215,7 +221,8 @@
         "copied": "Text copied: {{text}}",
         "copyFailed": "Unable to copy",
         "metricValueInvalid": "The value must be a whole number from -2,147,483,648 to 2,147,483,647.",
-        "searchByTags": "Search by tags"
+        "searchByTags": "Search by tags",
+        "ean13Taken": "The EAN13 code has already been taken."
     },
     "dialog": {
         "deleteItem": "Delete item",
@@ -289,7 +296,16 @@
         "tags": "Tags",
         "category": "Category",
         "abstract": "Abstract",
-        "permalink": "Permalink"
+        "permalink": "Permalink",
+        "sku": "SKU number",
+        "ean13": "EAN13",
+        "price": "Price",
+        "fullPrice": "Full Price",
+        "onSale": "On sale",
+        "quantity": "Quantity",
+        "quantityStep": "Quantity step",
+        "minQuantity": "Min. quantity",
+        "maxQuantity": "Quantity max"
     },
     "media": {
         "drop": "Drop files here or",
@@ -365,7 +381,14 @@
         "invalidLatitude": "Enter a latitude from -90 to 90, with at most 7 decimal places.",
         "invalidLongitude": "Enter a longitude from -180 to 180, with at most 7 decimal places.",
         "coordinatesIncomplete": "Enter both latitude and longitude, or neither.",
-        "generatePassword": "Generate password"
+        "generatePassword": "Generate password",
+        "categoryRequired": "The Category field is required.",
+        "priceInvalid": "Enter a price between 0 and 99,999,999.99 with at most two decimal places.",
+        "quantityInvalid": "The quantity must be a whole number from 0 to 2,147,483,647.",
+        "fullPriceHint": "Add the full price if you want to show the discounted price on the website",
+        "quantityStepHint": "interval by which customers can increase the quantity",
+        "minQuantityHint": "minimum quantity that must be added to the cart",
+        "maxQuantityHint": "maximum quantity that can be added to the cart - leave empty to ignore"
     },
     "seo": {
         "title": "Seo Title",

@@ -20,6 +20,7 @@ pub(crate) mod metric;
 mod news;
 mod newsletter;
 mod page_link;
+mod product;
 mod project;
 pub(crate) mod setting;
 mod slug;
@@ -39,6 +40,7 @@ pub use hp_slider::{HpSlider, HpSliderInput, HpSliderTextInput, HpSliderTranslat
 pub use metric::{Metric, MetricFactory, MetricTranslation};
 pub use news::{News, NewsInput, NewsTextInput, NewsTranslation};
 pub use newsletter::{Newsletter, NewsletterFactory};
+pub use product::{Product, ProductInput, ProductTextInput, ProductTranslation};
 pub use project::{Project, ProjectInput, ProjectTextInput, ProjectTranslation};
 pub use setting::{Setting, SettingFactory};
 pub use social::{Social, SocialFactory};

@@ -5,7 +5,7 @@ use laravel::time::Timestamp;
 use laravel::validation::{InvalidInput, Rule, Validate};
 
 use super::translated_text::{no_reserved_slug, translated_fields};
-use super::{TranslationBuilder, lock_table_writes};
+use super::{Product, TranslationBuilder, lock_table_writes};
 use crate::admin_form::{RelationOption, ancestors_from};
 use crate::config::website_locales::WebsiteLocales;
 
@@ -17,7 +17,7 @@ mod list;
 
 pub use input::CategoryInput;
 
-/// What a Project is filed under. Categories nest through `parent_id`.
+/// What a Project or a Product is filed under. Categories nest through `parent_id`.
 #[model]
 pub struct Category {
     pub id: u64,
@@ -32,6 +32,8 @@ pub struct Category {
     pub translations: HasMany<CategoryTranslation>,
     #[has_one(filter = CategoryTranslation::locale.eq(&laravel::config().section::<WebsiteLocales>().primary))]
     pub translation: HasOne<Option<CategoryTranslation>>,
+    #[has_many]
+    pub products: HasMany<Product>,
 }
 
 translated_fields! {

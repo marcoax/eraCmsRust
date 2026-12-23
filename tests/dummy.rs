@@ -6,7 +6,8 @@ use app::config::media::{ADMIN, MEDIUM};
 use app::models::{
     AdminUser, Article, ArticleTranslation, Category, CategoryTranslation, Example, ExampleTranslation, Faq,
     FaqTranslation, HasTranslations, HpSlider, HpSliderTranslation, Media, Metric, MetricTranslation, News,
-    NewsTranslation, Project, ProjectTranslation, Role, Social, Tag, TagTranslation, Widget, WidgetTranslation,
+    NewsTranslation, Product, Project, ProjectTranslation, Role, Social, Tag, TagTranslation, Widget,
+    WidgetTranslation,
 };
 use app::seeders;
 use laravel::db::{self, AssertSqlSafe};
@@ -122,6 +123,8 @@ async fn force_switches_between_the_profiles(app: Application) -> laravel::Resul
         "projects",
         "project_translations",
         "project_tag",
+        "products",
+        "product_translations",
         "news",
         "news_translations",
         "news_tag",
@@ -388,7 +391,8 @@ async fn the_sample_content_is_connected_on_the_website_and_in_the_admin(app: Ap
         ]
         .map(|(date, en, it, tags)| (date.to_owned(), en.to_owned(), it.to_owned(), tags.to_owned()))
     );
-    assert_sample_projects().await
+    assert_sample_projects().await?;
+    assert_sample_products().await
 }
 
 async fn assert_sample_categories() -> laravel::Result<()> {
@@ -422,6 +426,63 @@ async fn assert_sample_categories() -> laravel::Result<()> {
             (30, true, "catalogue-kits", "kit-catalogo"),
             (40, false, "course", "corso"),
             (50, false, "update", "aggiornamento"),
+        ]
+    );
+    Ok(())
+}
+
+async fn assert_sample_products() -> laravel::Result<()> {
+    let products = Product::query()
+        .with((Product::translations, Product::category.with(Category::translation)))
+        .order_by(Product::sort)
+        .get()
+        .await?;
+    let shown: Vec<_> = products
+        .iter()
+        .map(|product| {
+            assert!(product.is_active && product.image_media_id.is_some());
+            for (locale, subtitle, notice) in [
+                ("en", "Demo product", "Demo store: no real purchases are made."),
+                (
+                    "it",
+                    "Prodotto dimostrativo",
+                    "Store dimostrativo: nessun acquisto è reale.",
+                ),
+            ] {
+                let text = product.translations.iter().find(|text| text.locale == locale).unwrap();
+                let summary = text.seo_description.as_deref().unwrap();
+                assert_eq!(text.subtitle.as_deref(), Some(subtitle));
+                assert_eq!(text.seo_title.as_deref(), Some(text.title.as_str()));
+                assert_eq!(
+                    text.description.as_deref(),
+                    Some(format!("<p>{summary}</p>\n<p>{notice}</p>").as_str())
+                );
+                assert!(
+                    text.permalink
+                        .as_deref()
+                        .unwrap()
+                        .ends_with(text.slug.as_deref().unwrap())
+                );
+            }
+            json!([
+                product.code,
+                product.category.as_ref().map(HasTranslations::primary_title),
+                product.price,
+                product.full_price,
+                product.quantity,
+                product.quantity_step,
+                product.min_quantity,
+                product.max_quantity,
+                product.on_sale
+            ])
+        })
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            json!(["PRDC", "Catalogue kits", "30.00", null, 1, 2, 2, 100, true]),
+            json!(["PRDA", "Website kits", "10.00", "15.00", 1, 1, 1, null, true]),
+            json!(["PRDB", "Portfolio kits", "20.00", null, 2, 1, 1, 100, false]),
         ]
     );
     Ok(())
@@ -579,12 +640,19 @@ async fn sample_media_are_served_and_owned_by_one_content_each(app: Application)
             .into_iter()
             .flatten(),
     );
-    assert_eq!(owners.len(), 12);
+    owners.extend(
+        Product::query()
+            .pluck(Product::image_media_id)
+            .await?
+            .into_iter()
+            .flatten(),
+    );
+    assert_eq!(owners.len(), 15);
     assert_eq!(
         owners.iter().copied().collect::<HashSet<_>>(),
         media.iter().map(|media| media.id).collect()
     );
-    assert_eq!(media.len(), 12);
+    assert_eq!(media.len(), 15);
 
     for media in &media {
         let served = app.get(media_path(&media.url().await?)).await;
@@ -658,6 +726,8 @@ async fn assert_dummy_refused(app: &Application) {
         "projects",
         "project_translations",
         "project_tag",
+        "products",
+        "product_translations",
         "news",
         "news_translations",
         "news_tag",

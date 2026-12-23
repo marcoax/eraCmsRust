@@ -1,6 +1,6 @@
 mod common;
 
-use app::models::{Category, CategoryTranslation, Media, Project};
+use app::models::{Category, CategoryTranslation, Media, Product, Project};
 use common::{
     PDF, absolute, at, authenticated, ids, login, primary_italian, send, single_website_locale, upload_media,
 };
@@ -115,6 +115,9 @@ async fn projects_link_the_categories_in_their_sidebar_group(app: Application) -
 async fn the_list_shows_the_php_columns_and_values(app: Application) -> laravel::Result<()> {
     let session = login(&app, "user").await?;
     let id = category("Sites", None, Some(10)).await?;
+    for _ in 0..2 {
+        create!(Product::factory() { category_id: Some(id) }).await?;
+    }
     let mut shown = Category::find_or_fail(id).await?;
     update!(shown {
         created_at: at("2026-12-01T08:00:00Z"),
@@ -137,6 +140,7 @@ async fn the_list_shows_the_php_columns_and_values(app: Application) -> laravel:
                     ("image", false),
                     ("title", true),
                     ("slug", true),
+                    ("products_count", true),
                     ("is_active", true),
                     ("sort", true),
                     ("created_at", true),
@@ -157,10 +161,11 @@ async fn the_list_shows_the_php_columns_and_values(app: Application) -> laravel:
         .equals("rows.0.cells.1.value", Value::Null)
         .equals("rows.0.cells.2.value", "Sites")
         .equals("rows.0.cells.3.value", "sites-en")
-        .equals("rows.0.cells.4.value", true)
-        .equals("rows.0.cells.5.value", 10)
-        .equals("rows.0.cells.6.value", "01/12/2026")
-        .equals("rows.0.cells.7.value", "02/12/2026")
+        .equals("rows.0.cells.4.value", 2)
+        .equals("rows.0.cells.5.value", true)
+        .equals("rows.0.cells.6.value", 10)
+        .equals("rows.0.cells.7.value", "01/12/2026")
+        .equals("rows.0.cells.8.value", "02/12/2026")
         .satisfies("actions", |actions: Vec<Value>| {
             actions
                 .iter()
@@ -203,12 +208,16 @@ async fn the_list_sorts_by_position_first_and_by_every_orderable_column(app: App
         })
         .await?;
     }
+    for id in [a, b, b] {
+        create!(Product::factory() { category_id: Some(id) }).await?;
+    }
 
     assert_eq!(ids(&app.get(LIST).with_cookies_from(&session).await), [c, a, b]);
     for (column, ascending, descending) in [
         ("id", [b, c, a], [a, c, b]),
         ("title", [a, b, c], [c, b, a]),
         ("slug", [c, b, a], [a, b, c]),
+        ("products_count", [c, a, b], [b, a, c]),
         ("sort", [c, a, b], [b, a, c]),
         ("created_at", [b, c, a], [a, c, b]),
         ("updated_at", [a, c, b], [b, c, a]),

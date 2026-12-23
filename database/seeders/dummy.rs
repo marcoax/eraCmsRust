@@ -1,9 +1,10 @@
 //! The Dummy profile: the pages, the Example, the Socials, the Metrics, the Tags, the Widgets, the FAQs, the News,
-//! the home slide, the Categories and the Projects of eraCms PHP `db/era_install.sql`, limited to what this port offers.
+//! the home slide, the Categories, the Projects and the Products of eraCms PHP `db/era_install.sql`, limited to what this port offers.
 //! No Setting or Domain Value is here, because no feature reads one yet.
 
 use laravel::db::seeder;
 use laravel::model::create;
+use laravel::numeric::Decimal;
 use laravel::validation::Sometimes::Present;
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -14,8 +15,8 @@ use crate::config::website_locales::WebsiteLocales;
 use crate::models::{
     Article, ArticleInput, ArticleTextInput, ArticleTranslation, Category, CategoryTranslation, Example, ExampleInput,
     ExampleTextInput, Faq, FaqTranslation, HOME_SLUG, HpSlider, HpSliderTranslation, Media, Metric, MetricTranslation,
-    News, NewsTranslation, Project, ProjectTranslation, Social, Tag, TagTranslation, UploadField, Widget,
-    WidgetTranslation, sent, value_or_none,
+    News, NewsTranslation, Product, ProductTranslation, Project, ProjectTranslation, Social, Tag, TagTranslation,
+    UploadField, Widget, WidgetTranslation, sent, value_or_none,
 };
 use laravel::time::civil::date;
 
@@ -189,7 +190,9 @@ pub async fn dummy() -> laravel::Result<()> {
     sample_faqs().await?;
     sample_news().await?;
     sample_hp_slider(&about).await?;
-    sample_projects().await
+    let categories = sample_categories().await?;
+    sample_projects(&categories).await?;
+    sample_products(&categories).await
 }
 
 /// Dummy overwrites the Home, so run by name it must not meet content an operator wrote.
@@ -206,6 +209,7 @@ async fn untouched_home() -> laravel::Result<Article> {
         && !HpSlider::query().exists().await?
         && !Category::query().exists().await?
         && !Project::query().exists().await?
+        && !Product::query().exists().await?
         && !Media::query().exists().await?;
     for text in &texts {
         untouched &= holds_only(text, json!({ "title": HOME_TITLE, "slug": HOME_SLUG }))?;
@@ -797,12 +801,11 @@ async fn sample_image(section: &'static str, image: Option<SampleImage>) -> lara
 }
 
 /// The projects of the PHP dump. It names their images without shipping them, so each one takes a sample.
-async fn sample_projects() -> laravel::Result<()> {
+async fn sample_projects(categories: &[u64]) -> laravel::Result<()> {
     const VIDEO: Option<&str> = Some("3LXr89pMU2Q");
 
     let config = laravel::config();
     let locales = config.section::<WebsiteLocales>();
-    let categories = sample_categories().await?;
     let projects = [
         (
             Some(categories[0]),
@@ -888,6 +891,155 @@ async fn sample_projects() -> laravel::Result<()> {
             .pluck(Tag::id)
             .await?;
         project.tags().sync(&tags).await?;
+    }
+
+    Ok(())
+}
+
+struct SampleProduct {
+    category_id: u64,
+    code: &'static str,
+    price: u32,
+    full_price: Option<u32>,
+    quantity: i32,
+    quantity_step: i32,
+    min_quantity: i32,
+    max_quantity: Option<i32>,
+    sort: i32,
+    on_sale: bool,
+    image: SampleImage,
+    en: ProductText,
+    it: ProductText,
+}
+
+struct ProductText {
+    folder: &'static str,
+    slug: &'static str,
+    title: &'static str,
+    summary: &'static str,
+}
+
+/// The products of the PHP dump. As for the projects, each one takes a sample image.
+async fn sample_products(categories: &[u64]) -> laravel::Result<()> {
+    let config = laravel::config();
+    let locales = config.section::<WebsiteLocales>();
+    let products = [
+        SampleProduct {
+            category_id: categories[0],
+            code: "PRDA",
+            price: 10,
+            full_price: Some(15),
+            quantity: 1,
+            quantity_step: 1,
+            min_quantity: 1,
+            max_quantity: None,
+            sort: 20,
+            on_sale: true,
+            image: HILLS,
+            en: ProductText {
+                folder: "products/website-kits",
+                slug: "business-website-starter-kit",
+                title: "Business Website Starter Kit",
+                summary: "A sample product for a website with service pages, news and contact information.",
+            },
+            it: ProductText {
+                folder: "prodotti/kit-siti",
+                slug: "starter-kit-sito-aziendale",
+                title: "Starter Kit Sito Aziendale",
+                summary: "Un prodotto di esempio per un sito con pagine servizi, notizie e contatti.",
+            },
+        },
+        SampleProduct {
+            category_id: categories[1],
+            code: "PRDB",
+            price: 20,
+            full_price: None,
+            quantity: 2,
+            quantity_step: 1,
+            min_quantity: 1,
+            max_quantity: Some(100),
+            sort: 30,
+            on_sale: false,
+            image: LAKE,
+            en: ProductText {
+                folder: "products/portfolio-kits",
+                slug: "portfolio-starter-kit",
+                title: "Portfolio Starter Kit",
+                summary: "A sample product for presenting projects with individual pages and photo galleries.",
+            },
+            it: ProductText {
+                folder: "prodotti/kit-portfolio",
+                slug: "starter-kit-portfolio",
+                title: "Starter Kit Portfolio",
+                summary: "Un prodotto di esempio per presentare progetti con schede e gallerie fotografiche.",
+            },
+        },
+        SampleProduct {
+            category_id: categories[2],
+            code: "PRDC",
+            price: 30,
+            full_price: None,
+            quantity: 1,
+            quantity_step: 2,
+            min_quantity: 2,
+            max_quantity: Some(100),
+            sort: 10,
+            on_sale: true,
+            image: HILLS,
+            en: ProductText {
+                folder: "products/catalogue-kits",
+                slug: "catalogue-starter-kit",
+                title: "Catalogue Starter Kit",
+                summary: "A sample product for exploring categories and trying the cart.",
+            },
+            it: ProductText {
+                folder: "prodotti/kit-catalogo",
+                slug: "starter-kit-catalogo",
+                title: "Starter Kit Catalogo",
+                summary: "Un prodotto di esempio per esplorare le categorie e provare il carrello.",
+            },
+        },
+    ];
+
+    for sample in products {
+        let product = create!(Product {
+            category_id: Some(sample.category_id),
+            code: Some(sample.code.to_owned()),
+            price: Some(Decimal::from(sample.price)),
+            full_price: sample.full_price.map(Decimal::from),
+            image_media_id: sample_image(Product::SECTION, Some(sample.image)).await?,
+            quantity: sample.quantity,
+            quantity_step: sample.quantity_step,
+            min_quantity: sample.min_quantity,
+            max_quantity: sample.max_quantity,
+            sort: Some(sample.sort),
+            on_sale: sample.on_sale,
+            is_active: true,
+        })
+        .await?;
+        for locale in &locales.locales {
+            let (text, subtitle, notice) = if locale == "it" {
+                (
+                    &sample.it,
+                    "Prodotto dimostrativo",
+                    "Store dimostrativo: nessun acquisto è reale.",
+                )
+            } else {
+                (&sample.en, "Demo product", "Demo store: no real purchases are made.")
+            };
+            create!(ProductTranslation {
+                product_id: product.id,
+                locale: locale,
+                title: text.title,
+                slug: text.slug,
+                subtitle: subtitle,
+                description: format!("<p>{}</p>\n<p>{notice}</p>", text.summary),
+                permalink: format!("{}/{}", text.folder, text.slug),
+                seo_title: text.title,
+                seo_description: text.summary,
+            })
+            .await?;
+        }
     }
 
     Ok(())

@@ -1,8 +1,8 @@
 mod common;
 
-use app::models::Contact;
+use app::models::{Contact, Product};
 use common::{at, authenticated, ids, login};
-use laravel::model::create;
+use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
@@ -68,7 +68,7 @@ async fn su_admin_and_user_open_the_requests_and_mark_them_as_read(app: Applicat
                 .with_cookies_from(&allowed)
                 .await
                 .assert_inertia()
-                .equals("rows.0.cells.6.value", read);
+                .equals("rows.0.cells.7.value", read);
         }
     }
     Ok(())
@@ -79,7 +79,11 @@ async fn the_list_shows_the_latest_request_first(app: Application) -> laravel::R
     let session = login(&app, "user").await?;
     let older = create!(Contact::factory() { name: None, surname: None, email: None }).await?;
     let message = "First line\nSecond line ".repeat(40);
+    let requested = Product::factory().create().await?;
+    let mut text = requested.translation_in("en").await?.expect("the title");
+    update!(text { title: "Starter kit" }).await?;
     let newer = create!(Contact::factory() {
+        request_product_id: Some(requested.id),
         email: some("ada@example.org"),
         name: some("Ada"),
         surname: some("Lovelace"),
@@ -114,6 +118,7 @@ async fn the_list_shows_the_latest_request_first(app: Application) -> laravel::R
                     ("surname", "column.lastName", true),
                     ("company", "column.company", true),
                     ("message", "column.message", false),
+                    ("product", "column.product", false),
                     ("status", "column.status", true),
                     ("created_at", "column.createdAt", true),
                     ("updated_at", "column.updatedAt", true),
@@ -128,6 +133,7 @@ async fn the_list_shows_the_latest_request_first(app: Application) -> laravel::R
                     json!("Lovelace"),
                     json!("Analytical Engines"),
                     json!(message),
+                    json!("Starter kit"),
                     json!(true),
                     json!("02/03/2026"),
                     json!("04/03/2026"),
@@ -137,7 +143,8 @@ async fn the_list_shows_the_latest_request_first(app: Application) -> laravel::R
                     .all(|cell| cell["edit"].is_null() != (cell["column"] == "status"))
         })
         .equals("rows.1.cells.2.value", Value::Null)
-        .equals("rows.1.cells.6.value", false)
+        .equals("rows.1.cells.6.value", Value::Null)
+        .equals("rows.1.cells.7.value", false)
         .has_count("rows.0.actions", 0)
         .has_count("actions", 0)
         .has_count("search.fields", 0)
