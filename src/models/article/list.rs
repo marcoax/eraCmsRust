@@ -10,8 +10,8 @@ use super::{Article, ArticleHasChildren, ArticleTranslation};
 use crate::admin_fields::{BooleanField, SortField};
 use crate::admin_form::AdminSection;
 use crate::admin_list::{
-    self, AdminList, Column, ColumnKind, Filter, FilterOption, SORT, Thumbnails, cell_writer, list_columns,
-    list_filters,
+    self, AdminList, Column, ColumnKind, Filter, FilterOption, SORT, Thumbnails, cell_writer, created_at_column,
+    id_column, is_active_column, list_columns, list_filters, updated_at_column,
 };
 use crate::field_spec::FieldSpec;
 use crate::models::{Translated, TranslationBuilder};
@@ -132,9 +132,7 @@ fn children_first(mut articles: Vec<Article>) -> Vec<Article> {
 
 list_columns!(
     Article,
-    Column::new("id", "column.id", ColumnKind::Text)
-        .orderable(|direction| direction.of(Article::id))
-        .read_only(),
+    id_column!(Article).read_only(),
     Column::new("image", "column.image", ColumnKind::Image).read_only(),
     Column::new("parent", "column.parent", ColumnKind::Relation).read_only(),
     Column::new("title", "column.title", ColumnKind::Text)
@@ -144,18 +142,12 @@ list_columns!(
     Column::new("slug", "column.slug", ColumnKind::Text)
         .orderable(|direction| direction.of(ArticleTranslation::slug))
         .read_only(),
-    Column::new("is_active", "column.isActive", ColumnKind::Boolean)
-        .orderable(|direction| direction.of(Article::is_active))
-        .writable(&cell_writer!(Article, is_active, BooleanField)),
+    is_active_column!(Article).writable(&cell_writer!(Article, is_active, BooleanField)),
     Column::new("top_menu", "column.topMenu", ColumnKind::Boolean)
         .orderable(|direction| direction.of(Article::top_menu))
         .writable(&cell_writer!(Article, top_menu, BooleanField)),
     SORT.orderable(|direction| direction.of(Article::sort))
         .writable(&cell_writer!(Article, sort, SortField)),
-    Column::new("created_at", "column.createdAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(Article::created_at))
-        .read_only(),
-    Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(Article::updated_at))
-        .read_only(),
+    created_at_column!(Article).read_only(),
+    updated_at_column!(Article).read_only(),
 );

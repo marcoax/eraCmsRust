@@ -3,7 +3,10 @@ use serde_json::{Value, json};
 
 use super::{DISPLAY_NAME, LEVEL, NAME, Role, SuRoleProtected};
 use crate::admin_form::AdminSection;
-use crate::admin_list::{self, AdminList, Column, ColumnKind, NoFilters, cell_writer, list_columns};
+use crate::admin_list::{
+    self, AdminList, Column, ColumnKind, NoFilters, cell_writer, created_at_column, id_column, list_columns,
+    updated_at_column,
+};
 use crate::field_spec::FieldSpec;
 
 impl AdminSection for Role {
@@ -52,9 +55,7 @@ impl AdminList for Role {
 
 list_columns!(
     Role,
-    Column::new("id", "column.id", ColumnKind::Text)
-        .orderable(|direction| direction.of(Role::id))
-        .read_only(),
+    id_column!(Role).read_only(),
     Column::new("name", "column.name", ColumnKind::Editable)
         .orderable(|direction| direction.of(Role::name))
         .writable(&cell_writer!(Role, name, NAME)),
@@ -67,10 +68,6 @@ list_columns!(
     Column::new("level", "column.level", ColumnKind::Editable)
         .orderable(|direction| direction.of(Role::level))
         .writable(&cell_writer!(Role, level, LEVEL)),
-    Column::new("created_at", "column.createdAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(Role::created_at))
-        .read_only(),
-    Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(Role::updated_at))
-        .read_only(),
+    created_at_column!(Role).read_only(),
+    updated_at_column!(Role).read_only(),
 );

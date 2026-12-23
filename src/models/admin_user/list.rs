@@ -7,7 +7,8 @@ use super::{AdminUser, reject_taken_email};
 use crate::admin_fields::BooleanField;
 use crate::admin_form::AdminSection;
 use crate::admin_list::{
-    self, AdminList, CellSave, CellWriter, Column, ColumnKind, NoFilters, cell_writer, list_columns,
+    self, AdminList, CellSave, CellWriter, Column, ColumnKind, NoFilters, cell_writer, created_at_column, id_column,
+    is_active_column, list_columns, updated_at_column,
 };
 use crate::field_spec::FieldSpec;
 use crate::models::Role;
@@ -113,9 +114,7 @@ impl AdminUser {
 
 list_columns!(
     AdminUser,
-    Column::new("id", "column.id", ColumnKind::Text)
-        .orderable(|d| d.of(AdminUser::id))
-        .read_only(),
+    id_column!(AdminUser).read_only(),
     Column::new("roles", "column.roles", ColumnKind::Relation).read_only(),
     Column::new("email", "column.email", ColumnKind::Editable)
         .orderable(|d| d.of(AdminUser::email))
@@ -130,17 +129,11 @@ list_columns!(
     Column::new("last_name", "column.lastName", ColumnKind::Editable)
         .orderable(|d| d.of(AdminUser::last_name))
         .writable(&cell_writer!(AdminUser, last_name, LAST_NAME)),
-    Column::new("is_active", "column.isActive", ColumnKind::Boolean)
-        .orderable(|d| d.of(AdminUser::is_active))
-        .writable(&CellWriter {
-            target: "is_active",
-            field: BooleanField,
-            save: AdminUser::save_active
-        }),
-    Column::new("created_at", "column.createdAt", ColumnKind::Date)
-        .orderable(|d| d.of(AdminUser::created_at))
-        .read_only(),
-    Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
-        .orderable(|d| d.of(AdminUser::updated_at))
-        .read_only(),
+    is_active_column!(AdminUser).writable(&CellWriter {
+        target: "is_active",
+        field: BooleanField,
+        save: AdminUser::save_active
+    }),
+    created_at_column!(AdminUser).read_only(),
+    updated_at_column!(AdminUser).read_only(),
 );

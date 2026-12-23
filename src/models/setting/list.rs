@@ -4,7 +4,8 @@ use serde_json::{Value, json};
 use super::{DESCRIPTION, DOMAIN, Setting, VALUE};
 use crate::admin_form::AdminSection;
 use crate::admin_list::{
-    self, AdminList, Column, ColumnKind, Filter, FilterOption, MobileRole, cell_writer, list_columns, list_filters,
+    self, AdminList, Column, ColumnKind, Filter, FilterOption, MobileRole, cell_writer, created_at_column, id_column,
+    list_columns, list_filters, updated_at_column,
 };
 use crate::field_spec::FieldSpec;
 
@@ -77,9 +78,7 @@ async fn domain_options() -> laravel::Result<Vec<FilterOption>> {
 
 list_columns!(
     Setting,
-    Column::new("id", "column.id", ColumnKind::Text)
-        .orderable(|direction| direction.of(Setting::id))
-        .read_only(),
+    id_column!(Setting).read_only(),
     Column::new("domain", "column.domain", ColumnKind::Editable)
         .orderable(|direction| direction.of(Setting::domain))
         .writable(&cell_writer!(Setting, domain, DOMAIN)),
@@ -94,10 +93,6 @@ list_columns!(
     Column::new("description", "column.description", ColumnKind::Editable)
         .orderable(|direction| direction.of(Setting::description))
         .writable(&cell_writer!(Setting, description, DESCRIPTION)),
-    Column::new("created_at", "column.createdAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(Setting::created_at))
-        .read_only(),
-    Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(Setting::updated_at))
-        .read_only(),
+    created_at_column!(Setting).read_only(),
+    updated_at_column!(Setting).read_only(),
 );

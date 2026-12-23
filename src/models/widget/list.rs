@@ -6,8 +6,8 @@ use super::{Widget, WidgetTranslation};
 use crate::admin_fields::{BooleanField, SortField};
 use crate::admin_form::AdminSection;
 use crate::admin_list::{
-    self, AdminList, Column, ColumnKind, DateFilter, DateMode, Filter, SORT, Thumbnails, cell_writer, list_columns,
-    list_filters,
+    self, AdminList, Column, ColumnKind, DateFilter, DateMode, Filter, SORT, Thumbnails, cell_writer, id_column,
+    is_active_column, list_columns, list_filters,
 };
 use crate::field_spec::FieldSpec;
 use crate::models::Translated;
@@ -63,9 +63,7 @@ impl AdminList for Widget {
 
 list_columns!(
     Widget,
-    Column::new("id", "column.id", ColumnKind::Text)
-        .orderable(|direction| direction.of(Widget::id))
-        .read_only(),
+    id_column!(Widget).read_only(),
     Column::new("image", "column.image", ColumnKind::Image).read_only(),
     Column::new("code", "column.code", ColumnKind::Text)
         .orderable(|direction| direction.nulls_lowest_text(Widget::code))
@@ -79,9 +77,7 @@ list_columns!(
     Column::new("date_end", "column.dateEnd", ColumnKind::Date)
         .orderable(|direction| direction.nulls_lowest_date(Widget::date_end))
         .read_only(),
-    Column::new("is_active", "column.isActive", ColumnKind::Boolean)
-        .orderable(|direction| direction.of(Widget::is_active))
-        .writable(&cell_writer!(Widget, is_active, BooleanField)),
+    is_active_column!(Widget).writable(&cell_writer!(Widget, is_active, BooleanField)),
     SORT.orderable(|direction| direction.nulls_lowest_int(Widget::sort))
         .writable(&cell_writer!(Widget, sort, SortField)),
 );

@@ -22,7 +22,9 @@ pub use columns::{
     CellSave, CellWriter, Column, ColumnBinding, ColumnKind, Direction, ListColumns, ListSort, MobileRole, SORT,
     Thumbnails, calendar_date, date, today,
 };
-pub(crate) use columns::{cell_writer, list_columns};
+pub(crate) use columns::{
+    cell_writer, created_at_column, id_column, is_active_column, list_columns, updated_at_column,
+};
 pub(crate) use filters::{DateFilter, DateMode, Filter, FilterOperation, FilterOptions, list_filters};
 pub use filters::{FilterKind, FilterOption, NoFilters, SearchField, Suggestion, Suggestions};
 pub use sections::{DashboardGroup, FormUrls, ListSection, SectionMenu, SectionRoutes, Sections, TopBar};

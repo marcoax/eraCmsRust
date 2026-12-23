@@ -4,7 +4,10 @@ use serde_json::{Value, json};
 use super::Contact;
 use crate::admin_fields::BooleanField;
 use crate::admin_form::AdminSection;
-use crate::admin_list::{self, AdminList, Column, ColumnKind, NoFilters, cell_writer, list_columns};
+use crate::admin_list::{
+    self, AdminList, Column, ColumnKind, NoFilters, cell_writer, created_at_column, id_column, list_columns,
+    updated_at_column,
+};
 use crate::models::AdminUser;
 
 impl AdminSection for Contact {
@@ -46,9 +49,7 @@ impl AdminList for Contact {
 
 list_columns!(
     Contact,
-    Column::new("id", "column.id", ColumnKind::Text)
-        .orderable(|direction| direction.of(Contact::id))
-        .read_only(),
+    id_column!(Contact).read_only(),
     Column::new("email", "column.email", ColumnKind::Text)
         .orderable(|direction| direction.nulls_lowest_text(Contact::email))
         .read_only(),
@@ -65,10 +66,6 @@ list_columns!(
     Column::new("status", "column.status", ColumnKind::Boolean)
         .orderable(|direction| direction.of(Contact::status))
         .writable(&cell_writer!(Contact, status, BooleanField)),
-    Column::new("created_at", "column.createdAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(Contact::created_at))
-        .read_only(),
-    Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(Contact::updated_at))
-        .read_only(),
+    created_at_column!(Contact).read_only(),
+    updated_at_column!(Contact).read_only(),
 );

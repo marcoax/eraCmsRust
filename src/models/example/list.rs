@@ -10,7 +10,8 @@ use crate::admin_fields::SortField;
 use crate::admin_form::AdminSection;
 use crate::admin_list::{
     self, AdminList, Column, ColumnKind, DateFilter, DateMode, Filter, FilterOption, FilterOptions, ListPage, SORT,
-    Suggestion, Thumbnails, cell_writer, list_columns, list_filters,
+    Suggestion, Thumbnails, cell_writer, created_at_column, id_column, is_active_column, list_columns, list_filters,
+    updated_at_column,
 };
 use crate::config::website_locales::WebsiteLocales;
 use crate::field_spec::FieldSpec;
@@ -176,9 +177,7 @@ impl Example {
 
 list_columns!(
     Example,
-    Column::new("id", "column.id", ColumnKind::Text)
-        .orderable(|direction| direction.of(Example::id))
-        .read_only(),
+    id_column!(Example).read_only(),
     Column::new("date", "column.date", ColumnKind::Date)
         .orderable(|direction| direction.of(Example::date))
         .read_only(),
@@ -193,9 +192,7 @@ list_columns!(
     Column::new("slug", "column.slug", ColumnKind::Text)
         .orderable(|direction| direction.of(ExampleTranslation::slug))
         .read_only(),
-    Column::new("is_active", "column.isActive", ColumnKind::Boolean)
-        .orderable(|direction| direction.of(Example::is_active))
-        .read_only(),
+    is_active_column!(Example).read_only(),
     SORT.orderable(|direction| direction.of(Example::sort))
         .writable(&cell_writer!(Example, sort, SortField)),
     Column::new("readonly", "column.readonly", ColumnKind::Readonly)
@@ -210,10 +207,6 @@ list_columns!(
     Column::new("color", "column.color", ColumnKind::Color)
         .orderable(|direction| direction.of(Example::color))
         .read_only(),
-    Column::new("created_at", "column.createdAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(Example::created_at))
-        .read_only(),
-    Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(Example::updated_at))
-        .read_only(),
+    created_at_column!(Example).read_only(),
+    updated_at_column!(Example).read_only(),
 );

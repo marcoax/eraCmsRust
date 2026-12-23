@@ -31,7 +31,7 @@ Take each answer from the request, then from PHP, then from the defaults below. 
 | --- | --- |
 | Actions | `Actions::DEFAULT`, with only the exceptions overridden |
 | Menu | `SectionMenu::new` in `CMS_GROUP`, with `home: true` to show it on the dashboard |
-| List | `id` descending, the page sizes the other sections share, `id` and `updated_at` as read-only columns |
+| List | `id` descending, the page sizes the other sections share, `id_column!` and `updated_at_column!` as read-only columns; `is_active` and `created_at`, when listed, use their shared macros too |
 | Inline edits | none: each writable column is an explicit choice |
 | Timestamps | `created_at` and `updated_at` NOT NULL, as the guide's *Required timestamps* shows, also when PHP allows NULL: approved for every section |
 | Booleans | non-nullable, with the default set in the database and shown by Create |
