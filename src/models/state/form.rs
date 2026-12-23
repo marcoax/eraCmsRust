@@ -1,6 +1,6 @@
 use laravel::model::{Fill, create, update};
 
-use super::{COUNTRY, State, StateInput, TITLE};
+use super::{COUNTRY, State, StateInput};
 use crate::admin_form::{AdminForm, AdminFormProcessor, AdminSection, FieldKind, FormField, RelationOption};
 use crate::models::{AdminUser, Country};
 
@@ -42,9 +42,10 @@ impl AdminFormProcessor for State {
     type Prepared = StateValues;
 
     async fn prepare(_: Option<&Self>, input: StateInput, _: &AdminUser) -> laravel::Result<StateValues> {
+        let spec = Self::field_spec();
         Ok(StateValues {
-            country_id: COUNTRY.require(input.country_id)?,
-            title: TITLE.require("title", input.title)?,
+            country_id: spec.submitted_relation(COUNTRY.name, input.country_id)?,
+            title: spec.submitted_text("title", input.title)?,
             is_active: input.is_active,
         })
     }

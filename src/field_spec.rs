@@ -13,6 +13,7 @@ use laravel::validation::{Rule, Rules};
 
 mod compound;
 pub use compound::{Coordinates, DateRange};
+mod submitted;
 mod upload;
 pub use upload::{DocumentUpload, ImageUpload};
 

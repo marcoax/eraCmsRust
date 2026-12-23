@@ -1,0 +1,60 @@
+//! What a save stores for a submitted value, by the field's declaration: the section's `prepare` names each key once
+//! and repeats no rule. An undeclared key, or one declared as another kind, panics.
+
+use laravel::numeric::Decimal;
+use laravel::validation::{InvalidInput, Sometimes};
+use serde_json::Value;
+
+use super::{Definition, FieldSpec};
+use crate::models::AdminUser;
+
+impl FieldSpec {
+    /// A required text with its declared transformation, refused with its message when missing.
+    pub fn submitted_text(&self, key: &str, value: Option<String>) -> laravel::Result<String> {
+        match self.find_field(key) {
+            Some(Definition::RequiredText(text, transform)) => {
+                let value = text.require(key, value)?;
+                Ok(transform.map_or_else(|| value.clone(), |transform| transform(&value)))
+            }
+            _ => self.not_declared("required text", key),
+        }
+    }
+
+    pub fn submitted_decimal(&self, key: &str, value: Option<Value>) -> laravel::Result<Decimal> {
+        match self.decimal(key) {
+            Some(decimal) => decimal.require(key, value),
+            None => self.not_declared("decimal", key),
+        }
+    }
+
+    /// The related id, refused with the message of its `required_relation` when missing.
+    pub fn submitted_relation<T>(&self, key: &str, value: Option<T>) -> laravel::Result<T> {
+        match self.find_field(key) {
+            Some(Definition::Relation {
+                missing_message: Some(message),
+                ..
+            }) => value.ok_or_else(|| InvalidInput::new().with(key, *message).into()),
+            _ => self.not_declared("required relation", key),
+        }
+    }
+
+    /// The flag of a checkbox some Admin Users may not write, whose input is `Sometimes` as the form request drops their
+    /// key. One who may not write it, or leaves it out, keeps the `stored` flag, or starts from the declared default.
+    pub fn submitted_checkbox(
+        &self,
+        key: &str,
+        actor: &AdminUser,
+        submitted: Sometimes<bool>,
+        stored: Option<bool>,
+    ) -> bool {
+        let kept = stored.unwrap_or_else(|| self.checkbox_default(key));
+        match submitted {
+            Sometimes::Present(value) if self.can_write(key, actor) => value,
+            _ => kept,
+        }
+    }
+
+    fn not_declared(&self, kind: &str, key: &str) -> ! {
+        panic!("missing {kind} {key} in {}", self.section)
+    }
+}

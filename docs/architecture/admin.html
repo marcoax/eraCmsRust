@@ -611,7 +611,11 @@ flowchart TD
                         Le quattordici sezioni con un form passano dallo stesso flusso; Contact e Newsletter hanno solo la lista. <code>create!</code> e <code>update!</code> restano
                         nel modello, così il compilatore controlla le colonne. Country e State salvano con
                         <code>AdminFormProcessor</code> (<code>src/admin_form/processor.rs</code>, #323); le altre
-                        sezioni aprono ancora la propria transazione.
+                        sezioni aprono ancora la propria transazione. Il loro <code>prepare</code> legge ogni valore
+                        con la regola dichiarata nel <code>FieldSpec</code>
+                        (<code>src/field_spec/submitted.rs</code>, #324). Un checkbox protetto usa
+                        <code>submitted_checkbox</code>, oggi provato solo da una sezione di test. Testi, decimali e
+                        relazioni obbligatori non sono ancora proteggibili con <code>writable_by</code>.
                     </li>
                     <li>
                         <code>translated_fields!</code> genera i binding tipizzati e <code>TRANSLATED_ATTRIBUTES</code>.
@@ -1482,7 +1486,8 @@ flowchart LR
                     <code>StateInput</code> ne prende le regole, aggiungendo solo l’<code>exists</code> del Country,
                     che <code>Field::required_relation</code> non dichiara. Campi, etichette e messaggi restano
                     identici. Unica modifica condivisa: esce <code>RequiredRelationField::rules</code>, che aveva
-                    State come ultimo chiamante.
+                    State come ultimo chiamante. Con #324 esce anche <code>RequiredRelationField::require</code>:
+                    State legge l’id con <code>submitted_relation</code>.
                 </p>
                 <p>
                     Secondo uso di Domain: cambiano solo <code>src/models/domain/</code> e il registro, da cui escono il
