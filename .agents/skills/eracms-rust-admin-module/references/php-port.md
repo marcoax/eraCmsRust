@@ -8,9 +8,9 @@ Before the plan, read the whole PHP section:
 
 - every mention of the section key in `config/eraCms/admin/list.php`: its own entry and others' (`submodel`);
 - the model: `getFieldSpec()`, `addValidation()`, `$fillable`, casts, mutators, traits, relations;
-- its table **and rows** in `db/era_install.sql`;
+- its table **and rows** in `db/era_install.sql`, and its records in `database/seeders/DemoSeeder.php`;
 - any builder, observer, presenter, policy, form or list template, factory, and the tests that name it;
-- the labels it uses in `resources/lang/it/admin.php` and `resources/lang/en/admin.php`;
+- the labels it uses in `resources/lang/it/admin.php` and `resources/lang/en/admin.php`, each taken from the PHP entry and never from a sibling Rust section;
 - the shared defaults behind whatever the entry leaves out (`DataTypeFactory`, the `*Object` class of each field, the list and action classes, the save processors and inline request). Their rows are already written in [shared-rows.md](shared-rows.md).
 
 For each distinct PHP field configuration, trace the effective type through `app/eraCms/Admin/Dictionary/`, the field object or array and `Admin/Decorators/DataTypeFactory.php`. Follow `Admin/Helpers/AdminFormResolverComponentTrait.php` to the actual decorator or view and locate any query. Record the relevant symbols in the existing parity row. Check the write path separately. For example, Article and Social both call a field `image`, but use `MEDIA` and `FILEUPLOAD` respectively.
@@ -41,7 +41,7 @@ Check the table against [lessons.md](lessons.md): for each recorded error that c
 Launch it yourself as part of the port: using this skill is the maintainer's request for it. Use the `review_other_family` tool where it exists, otherwise a new subagent. A reviewer with a clean context, neither this session nor a fork of it, works in two dispatches. The order matters: the list must be independent of the table.
 
 1. **Rebuild.** Give it the entity, the PHP checkout path, the two lists above (what to read, what counts as a function) and the Function column of `shared-rows.md`. Say nothing of the table, the Rust code or what was left out. It returns its own numbered list with file and line.
-2. **Compare.** Give it its own list, the table, the Rust checkout and the base commit. For each function on either list it reports *confirmed*, *wrong* or *missing*, opening the Rust code and the named test. It edits nothing.
+2. **Compare.** Give it its own list, the table, the Rust checkout and the base commit. For each function on either list it reports *confirmed*, *wrong* or *missing*, opening the Rust code and the named test. It then reads the migration and the input for the opposite case: a column or field that PHP does not have and no approved row explains is *wrong*, also when shared code brings it. It edits nothing.
 
 Add every function it found that the table lacked as a Missing row. One Missing or wrong row makes the status `needs_work`; fix it, then have the corrected rows compared again.
 

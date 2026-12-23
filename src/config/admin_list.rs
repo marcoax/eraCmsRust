@@ -6,8 +6,8 @@ use crate::admin_list::{
     TopBar,
 };
 use crate::models::{
-    AdminUser, Article, Contact, Country, Domain, Example, Faq, Metric, News, Newsletter, Role, Setting, Social, State,
-    Tag, Widget,
+    AdminUser, Article, Contact, Country, Domain, Example, Faq, HpSlider, Metric, News, Newsletter, Role, Setting,
+    Social, State, Tag, Widget,
 };
 
 /// PHP `item_per_pages`.
@@ -36,6 +36,7 @@ pub const SECTIONS: &[&ListSection] = &[
     &NEWS,
     &FAQS,
     &WIDGETS,
+    &HP_SLIDERS,
 ];
 
 /// A section cannot select the filters of another model.
@@ -59,7 +60,7 @@ pub const ARTICLES: ListSection = ListSection {
         top_bar: TopBar {
             show: true,
             group: true,
-            submodels: &["news", "tags", "socials", "metrics", "faqs"],
+            submodels: &["hpsliders", "news", "tags", "socials", "metrics", "faqs"],
         },
         ..SectionMenu::new("section.articles", "fas fa-newspaper", CMS_GROUP)
     },
@@ -372,3 +373,20 @@ pub(crate) const fn same(first: &str, second: &str) -> bool {
     }
     true
 }
+pub const HP_SLIDERS: ListSection = ListSection {
+    routes: SectionRoutes::with_form::<HpSlider>(),
+    menu: SectionMenu {
+        home: true,
+        ..SectionMenu::new("section.hpsliders", "fas fa-image", CMS_GROUP)
+    },
+    columns: HpSlider::COLUMNS,
+    search: HpSlider::FILTERS,
+    actions: Actions {
+        copy: ActionAvailability::Enabled,
+        ..Actions::DEFAULT
+    },
+    default_order: &[("sort", Direction::Asc)],
+    page_sizes: PAGE_SIZES,
+    default_page_size: DEFAULT_PAGE_SIZE,
+    roles: &["su", "admin", "user"],
+};

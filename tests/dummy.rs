@@ -4,8 +4,9 @@ use std::collections::HashSet;
 
 use app::config::media::{ADMIN, MEDIUM};
 use app::models::{
-    AdminUser, Article, ArticleTranslation, Example, ExampleTranslation, Faq, FaqTranslation, Media, Metric,
-    MetricTranslation, News, NewsTranslation, Role, Social, Tag, TagTranslation, Widget, WidgetTranslation,
+    AdminUser, Article, ArticleTranslation, Example, ExampleTranslation, Faq, FaqTranslation, HpSlider,
+    HpSliderTranslation, Media, Metric, MetricTranslation, News, NewsTranslation, Role, Social, Tag, TagTranslation,
+    Widget, WidgetTranslation,
 };
 use app::seeders;
 use laravel::db::{self, AssertSqlSafe};
@@ -114,6 +115,8 @@ async fn force_switches_between_the_profiles(app: Application) -> laravel::Resul
         "widget_translations",
         "faqs",
         "faq_translations",
+        "hp_sliders",
+        "hp_slider_translations",
         "news",
         "news_translations",
         "news_tag",
@@ -308,6 +311,31 @@ async fn the_sample_content_is_connected_on_the_website_and_in_the_admin(app: Ap
     assert_eq!(title(&faqs[1], "it"), "Quali sono i requisiti per installare eraCms?");
     assert_eq!(FaqTranslation::query().count().await?, 4);
 
+    let slide = HpSlider::query().with(HpSlider::translations).sole().await?;
+    assert_eq!((slide.is_active, slide.sort), (true, Some(10)));
+    assert!(slide.image_media_id.is_some());
+    let mut texts: Vec<_> = slide
+        .translations
+        .iter()
+        .map(|text| (text.locale.as_str(), text.title.as_str(), text.btn_title.as_deref()))
+        .collect();
+    texts.sort();
+    assert_eq!(
+        texts,
+        [
+            ("en", "eraCms, the open-source CMS for Laravel", Some("About eraCms")),
+            ("it", "eraCms, il CMS open source per Laravel", Some("Il progetto")),
+        ]
+    );
+    for text in slide.translations.iter() {
+        let page = text
+            .link
+            .as_deref()
+            .and_then(|link| link.parse::<u64>().ok())
+            .expect("a page id");
+        assert!(Article::find_or_fail(page).await?.is_active);
+    }
+
     let news = News::query()
         .with((News::translations, News::tags))
         .order_by(News::published_at)
@@ -372,6 +400,7 @@ async fn a_single_website_locale_gets_no_text_in_the_other(app: Application) -> 
         .chain(TagTranslation::query().pluck(TagTranslation::locale).await?)
         .chain(WidgetTranslation::query().pluck(WidgetTranslation::locale).await?)
         .chain(FaqTranslation::query().pluck(FaqTranslation::locale).await?)
+        .chain(HpSliderTranslation::query().pluck(HpSliderTranslation::locale).await?)
         .chain(NewsTranslation::query().pluck(NewsTranslation::locale).await?)
         .collect();
     assert_eq!(locales, HashSet::from(["it".to_owned()]));
@@ -395,12 +424,13 @@ async fn sample_media_are_served_and_owned_by_one_content_each(app: Application)
     let example = Example::query().sole().await?;
     owners.extend([example.image_media_id, example.doc_media_id].into_iter().flatten());
     let media = Media::query().get().await?;
-    assert_eq!(owners.len(), 4);
+    owners.extend(HpSlider::query().sole().await?.image_media_id);
+    assert_eq!(owners.len(), 5);
     assert_eq!(
         owners.iter().copied().collect::<HashSet<_>>(),
         media.iter().map(|media| media.id).collect()
     );
-    assert_eq!(media.len(), 4);
+    assert_eq!(media.len(), 5);
 
     for media in &media {
         let served = app.get(media_path(&media.url().await?)).await;
@@ -467,6 +497,8 @@ async fn assert_dummy_refused(app: &Application) {
         "widget_translations",
         "faqs",
         "faq_translations",
+        "hp_sliders",
+        "hp_slider_translations",
         "news",
         "news_translations",
         "news_tag",

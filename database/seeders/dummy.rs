@@ -1,5 +1,5 @@
-//! The Dummy profile: the pages, the Example, the Socials, the Metrics, the Tags, the Widgets, the FAQs and the News of eraCms PHP `db/era_install.sql`, limited to what this
-//! port offers.
+//! The Dummy profile: the pages, the Example, the Socials, the Metrics, the Tags, the Widgets, the FAQs, the News and
+//! the home slide of eraCms PHP `db/era_install.sql`, limited to what this port offers.
 //! No Setting or Domain Value is here, because no feature reads one yet.
 
 use laravel::db::seeder;
@@ -13,8 +13,8 @@ use crate::admin_form::AdminSection;
 use crate::config::website_locales::WebsiteLocales;
 use crate::models::{
     Article, ArticleInput, ArticleTextInput, ArticleTranslation, Example, ExampleInput, ExampleTextInput, Faq,
-    FaqTranslation, HOME_SLUG, Media, Metric, MetricTranslation, News, NewsTranslation, Social, Tag, TagTranslation,
-    UploadField, Widget, WidgetTranslation, sent, value_or_none,
+    FaqTranslation, HOME_SLUG, HpSlider, HpSliderTranslation, Media, Metric, MetricTranslation, News, NewsTranslation,
+    Social, Tag, TagTranslation, UploadField, Widget, WidgetTranslation, sent, value_or_none,
 };
 use laravel::time::civil::date;
 
@@ -186,7 +186,8 @@ pub async fn dummy() -> laravel::Result<()> {
     sample_tags().await?;
     sample_widgets().await?;
     sample_faqs().await?;
-    sample_news().await
+    sample_news().await?;
+    sample_hp_slider(&about).await
 }
 
 /// Dummy overwrites the Home, so run by name it must not meet content an operator wrote.
@@ -200,6 +201,7 @@ async fn untouched_home() -> laravel::Result<Article> {
         && !Metric::query().exists().await?
         && !Widget::query().exists().await?
         && !News::query().exists().await?
+        && !HpSlider::query().exists().await?
         && !Media::query().exists().await?;
     for text in &texts {
         untouched &= holds_only(text, json!({ "title": HOME_TITLE, "slug": HOME_SLUG }))?;
@@ -674,6 +676,42 @@ async fn sample_news() -> laravel::Result<()> {
             .pluck(Tag::id)
             .await?;
         news.tags().sync(&tags).await?;
+    }
+
+    Ok(())
+}
+
+/// The home slide of the PHP dump, naming this port. The dump does not ship its image, so it takes a sample one.
+async fn sample_hp_slider(about: &Article) -> laravel::Result<()> {
+    let config = laravel::config();
+    let locales = config.section::<WebsiteLocales>();
+    let image = Media::store_bytes(
+        "sample-hills.jpg",
+        include_bytes!("media/sample-hills.jpg"),
+        "image/jpeg",
+        UploadField::image(HpSlider::SECTION),
+    )
+    .await?;
+    let slide = create!(HpSlider {
+        image_media_id: Some(image.id),
+        sort: Some(10),
+        is_active: true,
+    })
+    .await?;
+
+    let en = ("eraCms, the open-source CMS for Laravel", "About eraCms");
+    let it = ("eraCms, il CMS open source per Laravel", "Il progetto");
+    for locale in &locales.locales {
+        let (title, btn_title) = if locale == "it" { it } else { en };
+        create!(HpSliderTranslation {
+            hp_slider_id: slide.id,
+            locale: locale,
+            title: title,
+            description: "Open source · Laravel for Rust",
+            link: Some(about.id.to_string()),
+            btn_title: btn_title,
+        })
+        .await?;
     }
 
     Ok(())

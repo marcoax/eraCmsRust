@@ -1,8 +1,9 @@
 mod common;
 
 use app::models::{
-    Article, ArticleTranslation, Domain, DomainTranslation, Example, ExampleTranslation, Faq, FaqTranslation, Metric,
-    MetricTranslation, News, NewsTranslation, Tag, TagTranslation, Widget, WidgetTranslation,
+    Article, ArticleTranslation, Domain, DomainTranslation, Example, ExampleTranslation, Faq, FaqTranslation, HpSlider,
+    HpSliderTranslation, Metric, MetricTranslation, News, NewsTranslation, Tag, TagTranslation, Widget,
+    WidgetTranslation,
 };
 use common::{ids, login_in_italian};
 use laravel::model::{create, update};
@@ -72,6 +73,8 @@ async fn every_translated_section_lists_orders_and_edits_by_primary_title(app: A
     assert_primary_titles(&app, &session, "examples", examples).await;
     let faqs = crossed_titles!(Faq, FaqTranslation, faq_id);
     assert_primary_titles(&app, &session, "faqs", faqs).await;
+    let slides = crossed_titles!(HpSlider, HpSliderTranslation, hp_slider_id);
+    assert_primary_titles(&app, &session, "hpsliders", slides).await;
     let metrics = crossed_titles!(Metric, MetricTranslation, metric_id);
     assert_primary_titles(&app, &session, "metrics", metrics).await;
     let news = crossed_titles!(News, NewsTranslation, news_id);
