@@ -126,8 +126,8 @@ fn unreadable<'a>(inputs: impl IntoIterator<Item = &'a String>) -> Value {
 /// Which fields a form validates is asked to the server: every input is sent with a value no field accepts, then the
 /// ones it did not refuse are sent alone, so that the rules behind a value of any type run too.
 ///
-/// It cannot see an input neither drawn by the form nor among its values: `ids` of a bulk delete, `file` of an upload
-/// and `size` of a Dummy item, whose errors no page shows.
+/// It cannot see an input neither drawn by the form nor among its values. Those of the requests that are not a form
+/// are listed by hand in `every_validated_input_outside_a_form_has_its_italian_name`.
 #[laravel::test]
 async fn every_validated_form_field_has_its_italian_form_label(app: Application) -> laravel::Result<()> {
     let session = italian_superuser(&app).await?;
@@ -181,6 +181,36 @@ async fn every_validated_form_field_has_its_italian_form_label(app: Application)
     Ok(())
 }
 
+fn with_placeholder_content() -> Application {
+    app::testing::configure()
+        .with_env("ERACMS_PLACEHOLDER_CONTENT", "true")
+        .create()
+}
+
+/// A new validated input outside a form must be added here: nothing lists them.
+#[laravel::test(app = with_placeholder_content)]
+async fn every_validated_input_outside_a_form_has_its_italian_name(app: Application) -> laravel::Result<()> {
+    let session = italian_superuser(&app).await?;
+
+    for (request, field, name) in [
+        (app.delete("/admin-era/list/states"), "ids", "Elementi selezionati"),
+        (app.post("/admin-era/media/articles/doc_media_id"), "file", "File"),
+        (
+            app.post("/admin-era/list/articles/placeholder-content"),
+            "size",
+            "Lunghezza del testo",
+        ),
+    ] {
+        let errors = submit(request, &session, &json!({})).await;
+        assert_eq!(
+            Value::Object(errors),
+            json!({ field: [format!("Il campo {name} è richiesto.")] }),
+            "Translate `{field}` in lang/it.json"
+        );
+    }
+    Ok(())
+}
+
 /// An inline edit is refused beside the list, so its field may also have the name of its column.
 #[laravel::test]
 async fn every_editable_column_has_its_italian_label(app: Application) -> laravel::Result<()> {
@@ -215,8 +245,16 @@ async fn every_editable_column_has_its_italian_label(app: Application) -> larave
     Ok(())
 }
 
-#[test]
-fn every_framework_validation_message_is_translated_with_its_placeholders() {
+/// `lang:publish` lists the framework's messages: here it writes them all to a new file, outside the repository.
+#[tokio::test]
+async fn every_framework_validation_message_is_translated_with_its_placeholders() {
+    let directory = tempfile::tempdir().expect("a temporary directory");
+    let app = app::testing::on_empty_database("testing")
+        .with_env("APP_BASE_PATH", directory.path().to_str().unwrap())
+        .create();
+    app.command("lang:publish it").await.assert_successful();
+    let published = catalog(&fs::read_to_string(directory.path().join("lang/it.json")).unwrap());
+
     let placeholders = |text: &str| {
         let mut names: Vec<String> = text
             .split(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == ':'))
@@ -227,25 +265,29 @@ fn every_framework_validation_message_is_translated_with_its_placeholders() {
         names
     };
     let messages = catalog(ITALIAN_MESSAGES);
-    let validation = messages
+    let validation = published
         .as_object()
         .unwrap()
-        .iter()
-        .filter(|(english, _)| english.contains(":attribute") || *english == "The password is incorrect.");
+        .keys()
+        .filter(|english| english.contains(":attribute") || *english == "The password is incorrect.");
     let mut count = 0;
-    for (english, italian) in validation {
-        let italian = italian.as_str().unwrap_or_default();
+    for english in validation {
+        let italian = messages[english].as_str().unwrap_or_default();
         assert!(!italian.is_empty(), "`{english}` has no translation");
         assert_eq!(placeholders(english), placeholders(italian), "{english}");
         count += 1;
     }
-    assert!(count > 100, "lang/it.json holds only {count} validation messages");
+    assert!(count > 100, "the framework published only {count} validation messages");
 }
 
 /// The page would show a key missing from a catalog as written.
 #[test]
 fn every_message_key_in_the_code_is_in_both_label_catalogs() {
     let catalogs = [catalog(ENGLISH_LABELS), catalog(ITALIAN_LABELS)];
+    let is_label = |catalog: &Value, key: &str| {
+        // A Label with a count has only its plural forms.
+        label(catalog, key).is_some() || label(catalog, &format!("{key}_other")).is_some()
+    };
     let mut directories = vec![PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/src"))];
     let mut count = 0;
     while let Some(directory) = directories.pop() {
@@ -259,15 +301,17 @@ fn every_message_key_in_the_code_is_in_both_label_catalogs() {
                 continue;
             }
             let source = fs::read_to_string(&path).unwrap();
+            // Unit tests, last in their file, use keys of their own.
+            let source = source.split("#[cfg(test)]").next().unwrap();
             let keys = source.split('"').filter(|text| {
                 text.split_once('.').is_some_and(|(group, key)| {
-                    ["form", "list", "media", "seo", "cropper"].contains(&group)
+                    catalogs.iter().any(|catalog| catalog[group].is_object())
                         && key.chars().all(|c| c.is_ascii_alphanumeric())
                 })
             });
             for key in keys {
                 assert!(
-                    catalogs.iter().all(|catalog| label(catalog, key).is_some()),
+                    catalogs.iter().all(|catalog| is_label(catalog, key)),
                     "{key} of {} is missing from a catalog",
                     path.display()
                 );
