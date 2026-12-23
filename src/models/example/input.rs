@@ -1,14 +1,11 @@
-use std::collections::HashSet;
-
 use laravel::http::Request;
-use laravel::validation::{InvalidInput, Rules, Sometimes, ValidatesRequest};
+use laravel::validation::{Rules, Sometimes, ValidatesRequest};
 use serde::Serialize;
 
 use super::{Example, ExampleTextInput};
 use crate::admin_fields::{RequiredTextField, serialize_optional};
 use crate::admin_form::AdminSection;
 use crate::models::{
-    Article,
     coordinates::coordinate_text,
     date_fields::{date_text, time_text},
     media::ValidCrop,
@@ -97,50 +94,6 @@ impl From<&Example> for ExampleInput {
             is_active: example.is_active,
             ..Self::default()
         }
-    }
-}
-
-impl ExampleInput {
-    pub(super) async fn validate_articles(&self) -> laravel::Result<()> {
-        let singles = [
-            ("article_id", self.article_id),
-            ("article_2_id", self.article_2_id),
-            ("article_3_id", self.article_3_id),
-        ];
-        let mut ids: Vec<_> = singles
-            .iter()
-            .filter_map(|(_, id)| *id)
-            .chain(self.example_articles.iter().copied())
-            .filter(|&id| i64::try_from(id).is_ok())
-            .collect();
-        ids.sort_unstable();
-        ids.dedup();
-        let mut existing = HashSet::with_capacity(ids.len());
-        for chunk in ids.chunks(1_000) {
-            existing.extend(
-                Article::query()
-                    .filter(Article::id.is_in(chunk))
-                    .pluck(Article::id)
-                    .await?,
-            );
-        }
-
-        let mut errors = InvalidInput::new();
-        if self.article_2_id.is_none() {
-            errors.add("article_2_id", "form.articleRequired");
-        }
-        for (field, id) in singles {
-            if id.is_some_and(|id| !existing.contains(&id)) {
-                errors.add(field, "form.invalidArticle");
-            }
-        }
-        if self.example_articles.iter().any(|id| !existing.contains(id)) {
-            errors.add("example_articles", "form.invalidArticles");
-        }
-        if !errors.is_empty() {
-            return Err(errors.into());
-        }
-        Ok(())
     }
 }
 

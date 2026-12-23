@@ -445,6 +445,25 @@ async fn forged_user_changes_leave_the_user_and_roles_untouched(app: Application
 }
 
 #[laravel::test]
+async fn who_assigns_roles_cannot_leave_them_out(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::roles).await;
+    let (_, session) = login(&app, "admin").await?;
+    let target = AdminUser::factory().role("user").create().await?;
+    let mut form = user_form(0);
+    form.as_object_mut().unwrap().remove("role");
+
+    authenticated(app.put(format!("/admin-era/edit/adminusers/{}", target.id)), &session)
+        .json(form)
+        .await
+        .assert_invalid(&["role"]);
+
+    let saved = AdminUser::with_roles().find_or_fail(target.id).await?;
+    assert_eq!(saved.email, target.email);
+    assert!(saved.has_role(&["user"]));
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_last_active_su_cannot_be_demoted_or_disabled_by_form(app: Application) -> laravel::Result<()> {
     app.seed(seeders::roles).await;
     let (actor, session) = login(&app, "su").await?;

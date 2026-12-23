@@ -38,13 +38,13 @@ Country resta un riferimento per le responsabilità. Per nuove dichiarazioni usa
 
 ## Example · Un ingresso usato anche fuori da HTTP
 
-[Example::save_form](../../src/models/example/mod.rs#L77) protegge operazioni che devono restare coordinate. Gestisce ordinamento, traduzioni, relazioni, allegati e ritaglio. Eliminarlo senza sostituire questa responsabilità distribuirebbe il lavoro tra i chiamanti.
+[Example::save_form](../../src/models/example/form.rs#L298) protegge operazioni che devono restare coordinate. Gestisce ordinamento, traduzioni, relazioni, allegati e ritaglio. Eliminarlo senza sostituire questa responsabilità distribuirebbe il lavoro tra i chiamanti.
 
 Il punto da chiarire è il **Seam** fra input costruito dal chiamante e scrittura. In Laravel Rust 0.4.0, `Validate::validate()` esegue le regole dichiarate sul tipo. Le regole aggiunte da `ValidatesRequest::rules` vengono applicate nel percorso della richiesta. La distinzione è descritta in `validation.md` del framework installato, nella sezione “Validating outside a request”.
 
 - [ExampleInput::rules](../../src/models/example/input.rs#L146) include le [regole delle coppie](../../src/field_spec.rs#L665). [take_validated_texts](../../src/models/translated_text/mod.rs#L82) invoca anche `self.validate()`, che da solo non esegue quelle regole aggiuntive.
 - Il salvataggio diretto converte le date singolarmente. Due date valide in ordine inverso distinguono la conversione di ciascuna data dalla validazione dell'intervallo. Analogamente, [parse_coordinate](../../src/models/coordinates.rs#L41) converte il numero senza verificare la coppia o i limiti geografici.
-- L'obbligatorietà di `article_2_id` e il messaggio sono presenti sia in [fields.rs](../../src/models/example/fields.rs#L11) sia in [validate_articles](../../src/models/example/input.rs#L127). Rimuovere subito il secondo controllo lascerebbe scoperto il chiamante diretto. L'esistenza degli articoli va comunque ricontrollata nella transazione sotto lock.
+- L'obbligatorietà di `article_2_id` e il messaggio sono presenti sia in [fields.rs](../../src/models/example/fields.rs#L11) sia in [validate_articles](../../src/models/example/form.rs#L204). Rimuovere subito il secondo controllo lascerebbe scoperto il chiamante diretto. L'esistenza degli articoli va comunque ricontrollata nella transazione sotto lock.
 
 Il seeder attuale fornisce coppie complete. Il rischio riguarda ciò che un chiamante può inviare. Nessuna evidenza di dati corrotti nel seeder.
 

@@ -443,6 +443,37 @@ async fn the_example_form_lists_and_saves_all_four_article_relations(app: Applic
 }
 
 #[laravel::test]
+async fn an_omitted_article_selection_is_cleared_like_an_empty_one(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let article = Article::factory().create().await?;
+    let form = json!({"title": "Related", "secondary": {"title": "Titolo"}, "is_active": true,
+        "article_2_id": article.id});
+    let mut chosen = form.clone();
+    chosen["example_articles"] = json!([article.id]);
+    let mut empty = form.clone();
+    empty["example_articles"] = json!([]);
+    authenticated(app.post(CREATE), &login)
+        .json(&chosen)
+        .await
+        .assert_redirect();
+    let url = edit(Example::query().first_or_fail().await?.id);
+
+    for cleared in [&form, &empty] {
+        authenticated(app.put(&url), &login)
+            .json(&chosen)
+            .await
+            .assert_redirect();
+        app.assert_database_count("example_article", 1).await;
+        authenticated(app.put(&url), &login)
+            .json(cleared)
+            .await
+            .assert_redirect();
+        app.assert_database_count("example_article", 0).await;
+    }
+    Ok(())
+}
+
+#[laravel::test]
 async fn invalid_example_article_relations_leave_the_record_and_pivot_untouched(
     app: Application,
 ) -> laravel::Result<()> {
