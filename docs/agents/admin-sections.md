@@ -44,7 +44,8 @@ What a second use declares, all in the model's own files:
 | Submitted values | `field_spec().submitted_*` in `prepare` | `src/models/state/form.rs` |
 | Attached Media | `ATTACHED_MEDIA`, `media_uploads(record)` in `fields`, `media_claims` | `src/models/social/form.rs` |
 | Translated text | `Texts<…>` with `#[fill(skip)]`, `take_validated_texts` in `prepare`, `save_texts` in `write_dependents` | `src/models/metric/form.rs` |
-| Many-to-many relation | `sync` in `write_dependents` | `src/models/news/form.rs` |
+| Tags | The `tags` relation and `taggable!(Model)` in `mod.rs`; `Tag::options()` in `fields`, `Self::tag_ids(record)` in `extra_values`, `Tag::existing_tags` in `rules`, `save_tags` in `write_dependents`; `tag_titles()` for the cell and `Tag::filter_options()` for a filter. The shared owner is `src/models/tag/taggable.rs` | `src/models/news/`, `src/models/project/` |
+| Many-to-many relation | `sync` in `write_dependents` | `src/models/example/form.rs` |
 | Own locks or retries | own transaction around `write_new` and `write_changes` | `src/models/example/form.rs` |
 
 The map shows the [merged diff of each second use](../architecture/admin.html#secondo-uso). Update the matrix row when a section gains a capability or an exception.

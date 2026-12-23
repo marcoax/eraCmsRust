@@ -3,6 +3,7 @@ use laravel::time::{Timestamp, civil::Date};
 use laravel::validation::{Rule, Validate};
 
 use super::Tag;
+use super::tag::taggable;
 use super::translated_text::{no_reserved_slug, translated_fields};
 use crate::config::website_locales::WebsiteLocales;
 
@@ -34,6 +35,8 @@ pub struct News {
     #[belongs_to_many(table = "news_tag")]
     pub tags: BelongsToMany<Tag>,
 }
+
+taggable!(News);
 
 translated_fields! {
     record: News,

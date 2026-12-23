@@ -704,6 +704,47 @@ async fn a_blank_slug_comes_from_the_title_and_takes_the_first_free_suffix_of_it
 }
 
 #[laravel::test]
+async fn tags_are_offered_by_title_and_one_without_a_primary_title_only_stays_assigned(
+    app: Application,
+) -> laravel::Result<()> {
+    let session = login(&app, "user").await?;
+    let (rust, php) = (tag("Rust").await?, tag("PHP").await?);
+    let untitled = create!(Tag { slug: Some("untitled") }).await?.id;
+    create!(TagTranslation {
+        tag_id: untitled,
+        locale: "it",
+        title: "Senza"
+    })
+    .await?;
+    let project = project("Tagged", None).await?;
+    project.tags().sync(&[rust, untitled]).await?;
+    let id = project.id;
+
+    for page in [CREATE, &edit(id)] {
+        app.get(page)
+            .with_cookies_from(&session)
+            .await
+            .assert_inertia()
+            .satisfies("fields", |fields: Vec<Value>| {
+                let tags = fields.iter().find(|field| field["key"] == "tags").unwrap();
+                tags["options"] == json!([{ "value": php, "label": "PHP" }, { "value": rust, "label": "Rust" }])
+            });
+    }
+    app.get(edit(id))
+        .with_cookies_from(&session)
+        .await
+        .assert_inertia()
+        .equals("values.tags", json!([rust, untitled]));
+
+    let input = json!({ "title": "Tagged", "is_active": true, "tags": [untitled, php] });
+    authenticated(app.put(edit(id)).json(input), &session)
+        .await
+        .assert_redirect_to(edit(id));
+    assert_eq!(tags_of(id).await?, [php, untitled]);
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_tags_are_added_replaced_kept_and_removed(app: Application) -> laravel::Result<()> {
     let session = login(&app, "user").await?;
     let (rust, php, web) = (tag("Rust").await?, tag("PHP").await?, tag("Web").await?);

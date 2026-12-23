@@ -55,16 +55,6 @@ impl AdminList for Project {
     }
 }
 
-impl Project {
-    fn tag_titles(&self) -> String {
-        let mut tags: Vec<_> = self.tags.iter().collect();
-        tags.sort_by_key(|tag| tag.id);
-        let titles: Vec<_> = tags.iter().map(|tag| tag.title()).collect();
-
-        titles.join(" ")
-    }
-}
-
 list_columns!(
     Project,
     id_column!(Project).read_only(),
