@@ -1,15 +1,23 @@
+use laravel::validation::{DatabaseRules, Rule};
+
 use super::Widget;
-use crate::admin_fields::{SORT, TextField};
+use crate::admin_fields::{SORT, TextField, UniqueText};
 use crate::admin_form::{AdminSection, FieldKind};
 use crate::field_spec::{Field, FieldSpec};
 use crate::models::translated_text::TITLE;
 
 const TEXT: TextField = TextField { max_length: Some(255) };
+const CODE: UniqueText = TEXT.unique(|current_id| {
+    Rule::unique(Widget::code)
+        .ignore(current_id)
+        .message("list.codeTaken")
+        .into()
+});
 
 /// eraCms PHP `Widget::getFieldSpec()`.
 pub(super) fn field_spec() -> FieldSpec {
     FieldSpec::translated(Widget::SECTION, Widget::TRANSLATED_ATTRIBUTES)
-        .add(Field::text("code", TEXT).width("col-span-12 md:col-span-4"))
+        .add(Field::unique_text("code", CODE).width("col-span-12 md:col-span-4"))
         .row([Field::date("date_start").span(6), Field::date("date_end").span(6)])
         .add(Field::required_text("title", TITLE))
         .add(Field::text("subtitle", TEXT))
