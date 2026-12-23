@@ -2,6 +2,7 @@ use laravel::model::{BelongsTo, BelongsToMany, Changes, Draft, HasMany, HasOne, 
 use laravel::time::Timestamp;
 use laravel::validation::{Rule, Validate};
 
+use super::tag::taggable;
 use super::translated_text::{no_reserved_slug, translated_fields};
 use super::{Category, Tag};
 use crate::config::website_locales::WebsiteLocales;
@@ -35,6 +36,8 @@ pub struct Project {
     #[belongs_to_many(table = "project_tag")]
     pub tags: BelongsToMany<Tag>,
 }
+
+taggable!(Project);
 
 translated_fields! {
     record: Project,

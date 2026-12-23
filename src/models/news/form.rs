@@ -22,8 +22,7 @@ impl AdminForm for News {
             (
                 "tags",
                 FieldKind::MultipleSelect {
-                    options: super::list::tag_options(|value, label| admin_form::RelationOption { value, label })
-                        .await?,
+                    options: Tag::options().await?,
                 },
             ),
             (
@@ -42,14 +41,10 @@ impl AdminForm for News {
     /// A new record starts with today as its publication date, as in eraCms PHP.
     async fn extra_values(record: Option<&Self>) -> laravel::Result<Map<String, Value>> {
         let mut values = Self::text_form_values(record).await?;
-        let tags = match record {
-            Some(news) => news.tags().query().order_by(Tag::id).pluck(Tag::id).await?,
-            None => {
-                values.insert("published_at".into(), json!(date_text(Some(today()?))));
-                Vec::new()
-            }
-        };
-        values.insert("tags".into(), json!(tags));
+        if record.is_none() {
+            values.insert("published_at".into(), json!(date_text(Some(today()?))));
+        }
+        values.insert("tags".into(), json!(Self::tag_ids(record).await?));
 
         Ok(values)
     }
@@ -117,10 +112,6 @@ impl AdminFormProcessor for News {
 
     async fn write_dependents(&self, values: &NewsValues) -> laravel::Result<()> {
         self.save_texts(&values.texts).await?;
-        if let Sometimes::Present(ids) = &values.tags {
-            self.tags().sync(ids).await?;
-        }
-
-        Ok(())
+        self.save_tags(&values.tags).await
     }
 }
