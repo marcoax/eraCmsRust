@@ -1,6 +1,8 @@
 mod common;
 
-use app::models::{Article, Faq, FaqTranslation, Media};
+use app::admin_list::ListSection;
+use app::config::admin_list::FAQS;
+use app::models::{Article, Faq, FaqTranslation, Media, TranslationBuilder};
 use common::{
     PDF, absolute, at, authenticated, ids, login, login_in_italian, primary_italian, send, single_website_locale,
     upload_media,
@@ -207,6 +209,52 @@ async fn the_list_sorts_by_position_first_and_by_every_orderable_column(app: App
             .await;
         assert_eq!(ids(&page)[place], b, "is_active {direction}");
     }
+    Ok(())
+}
+
+const PAGES_OF_TWO: ListSection = ListSection {
+    page_sizes: &[2],
+    default_page_size: 2,
+    ..FAQS
+};
+
+fn with_pages_of_two() -> Application {
+    app::testing::with_sections(&[&PAGES_OF_TWO]).create()
+}
+
+/// Two translations each would double the rows of a join that did not name the locale.
+#[laravel::test(app = with_pages_of_two)]
+async fn the_list_counts_each_faq_once_and_pages_by_primary_title(app: Application) -> laravel::Result<()> {
+    let session = login_in_italian(&app, "user").await?;
+    let c = faq("C", Some(1)).await?.id;
+    let a = faq("A", Some(2)).await?.id;
+    let b = faq("B", Some(3)).await?.id;
+    let mut inactive = Faq::find_or_fail(b).await?;
+    update!(inactive { is_active: false }).await?;
+    let untitled = create!(Faq { sort: Some(4) }).await?.id;
+    create!(FaqTranslation {
+        faq_id: untitled,
+        locale: "it",
+        title: "Senza"
+    })
+    .await?;
+
+    for (page, expected) in [(1, vec![a, b]), (2, vec![c])] {
+        let list = app
+            .get(format!("{LIST}?order_by[]=title&order_type[]=asc&page={page}"))
+            .with_cookies_from(&session)
+            .await;
+        assert_eq!(ids(&list), expected);
+        list.assert_inertia().equals("pagination.total", 3);
+    }
+
+    let filtered = Faq::query()
+        .join_translation()
+        .filter(FaqTranslation::title.eq("B"))
+        .get()
+        .await?;
+    assert_eq!(filtered.iter().map(|faq| faq.id).collect::<Vec<_>>(), [b]);
+    assert_eq!(filtered[0].translation.title, "B");
     Ok(())
 }
 

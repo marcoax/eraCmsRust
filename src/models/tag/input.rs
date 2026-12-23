@@ -22,7 +22,7 @@ pub struct TagInput {
 impl From<&Tag> for TagInput {
     fn from(tag: &Tag) -> Self {
         Self {
-            title: Some(tag.translation.title.clone()),
+            title: Some(tag.title().to_owned()),
             slug: Sometimes::Present(tag.slug.clone()),
             secondary: None,
         }

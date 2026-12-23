@@ -6,9 +6,8 @@ use super::{Faq, FaqTranslation};
 use crate::admin_fields::{BooleanField, SortField};
 use crate::admin_form::AdminSection;
 use crate::admin_list::{self, AdminList, Column, ColumnKind, NoFilters, SORT, Thumbnails, cell_writer, list_columns};
-use crate::config::website_locales::WebsiteLocales;
 use crate::field_spec::FieldSpec;
-use crate::models::AdminUser;
+use crate::models::{AdminUser, TranslationBuilder};
 
 impl AdminSection for Faq {
     const SECTION: &'static str = "faqs";
@@ -24,7 +23,7 @@ impl AdminSection for Faq {
     }
 
     async fn find_with_title(id: u64) -> laravel::Result<Self> {
-        Self::query().with(Self::translation).find_or_fail(id).await
+        Self::query().with_translation().find_or_fail(id).await
     }
 
     fn title(&self) -> &str {
@@ -37,14 +36,7 @@ impl AdminList for Faq {
     type Page = Thumbnails;
 
     fn list_query(_: &AdminUser) -> Builder<Self> {
-        let primary = laravel::config().section::<WebsiteLocales>().primary.clone();
-
-        Self::query()
-            .join(
-                "faq_translations",
-                FaqTranslation::faq_id.eq(Self::id) & FaqTranslation::locale.eq(primary),
-            )
-            .with(Self::translation)
+        Self::query().join_translation()
     }
 
     async fn list_page(faqs: &[Self]) -> laravel::Result<Thumbnails> {

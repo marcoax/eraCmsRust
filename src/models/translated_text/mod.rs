@@ -110,6 +110,18 @@ macro_rules! translated_fields {
             })?
         }
 
+        impl $crate::models::HasTranslations for $record {
+            type Translation = $translation;
+
+            fn translation_link(locale: &str) -> laravel::db::Condition {
+                $translation::$owner_key.eq(Self::id) & $translation::locale.eq(locale)
+            }
+
+            fn load_primary_translation(query: laravel::db::Builder<Self>) -> laravel::db::Builder<Self> {
+                query.with(Self::translation)
+            }
+        }
+
         impl $record {
             pub const TRANSLATED_ATTRIBUTES: &'static [&'static str] = &[
                 "title", $($crate::models::translated_text::attribute_key(stringify!($field)),)*
@@ -142,8 +154,9 @@ macro_rules! translated_fields {
             }
 
             async fn text_form_values(record: Option<&Self>) -> laravel::Result<serde_json::Map<String, serde_json::Value>> {
-                let mut values = $translation::form_values(record.map(|record| &*record.translation));
-                if record.is_none() {
+                let primary: Option<&$translation> = record.and_then(|record| (&*record.translation).into());
+                let mut values = $translation::form_values(primary);
+                if primary.is_none() {
                     values.insert("title".into(), serde_json::json!(""));
                 }
                 if let Some(locale) = laravel::config().section::<WebsiteLocales>().secondary() {

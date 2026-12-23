@@ -77,12 +77,24 @@ Paths below are relative to the configured Admin Path. Substitute the section ke
 
 | Method | Default | Write it when |
 | --- | --- | --- |
-| `AdminSection::find_with_title` | Finds the record by id | `title()` reads a translation: load it, as `src/models/tag/list.rs` does |
+| `AdminSection::find_with_title` | Finds the record by id | `title()` reads a translation: load it with `with_translation()`, as `src/models/tag/list.rs` does |
 | `AdminSection::delete_record` | Deletes the record | Deletion has its own guard or transaction, as Admin User |
 | `AdminList::list_page` | `Page::default()` | `type Page` is not `()`: load it, as `src/models/widget/list.rs` does |
 | `AdminList::selected` | The selected records still there | They must be deleted in a given order, as Article |
 
 The compiler reports neither omission. Without `find_with_title`, a translated section panics when a record is opened or deleted, so test both. Without `list_page`, the cells that read the page stay empty, so test the value of one.
+
+### Query the Primary Locale translation
+
+`translated_fields!` implements `HasTranslations`, which gives every query of the model the three methods of `TranslationBuilder` (`src/models/builder.rs`). They derive the table, key and locale: never write that join in a section.
+
+| Method | Records without a primary translation | Use it for |
+| --- | --- | --- |
+| `with_translation()` | Fail to load, unless `translation` is an `Option` | Reading titles, as in `find_with_title` |
+| `join_translation()` | Left out | A `list_query` whose filters or order read the texts, as Faq |
+| `left_join_translation()` | Kept, provided the model declares `HasOne<Option<..>>` | The same, for a list that must show them, as Tag |
+
+Both joins also load the relation. None filters by publication or by title.
 
 ### Attach media
 
