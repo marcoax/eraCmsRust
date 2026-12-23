@@ -7,7 +7,7 @@ use crate::admin_fields::resolve_optional;
 use crate::admin_form::{self, AdminForm, AdminFormProcessor, AdminSection, FieldKind, FormField, RelationOption};
 use crate::config::website_locales::WebsiteLocales;
 use crate::models::translated_text::Texts;
-use crate::models::{AdminUser, CategoryTranslation, HasTranslations, TagTranslation, TranslationBuilder};
+use crate::models::{AdminUser, HasTranslations, TagTranslation, TranslationBuilder};
 
 impl AdminForm for Project {
     type Input = ProjectInput;
@@ -23,7 +23,7 @@ impl AdminForm for Project {
         populated.push((
             "category_id",
             FieldKind::Select {
-                options: category_options().await?,
+                options: Category::options(None).await?,
             },
         ));
 
@@ -59,28 +59,13 @@ async fn tag_options() -> laravel::Result<Vec<RelationOption>> {
         .get()
         .await?;
 
-    Ok(tags.iter().map(|tag| option(tag.id, tag)).collect())
-}
-
-async fn category_options() -> laravel::Result<Vec<RelationOption>> {
-    let categories = Category::query()
-        .join_translation()
-        .order_by(CategoryTranslation::title)
-        .order_by(Category::id)
-        .get()
-        .await?;
-
-    Ok(categories
+    Ok(tags
         .iter()
-        .map(|category| option(category.id, category))
+        .map(|tag| RelationOption {
+            value: tag.id,
+            label: tag.primary_title().to_owned(),
+        })
         .collect())
-}
-
-fn option(value: u64, record: &impl HasTranslations) -> RelationOption {
-    RelationOption {
-        value,
-        label: record.primary_title().to_owned(),
-    }
 }
 
 #[derive(Fill)]

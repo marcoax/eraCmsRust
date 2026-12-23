@@ -75,3 +75,22 @@ fn tree_separator(level: usize) -> String {
         String::new()
     }
 }
+
+/// `parent_id` and every record above it, nearest first, where `parent_of` reads the parent of one record. A record may
+/// not sit under a parent whose ancestors include it.
+pub async fn ancestors_from<F, P>(parent_id: Option<u64>, parent_of: F) -> laravel::Result<Vec<u64>>
+where
+    F: Fn(u64) -> P,
+    P: Future<Output = laravel::Result<Option<u64>>>,
+{
+    let mut ancestors = Vec::new();
+    let mut next = parent_id;
+
+    // A cycle already in the data must end the walk, not loop forever.
+    while let Some(id) = next.filter(|id| !ancestors.contains(id)) {
+        ancestors.push(id);
+        next = parent_of(id).await?;
+    }
+
+    Ok(ancestors)
+}

@@ -421,7 +421,7 @@ pub const CATEGORIES: ListSection = ListSection {
     columns: Category::COLUMNS,
     search: &[],
     actions: Actions::DEFAULT,
-    default_order: &[("id", Direction::Asc)],
+    default_order: &[("sort", Direction::Asc)],
     page_sizes: PAGE_SIZES,
     default_page_size: DEFAULT_PAGE_SIZE,
     roles: &["su", "admin", "user"],

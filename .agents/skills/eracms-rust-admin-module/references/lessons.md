@@ -2,6 +2,25 @@
 
 The history of the ports made with this skill, newest first. [php-port.md](php-port.md) says how to score a run and classify an error. Rules live in `SKILL.md`, `php-port.md` and the guide; nothing here is a rule.
 
+## 2026-12-23: Category (#206)
+
+```text
+Score: 30/52 (7 missing, 15 wrong) on the first independent comparison. The corrected rows were not compared again.
+Implementation skill: eracms-rust-admin-module
+Agent: implement | Claude Code | claude-opus-5-6 | effort unknown
+Agent: review | Codex | gpt-6.2-sol | effort medium
+```
+
+An extension of the section #204 registered. The errors are in the table and its evidence; no field, column or action was missing from the code.
+
+| # | Error | Found by | Cause | Action |
+| --- | --- | --- | --- | --- |
+| 1 | Seven functions had no row: list total, dashboard filters, absence of filters, sort controls, cache, storage limits, sample defaults | Reviewer | Instruction present but not followed: four are in `shared-rows.md` or shared code | Rows added |
+| 2 | Rows 10, 18, 19, 24 and 30 cited tests that did not assert the whole row | Reviewer | Same; recurs from Project (#204) row 2 | Two tests and stricter slug assertions added to `tests/categories.rs` |
+| 3 | The parity note said that every slug collision takes a suffix; a taken slug typed by hand is refused | Reviewer | Same: the row described the generated slug only | Note, row and test corrected |
+| 4 | Rows 19, 25, 28, 29, 30, 35 and 39 rely on shared departures that no approval names | Reviewer | Same; recurs from Project (#204) row 3 | Listed in the PR for the maintainer |
+| 5 | The test on the owners of sample media failed when Categories gained images | Test suite | Specific to this section | Test extended |
+
 ## 2026-12-23: Project (#204)
 
 ```text
