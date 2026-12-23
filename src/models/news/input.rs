@@ -1,5 +1,5 @@
 use laravel::http::Request;
-use laravel::validation::{Field, Rule, RuleError, Rules, Sometimes, ValidatesRequest, ValidationRule};
+use laravel::validation::{Rule, Rules, Sometimes, ValidatesRequest};
 use serde::Serialize;
 
 use super::{News, NewsTextInput, Tag};
@@ -100,27 +100,6 @@ impl ValidatesRequest for NewsInput {
             .rules(rules, current_id)
             .field("link", [Rule::custom(PageLink)]);
 
-        Ok(match &self.tags {
-            Sometimes::Present(chosen) => rules.field("tags", [Rule::custom(ExistingTags(chosen.clone()))]),
-            Sometimes::Missing => rules,
-        })
-    }
-}
-
-/// Passes when every chosen tag exists.
-struct ExistingTags(Vec<u64>);
-
-impl ValidationRule for ExistingTags {
-    async fn validate(&self, field: &Field<'_>) -> Result<(), RuleError> {
-        let mut chosen = self.0.clone();
-        chosen.sort_unstable();
-        chosen.dedup();
-        // The database refuses a number beyond its integers instead of finding nothing.
-        let storable = chosen.iter().all(|&id| i64::try_from(id).is_ok());
-        if storable && Tag::query().filter(Tag::id.is_in(&chosen)).count().await? as usize == chosen.len() {
-            Ok(())
-        } else {
-            Err(field.reject("form.invalidTags"))
-        }
+        Ok(Tag::existing_tags(rules, &self.tags))
     }
 }

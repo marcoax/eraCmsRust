@@ -322,8 +322,8 @@ async fn the_list_filters_by_date_title_and_tag(app: Application) -> laravel::Re
         .equals(
             "search.fields.3.options",
             json!([
-                { "value": rust.to_string(), "label": "Rust" },
                 { "value": php.to_string(), "label": "PHP" },
+                { "value": rust.to_string(), "label": "Rust" },
             ]),
         );
     Ok(())
@@ -688,6 +688,54 @@ async fn a_blank_slug_comes_from_the_title_and_takes_the_first_free_suffix_of_it
         save(changes).await.assert_invalid(&[field]);
     }
     assert_eq!(text(id, "en").await?.slug.as_deref(), Some("other"));
+    Ok(())
+}
+
+#[laravel::test]
+async fn tags_are_offered_by_title_and_one_without_a_primary_title_only_stays_assigned(
+    app: Application,
+) -> laravel::Result<()> {
+    let session = login(&app, "user").await?;
+    let (rust, php) = (tag("Rust").await?, tag("PHP").await?);
+    let untitled = create!(Tag { slug: Some("untitled") }).await?.id;
+    create!(TagTranslation {
+        tag_id: untitled,
+        locale: "it",
+        title: "Senza"
+    })
+    .await?;
+    let news = news("Tagged", None, None).await?;
+    news.tags().sync(&[rust, untitled]).await?;
+    let id = news.id;
+
+    for page in [CREATE, &edit(id)] {
+        app.get(page)
+            .with_cookies_from(&session)
+            .await
+            .assert_inertia()
+            .satisfies("fields", |fields: Vec<Value>| {
+                let tags = fields.iter().find(|field| field["key"] == "tags").unwrap();
+                tags["options"] == json!([{ "value": php, "label": "PHP" }, { "value": rust, "label": "Rust" }])
+            });
+    }
+    app.get(LIST).with_cookies_from(&session).await.assert_inertia().equals(
+        "search.fields.3.options",
+        json!([
+            { "value": php.to_string(), "label": "PHP" },
+            { "value": rust.to_string(), "label": "Rust" },
+        ]),
+    );
+    app.get(edit(id))
+        .with_cookies_from(&session)
+        .await
+        .assert_inertia()
+        .equals("values.tags", json!([rust, untitled]));
+
+    let input = json!({ "title": "Tagged", "is_active": true, "tags": [untitled, php] });
+    authenticated(app.put(edit(id)).json(input), &session)
+        .await
+        .assert_redirect_to(edit(id));
+    assert_eq!(tags_of(id).await?, [php, untitled]);
     Ok(())
 }
 

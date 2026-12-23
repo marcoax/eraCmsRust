@@ -4,10 +4,10 @@ use serde_json::{Map, Value, json};
 
 use super::{Category, Project, ProjectInput, ProjectTextInput, Tag};
 use crate::admin_fields::resolve_optional;
-use crate::admin_form::{self, AdminForm, AdminFormProcessor, AdminSection, FieldKind, FormField, RelationOption};
+use crate::admin_form::{self, AdminForm, AdminFormProcessor, AdminSection, FieldKind, FormField};
 use crate::config::website_locales::WebsiteLocales;
+use crate::models::AdminUser;
 use crate::models::translated_text::Texts;
-use crate::models::{AdminUser, HasTranslations, TagTranslation, TranslationBuilder};
 
 impl AdminForm for Project {
     type Input = ProjectInput;
@@ -17,7 +17,7 @@ impl AdminForm for Project {
         populated.push((
             "tags",
             FieldKind::MultipleSelect {
-                options: tag_options().await?,
+                options: Tag::options().await?,
             },
         ));
         populated.push((
@@ -32,11 +32,7 @@ impl AdminForm for Project {
 
     async fn extra_values(project: Option<&Self>) -> laravel::Result<Map<String, Value>> {
         let mut values = Self::text_form_values(project).await?;
-        let tags = match project {
-            Some(project) => project.tags().query().order_by(Tag::id).pluck(Tag::id).await?,
-            None => Vec::new(),
-        };
-        values.insert("tags".into(), json!(tags));
+        values.insert("tags".into(), json!(Self::tag_ids(project).await?));
 
         Ok(values)
     }
@@ -48,24 +44,6 @@ impl AdminForm for Project {
     async fn update_record(self, input: ProjectInput, actor: &AdminUser) -> laravel::Result<()> {
         self.process_update(input, actor).await
     }
-}
-
-/// Every Tag by its title in the Primary Locale, the order eraCms PHP gives the options of a translated relation.
-async fn tag_options() -> laravel::Result<Vec<RelationOption>> {
-    let tags = Tag::query()
-        .join_translation()
-        .order_by(TagTranslation::title)
-        .order_by(Tag::id)
-        .get()
-        .await?;
-
-    Ok(tags
-        .iter()
-        .map(|tag| RelationOption {
-            value: tag.id,
-            label: tag.primary_title().to_owned(),
-        })
-        .collect())
 }
 
 #[derive(Fill)]
@@ -120,10 +98,6 @@ impl AdminFormProcessor for Project {
 
     async fn write_dependents(&self, values: &ProjectValues) -> laravel::Result<()> {
         self.save_texts(&values.texts).await?;
-        if let Sometimes::Present(ids) = &values.tags {
-            self.tags().sync(ids).await?;
-        }
-
-        Ok(())
+        self.save_tags(&values.tags).await
     }
 }

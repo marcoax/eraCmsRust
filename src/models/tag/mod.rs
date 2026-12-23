@@ -9,9 +9,11 @@ mod fields;
 mod form;
 mod input;
 mod list;
+mod taggable;
 
 pub use factory::TagFactory;
 pub use input::TagInput;
+pub(super) use taggable::taggable;
 
 #[model]
 pub struct Tag {

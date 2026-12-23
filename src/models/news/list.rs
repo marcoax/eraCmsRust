@@ -7,7 +7,7 @@ use super::{News, NewsTranslation, Tag};
 use crate::admin_fields::{BooleanField, SortField};
 use crate::admin_form::AdminSection;
 use crate::admin_list::{
-    self, AdminList, Column, ColumnKind, DateFilter, DateMode, Filter, FilterOption, SORT, Thumbnails, cell_writer,
+    self, AdminList, Column, ColumnKind, DateFilter, DateMode, Filter, SORT, Thumbnails, cell_writer,
     created_at_column, is_active_column, list_columns, list_filters, updated_at_column,
 };
 use crate::field_spec::FieldSpec;
@@ -40,7 +40,7 @@ list_filters!(
     tags: u64 => Filter::relation(
         "list.searchByTags",
         |query, tag_id| query.has_where(News::tags, Tag::id.eq(tag_id)),
-        |_, _| Box::pin(tag_options(|id, label| FilterOption { value: id.to_string(), label })),
+        |_, _| Box::pin(Tag::filter_options()),
     ),
 );
 
@@ -67,23 +67,6 @@ impl AdminList for News {
             _ => Value::Null,
         })
     }
-}
-
-impl News {
-    fn tag_titles(&self) -> String {
-        let mut tags: Vec<_> = self.tags.iter().collect();
-        tags.sort_by_key(|tag| tag.id);
-        let titles: Vec<_> = tags.iter().map(|tag| tag.title()).collect();
-
-        titles.join(" ")
-    }
-}
-
-/// Every Tag with its title in the Primary Locale, for the form and the filter.
-pub(super) async fn tag_options<T>(option: impl Fn(u64, String) -> T) -> laravel::Result<Vec<T>> {
-    let tags = Tag::query().with(Tag::translation).order_by(Tag::id).get().await?;
-
-    Ok(tags.iter().map(|tag| option(tag.id, tag.title().to_owned())).collect())
 }
 
 list_columns!(
