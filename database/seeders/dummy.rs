@@ -1,5 +1,5 @@
-//! The Dummy profile: the pages, the Example, the Socials, the Metrics, the Tags, the Widgets, the FAQs, the News and
-//! the home slide of eraCms PHP `db/era_install.sql`, limited to what this port offers.
+//! The Dummy profile: the pages, the Example, the Socials, the Metrics, the Tags, the Widgets, the FAQs, the News,
+//! the home slide, the Categories and the Projects of eraCms PHP `db/era_install.sql`, limited to what this port offers.
 //! No Setting or Domain Value is here, because no feature reads one yet.
 
 use laravel::db::seeder;
@@ -12,9 +12,10 @@ use super::{HOME_TITLE, refuse_production, skeleton};
 use crate::admin_form::AdminSection;
 use crate::config::website_locales::WebsiteLocales;
 use crate::models::{
-    Article, ArticleInput, ArticleTextInput, ArticleTranslation, Example, ExampleInput, ExampleTextInput, Faq,
-    FaqTranslation, HOME_SLUG, HpSlider, HpSliderTranslation, Media, Metric, MetricTranslation, News, NewsTranslation,
-    Social, Tag, TagTranslation, UploadField, Widget, WidgetTranslation, sent, value_or_none,
+    Article, ArticleInput, ArticleTextInput, ArticleTranslation, Category, CategoryTranslation, Example, ExampleInput,
+    ExampleTextInput, Faq, FaqTranslation, HOME_SLUG, HpSlider, HpSliderTranslation, Media, Metric, MetricTranslation,
+    News, NewsTranslation, Project, ProjectTranslation, Social, Tag, TagTranslation, UploadField, Widget,
+    WidgetTranslation, sent, value_or_none,
 };
 use laravel::time::civil::date;
 
@@ -187,7 +188,8 @@ pub async fn dummy() -> laravel::Result<()> {
     sample_widgets().await?;
     sample_faqs().await?;
     sample_news().await?;
-    sample_hp_slider(&about).await
+    sample_hp_slider(&about).await?;
+    sample_projects().await
 }
 
 /// Dummy overwrites the Home, so run by name it must not meet content an operator wrote.
@@ -202,6 +204,8 @@ async fn untouched_home() -> laravel::Result<Article> {
         && !Widget::query().exists().await?
         && !News::query().exists().await?
         && !HpSlider::query().exists().await?
+        && !Category::query().exists().await?
+        && !Project::query().exists().await?
         && !Media::query().exists().await?;
     for text in &texts {
         untouched &= holds_only(text, json!({ "title": HOME_TITLE, "slug": HOME_SLUG }))?;
@@ -712,6 +716,141 @@ async fn sample_hp_slider(about: &Article) -> laravel::Result<()> {
             btn_title: btn_title,
         })
         .await?;
+    }
+
+    Ok(())
+}
+
+async fn sample_categories() -> laravel::Result<Vec<u64>> {
+    let config = laravel::config();
+    let locales = config.section::<WebsiteLocales>();
+    let mut categories = Vec::new();
+    for (en, it) in [
+        ("Website kits", "Kit per siti"),
+        ("Portfolio kits", "Kit portfolio"),
+        ("Catalogue kits", "Kit catalogo"),
+        ("Course", "Corso"),
+        ("Update", "Aggiornamento"),
+    ] {
+        let category = create!(Category {}).await?;
+        for locale in &locales.locales {
+            create!(CategoryTranslation {
+                category_id: category.id,
+                locale: locale,
+                title: if locale == "it" { it } else { en },
+            })
+            .await?;
+        }
+        categories.push(category.id);
+    }
+
+    Ok(categories)
+}
+
+/// The projects of the PHP dump. It names their images without shipping them, so each one takes a sample.
+async fn sample_projects() -> laravel::Result<()> {
+    const HILLS: (&str, &[u8], &str) = (
+        "sample-hills.jpg",
+        include_bytes!("media/sample-hills.jpg"),
+        "image/jpeg",
+    );
+    const LAKE: (&str, &[u8], &str) = ("sample-lake.png", include_bytes!("media/sample-lake.png"), "image/png");
+    const VIDEO: Option<&str> = Some("3LXr89pMU2Q");
+
+    let config = laravel::config();
+    let locales = config.section::<WebsiteLocales>();
+    let categories = sample_categories().await?;
+    let projects = [
+        (
+            Some(categories[0]),
+            Some(HILLS),
+            None,
+            &["artisan", "e-commerce", "php", "tag"][..],
+            ("fruit-farm-website", "Fruit farm website"),
+            ("sito-di-unazienda-agricola", "Sito di un’azienda agricola"),
+        ),
+        (
+            None,
+            Some(LAKE),
+            VIDEO,
+            &["php", "tag"][..],
+            ("cheese-shop-catalogue", "Cheese shop catalogue"),
+            ("catalogo-di-un-caseificio", "Catalogo di un caseificio"),
+        ),
+        (
+            None,
+            Some(HILLS),
+            None,
+            &["e-commerce"][..],
+            ("mountain-hut-portfolio", "Mountain hut portfolio"),
+            ("portfolio-di-un-rifugio", "Portfolio di un rifugio"),
+        ),
+        (
+            None,
+            None,
+            VIDEO,
+            &["e-commerce", "php"][..],
+            ("local-news-site", "Local news site"),
+            ("sito-di-notizie-locali", "Sito di notizie locali"),
+        ),
+        (
+            Some(categories[1]),
+            Some(LAKE),
+            None,
+            &["e-commerce", "php"][..],
+            ("delicatessen-website", "Delicatessen website"),
+            ("sito-di-una-gastronomia", "Sito di una gastronomia"),
+        ),
+    ];
+
+    for (sort, (category_id, image, video, tags, en, it)) in (10..).step_by(10).zip(projects) {
+        let image_media_id = match image {
+            Some((name, bytes, mime)) => {
+                let field = UploadField::image(Project::SECTION);
+                Some(Media::store_bytes(name, bytes, mime, field).await?.id)
+            }
+            None => None,
+        };
+        let project = create!(Project {
+            category_id: category_id,
+            image_media_id: image_media_id,
+            video: video.map(str::to_owned),
+            sort: Some(sort),
+            is_active: true,
+        })
+        .await?;
+        for locale in &locales.locales {
+            let ((slug, title), folder, subtitle, description) = if locale == "it" {
+                (
+                    it,
+                    "progetti-di-territorio",
+                    "Progetto immaginario",
+                    "<p>Un progetto immaginario che mostra come eraCms presenta una scheda portfolio.</p>",
+                )
+            } else {
+                (
+                    en,
+                    "projects",
+                    "Fictional project",
+                    "<p>A fictional project that shows how eraCms presents a portfolio entry.</p>",
+                )
+            };
+            create!(ProjectTranslation {
+                project_id: project.id,
+                locale: locale,
+                title: title,
+                slug: slug,
+                subtitle: subtitle,
+                description: description,
+                permalink: format!("{folder}/{slug}"),
+            })
+            .await?;
+        }
+        let tags = Tag::query()
+            .filter(Tag::slug.is_in(tags.iter().copied()))
+            .pluck(Tag::id)
+            .await?;
+        project.tags().sync(&tags).await?;
     }
 
     Ok(())

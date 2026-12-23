@@ -6,6 +6,7 @@ pub use builder::{
     HasActiveStatus, HasSortPosition, HasTranslations, SortedBuilder, StatusBuilder, Translated, TranslationBuilder,
     translated,
 };
+mod category;
 mod contact;
 pub(crate) mod coordinates;
 pub(crate) mod country;
@@ -19,6 +20,7 @@ pub(crate) mod metric;
 mod news;
 mod newsletter;
 mod page_link;
+mod project;
 pub(crate) mod setting;
 mod slug;
 pub(crate) mod social;
@@ -26,6 +28,7 @@ pub(crate) mod state;
 mod tag;
 mod translated_text;
 mod widget;
+pub use category::{Category, CategoryTranslation};
 pub use contact::Contact;
 pub use country::Country;
 pub use domain::{Domain, DomainBuilder, DomainFactory, DomainTranslation};
@@ -35,6 +38,7 @@ pub use hp_slider::{HpSlider, HpSliderInput, HpSliderTextInput, HpSliderTranslat
 pub use metric::{Metric, MetricFactory, MetricTranslation};
 pub use news::{News, NewsInput, NewsTextInput, NewsTranslation};
 pub use newsletter::{Newsletter, NewsletterFactory};
+pub use project::{Project, ProjectInput, ProjectTextInput, ProjectTranslation};
 pub use setting::{Setting, SettingFactory};
 pub use social::{Social, SocialFactory};
 pub use state::{State, StateFactory};

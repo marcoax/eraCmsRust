@@ -2,6 +2,24 @@
 
 The history of the ports made with this skill, newest first. [php-port.md](php-port.md) says how to score a run and classify an error. Rules live in `SKILL.md`, `php-port.md` and the guide; nothing here is a rule.
 
+## 2026-12-23: Project (#204)
+
+```text
+Score: 30/52 (6 missing, 16 wrong) on the first independent comparison. Five of the missing are rows declared Not supported. The rows were not compared again.
+Implementation skill: eracms-rust-admin-module
+Agent: implement | Claude Code | claude-opus-5-6 | effort unknown
+Agent: review | Codex | gpt-6-sol | effort medium
+```
+
+The reviewer also reported that the list and the category options leave out a record without a Primary Locale text. They join it as News and Article do, and the form always requires a Primary Locale title, so nothing was changed.
+
+| # | Error | Found by | Cause | Action |
+| --- | --- | --- | --- | --- |
+| 1 | The SEO counters (65 and 160) had no row | Reviewer | Instruction present but not followed: limits belong in the row of their field | Recorded |
+| 2 | Rows 6, 14, 19, 21, 25, 27 and 40 cited evidence that did not assert the whole row | Reviewer | Same; recurs from HpSlider (#200) rows 2 and 3 | Recorded: a check on the table should replace the instruction |
+| 3 | Rows 20, 24, 30, 32, 44, 46, 47, 50 and 51 took a shared rule or another section's precedent as approval | Reviewer | Instruction present but not followed: the general instruction to follow PHP does not approve a departure from it | To list in #204 for the maintainer |
+| 4 | `abstract` has another Italian name in Article, so its validation message named the wrong field | Test suite | Specific to this section | Own name for the field in the input |
+
 ## 2026-12-23: HpSlider (#200)
 
 ```text

@@ -907,8 +907,8 @@ async fn admin_navigation_shares_ordered_sections_and_counts_only_on_the_dashboa
     dashboard
         .assert_inertia()
         .component("Admin/Dashboard")
-        .equals("sectionCounts", json!({"articles": 3, "contacts": 0, "examples": 1, "faqs": 0, "hpsliders": 0, "news": 0, "newsletters": 0, "socials": 0, "widgets": 0}))
-        .has_count("sections", 17)
+        .equals("sectionCounts", json!({"articles": 3, "contacts": 0, "examples": 1, "faqs": 0, "hpsliders": 0, "news": 0, "newsletters": 0, "projects": 0, "socials": 0, "widgets": 0}))
+        .has_count("sections", 18)
         .equals("sections.0", json!({
             "key": "articles", "title": "section.articles", "icon": "fas fa-newspaper", "group": "group.cms",
             "home": true, "topBar": true, "groupInSidebar": true, "tool": null,
@@ -1005,6 +1005,12 @@ async fn admin_navigation_shares_ordered_sections_and_counts_only_on_the_dashboa
             "home": true, "topBar": false, "groupInSidebar": false, "tool": null,
             "submenu": [],
             "listUrl": absolute("/admin-era/list/hpsliders"), "createUrl": absolute("/admin-era/create/hpsliders"),
+        }))
+        .equals("sections.17", json!({
+            "key": "projects", "title": "section.projects", "icon": "fas fa-project-diagram", "group": "group.cms",
+            "home": true, "topBar": true, "groupInSidebar": false, "tool": null,
+            "submenu": [],
+            "listUrl": absolute("/admin-era/list/projects"), "createUrl": absolute("/admin-era/create/projects"),
         }));
 
     app.get("/admin-era/list/articles")
@@ -1012,7 +1018,7 @@ async fn admin_navigation_shares_ordered_sections_and_counts_only_on_the_dashboa
         .await
         .assert_inertia()
         .component("Admin/List")
-        .has_count("sections", 17)
+        .has_count("sections", 18)
         .missing("sectionCounts");
 
     Ok(())

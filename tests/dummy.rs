@@ -4,9 +4,9 @@ use std::collections::HashSet;
 
 use app::config::media::{ADMIN, MEDIUM};
 use app::models::{
-    AdminUser, Article, ArticleTranslation, Example, ExampleTranslation, Faq, FaqTranslation, HpSlider,
-    HpSliderTranslation, Media, Metric, MetricTranslation, News, NewsTranslation, Role, Social, Tag, TagTranslation,
-    Widget, WidgetTranslation,
+    AdminUser, Article, ArticleTranslation, Category, CategoryTranslation, Example, ExampleTranslation, Faq,
+    FaqTranslation, HasTranslations, HpSlider, HpSliderTranslation, Media, Metric, MetricTranslation, News,
+    NewsTranslation, Project, ProjectTranslation, Role, Social, Tag, TagTranslation, Widget, WidgetTranslation,
 };
 use app::seeders;
 use laravel::db::{self, AssertSqlSafe};
@@ -117,6 +117,11 @@ async fn force_switches_between_the_profiles(app: Application) -> laravel::Resul
         "faq_translations",
         "hp_sliders",
         "hp_slider_translations",
+        "categories",
+        "category_translations",
+        "projects",
+        "project_translations",
+        "project_tag",
         "news",
         "news_translations",
         "news_tag",
@@ -383,6 +388,104 @@ async fn the_sample_content_is_connected_on_the_website_and_in_the_admin(app: Ap
         ]
         .map(|(date, en, it, tags)| (date.to_owned(), en.to_owned(), it.to_owned(), tags.to_owned()))
     );
+    assert_sample_projects().await
+}
+
+async fn assert_sample_projects() -> laravel::Result<()> {
+    assert_eq!(Category::query().count().await?, 5);
+    assert_eq!(CategoryTranslation::query().count().await?, 10);
+    let projects = Project::query()
+        .with((
+            Project::translations,
+            Project::tags,
+            Project::category.with(Category::translation),
+        ))
+        .order_by(Project::sort)
+        .get()
+        .await?;
+    let shown: Vec<_> = projects
+        .iter()
+        .map(|project| {
+            let text = |locale: &str| project.translations.iter().find(|text| text.locale == locale).unwrap();
+            let mut tags: Vec<_> = project.tags.iter().filter_map(|tag| tag.slug.as_deref()).collect();
+            tags.sort();
+            assert!(project.is_active);
+            assert_eq!(text("en").subtitle.as_deref(), Some("Fictional project"));
+            assert_eq!(text("it").subtitle.as_deref(), Some("Progetto immaginario"));
+            for locale in ["en", "it"] {
+                let (permalink, slug) = (text(locale).permalink.as_deref(), text(locale).slug.as_deref());
+                assert!(permalink.unwrap().ends_with(&format!("/{}", slug.unwrap())));
+            }
+            (
+                project.sort.unwrap(),
+                project.category.as_ref().map_or("", HasTranslations::primary_title),
+                text("en").title.as_str(),
+                text("it").title.as_str(),
+                tags.join(" "),
+                project.image_media_id.is_some(),
+                project.video.is_some(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            (
+                10,
+                "Website kits",
+                "Fruit farm website",
+                "Sito di un’azienda agricola",
+                "artisan e-commerce php tag",
+                true,
+                false
+            ),
+            (
+                20,
+                "",
+                "Cheese shop catalogue",
+                "Catalogo di un caseificio",
+                "php tag",
+                true,
+                true
+            ),
+            (
+                30,
+                "",
+                "Mountain hut portfolio",
+                "Portfolio di un rifugio",
+                "e-commerce",
+                true,
+                false
+            ),
+            (
+                40,
+                "",
+                "Local news site",
+                "Sito di notizie locali",
+                "e-commerce php",
+                false,
+                true
+            ),
+            (
+                50,
+                "Portfolio kits",
+                "Delicatessen website",
+                "Sito di una gastronomia",
+                "e-commerce php",
+                true,
+                false
+            ),
+        ]
+        .map(|(sort, category, en, it, tags, image, video)| (
+            sort,
+            category,
+            en,
+            it,
+            tags.to_owned(),
+            image,
+            video
+        ))
+    );
     Ok(())
 }
 
@@ -401,6 +504,8 @@ async fn a_single_website_locale_gets_no_text_in_the_other(app: Application) -> 
         .chain(WidgetTranslation::query().pluck(WidgetTranslation::locale).await?)
         .chain(FaqTranslation::query().pluck(FaqTranslation::locale).await?)
         .chain(HpSliderTranslation::query().pluck(HpSliderTranslation::locale).await?)
+        .chain(CategoryTranslation::query().pluck(CategoryTranslation::locale).await?)
+        .chain(ProjectTranslation::query().pluck(ProjectTranslation::locale).await?)
         .chain(NewsTranslation::query().pluck(NewsTranslation::locale).await?)
         .collect();
     assert_eq!(locales, HashSet::from(["it".to_owned()]));
@@ -425,12 +530,19 @@ async fn sample_media_are_served_and_owned_by_one_content_each(app: Application)
     owners.extend([example.image_media_id, example.doc_media_id].into_iter().flatten());
     let media = Media::query().get().await?;
     owners.extend(HpSlider::query().sole().await?.image_media_id);
-    assert_eq!(owners.len(), 5);
+    owners.extend(
+        Project::query()
+            .pluck(Project::image_media_id)
+            .await?
+            .into_iter()
+            .flatten(),
+    );
+    assert_eq!(owners.len(), 9);
     assert_eq!(
         owners.iter().copied().collect::<HashSet<_>>(),
         media.iter().map(|media| media.id).collect()
     );
-    assert_eq!(media.len(), 5);
+    assert_eq!(media.len(), 9);
 
     for media in &media {
         let served = app.get(media_path(&media.url().await?)).await;
@@ -499,6 +611,11 @@ async fn assert_dummy_refused(app: &Application) {
         "faq_translations",
         "hp_sliders",
         "hp_slider_translations",
+        "categories",
+        "category_translations",
+        "projects",
+        "project_translations",
+        "project_tag",
         "news",
         "news_translations",
         "news_tag",

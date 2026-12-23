@@ -58,7 +58,8 @@
         "widgets": "Widgets",
         "faqs": "FAQ",
         "hpsliders": "Slides",
-        "news": "News"
+        "news": "News",
+        "projects": "Projects/Portfolio"
     },
     "group": {
         "cms": "Cms",
@@ -110,7 +111,8 @@
         "message": "Message",
         "status": "Status",
         "publishedAt": "Publish date",
-        "tags": "Tags"
+        "tags": "Tags",
+        "category": "Category"
     },
     "placeholderContent": {
         "open": "Dummy item",
@@ -271,7 +273,10 @@
         "key": "Key",
         "unit": "Unit",
         "publishedAt": "Publish date",
-        "tags": "Tags"
+        "tags": "Tags",
+        "category": "Category",
+        "abstract": "Abstract",
+        "permalink": "Permalink"
     },
     "media": {
         "drop": "Drop files here or",
@@ -306,6 +311,7 @@
         "descriptionRequired": "The description field is required.",
         "invalidTemplate": "Select a published template.",
         "invalidTags": "Select existing tags only.",
+        "invalidCategory": "Select an existing category.",
         "invalidCountry": "Select an existing country.",
         "invalidLocale": "Select an available language.",
         "passwordRequired": "A password is required.",

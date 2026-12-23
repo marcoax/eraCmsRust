@@ -6,8 +6,8 @@ use crate::admin_list::{
     TopBar,
 };
 use crate::models::{
-    AdminUser, Article, Contact, Country, Domain, Example, Faq, HpSlider, Metric, News, Newsletter, Role, Setting,
-    Social, State, Tag, Widget,
+    AdminUser, Article, Contact, Country, Domain, Example, Faq, HpSlider, Metric, News, Newsletter, Project, Role,
+    Setting, Social, State, Tag, Widget,
 };
 
 /// PHP `item_per_pages`.
@@ -37,6 +37,7 @@ pub const SECTIONS: &[&ListSection] = &[
     &FAQS,
     &WIDGETS,
     &HP_SLIDERS,
+    &PROJECTS,
 ];
 
 /// A section cannot select the filters of another model.
@@ -385,6 +386,27 @@ pub const HP_SLIDERS: ListSection = ListSection {
         copy: ActionAvailability::Enabled,
         ..Actions::DEFAULT
     },
+    default_order: &[("sort", Direction::Asc)],
+    page_sizes: PAGE_SIZES,
+    default_page_size: DEFAULT_PAGE_SIZE,
+    roles: &["su", "admin", "user"],
+};
+
+/// PHP also links Categories under this menu entry: the link waits for their section (#206).
+pub const PROJECTS: ListSection = ListSection {
+    routes: SectionRoutes::with_form::<Project>(),
+    menu: SectionMenu {
+        home: true,
+        top_bar: TopBar {
+            show: true,
+            group: false,
+            submodels: &[],
+        },
+        ..SectionMenu::new("section.projects", "fas fa-project-diagram", CMS_GROUP)
+    },
+    columns: Project::COLUMNS,
+    search: &[],
+    actions: Actions::DEFAULT,
     default_order: &[("sort", Direction::Asc)],
     page_sizes: PAGE_SIZES,
     default_page_size: DEFAULT_PAGE_SIZE,
