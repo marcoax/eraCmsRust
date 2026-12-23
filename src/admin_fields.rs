@@ -152,6 +152,36 @@ impl Field for RequiredTextField {
     }
 }
 
+/// An optional text no other record may have. Any number of records may leave it empty: it is stored as NULL.
+pub struct UniqueText {
+    pub text: TextField,
+    pub unique: fn(Option<u64>) -> Rule,
+}
+
+impl TextField {
+    pub const fn unique(self, unique: fn(Option<u64>) -> Rule) -> UniqueText {
+        UniqueText { text: self, unique }
+    }
+}
+
+impl UniqueText {
+    pub fn rules_for(&self, current_id: Option<u64>) -> Vec<Rule> {
+        let mut rules = self.text.rules();
+        rules.push((self.unique)(current_id));
+        rules
+    }
+}
+
+impl Field for UniqueText {
+    type Output = Option<String>;
+
+    async fn parse(&self, field: &str, value: Value, current_id: u64) -> laravel::Result<Self::Output> {
+        let value = text_value(field, value)?;
+        validate_field(field, value.as_deref().into(), false, self.rules_for(Some(current_id))).await?;
+        Ok(value)
+    }
+}
+
 pub struct TransformedText {
     pub field: RequiredTextField,
     pub transform: fn(&str) -> String,

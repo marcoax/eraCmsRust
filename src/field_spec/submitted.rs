@@ -27,6 +27,22 @@ impl FieldSpec {
         }
     }
 
+    /// The number of an optional decimal: omitted stays omitted, empty clears it.
+    pub fn submitted_optional_decimal(
+        &self,
+        key: &str,
+        value: Sometimes<Option<Value>>,
+    ) -> laravel::Result<Sometimes<Option<Decimal>>> {
+        let Some(decimal) = self.decimal(key) else {
+            self.not_declared("decimal", key)
+        };
+        Ok(match value {
+            Sometimes::Missing => Sometimes::Missing,
+            Sometimes::Present(None) => Sometimes::Present(None),
+            Sometimes::Present(value) => Sometimes::Present(Some(decimal.require(key, value)?)),
+        })
+    }
+
     /// The related id, refused with the message of its `required_relation` when missing.
     pub fn submitted_relation<T>(&self, key: &str, value: Option<T>) -> laravel::Result<T> {
         match self.find_field(key) {

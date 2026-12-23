@@ -5,6 +5,7 @@ use std::pin::Pin;
 
 use laravel::db::{self, AssertSqlSafe, Decode, Order};
 use laravel::model::{Column as ModelColumn, Model};
+use laravel::numeric::Decimal;
 use laravel::time::{Dates, Timestamp, civil::Date};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -317,6 +318,12 @@ impl Direction {
     /// PostgreSQL, and as text below every digit on SQLite.
     pub fn nulls_lowest_date<M: Model>(self, column: ModelColumn<M, Option<Date>>) -> Order {
         self.of_sql(format!("coalesce({}, '-infinity')", qualified::<M, _>(column)))
+    }
+
+    /// As [`nulls_lowest_int`](Self::nulls_lowest_int) for a nullable decimal column. The sentinel has 101 digits, more
+    /// than a column of this app declares.
+    pub fn nulls_lowest_decimal<M: Model>(self, column: ModelColumn<M, Option<Decimal>>) -> Order {
+        self.of_sql(format!("coalesce({}, -1e100)", qualified::<M, _>(column)))
     }
 
     fn of_sql(self, sql: String) -> Order {

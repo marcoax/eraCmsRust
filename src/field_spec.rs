@@ -1,6 +1,8 @@
 use std::collections::HashMap;
 
-use crate::admin_fields::{DecimalField, IntegerField, RequiredTextField, TextField, TextRules, TransformedText};
+use crate::admin_fields::{
+    DecimalField, IntegerField, RequiredTextField, TextField, TextRules, TransformedText, UniqueText,
+};
 use crate::admin_form::{FieldKind, FormField};
 use crate::config::media::UploadLimits;
 use crate::config::website_locales::WebsiteLocales;
@@ -27,6 +29,7 @@ enum Definition {
     },
     RequiredText(RequiredTextField, Option<fn(&str) -> String>),
     Text(TextField),
+    UniqueText(UniqueText),
     Textarea(TextField),
     Integer(IntegerField),
     Decimal(DecimalField),
@@ -199,6 +202,11 @@ impl Field {
         Self::new(key, Definition::Text(field))
     }
 
+    /// An optional one-line text no other record may have.
+    pub fn unique_text(key: &'static str, field: UniqueText) -> Self {
+        Self::new(key, Definition::UniqueText(field))
+    }
+
     pub fn textarea(key: &'static str, field: TextField) -> Self {
         Self::new(key, Definition::Textarea(field))
     }
@@ -275,6 +283,7 @@ impl Field {
         let mut control = match &self.field {
             Definition::RequiredText(text, _) => FormField::text(key, label, FieldKind::Input, text),
             Definition::Text(text) => FormField::text(key, label, FieldKind::Input, text),
+            Definition::UniqueText(unique) => FormField::text(key, label, FieldKind::Input, &unique.text),
             Definition::Textarea(text) => FormField::text(key, label, FieldKind::Textarea, text),
             Definition::Integer(integer) => FormField::integer(key, label, integer),
             Definition::Decimal(decimal) => FormField::decimal(key, label, decimal),
@@ -605,6 +614,7 @@ impl FieldSpec {
             match field {
                 Definition::RequiredText(text, _) => rules = rules.field(key, text.rules_for(current_id)),
                 Definition::Text(text) | Definition::Textarea(text) => rules = rules.field(key, text.rules()),
+                Definition::UniqueText(unique) => rules = rules.field(key, unique.rules_for(current_id)),
                 Definition::Integer(integer) => rules = rules.field(key, integer.rules()),
                 Definition::Decimal(decimal) => rules = rules.field(key, decimal.rules()),
                 Definition::DateRange { end } => {

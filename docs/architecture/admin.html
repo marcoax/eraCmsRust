@@ -1554,7 +1554,7 @@ flowchart LR
                     <code>span(6)</code>. Escono due elementi condivisi rimasti senza chiamanti:
                     <code>FormField::extra_msg</code> e <code>FieldSpec::add_text</code>. Eccezioni:
                     <code>form.rs</code> rende <code>code</code> di sola lettura per chi non è <code>su</code> su un
-                    record esistente, e <code>WidgetInput</code> aggiunge l’unicità di <code>code</code> e la regola di
+                    record esistente, l’unicità facoltativa di <code>code</code> viene da <code>Field::unique_text</code> (#360) e <code>WidgetInput</code> aggiunge la regola di
                     <code>link</code>, che lo spec non esprime. Un cambiamento voluto: <code>link</code> accetta solo un
                     URL <code>http</code>/<code>https</code> completo o l’id di un Article esistente, con la regola
                     <code>PageLink</code> in <code>src/models/page_link.rs</code>. L’upload di

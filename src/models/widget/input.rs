@@ -1,5 +1,5 @@
 use laravel::http::Request;
-use laravel::validation::{DatabaseRules, Rule, Rules, Sometimes, ValidatesRequest};
+use laravel::validation::{Rule, Rules, Sometimes, ValidatesRequest};
 use serde::Serialize;
 
 use super::{Widget, WidgetTextInput};
@@ -86,18 +86,12 @@ impl ValidatesRequest for WidgetInput {
         Ok(true)
     }
 
-    /// The spec has neither uniqueness for an optional text nor `PageLink`: the input appends them.
+    /// The spec has no `PageLink`: the input appends it.
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
         let current_id = request.route("widget").and_then(|id| id.parse::<u64>().ok());
 
         Ok(Widget::field_spec()
             .rules(rules, current_id)
-            .field(
-                "code",
-                [Rule::from(
-                    Rule::unique(Widget::code).ignore(current_id).message("list.codeTaken"),
-                )],
-            )
             .field("link", [Rule::custom(PageLink)]))
     }
 }
