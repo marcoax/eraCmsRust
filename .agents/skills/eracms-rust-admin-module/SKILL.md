@@ -38,7 +38,7 @@ Take each answer from the request, then from PHP, then from the defaults below. 
 
 Then check every field, column, filter and action against what the code has: `FieldKind`, `ColumnKind`, `FilterKind`, `Actions`, and the field definitions in `src/admin_fields.rs`. Follow each one to a handler that serves any registered section: a kind can exist and still work for named sections only. Whatever fails this check is an **unsupported option**.
 
-Use the [field inventory](../../../docs/architecture/admin-fields.md) for the form rows of the plan. Distinguish the declared rule from options or values loaded for a record and an Admin User. Check each direct request independently of the React control. For uploads, check file acceptance and storage separately from saving the media ID, replacing it and deleting the record. Report the first unsupported step. The proposed field API is not part of the current contract.
+Use the [field inventory](../../../docs/architecture/admin-fields.md) for the form rows of the plan. Distinguish the declared rule from options or values loaded for a record and an Admin User. Check each direct request independently of the React control. For uploads, check file acceptance and storage separately from saving the media ID, replacing it and deleting the record. Report the first unsupported step.
 
 Done when every input has a value and a source (request, PHP file and line, or default), and every option is supported or listed as unsupported.
 
@@ -48,7 +48,7 @@ The plan is a preview: the working tree stays exactly as it was (`git status --s
 
 1. inputs and defaults, each with its source;
 2. columns, filters, order, actions, roles and menu; form fields in order with kind, required and rules;
-3. files to create and to change, placed as Model layout requires, marking what is reused. The second use stays local: a shared file outside the registry, `src/models/mod.rs`, labels, seeders, docs and section-count assertions signals a missing shared capability;
+3. files to create and to change, placed as Model layout requires, marking what is reused. The second use stays local: a shared file outside the registry, `src/models/mod.rs`, labels, seeders, docs and section-count assertions signals a missing shared capability. For each capability, name the declaration from the guide's *The second use stays local* table;
 4. initial records, Essential and Sample, as the guide classifies them;
 5. unsupported options: each with the functions that depend on it and the open issue that covers it, or a draft issue. The maintainer chooses to wait or to go on without it. When the record cannot be saved without the field, waiting is the only choice;
 6. the checks of step 5 that apply.
@@ -64,8 +64,10 @@ Lay out the model as [Model layout](../../../docs/agents/model-layout.md) requir
 | Base: text, decimal, unique, booleans, inline edits, filters | `src/models/country/` (columns in `list.rs`, input in `input.rs`, factory in `factory.rs`), `COUNTRIES` in `src/config/admin_list.rs`, `tests/countries.rs` |
 | List only, no form | `src/models/newsletter/`, `NEWSLETTERS` in `src/config/admin_list.rs`, `tests/newsletters.rs` |
 | Optional one-line text, unique key with its own messages | `src/models/setting/`, `SETTINGS` in `src/config/admin_list.rs`, `tests/admin_settings.rs` |
-| Translated titles (`translated_title!` in `src/models/translated_title.rs`), sort | `src/models/domain/`; `src/models/tag/` when the Secondary title is required |
-| Translated text, media, relations | `src/models/article/`, `src/models/example/` |
+| Translated text (`TRANSLATION`, `translated_fields!`), sort | `src/models/domain/`; `src/models/tag/` when the Secondary title is required |
+| One image in the form | `src/models/social/`; `src/models/faq/` with translated text and a thumbnail column |
+| Two media, translated text, many-to-many relation | `src/models/news/`; build the upload controls with `media_uploads`, as `src/models/faq/` does, not column by column as News does |
+| Tree, crop, own locks | `src/models/article/`, `src/models/example/`: exceptions, only when the plan needs them |
 
 Use `database-and-models`, `validation-and-input` and `testing-laravel-rust-apps` for framework APIs. Each rule has one definition, used by the form and the inline writer. Every label and validation message key goes in both the Italian and the English `admin.json`.
 
@@ -88,7 +90,7 @@ A list-only section skips the create, store, edit and update checks; a disabled 
 - **Duplication**: take every function, rule, query expression and React block the diff adds, and search the other sections for the same behaviour, `src/models/*/`, `src/config/admin_list.rs` and `resources/js/` included. Code that differs only in names, columns or labels is one shared behaviour written twice. List each case with the path of every copy, the shared owner it belongs to (the guide's ownership table) and the open issue that covers it, or a draft issue. Ask the user whether to unify it now or in that issue. An empty result is reported too, with what was searched.
 - The checks of `.vite-hooks/pre-commit`, then the whole test suite.
 
-Update the documents the guide and `docs/agents/php-parity.md` ask for. Done when every check has a result. For a port, run its separate review now.
+Update the documents the guide and `docs/agents/php-parity.md` ask for, and add the section's row to the [capability matrix](../../../docs/architecture/admin.html#matrice). Done when every check has a result. For a port, run its separate review now.
 
 **Maintainer test**, only with `--maintainer-test` or when the request asks for it in words. Leave the app running on the disposable database and ask the user to try the section: give the list and form URLs, a login of an allowed role and of a refused one, and the actions to try. Wait for the answer; a failure goes back to step 4. Stop the server afterwards.
 
