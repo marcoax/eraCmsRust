@@ -34,6 +34,15 @@ Approved by the maintainer in #313, for every Admin Section:
 - **Empty list**: `page` stays in the URL, where PHP removes it.
 - **Record label**: blank when the title is blank, where PHP falls back to `#id`.
 
+Approved by the maintainer on 2026-12-23, after #207, for every Admin Section with the behaviour, unless its row below says otherwise:
+
+- **Single delete**: leads back to the previous page.
+- **APIs**: the session JSON create, update, edit and duplicate of a record and the read-only token API `/api/admin/v1` are left out.
+- **Slug**: one typed by hand is refused when taken or malformed, where PHP adds a suffix or lowercases it. A generated one still takes the first free suffix.
+- **`is_active`**: a direct save must send it.
+- **Secondary panel**: a blank one removes the translation; one with other text needs its title when the section has one.
+- **Update notice**: an update shows a notice, where PHP shows one only after a create.
+
 ## Where each area lives
 
 | Area in this repo | eraCms PHP counterpart |
