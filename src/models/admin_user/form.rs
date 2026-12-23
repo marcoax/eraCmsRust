@@ -67,6 +67,7 @@ impl AdminForm for AdminUser {
         let saved = self.save_form(input, actor).await?;
         if changes_own_password {
             AdminSession::log_in(request, &saved)?;
+            AdminSession::stay_remembered(request, &saved).await?;
         }
         Ok(())
     }

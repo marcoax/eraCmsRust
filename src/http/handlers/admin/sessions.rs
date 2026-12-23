@@ -1,3 +1,4 @@
+use laravel::auth::Authenticated;
 use laravel::cache;
 use laravel::hash::Password;
 use laravel::head::{self, Head};
@@ -19,6 +20,7 @@ pub struct AdminLogin {
     email: String,
     #[validate(required.message("login.passwordRequired"))]
     password: Password,
+    remember: Option<bool>,
 }
 
 pub async fn create(session: Session) -> Page {
@@ -42,12 +44,18 @@ pub async fn store(session: Session, login: ValidRequest<AdminLogin>) -> laravel
         .await?;
 
     AdminSession::log_in(login.request(), &admin_user)?;
+    if login.remember == Some(true) {
+        AdminSession::remember(login.request(), &admin_user).await?;
+    }
 
     Ok(redirect!(dashboard::show))
 }
 
-pub async fn destroy(session: Session) -> laravel::Result<Redirect> {
-    AdminSession::log_out(&session)?;
+pub async fn destroy(
+    Authenticated(admin_user): Authenticated<AdminUser>,
+    request: Request,
+) -> laravel::Result<Redirect> {
+    AdminSession::log_out(&request, &admin_user).await?;
 
     Ok(redirect!(create))
 }

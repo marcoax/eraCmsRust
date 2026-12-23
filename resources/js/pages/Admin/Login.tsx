@@ -33,7 +33,7 @@ const TILE_SECONDS = 1.6;
 export default function Login({ year, retryAfter }: { year: number; retryAfter: number | null }) {
     const { t } = useTranslation('admin');
     const { url } = usePage();
-    const form = useForm({ email: '', password: '' });
+    const form = useForm({ email: '', password: '', remember: false });
     const errors = Object.values(form.errors);
 
     function label(error: string) {
@@ -123,7 +123,23 @@ export default function Login({ year, retryAfter }: { year: number; retryAfter: 
                                     error={form.errors.password && label(form.errors.password)}
                                 />
                             </div>
-                            <div className="flex flex-wrap items-center justify-end gap-x-2">
+                            <div className="flex flex-wrap items-center justify-between gap-x-2">
+                                <div className="form-check">
+                                    <input
+                                        type="checkbox"
+                                        name="remember"
+                                        className="form-check-input"
+                                        id="remember"
+                                        checked={form.data.remember}
+                                        onChange={(event) => form.setData('remember', event.target.checked)}
+                                    />
+                                    <label
+                                        className="form-check-label flex min-h-[44px] items-center"
+                                        htmlFor="remember"
+                                    >
+                                        {t('login.remember')}
+                                    </label>
+                                </div>
                                 <Link
                                     className="flex min-h-[44px] items-center font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                                     href={`${url.split('?')[0].replace(/\/login$/, '')}/password/reset`}

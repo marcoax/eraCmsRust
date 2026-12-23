@@ -474,3 +474,27 @@ async fn both_forms_reject_a_malformed_email(app: Application) {
             .equals("errors.email", "list.emailInvalid");
     }
 }
+
+#[laravel::test]
+async fn a_reset_ends_the_remembered_logins(app: Application) -> laravel::Result<()> {
+    ada().await?;
+    let mail = mail::fake();
+    let login = app
+        .post(LOGIN)
+        .form([("email", "ada@example.com"), ("password", PASSWORD), ("remember", "1")])
+        .await;
+    let cookie = login.cookie("remember_admin").expect("the remember cookie");
+    app.get(DASHBOARD).cookie("remember_admin", &cookie).await.assert_ok();
+
+    ask_link(&app, "ada@example.com").await;
+    reset(&app, "ada@example.com", token_of(&links(&mail)[0]), NEW_PASSWORD)
+        .await
+        .assert_redirect_to(DASHBOARD);
+
+    app.get(DASHBOARD)
+        .cookie("remember_admin", &cookie)
+        .await
+        .assert_redirect_to(LOGIN);
+
+    Ok(())
+}
