@@ -113,6 +113,41 @@ async fn the_form_saves_the_country_title_and_both_checkbox_values(app: Applicat
 }
 
 #[laravel::test]
+async fn each_state_save_shows_its_notice(app: Application) -> laravel::Result<()> {
+    let session = login(&app, "su").await?;
+    let italy = Country::factory().create().await?;
+    authenticated(app.post(CREATE), &session)
+        .json(json!({"country_id": italy.id, "title": "Veneto", "is_active": true}))
+        .follow_redirects()
+        .await
+        .assert_inertia()
+        .component("Admin/Edit")
+        .flash(
+            "notice",
+            json!({ "kind": "success", "label": "message.itemCreated", "params": { "record": "Veneto" } }),
+        );
+    let id = State::query().sole().await?.id;
+
+    for request in [
+        app.put(format!("/admin-era/edit/states/{id}"))
+            .json(json!({"country_id": italy.id, "title": "Lazio", "is_active": false})),
+        app.patch(format!("{LIST}/{id}"))
+            .from(LIST)
+            .json(json!({"field": "title", "value": "Molise"})),
+    ] {
+        authenticated(request, &session)
+            .follow_redirects()
+            .await
+            .assert_inertia()
+            .flash(
+                "notice",
+                json!({ "kind": "success", "label": "message.dataUpdated", "params": {} }),
+            );
+    }
+    Ok(())
+}
+
+#[laravel::test]
 async fn invalid_states_are_not_saved(app: Application) -> laravel::Result<()> {
     let session = login(&app, "su").await?;
     let state = create!(State::factory() {title:"Molise"}).await?;
