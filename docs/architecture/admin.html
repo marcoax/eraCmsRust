@@ -575,11 +575,9 @@ flowchart TD
   G["Article · SEO nella lingua primaria<br/>Example · regole dei campi dichiarati, incluso il titolo in ogni lingua"] -->|FieldSpec.rules| V
   V -->|POST| C["create_record<br/>del modello, con l’Admin User che agisce"]
   V -->|PUT| U["update_from_request<br/>di norma chiama update_record"]
-  C --> T["Transazione:<br/>record, traduzioni, relazioni, media"]
-  U --> T
-  C -->|"Country, State, Social, Faq, Domain Value,<br/>Metric, Tag, Widget, Admin User, Example"| PR["AdminFormProcessor<br/>prepare una volta, prima della transazione"]
-  U -->|"Country, State, Social, Faq, Domain Value,<br/>Metric, Tag, Widget, Admin User, Example"| PR
-  PR --> T
+  C --> PR["AdminFormProcessor<br/>prepare una volta, prima della transazione"]
+  U --> PR
+  PR --> T["Transazione:<br/>media, record, traduzioni, relazioni"]
   T --> TT["translated_fields!<br/>Domain Value, Metric, Tag, Article, Example, Widget, News, Faq"]
   TT --> ST["Entrambe le lingue<br/>Sometimes conserva i campi opzionali omessi"]
   ST --> D{"Titolo secondario svuotato<br/>e nessun altro contenuto inviato?"}
@@ -610,13 +608,14 @@ flowchart TD
                     </li>
                     <li>
                         Le quattordici sezioni con un form passano dallo stesso flusso; Contact e Newsletter hanno solo la lista. <code>create!</code> e <code>update!</code> restano
-                        nel modello, così il compilatore controlla le colonne. Country, State, Social, Faq, Domain Value, Metric, Tag, Widget, Admin User ed Example salvano con
-                        <code>AdminFormProcessor</code> (<code>src/admin_form/processor.rs</code>, #323); le altre
-                        sezioni aprono ancora la propria transazione. Ruoli di Admin User e Article collegati a Example si
+                        nel modello, così il compilatore controlla le colonne. Tutte salvano con
+                        <code>AdminFormProcessor</code> (<code>src/admin_form/processor.rs</code>, #323, #328). Solo Admin
+                        User, Example e Article aprono la propria transazione. Ruoli di Admin User e Article collegati a Example si
                         sincronizzano in <code>write_dependents</code> (#327). Admin User blocca e controlla attore e
                         destinatario prima di <code>write_changes</code>; Example blocca le scritture sugli Article, ne
-                        valida gli id e ritenta la transazione. Il <code>prepare</code> di Country, State e
-                        Social legge testi, decimali e relazioni obbligatori con la regola dichiarata nel <code>FieldSpec</code>
+                        valida gli id e ritenta la transazione; Article, sotto lo stesso blocco, controlla padre, cicli e
+                        template in <code>insert</code> e <code>change</code>. Il <code>prepare</code> di Country, State,
+                        Social, Domain Value, Role e Setting legge testi, decimali e relazioni obbligatori con la regola dichiarata nel <code>FieldSpec</code>
                         (<code>src/field_spec/submitted.rs</code>, #324). Un checkbox protetto usa
                         <code>submitted_checkbox</code>, oggi provato solo da una sezione di test. Testi, decimali e
                         relazioni obbligatori non sono ancora proteggibili con <code>writable_by</code>.
@@ -625,8 +624,8 @@ flowchart TD
                         <code>translated_fields!</code> genera i binding tipizzati e <code>TRANSLATED_ATTRIBUTES</code>.
                         <code>FieldSpec</code> usa queste chiavi per i pannelli e i permessi in entrambe le lingue.
                         <code>required()</code> vale nella lingua primaria del sito. Tag ed Example usano
-                        <code>required_in_each_locale()</code>. Le sezioni su
-                        <code>AdminFormProcessor</code> validano i testi in <code>prepare</code> e li salvano in
+                        <code>required_in_each_locale()</code>. Le sezioni
+                        tradotte validano i testi in <code>prepare</code> e li salvano in
                         <code>write_dependents</code>, nella transazione del record (#326). Il middleware scarta il pannello non configurato
                         prima della validazione. Metric aggiorna il titolo primario anche dalla lista.
                     </li>
@@ -694,10 +693,9 @@ flowchart LR
                     </li>
                     <li>
                         <strong>Una nuova sezione con media</strong> dichiara le colonne in <code>ATTACHED_MEDIA</code>
-                        e i campi nello spec; gli upload del form escono da <code>media_uploads</code> e, con
-                        <code>AdminFormProcessor</code>, i riferimenti da <code>media_claims</code>, che il processo
-                        passa a <code>claim_media</code> prima di scrivere (#325). Social, Faq, Widget ed Example lo fanno già; Article
-                        e News chiamano ancora <code>claim_media</code> nella propria transazione
+                        e i campi nello spec; gli upload del form escono da <code>media_uploads</code> e
+                        i riferimenti da <code>media_claims</code>, che il processo
+                        passa a <code>claim_media</code> prima di scrivere (#325). Lo fanno tutte le sezioni con media
                         (<a href="https://github.com/marcoax/eraCmsRust/issues/236">#236</a>). Regole, handler e altri modelli non cambiano:
                         <code>src/<wbr />models/<wbr />media/<wbr />attachment.rs</code>, provato da
                         <code>Poster</code> in <code>tests/<wbr />attached_media.rs</code>.

@@ -6,7 +6,6 @@ use serde_json::{Map, Value};
 use super::{Article, ArticleTextInput};
 use crate::admin_fields::{RequiredTextField, serialize_optional};
 use crate::admin_form::AdminSection;
-use crate::models::media::claim_media;
 use crate::models::page_link::PageLink;
 
 /// What `Article::compose` and `Article::revise` take: the Article's own fields and its required Primary Locale text, plus optional Secondary Locale text.
@@ -106,15 +105,6 @@ impl ArticleInput {
         Article::field_spec()
             .rules(rules, current_id)
             .field("link", [Rule::custom(PageLink)])
-    }
-
-    /// Claims the Attached Media for the Article `id`, or for a new one, in the transaction that saves it.
-    pub(super) async fn claim_media(&self, id: Option<u64>) -> laravel::Result<()> {
-        let claims = [
-            ("image_media_id", self.image_media_id),
-            ("doc_media_id", self.doc_media_id),
-        ];
-        claim_media::<Article>(id, &claims).await
     }
 
     /// The same rules for a write outside a request, the errors of both locales together.

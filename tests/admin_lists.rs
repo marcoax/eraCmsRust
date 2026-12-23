@@ -710,6 +710,8 @@ async fn only_an_editable_column_is_saved_from_the_examples_list(app: Applicatio
     let login = logged_in(&app).await?;
     let list = Section::Examples.list();
     let id = Section::Examples.create("Esempio", 4).await?;
+    let linked = Section::Articles.create("Collegato", 0).await?;
+    Example::find_or_fail(id).await?.articles().sync(&[linked]).await?;
 
     authenticated(app.patch(Section::Examples.row(id)), &login)
         .from(&list)
@@ -736,6 +738,8 @@ async fn only_an_editable_column_is_saved_from_the_examples_list(app: Applicatio
     let example = Example::find_or_fail(id).await?;
     assert_eq!(example.sort, 9);
     assert!(!example.is_active);
+    // The form save would clear a selection the request leaves out.
+    assert_eq!(example.articles().query().pluck(Article::id).await?, [linked]);
 
     Ok(())
 }

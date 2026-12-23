@@ -8,7 +8,7 @@ mod input;
 mod list;
 
 pub use factory::SettingFactory;
-pub(crate) use fields::{DESCRIPTION, DOMAIN, KEY, VALUE};
+pub(crate) use fields::{DESCRIPTION, DOMAIN, VALUE};
 pub use input::SettingInput;
 
 #[model]

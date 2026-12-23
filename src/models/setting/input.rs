@@ -6,13 +6,11 @@ use super::Setting;
 use crate::admin_fields::{RequiredTextField, serialize_optional};
 use crate::admin_form::AdminSection;
 
-#[laravel::input(fills = Setting)]
+#[laravel::input]
 #[derive(Debug, Default, Clone, Serialize)]
 pub struct SettingInput {
-    #[fill(skip)]
     #[serde(serialize_with = "RequiredTextField::serialize")]
     pub domain: Option<String>,
-    #[fill(skip)]
     #[serde(serialize_with = "RequiredTextField::serialize")]
     pub key: Option<String>,
     #[serde(serialize_with = "serialize_optional")]

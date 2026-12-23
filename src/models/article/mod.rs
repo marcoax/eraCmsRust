@@ -2,13 +2,12 @@ use std::collections::HashMap;
 
 use laravel::db::{self, Builder, Condition, Driver};
 use laravel::errors::Status;
-use laravel::model::{BelongsTo, Changes, Draft, HasMany, HasOne, Hooks, create, model, update};
+use laravel::model::{BelongsTo, Changes, Draft, HasMany, HasOne, Hooks, model};
 use laravel::time::Timestamp;
 use laravel::validation::{InvalidInput, Rule, Validate};
 
 use super::translated_text::translated_fields;
-use crate::admin_fields::resolve_optional;
-use crate::admin_form::{AdminSection, TreeNode};
+use crate::admin_form::TreeNode;
 use crate::config::admin_path::{AdminPath, RESERVED_PREFIXES};
 use crate::config::website_locales::WebsiteLocales;
 use crate::models::{Domain, DomainBuilder, StatusBuilder};
@@ -147,51 +146,7 @@ impl Article {
     /// Generates the slug from the title when none is given and puts the Article after the last of its siblings.
     pub async fn compose(input: ArticleInput) -> laravel::Result<Article> {
         input.validate_own_fields(None).await?;
-        Self::compose_validated(input).await
-    }
-
-    async fn compose_validated(mut input: ArticleInput) -> laravel::Result<Article> {
-        let config = laravel::config();
-        let texts = input.take_validated_texts(config.section::<WebsiteLocales>()).await?;
-
-        db::transaction_with_attempts(3, async |_| {
-            lock_article_writes().await?;
-            input.claim_media(None).await?;
-            let input = input.clone();
-            reject_missing_parent(input.parent_id).await?;
-            let template_id = resolve_optional(input.template_id, None);
-            reject_unavailable_template(template_id).await?;
-
-            let sort = match input.sort {
-                Some(sort) => sort,
-                None => sort_after_children_of(input.parent_id).await?,
-            };
-            let spec = Self::field_spec();
-            let article = create!(Article {
-                parent_id: input.parent_id,
-                template_id,
-                color: resolve_optional(input.color, None),
-                link: resolve_optional(input.link, None),
-                video: resolve_optional(input.video, None),
-                image_media_id: input.image_media_id,
-                doc_media_id: input.doc_media_id,
-                sort: sort,
-                is_active: input.is_active,
-                top_menu: input.top_menu.unwrap_or_else(|| spec.checkbox_default("top_menu")),
-                footer_menu: input
-                    .footer_menu
-                    .unwrap_or_else(|| spec.checkbox_default("footer_menu")),
-                ignore_slug_translation: input
-                    .ignore_slug_translation
-                    .unwrap_or_else(|| spec.checkbox_default("ignore_slug_translation")),
-            })
-            .await?;
-
-            article.save_texts(&texts).await?;
-
-            Ok(article)
-        })
-        .await
+        Self::save_form(None, input).await
     }
 
     /// Validates the input and updates an Article and its text together.
@@ -200,54 +155,7 @@ impl Article {
     /// The slug never follows a changed title: only a blank one is generated again, from the current title.
     pub async fn revise(&mut self, input: ArticleInput) -> laravel::Result<()> {
         input.validate_own_fields(Some(self.id)).await?;
-        self.revise_validated(input).await
-    }
-
-    async fn revise_validated(&mut self, mut input: ArticleInput) -> laravel::Result<()> {
-        let config = laravel::config();
-        let texts = input.take_validated_texts(config.section::<WebsiteLocales>()).await?;
-        let id = self.id;
-
-        let article = db::transaction_with_attempts(3, async |_| {
-            lock_article_writes().await?;
-            input.claim_media(Some(id)).await?;
-            let input = input.clone();
-            reject_missing_parent(input.parent_id).await?;
-
-            if ancestors_from(input.parent_id).await?.contains(&id) {
-                return Err(rejected_parent("form.parentCycle"));
-            }
-
-            let mut article = Article::find_or_fail(id).await?;
-            let template_id = resolve_optional(input.template_id, article.template_id);
-            if template_id != article.template_id {
-                reject_unavailable_template(template_id).await?;
-            }
-            let sort = input.sort.unwrap_or(article.sort);
-
-            update!(article {
-                parent_id: input.parent_id,
-                template_id,
-                color: resolve_optional(input.color, article.color.clone()),
-                link: resolve_optional(input.link, article.link.clone()),
-                video: resolve_optional(input.video, article.video.clone()),
-                image_media_id: input.image_media_id,
-                doc_media_id: input.doc_media_id,
-                sort: sort,
-                is_active: input.is_active,
-                top_menu: input.top_menu.unwrap_or(article.top_menu),
-                footer_menu: input.footer_menu.unwrap_or(article.footer_menu),
-                ignore_slug_translation: input.ignore_slug_translation.unwrap_or(article.ignore_slug_translation),
-            })
-            .await?;
-
-            article.save_texts(&texts).await?;
-
-            Article::with_translation().find_or_fail(id).await
-        })
-        .await?;
-
-        *self = article;
+        *self = Self::save_form(Some(self.id), input).await?;
         Ok(())
     }
 }
@@ -313,6 +221,15 @@ async fn reject_missing_parent(parent_id: Option<u64>) -> laravel::Result<()> {
 
     if Article::find(parent_id).await?.is_none() {
         return Err(rejected_parent("form.invalidParent"));
+    }
+
+    Ok(())
+}
+
+/// Refuses a parent that is the Article itself or one of its descendants.
+async fn reject_parent_cycle(id: u64, parent_id: Option<u64>) -> laravel::Result<()> {
+    if ancestors_from(parent_id).await?.contains(&id) {
+        return Err(rejected_parent("form.parentCycle"));
     }
 
     Ok(())
