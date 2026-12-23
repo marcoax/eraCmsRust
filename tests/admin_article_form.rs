@@ -259,10 +259,10 @@ async fn store_and_update_report_the_article_field_errors_together(app: Applicat
             ],
             json!({
                 "title": ["list.titleRequired"],
-                "color": ["The color field format is invalid."],
-                "slug": ["The slug field format is invalid."],
+                "color": ["Il formato del campo Colore non è valido."],
+                "slug": ["Il formato del campo Slug non è valido."],
                 "link": ["form.invalidPageLink"],
-                "sort": ["The sort field must be at least 0."],
+                "sort": ["Ordinamento deve essere almeno 0."],
             }),
         ),
         (
@@ -277,19 +277,19 @@ async fn store_and_update_report_the_article_field_errors_together(app: Applicat
                 ("seo_description", &long),
             ],
             json!({
-                "title": ["The title field must not be greater than 255 characters."],
-                "menu_title": ["The menu title field must not be greater than 255 characters."],
-                "subtitle": ["The subtitle field must not be greater than 255 characters."],
-                "slug": ["The slug field must not be greater than 255 characters."],
-                "link": ["The external url field must not be greater than 255 characters."],
-                "video": ["The video field must not be greater than 255 characters."],
-                "seo_title": ["The seo title field must not be greater than 255 characters."],
-                "seo_description": ["The seo description field must not be greater than 255 characters."],
+                "title": ["Titolo non può contenere più di 255 caratteri."],
+                "menu_title": ["Titolo menu non può contenere più di 255 caratteri."],
+                "subtitle": ["Sottotitolo non può contenere più di 255 caratteri."],
+                "slug": ["Slug non può contenere più di 255 caratteri."],
+                "link": ["Url esterno non può contenere più di 255 caratteri."],
+                "video": ["Video ID Youtube non può contenere più di 255 caratteri."],
+                "seo_title": ["Titolo Seo non può contenere più di 255 caratteri."],
+                "seo_description": ["Descrizione Seo non può contenere più di 255 caratteri."],
             }),
         ),
         (
             vec![("color", "verde")],
-            json!({ "color": ["The color field format is invalid."], "title": ["list.titleRequired"] }),
+            json!({ "color": ["Il formato del campo Colore non è valido."], "title": ["list.titleRequired"] }),
         ),
     ];
     for (mut input, messages) in refused {
