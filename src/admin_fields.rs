@@ -1,8 +1,6 @@
-use laravel::db;
-use laravel::model::{Column, Model};
+use laravel::model::Column;
 use laravel::numeric::Decimal;
 use laravel::validation::{Field as ValidationField, InvalidInput, Rule, RuleError, Rules, Sometimes, ValidationRule};
-use serde::de::DeserializeOwned;
 use serde::{Serialize, Serializer};
 use serde_json::{Map, Value};
 
@@ -118,16 +116,6 @@ pub struct RequiredRelationField<M, T> {
     pub name: &'static str,
     pub column: Column<M, T>,
     pub invalid_message: &'static str,
-}
-
-impl<M, T> RequiredRelationField<M, T>
-where
-    M: Model,
-    T: DeserializeOwned + Into<db::Value<'static>>,
-{
-    pub fn require(&self, value: Option<T>) -> laravel::Result<T> {
-        value.ok_or_else(|| InvalidInput::new().with(self.name, self.invalid_message).into())
-    }
 }
 
 pub(crate) fn text_value(field: &str, value: Value) -> laravel::Result<Option<String>> {
