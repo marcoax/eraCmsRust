@@ -105,10 +105,11 @@ fn cache_key(admin_user: &AdminUser) -> String {
     format!("admin-password-reset:{}", admin_user.id)
 }
 
-/// Covers the account and its email, so that a link stops working once the email changes.
+/// Covers the account, its email and its password hash, so that a link stops working once either changes.
 fn signature(key: &[u8], admin_user: &AdminUser, token: &str) -> Hmac<Sha256> {
     let mut signature = Hmac::<Sha256>::new_from_slice(key).expect("HMAC accepts keys of any length");
     let email = AdminUser::normalize_email(&admin_user.email);
-    signature.update(format!("{}\n{email}\n{token}", admin_user.id).as_bytes());
+    let password = admin_user.password.as_str();
+    signature.update(format!("{}\n{email}\n{password}\n{token}", admin_user.id).as_bytes());
     signature
 }

@@ -5,6 +5,7 @@ use laravel::{Application, inertia, model};
 
 use crate::config::admin_path::AdminPath;
 use crate::config::password_policy::PasswordPolicy;
+use crate::config::trusted_proxies::TrustedProxies;
 use crate::config::website_locales::WebsiteLocales;
 use crate::http::guards::{AdminSessionEnded, attach_admin_remember_cookie, note_admin_remember_cookie};
 use crate::http::handlers::admin::sessions;
@@ -50,7 +51,8 @@ pub(crate) fn configure_sections(sections: crate::admin_list::Sections) -> Appli
                 (!request.expects_json()).then(|| redirect!(sessions::create))
             });
         })
-        .with_middleware(|middleware, _| {
+        .with_middleware(|middleware, config| {
+            config.section::<TrustedProxies>().apply(middleware);
             middleware.web(|web| {
                 web.prepend(note_admin_remember_cookie)
                     .append(attach_admin_remember_cookie)

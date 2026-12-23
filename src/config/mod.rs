@@ -8,5 +8,6 @@ pub mod media;
 pub(crate) mod password_policy;
 pub(crate) mod placeholder_content;
 pub mod services;
+pub(crate) mod trusted_proxies;
 pub(crate) mod website_locales;
 pub(crate) mod website_routes;
