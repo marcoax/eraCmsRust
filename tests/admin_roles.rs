@@ -117,9 +117,9 @@ async fn the_menu_and_the_dashboard_offer_only_the_sections_the_roles_open(app: 
         .component("Admin/Dashboard")
         .equals(
             "sectionCounts",
-            json!({ "articles": 2, "contacts": 0, "faqs": 0, "hpsliders": 0, "news": 0, "projects": 0, "socials": 0, "widgets": 0 }),
+            json!({ "articles": 2, "contacts": 0, "faqs": 0, "hpsliders": 0, "news": 0, "products": 0, "projects": 0, "socials": 0, "widgets": 0 }),
         )
-        .has_count("sections", 11)
+        .has_count("sections", 12)
         .equals("sections.0.key", "articles")
         .equals("sections.1.key", "contacts")
         .equals("sections.2.key", "socials")
@@ -130,7 +130,8 @@ async fn the_menu_and_the_dashboard_offer_only_the_sections_the_roles_open(app: 
         .equals("sections.7.key", "widgets")
         .equals("sections.8.key", "hpsliders")
         .equals("sections.9.key", "projects")
-        .equals("sections.10.key", "categories");
+        .equals("sections.10.key", "categories")
+        .equals("sections.11.key", "products");
 
     Ok(())
 }

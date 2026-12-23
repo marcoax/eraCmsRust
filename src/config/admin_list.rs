@@ -6,8 +6,8 @@ use crate::admin_list::{
     TopBar,
 };
 use crate::models::{
-    AdminUser, Article, Category, Contact, Country, Domain, Example, Faq, HpSlider, Metric, News, Newsletter, Project,
-    Role, Setting, Social, State, Tag, Widget,
+    AdminUser, Article, Category, Contact, Country, Domain, Example, Faq, HpSlider, Metric, News, Newsletter, Product,
+    Project, Role, Setting, Social, State, Tag, Widget,
 };
 
 /// PHP `item_per_pages`.
@@ -40,6 +40,7 @@ pub const SECTIONS: &[&ListSection] = &[
     &HP_SLIDERS,
     &PROJECTS,
     &CATEGORIES,
+    &PRODUCTS,
 ];
 
 /// A section cannot select the filters of another model.
@@ -414,13 +415,37 @@ pub const PROJECTS: ListSection = ListSection {
     roles: &["su", "admin", "user"],
 };
 
-/// Reached from the Projects menu entry, as in PHP. Its other columns and fields are #206.
+/// Reached from the Projects and Products menu entries, as in PHP.
 pub const CATEGORIES: ListSection = ListSection {
     routes: SectionRoutes::with_form::<Category>(),
     menu: SectionMenu::new("section.categories", "fas fa-folder", SHOP_GROUP),
     columns: Category::COLUMNS,
     search: &[],
     actions: Actions::DEFAULT,
+    default_order: &[("sort", Direction::Asc)],
+    page_sizes: PAGE_SIZES,
+    default_page_size: DEFAULT_PAGE_SIZE,
+    roles: &["su", "admin", "user"],
+};
+
+/// eraCms PHP also lists Attributes (#209), Attribute Groups (#210) and Product Types (#211) under this entry.
+pub const PRODUCTS: ListSection = ListSection {
+    routes: SectionRoutes::with_form::<Product>(),
+    menu: SectionMenu {
+        home: true,
+        top_bar: TopBar {
+            show: true,
+            group: false,
+            submodels: &["categories"],
+        },
+        ..SectionMenu::new("section.products", "fas fa-cube", SHOP_GROUP)
+    },
+    columns: Product::COLUMNS,
+    search: &[],
+    actions: Actions {
+        export: ActionAvailability::Enabled,
+        ..Actions::DEFAULT
+    },
     default_order: &[("sort", Direction::Asc)],
     page_sizes: PAGE_SIZES,
     default_page_size: DEFAULT_PAGE_SIZE,

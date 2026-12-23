@@ -1,4 +1,5 @@
 use laravel::db::Builder;
+use laravel::model::Relation;
 use serde_json::{Value, json};
 
 use super::Contact;
@@ -8,7 +9,7 @@ use crate::admin_list::{
     self, AdminList, Column, ColumnKind, NoFilters, cell_writer, created_at_column, id_column, list_columns,
     updated_at_column,
 };
-use crate::models::AdminUser;
+use crate::models::{AdminUser, HasTranslations, Product};
 
 impl AdminSection for Contact {
     const SECTION: &'static str = "contacts";
@@ -28,7 +29,7 @@ impl AdminList for Contact {
     type Page = ();
 
     fn list_query(_: &AdminUser) -> Builder<Self> {
-        Self::query()
+        Self::query().with(Self::product.with(Product::translation))
     }
 
     fn cell(&self, key: &str, _: &()) -> laravel::Result<Value> {
@@ -39,6 +40,7 @@ impl AdminList for Contact {
             "surname" => json!(self.surname),
             "company" => json!(self.company),
             "message" => json!(self.message),
+            "product" => json!(self.product.as_ref().map(HasTranslations::primary_title)),
             "status" => json!(self.status),
             "created_at" => admin_list::date(&self.created_at)?,
             "updated_at" => admin_list::date(&self.updated_at)?,
@@ -63,6 +65,7 @@ list_columns!(
         .orderable(|direction| direction.nulls_lowest_text(Contact::company))
         .read_only(),
     Column::new("message", "column.message", ColumnKind::Text).read_only(),
+    Column::new("product", "column.product", ColumnKind::Relation).read_only(),
     Column::new("status", "column.status", ColumnKind::Boolean)
         .orderable(|direction| direction.of(Contact::status))
         .writable(&cell_writer!(Contact, status, BooleanField)),

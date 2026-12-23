@@ -2,6 +2,25 @@
 
 The history of the ports made with this skill, newest first. [php-port.md](php-port.md) says how to score a run and classify an error. Rules live in `SKILL.md`, `php-port.md` and the guide; nothing here is a rule.
 
+## 2026-12-23: Product (#207)
+
+```text
+Score: 64/86 (7 missing, 15 wrong) on the first independent comparison. The corrected rows were compared again: rows 32, 83 and 86 needed one more correction, not compared again.
+Implementation skill: eracms-rust-admin-module
+Agent: implement | Claude Code | claude-opus-5-6 | effort unknown
+Agent: review | Claude Code | claude-opus-5-6 | effort unknown
+```
+
+Codex was out of quota, so the reviewer that rebuilt the list from PHP also compared it.
+
+| # | Error | Found by | Cause | Action |
+| --- | --- | --- | --- | --- |
+| 1 | The Export button was not drawn, though the plan asked for it drawn and disabled; the list test asserted its absence | Reviewer | Instruction present but not followed: the plan was not compared with the diff item by item | `PRODUCTS.actions.export` enabled, test corrected |
+| 2 | Seven functions had no row: no filters, pagination, record count, mobile sort chips, copy and view off, session JSON writes, edit page buttons | Reviewer | Same; recurs from Category (#206) row 1 | Rows added |
+| 3 | Rows 7, 42, 43, 55, 56, 57, 60 and 79 cited tests that did not assert the whole row | Reviewer | Same; recurs from Category (#206) row 2 | `tests/products.rs` asserts steps, spans, hints, defaults and the `id` tie-breaker |
+| 4 | Rows 32, 46, 68 and 69 rely on shared departures that no approval names | Reviewer | Same; recurs from Category (#206) row 4 | Listed in the PR for the maintainer |
+| 5 | The reviewer took `cssClassElement` (4 columns) for the width of the whole field and the first correction followed it; it is the control alone, and the label takes 2 more | Browser and `container.blade.php` | Specific to this section | Half a row restored: `.span(6)` |
+
 ## 2026-12-23: Category (#206)
 
 ```text

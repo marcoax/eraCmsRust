@@ -1,12 +1,12 @@
-use laravel::model::model;
+use laravel::model::{BelongsTo, model};
 use laravel::time::Timestamp;
+
+use super::Product;
 
 mod factory;
 mod list;
 
 /// An information request. The website creates it, the admin lists it and marks it as read.
-///
-/// eraCms PHP also links the requested Product, which this port does not have yet (#207).
 #[model]
 pub struct Contact {
     pub id: u64,
@@ -17,9 +17,13 @@ pub struct Contact {
     pub company: Option<String>,
     pub email: Option<String>,
     pub phone: Option<String>,
+    /// The Product the request is about.
+    pub request_product_id: Option<u64>,
     /// Whether the request has been read.
     #[default]
     pub status: bool,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+    #[belongs_to(foreign_key = "request_product_id")]
+    pub product: BelongsTo<Option<Product>>,
 }

@@ -542,7 +542,7 @@ flowchart TD
   C --> PR["AdminFormProcessor<br/>prepare una volta, prima della transazione"]
   U --> PR
   PR --> T["Transazione:<br/>media, record, traduzioni, relazioni"]
-  T --> TT["translated_fields!<br/>Domain Value, Metric, Tag, Article, Example, Widget, News, Faq, HpSlider, Project, Category"]
+  T --> TT["translated_fields!<br/>Domain Value, Metric, Tag, Article, Example, Widget, News, Faq, HpSlider, Project, Category, Product"]
   TT --> ST["Entrambe le lingue<br/>Sometimes conserva i campi opzionali omessi"]
   ST --> D{"Titolo secondario svuotato<br/>e nessun altro contenuto inviato?"}
   D -->|Sì, se consentito| R["Elimina la traduzione secondaria"]
@@ -571,7 +571,7 @@ flowchart TD
                         decodificato in una <code>Vec</code>, il salvataggio controlla anche <code>can_write</code>.
                     </li>
                     <li>
-                        Le quattordici sezioni con un form passano dallo stesso flusso; Contact e Newsletter hanno solo la lista. <code>create!</code> e <code>update!</code> restano
+                        Le diciotto sezioni con un form passano dallo stesso flusso; Contact e Newsletter hanno solo la lista. <code>create!</code> e <code>update!</code> restano
                         nel modello, così il compilatore controlla le colonne. Tutte salvano con
                         <code>AdminFormProcessor</code> (<code>src/admin_form/processor.rs</code>, #323, #328). Solo Admin
                         User, Example e Article aprono la propria transazione. Ruoli di Admin User e Article collegati a Example si
@@ -594,9 +594,9 @@ flowchart TD
                         prima della validazione. Metric aggiorna il titolo primario anche dalla lista.
                     </li>
                     <li>
-                        In Article, Example, Widget, News, Faq, HpSlider e Project i campi tradotti opzionali omessi restano invariati in entrambe
+                        In Article, Example, Widget, News, Faq, HpSlider, Project e Product i campi tradotti opzionali omessi restano invariati in entrambe
                         le lingue, compreso <code>seo_no_index</code>. Un testo inviato vuoto si cancella.
-                        Article, Example, News e Project rigenerano lo slug dal titolo quando lo ricevono vuoto.
+                        Article, Example, News, Project e Product rigenerano lo slug dal titolo quando lo ricevono vuoto.
                     </li>
                     <li>
                         Prima della validazione <code>prepare_form</code> rimuove da entrambi i pannelli le chiavi
@@ -665,7 +665,7 @@ flowchart LR
                         <code>Poster</code> in <code>tests/<wbr />attached_media.rs</code>.
                     </li>
                     <li>
-                        Un media appartiene a un solo record fra tutte le sezioni, Social, Widget, News, Faq, HpSlider e Project compresi. Sostituire,
+                        Un media appartiene a un solo record fra tutte le sezioni, Social, Widget, News, Faq, HpSlider, Project e Product compresi. Sostituire,
                         svuotare o cancellare toglie solo il riferimento.
                     </li>
                     <li>
@@ -1289,7 +1289,7 @@ flowchart LR
                                 <td class="px-3 py-2"><code>src/<wbr />models/<wbr />contact/</code></td>
                                 <td class="px-3 py-2"><code>app/<wbr />Models/<wbr />Contact.php</code></td>
                                 <td class="px-3 py-2">
-                                    <a href="https://github.com/marcoax/eraCmsRust/issues/221">#221</a>. Sola lista per <code>su</code>, <code>admin</code> e <code>user</code>, con lo stato di lettura modificabile inline e nessuna cancellazione. La colonna e la relazione del prodotto aspettano #207.
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/221">#221</a>. Sola lista per <code>su</code>, <code>admin</code> e <code>user</code>, con lo stato di lettura modificabile inline e nessuna cancellazione. La colonna del prodotto richiesto è di #207.
                                 </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
@@ -1385,8 +1385,22 @@ flowchart LR
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/206">#206</a>. Voce nel gruppo
                                     Projects/Portfolio; lista con miniatura e slug, <code>is_active</code> e <code>sort</code> inline;
                                     form a pagina con Category madre, testi e slug per lingua, immagine e SEO; cancellazione singola
-                                    e multipla, che porta le figlie alla radice. La modale aspetta #59, il conteggio dei prodotti
-                                    #207.
+                                    e multipla, che porta le figlie alla radice. La modale aspetta #59. La lista
+                                    conta i prodotti (#207).
+                                </td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Product (<code>products</code>)</td>
+                                <td class="px-3 py-2">parziale</td>
+                                <td class="px-3 py-2"><code>src/<wbr />models/<wbr />product/</code></td>
+                                <td class="px-3 py-2"><code>app/<wbr />Models/<wbr />Product.php</code></td>
+                                <td class="px-3 py-2">
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/207">#207</a>. Lista con Category,
+                                    miniatura e prezzi, <code>code</code>, <code>is_active</code>, <code>on_sale</code> e
+                                    <code>sort</code> inline; form a pagina con SKU ed EAN13 univoci, prezzi facoltativi, testi e slug
+                                    per lingua, immagine, documento, SEO e quantità, queste ultime solo con
+                                    <code>ERACMS_STORE_ENABLED</code>. L’esportazione aspetta #54, le gallerie #224, le combinazioni
+                                    #209–#212, la scheda sconti #361.
                                 </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
@@ -1441,6 +1455,7 @@ flowchart LR
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">HpSlider</td><td class="px-3 py-2">nata nel layout (#200)</td><td class="px-3 py-2"><code>ATTACHED_MEDIA</code>: immagine, con upload nel form</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Project</td><td class="px-3 py-2">nata nel layout (#204)</td><td class="px-3 py-2"><code>ATTACHED_MEDIA</code>: immagine e documento, con upload nel form</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Category</td><td class="px-3 py-2">nata nel layout (#204)</td><td class="px-3 py-2">no</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Product</td><td class="px-3 py-2">nata nel layout (#207)</td><td class="px-3 py-2"><code>ATTACHED_MEDIA</code>: immagine e documento, con upload nel form</td><td class="px-3 py-2"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900">fatto</span></td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -1606,6 +1621,7 @@ flowchart LR
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">HpSlider</td><td class="px-3 py-2">titolo tradotto; filtro di stato</td><td class="px-3 py-2"><code>Thumbnails</code></td><td class="px-3 py-2">immagine</td><td class="px-3 py-2">processo comune con testi e media; copia disegnata disabilitata</td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Project</td><td class="px-3 py-2">titolo tradotto; query propria: Category, Tag</td><td class="px-3 py-2"><code>Thumbnails</code></td><td class="px-3 py-2">immagine, documento</td><td class="px-3 py-2">processo comune con testi, media, Category e Tag</td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Category</td><td class="px-3 py-2">titolo tradotto; query propria: le Category senza titolo primario restano in lista</td><td class="px-3 py-2"><code>Thumbnails</code></td><td class="px-3 py-2">immagine</td><td class="px-3 py-2">processo comune con testi, media e madre; ciclo rifiutato con <code>lock_table_writes</code></td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Product</td><td class="px-3 py-2">titolo tradotto; query propria: Category</td><td class="px-3 py-2"><code>Thumbnails</code></td><td class="px-3 py-2">immagine, documento</td><td class="px-3 py-2">processo comune con testi, media e Category; quantità lasciate com’erano senza Store</td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Contact</td><td class="px-3 py-2">titolo proprio</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">solo lista; modifica inline di <code>status</code></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Newsletter</td><td class="px-3 py-2">titolo proprio (email)</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">solo lista</td></tr>
                         </tbody>
