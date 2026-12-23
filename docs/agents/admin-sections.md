@@ -77,12 +77,15 @@ Paths below are relative to the configured Admin Path. Substitute the section ke
 
 | Method | Default | Write it when |
 | --- | --- | --- |
-| `AdminSection::find_with_title` | Finds the record by id | `title()` reads a translation: load it with `with_translation()`, as `src/models/tag/list.rs` does |
+| `AdminSection::TRANSLATION` | `None` | The title is translated: `Some(Translated::RECORD)`, as `src/models/faq/list.rs`. It supplies `find_with_title`, `title` and `list_query` |
+| `AdminSection::find_with_title` | Finds the record by id, with the Primary Locale translation when `TRANSLATION` is declared | `title()` reads something else that must be loaded |
+| `AdminSection::title` | The Primary Locale title of `TRANSLATION` | The title is not translated |
+| `AdminList::list_query` | `join_translation()` of `TRANSLATION` | The section is not translated, keeps untitled records (Tag) or loads more relations (Article, News) |
 | `AdminSection::delete_record` | Deletes the record | Deletion has its own guard or transaction, as Admin User |
 | `AdminList::THUMBNAIL` | The only column of `ATTACHED_MEDIA` | The list shows an image and the section has several media: name the image column, as `src/models/news/list.rs` does |
 | `AdminList::selected` | The selected records still there | They must be deleted in a given order, as Article |
 
-The compiler does not report a missing `find_with_title`: a translated section panics when a record is opened or deleted, so test both. A missing `THUMBNAIL` fails `cargo build`, though not `cargo check`.
+Without `TRANSLATION`, a missing `title` or `list_query` fails `cargo build`, though not `cargo check`, as a missing `THUMBNAIL` does.
 
 `type Page` is what the cells of a page share, loaded once by its `ListPage::load`:
 
@@ -96,8 +99,8 @@ The compiler does not report a missing `find_with_title`: a translated section p
 
 | Method | Records without a primary translation | Use it for |
 | --- | --- | --- |
-| `with_translation()` | Fail to load, unless `translation` is an `Option` | Reading titles, as in `find_with_title` |
-| `join_translation()` | Left out | A `list_query` whose filters or order read the texts, as Faq |
+| `with_translation()` | Fail to load, unless `translation` is an `Option` | Reading titles outside the section's own record, as filter options |
+| `join_translation()` | Left out | A `list_query` whose filters or order read the texts: the default with `TRANSLATION` |
 | `left_join_translation()` | Kept, provided the model declares `HasOne<Option<..>>` | The same, for a list that must show them, as Tag |
 
 Both joins also load the relation. None filters by publication or by title.

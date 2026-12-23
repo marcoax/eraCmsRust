@@ -1,4 +1,3 @@
-use laravel::db::Builder;
 use laravel::model::Column as ModelColumn;
 use serde_json::{Value, json};
 
@@ -7,12 +6,13 @@ use crate::admin_fields::{BooleanField, SortField};
 use crate::admin_form::AdminSection;
 use crate::admin_list::{self, AdminList, Column, ColumnKind, NoFilters, SORT, Thumbnails, cell_writer, list_columns};
 use crate::field_spec::FieldSpec;
-use crate::models::{AdminUser, TranslationBuilder};
+use crate::models::Translated;
 
 impl AdminSection for Faq {
     const SECTION: &'static str = "faqs";
     const PAGE_TITLE: &'static str = "FAQ";
     const ATTACHED_MEDIA: &'static [ModelColumn<Self, Option<u64>>] = &[Faq::image_media_id];
+    const TRANSLATION: Option<Translated<Self>> = Some(Translated::RECORD);
 
     fn field_spec() -> FieldSpec {
         super::fields::field_spec()
@@ -21,23 +21,11 @@ impl AdminSection for Faq {
     fn id(&self) -> u64 {
         self.id
     }
-
-    async fn find_with_title(id: u64) -> laravel::Result<Self> {
-        Self::query().with_translation().find_or_fail(id).await
-    }
-
-    fn title(&self) -> &str {
-        &self.translation.title
-    }
 }
 
 impl AdminList for Faq {
     type Filters = NoFilters;
     type Page = Thumbnails;
-
-    fn list_query(_: &AdminUser) -> Builder<Self> {
-        Self::query().join_translation()
-    }
 
     fn cell(&self, key: &str, thumbnails: &Thumbnails) -> laravel::Result<Value> {
         Ok(match key {

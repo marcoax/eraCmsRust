@@ -1,4 +1,3 @@
-use laravel::db::Builder;
 use laravel::model::Column as ModelColumn;
 use laravel::time::civil::Date;
 use serde_json::{Value, json};
@@ -10,14 +9,14 @@ use crate::admin_list::{
     self, AdminList, Column, ColumnKind, DateFilter, DateMode, Filter, SORT, Thumbnails, cell_writer, list_columns,
     list_filters,
 };
-use crate::config::website_locales::WebsiteLocales;
 use crate::field_spec::FieldSpec;
-use crate::models::AdminUser;
+use crate::models::Translated;
 
 impl AdminSection for Widget {
     const SECTION: &'static str = "widgets";
     const PAGE_TITLE: &'static str = "Widgets";
     const ATTACHED_MEDIA: &'static [ModelColumn<Self, Option<u64>>] = &[Widget::image_media_id];
+    const TRANSLATION: Option<Translated<Self>> = Some(Translated::RECORD);
 
     fn field_spec() -> FieldSpec {
         super::fields::field_spec()
@@ -25,14 +24,6 @@ impl AdminSection for Widget {
 
     fn id(&self) -> u64 {
         self.id
-    }
-
-    async fn find_with_title(id: u64) -> laravel::Result<Self> {
-        Self::query().with(Self::translation).find_or_fail(id).await
-    }
-
-    fn title(&self) -> &str {
-        &self.translation.title
     }
 }
 
@@ -54,17 +45,6 @@ list_filters!(
 impl AdminList for Widget {
     type Filters = WidgetFilters;
     type Page = Thumbnails;
-
-    fn list_query(_: &AdminUser) -> Builder<Self> {
-        let primary = laravel::config().section::<WebsiteLocales>().primary.clone();
-
-        Self::query()
-            .join(
-                "widget_translations",
-                WidgetTranslation::widget_id.eq(Self::id) & WidgetTranslation::locale.eq(primary),
-            )
-            .with(Self::translation)
-    }
 
     fn cell(&self, key: &str, thumbnails: &Thumbnails) -> laravel::Result<Value> {
         Ok(match key {

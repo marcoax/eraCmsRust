@@ -13,13 +13,14 @@ use crate::admin_list::{
     self, AdminList, Column, ColumnKind, Filter, FilterOption, SORT, Thumbnails, cell_writer, list_columns,
     list_filters,
 };
-use crate::config::website_locales::WebsiteLocales;
 use crate::field_spec::FieldSpec;
+use crate::models::{Translated, TranslationBuilder};
 
 impl AdminSection for Article {
     const SECTION: &'static str = "articles";
     const PAGE_TITLE: &'static str = "Pages";
     const ATTACHED_MEDIA: &'static [ModelColumn<Self, Option<u64>>] = &[Article::image_media_id, Article::doc_media_id];
+    const TRANSLATION: Option<Translated<Self>> = Some(Translated::RECORD);
 
     fn field_spec() -> FieldSpec {
         super::fields::field_spec()
@@ -27,14 +28,6 @@ impl AdminSection for Article {
 
     fn id(&self) -> u64 {
         self.id
-    }
-
-    async fn find_with_title(id: u64) -> laravel::Result<Self> {
-        Article::with_translation().find_or_fail(id).await
-    }
-
-    fn title(&self) -> &str {
-        &self.translation.title
     }
 
     fn refused_deletion(error: &laravel::Error) -> Option<&'static str> {
@@ -73,15 +66,9 @@ impl AdminList for Article {
     const THUMBNAIL: ModelColumn<Self, Option<u64>> = Article::image_media_id;
 
     fn list_query(_user: &crate::models::AdminUser) -> Builder<Article> {
-        let config = laravel::config();
-        let primary = config.section::<WebsiteLocales>().primary.clone();
-
         Article::query()
-            .join(
-                "article_translations",
-                ArticleTranslation::article_id.eq(Article::id) & ArticleTranslation::locale.eq(primary),
-            )
-            .with((Article::translation, Article::parent.with(Article::translation)))
+            .join_translation()
+            .with(Article::parent.with(Article::translation))
     }
 
     fn cell(&self, key: &str, thumbnails: &Thumbnails) -> laravel::Result<Value> {

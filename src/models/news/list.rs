@@ -10,14 +10,14 @@ use crate::admin_list::{
     self, AdminList, Column, ColumnKind, DateFilter, DateMode, Filter, FilterOption, SORT, Thumbnails, cell_writer,
     list_columns, list_filters,
 };
-use crate::config::website_locales::WebsiteLocales;
 use crate::field_spec::FieldSpec;
-use crate::models::AdminUser;
+use crate::models::{AdminUser, Translated, TranslationBuilder};
 
 impl AdminSection for News {
     const SECTION: &'static str = "news";
     const PAGE_TITLE: &'static str = "News";
     const ATTACHED_MEDIA: &'static [ModelColumn<Self, Option<u64>>] = &[News::image_media_id, News::doc_media_id];
+    const TRANSLATION: Option<Translated<Self>> = Some(Translated::RECORD);
 
     fn field_spec() -> FieldSpec {
         super::fields::field_spec()
@@ -25,14 +25,6 @@ impl AdminSection for News {
 
     fn id(&self) -> u64 {
         self.id
-    }
-
-    async fn find_with_title(id: u64) -> laravel::Result<Self> {
-        Self::query().with(Self::translation).find_or_fail(id).await
-    }
-
-    fn title(&self) -> &str {
-        &self.translation.title
     }
 }
 
@@ -58,14 +50,7 @@ impl AdminList for News {
     const THUMBNAIL: ModelColumn<Self, Option<u64>> = Self::image_media_id;
 
     fn list_query(_: &AdminUser) -> Builder<Self> {
-        let primary = laravel::config().section::<WebsiteLocales>().primary.clone();
-
-        Self::query()
-            .join(
-                "news_translations",
-                NewsTranslation::news_id.eq(Self::id) & NewsTranslation::locale.eq(primary),
-            )
-            .with((Self::translation, Self::tags.with(Tag::translation)))
+        Self::query().join_translation().with(Self::tags.with(Tag::translation))
     }
 
     fn cell(&self, key: &str, thumbnails: &Thumbnails) -> laravel::Result<Value> {
