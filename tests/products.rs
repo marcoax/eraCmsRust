@@ -498,9 +498,9 @@ async fn the_form_draws_the_php_field_spec(app: Application) -> laravel::Result<
                     json!(["price", 6, "0.01", null, null]),
                     json!(["full_price", 6, "0.01", null, "form.fullPriceHint"]),
                     json!(["quantity", 6, null, null, null]),
-                    json!(["quantity_step", 6, null, "form.quantityStepHint", null]),
-                    json!(["min_quantity", 6, null, "form.minQuantityHint", null]),
-                    json!(["max_quantity", 6, null, "form.maxQuantityHint", null]),
+                    json!(["quantity_step", 6, null, null, "form.quantityStepHint"]),
+                    json!(["min_quantity", 6, null, null, "form.minQuantityHint"]),
+                    json!(["max_quantity", 6, null, null, "form.maxQuantityHint"]),
                     json!(["sort", 6, null, null, null]),
                     json!(["is_active", 6, null, null, null]),
                 ]

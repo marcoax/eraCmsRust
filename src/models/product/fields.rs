@@ -85,15 +85,15 @@ fn quantities(spec: FieldSpec) -> FieldSpec {
     spec.row([
         Field::integer("quantity", quantity(true)).span(6),
         Field::integer("quantity_step", quantity(false))
-            .extra_msg("form.quantityStepHint")
+            .tip("form.quantityStepHint")
             .span(6),
     ])
     .row([
         Field::integer("min_quantity", quantity(false))
-            .extra_msg("form.minQuantityHint")
+            .tip("form.minQuantityHint")
             .span(6),
         Field::integer("max_quantity", quantity(false))
-            .extra_msg("form.maxQuantityHint")
+            .tip("form.maxQuantityHint")
             .span(6),
     ])
 }
