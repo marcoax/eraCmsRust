@@ -18,8 +18,9 @@ The reviewer found one code defect, the label of the status filter.
 | 1 | The status filter was labelled Active, copied from Widget, where PHP says Status | Reviewer | Instruction present but not followed: each PHP label is compared, not taken from the sibling section | Label corrected |
 | 2 | Rows 10, 11, 34, 42 and 47 (sort limit, page sizes, upload limits, timestamps, factory) cited tests that did not assert the whole row | Reviewer | Instruction present but not followed: recurs from Faq (#203) row 1 | Assertions added to `tests/hp_sliders.rs` |
 | 3 | Rows 3, 15 and 23 (dashboard filters, loading, selection) relied on shared code | Reviewer | Same; recurs from Faq (#203) row 2 | Checked in the browser |
-| 4 | The two slides of PHP `DemoSeeder` and the factory image were not in the plan | Reviewer | Skill instruction missing: `php-port.md` names the dump, not `DemoSeeder`, as a source of records | Questions for the maintainer; guide change to propose |
+| 4 | The two slides of PHP `DemoSeeder` and the factory image were not in the plan | Reviewer | Skill instruction missing: `php-port.md` names the dump, not `DemoSeeder`, as a source of records | Questions for the maintainer; `DemoSeeder` added to `php-port.md` |
 | 5 | A slide could not be saved again with its own image: the input passed no current id to the rules | Implementer's test | Specific to this section | Fixed before the commit |
+| 6 | The table and the input carried slug and SEO fields that PHP does not have and nothing uses. `translated_fields!` gave rich text only together with them, and the plan listed them as a departure instead of a missing shared capability. Widget (#205) has the same fields | Maintainer, after the PR | Skill instruction missing: only what PHP has and Rust lacks was checked, not the opposite | The macro takes the two options separately and the fields are removed; unused-field check added to `SKILL.md` steps 2 and 5 and to the review in `php-port.md` |
 
 ## 2026-12-22: News (#198)
 

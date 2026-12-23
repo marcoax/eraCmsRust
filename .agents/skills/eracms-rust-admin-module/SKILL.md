@@ -38,6 +38,8 @@ Take each answer from the request, then from PHP, then from the defaults below. 
 
 Then check every field, column, filter and action against what the code has: `FieldKind`, `ColumnKind`, `FilterKind`, `Actions`, and the field definitions in `src/admin_fields.rs`. Follow each one to a handler that serves any registered section: a kind can exist and still work for named sections only. Whatever fails this check is an **unsupported option**.
 
+Check the opposite direction too: every column and input field of the section needs a function that uses it, from the request or from PHP. One that is there only because a shared macro, type or sibling section brings it is an **unused field**: leave it out. When the shared code cannot work without it, that is a missing shared capability, listed with the unsupported options, never a departure to approve. A slide, for example, has no page of its own, so it has no slug and no SEO texts.
+
 Use the [field inventory](../../../docs/architecture/admin-fields.md) for the form rows of the plan. Distinguish the declared rule from options or values loaded for a record and an Admin User. Check each direct request independently of the React control. For uploads, check file acceptance and storage separately from saving the media ID, replacing it and deleting the record. Report the first unsupported step.
 
 Done when every input has a value and a source (request, PHP file and line, or default), and every option is supported or listed as unsupported.
@@ -64,7 +66,7 @@ Lay out the model as [Model layout](../../../docs/agents/model-layout.md) requir
 | Base: text, decimal, unique, booleans, inline edits, filters | `src/models/country/` (columns in `list.rs`, input in `input.rs`, factory in `factory.rs`), `COUNTRIES` in `src/config/admin_list.rs`, `tests/countries.rs` |
 | List only, no form | `src/models/newsletter/`, `NEWSLETTERS` in `src/config/admin_list.rs`, `tests/newsletters.rs` |
 | Optional one-line text, unique key with its own messages | `src/models/setting/`, `SETTINGS` in `src/config/admin_list.rs`, `tests/admin_settings.rs` |
-| Translated text (`TRANSLATION`, `translated_fields!`), sort | `src/models/domain/`; `src/models/tag/` when the Secondary title is required |
+| Translated text (`TRANSLATION`, `translated_fields!`), sort | `src/models/domain/`; `src/models/tag/` when the Secondary title is required; `src/models/hp_slider/` for rich text without slug and SEO |
 | One image in the form | `src/models/social/`; `src/models/faq/` with translated text and a thumbnail column |
 | Two media, translated text, many-to-many relation | `src/models/news/`; build the upload controls with `media_uploads`, as `src/models/faq/` does, not column by column as News does |
 | Tree, crop, own locks | `src/models/article/`, `src/models/example/`: exceptions, only when the plan needs them |
@@ -85,6 +87,7 @@ A list-only section skips the create, store, edit and update checks; a disabled 
 - **Values**: create, reopen, edit, refused submission with the record unchanged, optional field omitted and cleared, inline edit of each writable column leaving the others unchanged.
 - **Routes**: `route:list` shows the standard routes, and `src/routes/admin.rs` is unchanged.
 - **Schema**: one `create("<table>"` across `database/migrations/`, and the migrations run on an empty database.
+- **Unused fields**: read the migration, the `translated_fields!` declaration and the input field by field, and name the list column, form field, filter, relation or save effect that uses each. Remove whatever has none.
 - **Labels**: every `section.`, `column.`, `field.` and `list.` key the section uses is in both catalogs.
 - **Browser review**, required for every section: with `running-the-app`, on a disposable database, drive the running app in the browser as the allowed role. Open the section from its menu, then the list, each sort, each inline edit, create, reopen, edit, a refused submission, single and bulk delete; open it as a refused role too. For a list-only section, the form routes answer 404. Record each action with what the page showed.
 - **Duplication**: take every function, rule, query expression and React block the diff adds, and search the other sections for the same behaviour, `src/models/*/`, `src/config/admin_list.rs` and `resources/js/` included. Code that differs only in names, columns or labels is one shared behaviour written twice. List each case with the path of every copy, the shared owner it belongs to (the guide's ownership table) and the open issue that covers it, or a draft issue. Ask the user whether to unify it now or in that issue. An empty result is reported too, with what was searched.
