@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import type { FieldProps } from './types';
+import { controlClass, type FieldProps } from './types';
 
 // Port of eraCms PHP CheckBoxesGrid: a bulk selection followed by a responsive grid of related records.
 export default function RelationCheckboxesField(props: FieldProps) {
@@ -16,7 +16,7 @@ export default function RelationCheckboxesField(props: FieldProps) {
             aria-labelledby={props.labelId}
             aria-invalid={props.invalid || undefined}
             aria-describedby={props.errorId}
-            className="rounded border border-border bg-muted p-3"
+            className={controlClass(props.field, 'rounded border border-border bg-muted p-3')}
         >
             <label className="btn btn-outline mb-2">
                 {t('form.select')}

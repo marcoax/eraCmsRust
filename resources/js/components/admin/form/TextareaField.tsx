@@ -1,10 +1,10 @@
-import { controlAttributes, text, type FieldProps } from './types';
+import { controlAttributes, controlClass, text, type FieldProps } from './types';
 
 export default function TextareaField(props: FieldProps) {
     return (
         <textarea
             rows={4}
-            className="form-control"
+            className={controlClass(props.field, 'form-control')}
             autoComplete="off"
             {...controlAttributes(props)}
             value={text(props.value)}

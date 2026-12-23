@@ -1,5 +1,5 @@
 use super::Example;
-use crate::admin_fields::{SORT, TextField};
+use crate::admin_fields::TextField;
 use crate::admin_form::{AdminSection, FieldKind, RelationOption};
 use crate::config::password_policy::PasswordPolicy;
 use crate::field_spec::{Coordinates, DateRange, Field, FieldSpec, Fields};
@@ -38,7 +38,7 @@ pub(super) fn field_spec() -> FieldSpec {
         .add(Field::link("link").label("field.extUrl"))
         .add(Field::colour("color"))
         .add(Field::coordinates(Coordinates::new()))
-        .add(Field::integer("sort", SORT))
+        .add(Field::sort())
         .add(Field::control("file_name", || FieldKind::ReadOnly))
         .add(Field::relation("example_articles", false).label("field.articleRelationCheckboxes"))
         .add(Field::checkbox("is_active", true).width("col-span-12 md:col-span-2 justify-end"))

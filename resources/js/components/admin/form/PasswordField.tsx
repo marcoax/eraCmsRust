@@ -2,7 +2,7 @@
 // under it.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { controlAttributes, text, type FieldProps } from './types';
+import { controlAttributes, controlClass, text, type FieldProps } from './types';
 
 export default function PasswordField(props: FieldProps) {
     const { t } = useTranslation('admin');
@@ -14,7 +14,7 @@ export default function PasswordField(props: FieldProps) {
             <div className="input-group">
                 <input
                     type={visible ? 'text' : 'password'}
-                    className="form-control"
+                    className={controlClass(props.field, 'form-control')}
                     autoComplete="new-password"
                     placeholder={props.label}
                     {...controlAttributes(props)}

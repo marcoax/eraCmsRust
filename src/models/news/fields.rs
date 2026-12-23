@@ -1,5 +1,5 @@
 use super::News;
-use crate::admin_fields::{SORT, TextField};
+use crate::admin_fields::TextField;
 use crate::admin_form::{AdminSection, FieldKind};
 use crate::field_spec::{Field, FieldSpec, Fields};
 use crate::models::UploadField;
@@ -26,9 +26,6 @@ pub(super) fn field_spec() -> FieldSpec {
         .add(Field::upload("image_media_id", UploadField::image).label("field.image"))
         .add(Field::upload("doc_media_id", UploadField::document).label("field.doc"))
         .add(Field::text("video", TEXT))
-        .row([
-            Field::integer("sort", SORT).span(4),
-            Field::checkbox("is_active", false).span(4),
-        ])
+        .row([Field::sort().span(4), Field::checkbox("is_active", false).span(4)])
         .group(Fields::seo)
 }

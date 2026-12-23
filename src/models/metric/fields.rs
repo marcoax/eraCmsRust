@@ -1,7 +1,7 @@
 use serde_json::Value;
 
 use super::Metric;
-use crate::admin_fields::{Field as InlineField, IntegerField, SORT, TextField};
+use crate::admin_fields::{Field as InlineField, IntegerField, TextField};
 use crate::admin_form::AdminSection;
 use crate::field_spec::{Field, FieldSpec};
 use crate::models::translated_text::TITLE;
@@ -41,6 +41,6 @@ pub(super) fn field_spec() -> FieldSpec {
         .add(Field::required_text("title", TITLE))
         .add(Field::integer("value", VALUE).width(VALUE_WIDTH))
         .add(Field::text("unit", UNIT))
-        .add(Field::integer("sort", SORT))
+        .add(Field::sort())
         .add(Field::checkbox("is_active", false))
 }

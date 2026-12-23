@@ -621,16 +621,10 @@ async fn an_edit_keeps_what_it_omits_and_clears_what_it_empties(app: Application
     assert!(saved.created_at == long_ago && saved.updated_at > long_ago);
     assert_eq!(saved.video, None);
     let (en, it) = (text(id, "en").await?, text(id, "it").await?);
+    assert_eq!((en.permalink, it.permalink), (None, None), "the category has no slug");
     assert_eq!((en.title.as_str(), en.slug.as_deref()), ("Revised", Some("launch")));
     assert_eq!((en.seo_title, en.seo_description, en.seo_no_index), (None, None, false));
-    for text in [
-        en.subtitle,
-        en.description,
-        en.permalink,
-        it.subtitle,
-        it.description,
-        it.permalink,
-    ] {
+    for text in [en.subtitle, en.description, it.subtitle, it.description] {
         assert!(text.is_none_or(|text| text.is_empty()));
     }
     assert_eq!((it.title.as_str(), it.slug.as_deref()), ("Rivista", Some("lancio")));
@@ -1176,5 +1170,68 @@ async fn without_the_store_the_form_has_no_quantities_and_keeps_the_stored_ones(
         quantities(&Product::find_or_fail(created.id).await?),
         (9, 1, 1, Some(50))
     );
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_blank_permalink_is_generated_once_its_category_has_a_slug(app: Application) -> laravel::Result<()> {
+    let session = login(&app, "admin").await?;
+    let (sites, tools) = (category("Sites").await?, category("Tools").await?);
+    let give_slug = async |category_id: u64, locale: &str, slug: &str| -> laravel::Result<()> {
+        let category = Category::find_or_fail(category_id).await?;
+        let mut text = category.translation_in(locale).await?.expect("the translation");
+        update!(text {
+            slug: Some(slug.to_owned())
+        })
+        .await
+    };
+    give_slug(sites, "en", "sites").await?;
+    give_slug(tools, "en", "tools").await?;
+    give_slug(tools, "it", "strumenti").await?;
+
+    let blank = |category_id: u64| {
+        payload_with(
+            category_id,
+            json!({ "permalink": "", "secondary": { "title": "Grande lancio", "slug": "lancio" } }),
+        )
+    };
+    authenticated(app.post(CREATE).json(blank(sites)), &session)
+        .await
+        .assert_redirect();
+    let id = Product::query().sole().await?.id;
+    let permalinks =
+        async || -> laravel::Result<_> { Ok((text(id, "en").await?.permalink, text(id, "it").await?.permalink)) };
+    assert_eq!(permalinks().await?, (Some("products/sites/launch".to_owned()), None));
+
+    // The save moves the product: the blank Italian address follows the new category, the English one stays.
+    let mut moved = required(tools, "Big launch");
+    moved["slug"] = json!("renamed");
+    moved["secondary"] = json!({ "title": "Grande lancio" });
+    authenticated(app.put(edit(id)).json(moved), &session)
+        .await
+        .assert_redirect();
+    assert_eq!(text(id, "en").await?.slug.as_deref(), Some("renamed"));
+    assert_eq!(
+        permalinks().await?,
+        (
+            Some("products/sites/launch".to_owned()),
+            Some("prodotti/strumenti/lancio".to_owned())
+        )
+    );
+
+    authenticated(app.put(edit(id)).json(blank(tools)), &session)
+        .await
+        .assert_redirect();
+    assert_eq!(
+        text(id, "en").await?.permalink.as_deref(),
+        Some("products/tools/launch")
+    );
+
+    // A permalink holds 255 characters: a longer address is not written.
+    let long = with(blank(tools), json!({ "slug": "a".repeat(250) }));
+    authenticated(app.put(edit(id)).json(long), &session)
+        .await
+        .assert_redirect();
+    assert_eq!(text(id, "en").await?.permalink, None);
     Ok(())
 }

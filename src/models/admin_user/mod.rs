@@ -15,6 +15,7 @@ mod form;
 mod input;
 mod list;
 pub(crate) mod password_reset;
+mod presenter;
 
 pub use factory::AdminUserFactory;
 pub use input::AdminUserInput;
@@ -159,18 +160,6 @@ impl AdminUser {
             .filter(db::raw!("lower(trim(email)) = {email}"))
             .first()
             .await
-    }
-
-    pub fn full_name(&self) -> String {
-        format!("{} {}", self.first_name, self.last_name)
-    }
-
-    pub fn initials(&self) -> String {
-        [&self.first_name, &self.last_name]
-            .iter()
-            .filter_map(|name| name.chars().next())
-            .flat_map(char::to_uppercase)
-            .collect()
     }
 }
 

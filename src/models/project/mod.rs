@@ -12,6 +12,7 @@ mod fields;
 mod form;
 mod input;
 mod list;
+mod presenter;
 
 pub use input::ProjectInput;
 
@@ -54,5 +55,6 @@ translated_fields! {
         permalink,
     },
     slug_and_seo: slug(Some(no_reserved_slug)),
+    generated_when_blank: { permalink: Project::full_slug },
     rich_text: [r#abstract, description],
 }

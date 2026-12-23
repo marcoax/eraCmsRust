@@ -1,7 +1,7 @@
 // Port of eraCmsPhp resources/js/components/admin/ClearableInputComponent.vue and partial/ClearInputBtnComponent.vue.
 import type { ReactNode } from 'react';
 import ClearButton from './ClearButton';
-import { controlAttributes, text, type FieldProps } from './types';
+import { controlAttributes, controlClass, text, type FieldProps } from './types';
 
 export default function ClearableInputField(props: FieldProps & { children?: ReactNode }) {
     return (
@@ -9,7 +9,7 @@ export default function ClearableInputField(props: FieldProps & { children?: Rea
             <div className="input-group mb-3">
                 <input
                     type="text"
-                    className="form-control"
+                    className={controlClass(props.field, 'form-control')}
                     autoComplete="off"
                     {...controlAttributes(props)}
                     value={text(props.value)}

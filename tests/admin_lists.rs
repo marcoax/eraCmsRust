@@ -935,78 +935,72 @@ async fn admin_navigation_shares_ordered_sections_and_counts_only_on_the_dashboa
             "listUrl": absolute("/admin-era/list/newsletters"), "createUrl": null,
         }))
         .equals("sections.3", json!({
-            "key": "examples", "title": "section.examples", "icon": "fas fa-graduation-cap", "group": "group.example",
-            "home": true, "topBar": true, "groupInSidebar": false, "tool": null,
-            "submenu": [],
-            "listUrl": absolute("/admin-era/list/examples"), "createUrl": absolute("/admin-era/create/examples"),
-        }))
-        .equals("sections.4", json!({
             "key": "domains", "title": "section.domains", "icon": "fas fa-folder", "group": "group.admincms",
             "home": false, "topBar": false, "groupInSidebar": false, "tool": 3,
             "submenu": [],
             "listUrl": absolute("/admin-era/list/domains"), "createUrl": absolute("/admin-era/create/domains"),
         }))
-        .equals("sections.5", json!({
+        .equals("sections.4", json!({
             "key": "settings", "title": "section.settings", "icon": "fas fa-wrench", "group": "group.admincms",
             "home": false, "topBar": false, "groupInSidebar": false, "tool": 2,
             "submenu": [],
             "listUrl": absolute("/admin-era/list/settings"), "createUrl": absolute("/admin-era/create/settings"),
         }))
-        .equals("sections.6", json!({
+        .equals("sections.5", json!({
             "key": "roles", "title": "section.roles", "icon": "fas fa-graduation-cap", "group": "group.admincms",
             "home": false, "topBar": false, "groupInSidebar": false, "tool": 5,
             "submenu": [],
             "listUrl": absolute("/admin-era/list/roles"), "createUrl": absolute("/admin-era/create/roles"),
         }))
-        .equals("sections.8", json!({
+        .equals("sections.7", json!({
             "key": "countries", "title": "section.countries", "icon": "fas fa-folder", "group": "group.admincms",
             "home": false, "topBar": false, "groupInSidebar": false, "tool": 4,
             "submenu": [],
             "listUrl": absolute("/admin-era/list/countries"), "createUrl": absolute("/admin-era/create/countries"),
         }))
-        .equals("sections.9", json!({
+        .equals("sections.8", json!({
             "key": "states", "title": "section.states", "icon": "fas fa-flag", "group": "group.admincms",
-            "home": false, "topBar": false, "groupInSidebar": false, "tool": 6,
+            "home": false, "topBar": false, "groupInSidebar": false, "tool": null,
             "submenu": [],
             "listUrl": absolute("/admin-era/list/states"), "createUrl": absolute("/admin-era/create/states"),
         }))
-        .equals("sections.10", json!({
+        .equals("sections.9", json!({
             "key": "socials", "title": "section.socials", "icon": "fas fa-share-alt", "group": "group.cms",
             "home": true, "topBar": false, "groupInSidebar": false, "tool": null,
             "submenu": [],
             "listUrl": absolute("/admin-era/list/socials"), "createUrl": absolute("/admin-era/create/socials"),
         }))
-        .equals("sections.11", json!({
+        .equals("sections.10", json!({
             "key": "metrics", "title": "section.metrics", "icon": "fas fa-sort-numeric-up", "group": "group.cms",
             "home": false, "topBar": false, "groupInSidebar": false, "tool": null,
             "submenu": [],
             "listUrl": absolute("/admin-era/list/metrics"), "createUrl": absolute("/admin-era/create/metrics"),
         }))
-        .equals("sections.13", json!({
+        .equals("sections.12", json!({
             "key": "news", "title": "section.news", "icon": "fas fa-bullhorn", "group": "group.cms",
             "home": true, "topBar": false, "groupInSidebar": false, "tool": null,
             "submenu": [],
             "listUrl": absolute("/admin-era/list/news"), "createUrl": absolute("/admin-era/create/news"),
         }))
-        .equals("sections.14", json!({
+        .equals("sections.13", json!({
             "key": "faqs", "title": "section.faqs", "icon": "fas fa-question", "group": "group.cms",
             "home": true, "topBar": false, "groupInSidebar": false, "tool": null,
             "submenu": [],
             "listUrl": absolute("/admin-era/list/faqs"), "createUrl": absolute("/admin-era/create/faqs"),
         }))
-        .equals("sections.15", json!({
+        .equals("sections.14", json!({
             "key": "widgets", "title": "section.widgets", "icon": "fas fa-gift", "group": "group.cms",
             "home": true, "topBar": false, "groupInSidebar": false, "tool": null,
             "submenu": [],
             "listUrl": absolute("/admin-era/list/widgets"), "createUrl": absolute("/admin-era/create/widgets"),
         }))
-        .equals("sections.16", json!({
+        .equals("sections.15", json!({
             "key": "hpsliders", "title": "section.hpsliders", "icon": "fas fa-image", "group": "group.cms",
             "home": true, "topBar": false, "groupInSidebar": false, "tool": null,
             "submenu": [],
             "listUrl": absolute("/admin-era/list/hpsliders"), "createUrl": absolute("/admin-era/create/hpsliders"),
         }))
-        .equals("sections.17", json!({
+        .equals("sections.16", json!({
             "key": "projects", "title": "section.projects", "icon": "fas fa-project-diagram", "group": "group.cms",
             "home": true, "topBar": true, "groupInSidebar": false, "tool": null,
             "submenu": [
@@ -1014,19 +1008,25 @@ async fn admin_navigation_shares_ordered_sections_and_counts_only_on_the_dashboa
             ],
             "listUrl": absolute("/admin-era/list/projects"), "createUrl": absolute("/admin-era/create/projects"),
         }))
-        .equals("sections.18", json!({
+        .equals("sections.17", json!({
             "key": "categories", "title": "section.categories", "icon": "fas fa-folder", "group": "group.shop",
             "home": false, "topBar": false, "groupInSidebar": false, "tool": null,
             "submenu": [],
             "listUrl": absolute("/admin-era/list/categories"), "createUrl": absolute("/admin-era/create/categories"),
         }))
-        .equals("sections.19", json!({
+        .equals("sections.18", json!({
             "key": "products", "title": "section.products", "icon": "fas fa-cube", "group": "group.shop",
             "home": true, "topBar": true, "groupInSidebar": false, "tool": null,
             "submenu": [
                 {"key": "categories", "title": "section.categories", "icon": "fas fa-folder", "listUrl": absolute("/admin-era/list/categories")},
             ],
             "listUrl": absolute("/admin-era/list/products"), "createUrl": absolute("/admin-era/create/products"),
+        }))
+        .equals("sections.19", json!({
+            "key": "examples", "title": "section.examples", "icon": "fas fa-graduation-cap", "group": "group.example",
+            "home": true, "topBar": true, "groupInSidebar": false, "tool": null,
+            "submenu": [],
+            "listUrl": absolute("/admin-era/list/examples"), "createUrl": absolute("/admin-era/create/examples"),
         }));
 
     app.get("/admin-era/list/articles")

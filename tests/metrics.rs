@@ -523,8 +523,8 @@ async fn the_metric_form_draws_the_php_field_spec(app: Application) -> laravel::
         },
         {
             "key": "sort", "kind": "integer", "min": 0, "max": null, "label": "field.sort", "required": false,
-            "perLocale": false, "width": "col-span-4 sm:col-span-2 lg:col-span-1",
-            "modalWidth": "col-span-4 sm:col-span-2 lg:col-span-1", "tab": "content",
+            "perLocale": false, "width": "col-span-12 sm:col-span-9 lg:col-span-10",
+            "modalWidth": "col-span-4 sm:col-span-2 lg:col-span-1", "class": "w-[80px] min-w-[80px]", "tab": "content",
         },
         {
             "key": "is_active", "kind": "checkbox", "label": "field.isActive", "required": false, "perLocale": false,

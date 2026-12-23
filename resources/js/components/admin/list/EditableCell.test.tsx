@@ -22,6 +22,7 @@ it('preserves description line breaks and saves only intentional edits', () => {
                     cell={cell}
                     label={cell.column}
                     customTitles=""
+                    controlClass="w-20"
                     busy={false}
                     revision={0}
                     onSave={onSave}
@@ -29,6 +30,7 @@ it('preserves description line breaks and saves only intentional edits', () => {
             ),
         );
         const field = container.querySelector<HTMLInputElement | HTMLTextAreaElement>('.form-control')!;
+        expect(field.classList).toContain('w-20');
         field.focus();
         field.blur();
         expect(onSave).not.toHaveBeenCalled();

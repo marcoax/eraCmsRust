@@ -19,6 +19,10 @@ pub(crate) const TITLE: crate::admin_fields::RequiredTextField = crate::admin_fi
 /// The slug and SEO group is present only on translation tables with those columns, `rich_text` only on those with
 /// texts to sanitize: each is declared without the other.
 ///
+/// `generated_when_blank` names the text fields a save fills when it would leave them blank, each with an
+/// `async fn(&Record, locale: &str, slug: &str) -> laravel::Result<Option<String>>`, called with the slug being saved. A
+/// field with a value is never generated again; `None` leaves it blank until the next save.
+///
 /// The section's own input declares the Primary Locale text fields itself, as `Sometimes` like the Secondary Locale's, with the rules `text_fields` gives them:
 /// Laravel's Validate derive takes every field type of an input from the same place, so they cannot come from here.
 macro_rules! translated_fields {
@@ -28,7 +32,10 @@ macro_rules! translated_fields {
         text_input: $text_input:ident,
         input: $input:ident,
         text_fields: { $($(#[$rule:meta])* $field:ident,)* },
-        $(slug_and_seo: $slug:ident($reserved_slug:expr),)?
+        $(
+            slug_and_seo: $slug:ident($reserved_slug:expr),
+            $(generated_when_blank: { $($generated:ident: $generate:expr),+ $(,)? },)?
+        )?
         $(rich_text: [$($rich:ident),+ $(,)?],)?
     ) => {
         #[model(hooks)]
@@ -221,6 +228,19 @@ macro_rules! translated_fields {
 
                         text.$slug = Sometimes::Present($slug);
                     }
+                    $($(
+                        let kept = $crate::models::translated_text::saved_value(
+                            &text.$generated,
+                            own.and_then(|own| own.$generated.as_deref()),
+                        );
+                        let slug = $crate::models::translated_text::saved_value(
+                            &text.$slug,
+                            own.and_then(|own| own.$slug.as_deref()),
+                        );
+                        if kept.is_none() && let Some(slug) = slug {
+                            text.$generated = Sometimes::Present($generate(record, locale, slug).await?);
+                        }
+                    )+)?
                     for seo in [&mut text.seo_title, &mut text.seo_description] {
                         if let Sometimes::Present(value) = seo {
                             *value = $crate::models::translated_text::drop_blank(value.take());
@@ -304,6 +324,14 @@ pub(crate) fn value_or_none<T>(field: Sometimes<Option<T>>) -> Option<T> {
         Sometimes::Missing => None,
         Sometimes::Present(value) => value,
     }
+}
+
+/// The value a save leaves in a field: the one sent, or the stored one when the request leaves it out. Blank is none.
+pub(crate) fn saved_value<'a>(sent: &'a Sometimes<Option<String>>, stored: Option<&'a str>) -> Option<&'a str> {
+    drop_blank(match sent {
+        Sometimes::Missing => stored,
+        Sometimes::Present(value) => value.as_deref(),
+    })
 }
 
 /// One locale's text as the form submits it.

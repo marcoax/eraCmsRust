@@ -835,13 +835,6 @@ fn every_section_shows_the_filters_its_model_declares_in_order() {
             "articles title column.title text []",
             "articles slug column.slug text []",
             "articles sort column.sort number []",
-            "examples article_id column.article relation []",
-            r#"examples article_2_id column.article2 suggest ["su", "admin"]"#,
-            "examples from_date list.dateFrom date_range []",
-            "examples to_date list.dateTo date_range []",
-            "examples title column.title text []",
-            "examples slug column.slug text []",
-            "examples sort column.sort number []",
             "settings domain column.domain distinct []",
             "countries name column.name text []",
             "countries iso_code column.code text []",
@@ -855,6 +848,13 @@ fn every_section_shows_the_filters_its_model_declares_in_order() {
             "widgets to_date list.dateTo date_range []",
             "widgets is_active column.isActive select []",
             "hpsliders is_active column.status select []",
+            "examples article_id column.article relation []",
+            r#"examples article_2_id column.article2 suggest ["su", "admin"]"#,
+            "examples from_date list.dateFrom date_range []",
+            "examples to_date list.dateTo date_range []",
+            "examples title column.title text []",
+            "examples slug column.slug text []",
+            "examples sort column.sort number []",
         ]
     );
 }

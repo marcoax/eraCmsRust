@@ -1,12 +1,12 @@
 // Native relation select, as eraCms PHP SelectBaseComponent draws both flat and tree choices.
-import { controlAttributes, text, type FieldProps } from './types';
+import { controlAttributes, controlClass, text, type FieldProps } from './types';
 
 export default function ParentTreeField(props: FieldProps) {
     const { kind, options = [] } = props.field;
 
     return (
         <select
-            className="form-select"
+            className={controlClass(props.field, 'form-select')}
             {...controlAttributes(props)}
             value={text(props.value)}
             onChange={({ currentTarget }) => {

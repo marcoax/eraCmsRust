@@ -14,6 +14,8 @@ export type FormField = {
     width: string | null;
     /** The control's grid width in a modal form. */
     modalWidth: string | null;
+    /** CSS classes added to the control itself, inside its grid width. */
+    class?: string;
     /** Explicit grid rows keep their identity when the server omits unreadable fields. */
     row?: number;
     span?: number;
@@ -153,6 +155,11 @@ export function controlAttributes({ name, id, required, invalid, errorId, tipId 
         'aria-invalid': invalid || undefined,
         'aria-describedby': [tipId, errorId].filter(Boolean).join(' ') || undefined,
     };
+}
+
+/** The classes of a field's control: its component's own and those the field declares. */
+export function controlClass(field: FormField, own: string): string {
+    return field.class ? `${own} ${field.class}` : own;
 }
 
 export function text(value: FieldValue): string {

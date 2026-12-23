@@ -12,6 +12,13 @@ const SORT_WIDTH: &str = "col-span-4 sm:col-span-2 lg:col-span-1";
 /// The width eraCms PHP `NumberObject` gives its control.
 const NUMBER_WIDTH: &str = "col-span-12 md:col-span-2";
 
+/// The width the page gives a control that declares none (`CONTROL_CLASS` in `AdminForm.tsx`).
+pub const WHOLE_ROW: &str = "col-span-12 sm:col-span-9 lg:col-span-10";
+/// The 80px input of the `sort` field, the same in the forms and in the lists (eraCms PHP `sort.list-class`). In
+/// pixels, because the admin's root font size makes `w-20` 70px; the minimum width keeps a narrow table cell from
+/// shrinking it.
+pub const SORT_CLASS: &str = "w-[80px] min-w-[80px]";
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FormField {
@@ -31,6 +38,9 @@ pub struct FormField {
     pub width: Option<&'static str>,
     /// The grid width of the control in a modal form (`cssClassElementModal`).
     pub modal_width: Option<&'static str>,
+    /// CSS classes added to the control itself, inside its grid width.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub class: Option<&'static str>,
     /// Stable across removal of unreadable cells.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub row: Option<usize>,
@@ -176,6 +186,7 @@ impl FormField {
             required_in_secondary: false,
             width,
             modal_width: width,
+            class: None,
             row: None,
             span: None,
             tab: FormTab::Content,

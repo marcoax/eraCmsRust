@@ -1,5 +1,5 @@
 use super::Faq;
-use crate::admin_fields::{SORT, TextField};
+use crate::admin_fields::TextField;
 use crate::admin_form::{AdminSection, FieldKind};
 use crate::field_spec::{Field, FieldSpec, Fields};
 use crate::models::translated_text::TITLE;
@@ -14,7 +14,7 @@ pub(super) fn field_spec() -> FieldSpec {
                 .required(),
         )
         .add(Field::image("image_media_id").label("field.image"))
-        .add(Field::integer("sort", SORT))
+        .add(Field::sort())
         .add(Field::checkbox("is_active", true))
         .group(Fields::seo)
 }

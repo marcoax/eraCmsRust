@@ -11,7 +11,7 @@ import { FilePond, registerPlugin } from 'react-filepond';
 import { useTranslation } from 'react-i18next';
 import AdminImagePreview from '../AdminImagePreview';
 import SavedFile, { dropzoneLabel } from './SavedFile';
-import { text, type FieldProps, type StoredFile } from './types';
+import { controlClass, text, type FieldProps, type StoredFile } from './types';
 
 registerPlugin(FilePondPluginFileValidateType);
 
@@ -117,7 +117,7 @@ export default function ImageCropField({ field, id, labelId, value, onChange, er
     }
 
     return (
-        <div className={`media-field${error || paired?.error ? ' border-destructive' : ''}`}>
+        <div className={controlClass(field, `media-field${error || paired?.error ? ' border-destructive' : ''}`)}>
             <div className="media-dropzone">
                 <FilePond
                     id={id}

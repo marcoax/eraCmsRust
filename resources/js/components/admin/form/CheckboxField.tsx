@@ -1,7 +1,7 @@
 // Port of eraCmsPhp resources/views/components/admin/form/check-box.blade.php: "Sì" and "No" toggle buttons named by the field label.
 import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { FieldProps } from './types';
+import { controlClass, type FieldProps } from './types';
 
 export default function CheckboxField(props: FieldProps) {
     const { t } = useTranslation('admin');
@@ -9,7 +9,7 @@ export default function CheckboxField(props: FieldProps) {
 
     return (
         <div
-            className="btn-group"
+            className={controlClass(props.field, 'btn-group')}
             role="radiogroup"
             aria-labelledby={props.labelId}
             aria-required={props.required || undefined}
