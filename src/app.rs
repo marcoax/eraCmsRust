@@ -6,7 +6,7 @@ use laravel::{Application, inertia, model};
 use crate::config::admin_path::AdminPath;
 use crate::config::password_policy::PasswordPolicy;
 use crate::config::website_locales::WebsiteLocales;
-use crate::http::guards::AdminSessionEnded;
+use crate::http::guards::{AdminSessionEnded, attach_admin_remember_cookie, note_admin_remember_cookie};
 use crate::http::handlers::admin::sessions;
 use crate::http::middleware::{HandleInertiaRequests, example_middleware};
 use crate::models::User;
@@ -52,7 +52,9 @@ pub(crate) fn configure_sections(sections: crate::admin_list::Sections) -> Appli
         })
         .with_middleware(|middleware, _| {
             middleware.web(|web| {
-                web.append(inertia::middleware(HandleInertiaRequests))
+                web.prepend(note_admin_remember_cookie)
+                    .append(attach_admin_remember_cookie)
+                    .append(inertia::middleware(HandleInertiaRequests))
                     .append(example_middleware);
             });
         })
