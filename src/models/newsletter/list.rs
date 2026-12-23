@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 
 use super::Newsletter;
 use crate::admin_form::AdminSection;
-use crate::admin_list::{self, AdminList, Column, ColumnKind, NoFilters, list_columns};
+use crate::admin_list::{self, AdminList, Column, ColumnKind, NoFilters, created_at_column, id_column, list_columns};
 use crate::models::AdminUser;
 
 impl AdminSection for Newsletter {
@@ -42,9 +42,7 @@ impl AdminList for Newsletter {
 
 list_columns!(
     Newsletter,
-    Column::new("id", "column.id", ColumnKind::Text)
-        .orderable(|direction| direction.of(Newsletter::id))
-        .read_only(),
+    id_column!(Newsletter).read_only(),
     Column::new("locale", "column.locale", ColumnKind::Text)
         .orderable(|direction| direction.of(Newsletter::locale))
         .read_only(),
@@ -54,7 +52,5 @@ list_columns!(
     Column::new("coupon", "column.coupon", ColumnKind::Text)
         .orderable(|direction| direction.nulls_lowest_text(Newsletter::coupon_code))
         .read_only(),
-    Column::new("created_at", "column.createdAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(Newsletter::created_at))
-        .read_only(),
+    created_at_column!(Newsletter).read_only(),
 );

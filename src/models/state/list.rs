@@ -4,7 +4,10 @@ use serde_json::{Value, json};
 use super::{State, TITLE};
 use crate::admin_fields::BooleanField;
 use crate::admin_form::AdminSection;
-use crate::admin_list::{self, AdminList, Column, ColumnKind, NoFilters, cell_writer, list_columns};
+use crate::admin_list::{
+    self, AdminList, Column, ColumnKind, NoFilters, cell_writer, created_at_column, id_column, is_active_column,
+    list_columns, updated_at_column,
+};
 use crate::field_spec::FieldSpec;
 use crate::models::AdminUser;
 
@@ -48,20 +51,12 @@ impl AdminList for State {
 
 list_columns!(
     State,
-    Column::new("id", "column.id", ColumnKind::Text)
-        .orderable(|direction| direction.of(State::id))
-        .read_only(),
+    id_column!(State).read_only(),
     Column::new("country", "column.country", ColumnKind::Relation).read_only(),
     Column::new("title", "column.title", ColumnKind::Editable)
         .orderable(|direction| direction.of(State::title))
         .writable(&cell_writer!(State, title, TITLE)),
-    Column::new("is_active", "column.isActive", ColumnKind::Boolean)
-        .orderable(|direction| direction.of(State::is_active))
-        .writable(&cell_writer!(State, is_active, BooleanField)),
-    Column::new("created_at", "column.createdAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(State::created_at))
-        .read_only(),
-    Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(State::updated_at))
-        .read_only(),
+    is_active_column!(State).writable(&cell_writer!(State, is_active, BooleanField)),
+    created_at_column!(State).read_only(),
+    updated_at_column!(State).read_only(),
 );

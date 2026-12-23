@@ -3,7 +3,10 @@ use serde_json::{Value, json};
 use super::{Domain, DomainTranslation, VALUE};
 use crate::admin_fields::{BooleanField, SortField};
 use crate::admin_form::AdminSection;
-use crate::admin_list::{self, AdminList, Column, ColumnKind, NoFilters, SORT, cell_writer, list_columns};
+use crate::admin_list::{
+    self, AdminList, Column, ColumnKind, NoFilters, SORT, cell_writer, created_at_column, id_column, is_active_column,
+    list_columns, updated_at_column,
+};
 use crate::field_spec::FieldSpec;
 use crate::models::Translated;
 
@@ -43,9 +46,7 @@ impl AdminList for Domain {
 
 list_columns!(
     Domain,
-    Column::new("id", "column.id", ColumnKind::Text)
-        .orderable(|direction| direction.of(Domain::id))
-        .read_only(),
+    id_column!(Domain).read_only(),
     Column::new("domain", "column.domain", ColumnKind::Text)
         .orderable(|direction| direction.of(Domain::domain))
         .read_only(),
@@ -53,15 +54,9 @@ list_columns!(
         .orderable(|direction| direction.of(DomainTranslation::title))
         .read_only(),
     Column::new("value", "column.value", ColumnKind::Editable).writable(&cell_writer!(Domain, value, VALUE)),
-    Column::new("is_active", "column.isActive", ColumnKind::Boolean)
-        .orderable(|direction| direction.of(Domain::is_active))
-        .writable(&cell_writer!(Domain, is_active, BooleanField)),
+    is_active_column!(Domain).writable(&cell_writer!(Domain, is_active, BooleanField)),
     SORT.orderable(|direction| direction.of(Domain::sort))
         .writable(&cell_writer!(Domain, sort, SortField)),
-    Column::new("created_at", "column.createdAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(Domain::created_at))
-        .read_only(),
-    Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(Domain::updated_at))
-        .read_only(),
+    created_at_column!(Domain).read_only(),
+    updated_at_column!(Domain).read_only(),
 );

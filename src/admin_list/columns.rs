@@ -430,7 +430,39 @@ macro_rules! cell_writer {
     };
 }
 
-pub(crate) use {cell_writer, list_columns};
+/// The `id` column of a list: a section closes it with its inline access.
+macro_rules! id_column {
+    ($model:ty) => {
+        $crate::admin_list::Column::new("id", "column.id", $crate::admin_list::ColumnKind::Text)
+            .orderable(|direction| direction.of(<$model>::id))
+    };
+}
+
+/// The `is_active` column of a list, as [`id_column!`].
+macro_rules! is_active_column {
+    ($model:ty) => {
+        $crate::admin_list::Column::new("is_active", "column.isActive", $crate::admin_list::ColumnKind::Boolean)
+            .orderable(|direction| direction.of(<$model>::is_active))
+    };
+}
+
+/// The `created_at` column of a list, as [`id_column!`].
+macro_rules! created_at_column {
+    ($model:ty) => {
+        $crate::admin_list::Column::new("created_at", "column.createdAt", $crate::admin_list::ColumnKind::Date)
+            .orderable(|direction| direction.of(<$model>::created_at))
+    };
+}
+
+/// The `updated_at` column of a list, as [`id_column!`].
+macro_rules! updated_at_column {
+    ($model:ty) => {
+        $crate::admin_list::Column::new("updated_at", "column.updatedAt", $crate::admin_list::ColumnKind::Date)
+            .orderable(|direction| direction.of(<$model>::updated_at))
+    };
+}
+
+pub(crate) use {cell_writer, created_at_column, id_column, is_active_column, list_columns, updated_at_column};
 
 #[cfg(test)]
 mod tests {

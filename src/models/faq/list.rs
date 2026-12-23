@@ -4,7 +4,10 @@ use serde_json::{Value, json};
 use super::{Faq, FaqTranslation};
 use crate::admin_fields::{BooleanField, SortField};
 use crate::admin_form::AdminSection;
-use crate::admin_list::{self, AdminList, Column, ColumnKind, NoFilters, SORT, Thumbnails, cell_writer, list_columns};
+use crate::admin_list::{
+    self, AdminList, Column, ColumnKind, NoFilters, SORT, Thumbnails, cell_writer, created_at_column, id_column,
+    is_active_column, list_columns, updated_at_column,
+};
 use crate::field_spec::FieldSpec;
 use crate::models::Translated;
 
@@ -43,22 +46,14 @@ impl AdminList for Faq {
 
 list_columns!(
     Faq,
-    Column::new("id", "column.id", ColumnKind::Text)
-        .orderable(|direction| direction.of(Faq::id))
-        .read_only(),
+    id_column!(Faq).read_only(),
     Column::new("image", "column.image", ColumnKind::Image).read_only(),
     Column::new("title", "column.title", ColumnKind::Text)
         .orderable(|direction| direction.of(FaqTranslation::title))
         .read_only(),
-    Column::new("is_active", "column.isActive", ColumnKind::Boolean)
-        .orderable(|direction| direction.of(Faq::is_active))
-        .writable(&cell_writer!(Faq, is_active, BooleanField)),
+    is_active_column!(Faq).writable(&cell_writer!(Faq, is_active, BooleanField)),
     SORT.orderable(|direction| direction.nulls_lowest_int(Faq::sort))
         .writable(&cell_writer!(Faq, sort, SortField)),
-    Column::new("created_at", "column.createdAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(Faq::created_at))
-        .read_only(),
-    Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(Faq::updated_at))
-        .read_only(),
+    created_at_column!(Faq).read_only(),
+    updated_at_column!(Faq).read_only(),
 );

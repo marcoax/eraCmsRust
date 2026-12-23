@@ -4,7 +4,10 @@ use serde_json::{Value, json};
 use super::{Country, ISO_CODE, NAME, VAT};
 use crate::admin_fields::BooleanField;
 use crate::admin_form::AdminSection;
-use crate::admin_list::{self, AdminList, Column, ColumnKind, Filter, cell_writer, list_columns, list_filters};
+use crate::admin_list::{
+    self, AdminList, Column, ColumnKind, Filter, cell_writer, id_column, is_active_column, list_columns, list_filters,
+    updated_at_column,
+};
 use crate::field_spec::FieldSpec;
 use crate::models::AdminUser;
 
@@ -57,9 +60,7 @@ impl AdminList for Country {
 
 list_columns!(
     Country,
-    Column::new("id", "column.id", ColumnKind::Text)
-        .orderable(|direction| direction.of(Country::id))
-        .read_only(),
+    id_column!(Country).read_only(),
     Column::new("name", "column.name", ColumnKind::Editable)
         .orderable(|direction| direction.of(Country::name))
         .writable(&cell_writer!(Country, name, NAME)),
@@ -72,10 +73,6 @@ list_columns!(
     Column::new("eu", "column.eu", ColumnKind::Boolean)
         .orderable(|direction| direction.of(Country::eu))
         .writable(&cell_writer!(Country, eu, BooleanField)),
-    Column::new("is_active", "column.isActive", ColumnKind::Boolean)
-        .orderable(|direction| direction.of(Country::is_active))
-        .writable(&cell_writer!(Country, is_active, BooleanField)),
-    Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(Country::updated_at))
-        .read_only(),
+    is_active_column!(Country).writable(&cell_writer!(Country, is_active, BooleanField)),
+    updated_at_column!(Country).read_only(),
 );

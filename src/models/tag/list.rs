@@ -3,7 +3,9 @@ use serde_json::{Value, json};
 
 use super::{Tag, TagTranslation};
 use crate::admin_form::AdminSection;
-use crate::admin_list::{self, AdminList, Column, ColumnKind, NoFilters, list_columns};
+use crate::admin_list::{
+    self, AdminList, Column, ColumnKind, NoFilters, created_at_column, id_column, list_columns, updated_at_column,
+};
 use crate::field_spec::FieldSpec;
 use crate::models::{AdminUser, Translated, TranslationBuilder};
 
@@ -43,19 +45,13 @@ impl AdminList for Tag {
 
 list_columns!(
     Tag,
-    Column::new("id", "column.id", ColumnKind::Text)
-        .orderable(|direction| direction.of(Tag::id))
-        .read_only(),
+    id_column!(Tag).read_only(),
     Column::new("title", "column.title", ColumnKind::Text)
         .orderable(|direction| direction.of(TagTranslation::title))
         .read_only(),
     Column::new("slug", "column.slug", ColumnKind::Text)
         .orderable(|direction| direction.of(Tag::slug))
         .read_only(),
-    Column::new("created_at", "column.createdAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(Tag::created_at))
-        .read_only(),
-    Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(Tag::updated_at))
-        .read_only(),
+    created_at_column!(Tag).read_only(),
+    updated_at_column!(Tag).read_only(),
 );

@@ -64,7 +64,16 @@ The map shows the [merged diff of each second use](../architecture/admin.html#se
 
 Newsletter is list-only: see `NEWSLETTERS`, `src/models/newsletter/` (columns in `list.rs`, no input) and `tests/newsletters.rs`. Country shows a decimal field shared by the form and inline edits: `VAT`, drawn with `FormField::decimal`. For a section whose records and choices depend on who is logged in see `ADMIN_USERS`, `src/models/admin_user/`, the two admin translation files and `tests/admin_user_section.rs`. Its first position in Tools is visible to `su` and `admin`. The latter cannot see, open, change or assign superusers. A missing form leaves inline editing available where authorized.
 
-For inline writes, follow [ADR 0003](../adr/0003-admin-inline-edits.md). Declare columns once with `list_columns!` in the model's `list.rs`, as `src/models/country/list.rs` does. Use `.read_only()` or `.writable(&cell_writer!(Setting, domain, setting::DOMAIN))`. Reuse the form field definition. A custom `CellWriter` is for domain-specific writes such as `AdminUser::save_active`, not for bypassing validation.
+For inline writes, follow [ADR 0003](../adr/0003-admin-inline-edits.md). Declare columns once with `list_columns!` in the model's `list.rs`, as `src/models/country/list.rs` does. Declare `id`, `is_active`, `created_at` and `updated_at` with the shared `id_column!`, `is_active_column!`, `created_at_column!` and `updated_at_column!` of `src/admin_list/columns.rs`, never with `Column::new`; choose which to show and in which order, and close each as any column:
+
+```rust
+id_column!(Faq).read_only(),
+is_active_column!(Faq).writable(&cell_writer!(Faq, is_active, BooleanField)),
+created_at_column!(Faq).read_only(),
+updated_at_column!(Faq).read_only(),
+```
+
+For inline access use `.read_only()` or `.writable(&cell_writer!(Setting, domain, setting::DOMAIN))`. Reuse the form field definition. A custom `CellWriter` is for domain-specific writes such as `AdminUser::save_active`, not for bypassing validation.
 
 For a model that implements both traits, the entire routing change to enable its form is one line, as exercised with Role in `tests/admin_registry.rs` and `tests/admin_role_section.rs`.
 

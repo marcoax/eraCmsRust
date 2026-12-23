@@ -8,7 +8,7 @@ use crate::admin_fields::{BooleanField, SortField};
 use crate::admin_form::AdminSection;
 use crate::admin_list::{
     self, AdminList, Column, ColumnKind, DateFilter, DateMode, Filter, FilterOption, SORT, Thumbnails, cell_writer,
-    list_columns, list_filters,
+    created_at_column, is_active_column, list_columns, list_filters, updated_at_column,
 };
 use crate::field_spec::FieldSpec;
 use crate::models::{AdminUser, Translated, TranslationBuilder};
@@ -99,15 +99,9 @@ list_columns!(
         .orderable(|direction| direction.nulls_lowest_text(NewsTranslation::slug))
         .read_only(),
     Column::new("tags", "column.tags", ColumnKind::Relation).read_only(),
-    Column::new("is_active", "column.isActive", ColumnKind::Boolean)
-        .orderable(|direction| direction.of(News::is_active))
-        .writable(&cell_writer!(News, is_active, BooleanField)),
+    is_active_column!(News).writable(&cell_writer!(News, is_active, BooleanField)),
     SORT.orderable(|direction| direction.nulls_lowest_int(News::sort))
         .writable(&cell_writer!(News, sort, SortField)),
-    Column::new("created_at", "column.createdAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(News::created_at))
-        .read_only(),
-    Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(News::updated_at))
-        .read_only(),
+    created_at_column!(News).read_only(),
+    updated_at_column!(News).read_only(),
 );

@@ -5,7 +5,8 @@ use super::{Metric, MetricTranslation, UNIT, ValueField};
 use crate::admin_fields::{BooleanField, SortField};
 use crate::admin_form::AdminSection;
 use crate::admin_list::{
-    self, AdminList, CellSave, CellWriter, Column, ColumnKind, NoFilters, SORT, cell_writer, list_columns,
+    self, AdminList, CellSave, CellWriter, Column, ColumnKind, NoFilters, SORT, cell_writer, created_at_column,
+    id_column, is_active_column, list_columns, updated_at_column,
 };
 use crate::config::website_locales::WebsiteLocales;
 use crate::field_spec::FieldSpec;
@@ -67,9 +68,7 @@ impl Metric {
 
 list_columns!(
     Metric,
-    Column::new("id", "column.id", ColumnKind::Text)
-        .orderable(|direction| direction.of(Metric::id))
-        .read_only(),
+    id_column!(Metric).read_only(),
     Column::new("title", "column.title", ColumnKind::Editable)
         .class("w-2/12")
         .orderable(|direction| direction.of(MetricTranslation::title))
@@ -88,13 +87,7 @@ list_columns!(
         .writable(&cell_writer!(Metric, unit, UNIT)),
     SORT.orderable(|direction| direction.nulls_lowest_int(Metric::sort))
         .writable(&cell_writer!(Metric, sort, SortField)),
-    Column::new("is_active", "column.isActive", ColumnKind::Boolean)
-        .orderable(|direction| direction.of(Metric::is_active))
-        .writable(&cell_writer!(Metric, is_active, BooleanField)),
-    Column::new("created_at", "column.createdAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(Metric::created_at))
-        .read_only(),
-    Column::new("updated_at", "column.updatedAt", ColumnKind::Date)
-        .orderable(|direction| direction.of(Metric::updated_at))
-        .read_only(),
+    is_active_column!(Metric).writable(&cell_writer!(Metric, is_active, BooleanField)),
+    created_at_column!(Metric).read_only(),
+    updated_at_column!(Metric).read_only(),
 );
