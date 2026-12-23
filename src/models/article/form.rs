@@ -21,20 +21,11 @@ impl AdminForm for Article {
                 label: template.translation.title.clone(),
             })
             .collect();
-        let upload =
-            async |key, media_id: Option<u64>| admin_form::media_upload(Article::SECTION, key, &spec, media_id).await;
-        let populated = [
+        let mut populated = vec![
             ("parent_id", parents),
             ("template_id", FieldKind::Select { options: templates }),
-            (
-                "image_media_id",
-                upload("image_media_id", article.and_then(|article| article.image_media_id)).await?,
-            ),
-            (
-                "doc_media_id",
-                upload("doc_media_id", article.and_then(|article| article.doc_media_id)).await?,
-            ),
         ];
+        populated.extend(admin_form::media_uploads(article).await?);
 
         Ok(spec.form_fields_with(populated))
     }

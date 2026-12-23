@@ -1,10 +1,10 @@
 use laravel::db;
 
 use super::AdminForm;
-use crate::models::AdminUser;
+use crate::models::{AdminUser, claim_media};
 
-/// The save shared by Create and Edit, as eraCms PHP `AdminFormFieldsProcessor`: prepare the values once, then write
-/// the record and what depends on it in one transaction. The section supplies the typed steps and its `AdminForm` calls
+/// The save shared by Create and Edit, as eraCms PHP `AdminFormFieldsProcessor`: prepare the values once, then claim
+/// the Attached Media and write the record and what depends on it in one transaction. The section supplies the typed steps and its `AdminForm` calls
 /// `process_create` and `process_update`.
 ///
 /// An operation with its own transaction, such as one that takes a lock and retries, calls `prepare` before opening it
@@ -21,6 +21,12 @@ pub trait AdminFormProcessor: AdminForm {
         actor: &AdminUser,
     ) -> impl Future<Output = laravel::Result<Self::Prepared>> + Send;
 
+    /// The media the save leaves each column of `ATTACHED_MEDIA` with: every column once, `None` for one without. A
+    /// section with no such column leaves this out.
+    fn media_claims(_values: &Self::Prepared) -> Vec<(&'static str, Option<u64>)> {
+        Vec::new()
+    }
+
     fn insert(values: &Self::Prepared) -> impl Future<Output = laravel::Result<Self>> + Send;
 
     fn change(&mut self, values: &Self::Prepared) -> impl Future<Output = laravel::Result<()>> + Send;
@@ -33,6 +39,7 @@ pub trait AdminFormProcessor: AdminForm {
     /// Writes a new record and its dependents in the caller's transaction.
     fn write_new(values: &Self::Prepared) -> impl Future<Output = laravel::Result<Self>> + Send {
         async {
+            claim_media::<Self>(None, &Self::media_claims(values)).await?;
             let record = Self::insert(values).await?;
             record.write_dependents(values).await?;
             Ok(record)
@@ -42,6 +49,7 @@ pub trait AdminFormProcessor: AdminForm {
     /// Writes the changed record and its dependents in the caller's transaction.
     fn write_changes(&mut self, values: &Self::Prepared) -> impl Future<Output = laravel::Result<()>> + Send {
         async {
+            claim_media::<Self>(Some(self.id()), &Self::media_claims(values)).await?;
             self.change(values).await?;
             self.write_dependents(values).await
         }

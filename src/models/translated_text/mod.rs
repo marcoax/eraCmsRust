@@ -79,8 +79,8 @@ macro_rules! translated_fields {
         }
 
         impl $input {
-            async fn take_validated_texts<'a>(&mut self, locales: &'a WebsiteLocales)
-                -> laravel::Result<$crate::models::translated_text::Texts<'a, $text_input>> {
+            async fn take_validated_texts(&mut self, locales: &WebsiteLocales)
+                -> laravel::Result<$crate::models::translated_text::Texts<$text_input>> {
                 self.validate().await?;
                 use laravel::validation::Sometimes::Present;
                 let primary = $text_input {
@@ -138,7 +138,7 @@ macro_rules! translated_fields {
             }
 
             /// Runs in the caller's transaction, so the record and its texts are saved together or not at all.
-            async fn save_texts(&self, texts: &$crate::models::translated_text::Texts<'_, $text_input>) -> laravel::Result<()> {
+            async fn save_texts(&self, texts: &$crate::models::translated_text::Texts<$text_input>) -> laravel::Result<()> {
                 use $crate::models::translated_text::{LocaleText, is_primary};
                 for (locale, text) in &texts.written {
                     let translation = self.translation_in(locale).await?;
@@ -316,8 +316,8 @@ pub(crate) trait LocaleText {
 }
 
 /// The texts an input writes, each with its locale.
-pub(crate) struct Texts<'a, T> {
-    pub written: Vec<(&'a str, T)>,
+pub(crate) struct Texts<T> {
+    pub written: Vec<(String, T)>,
 }
 
 /// The Primary Locale text and, when the input carries the panel, the Secondary Locale one.
@@ -329,11 +329,11 @@ pub(crate) fn texts<T: LocaleText>(
     primary: T,
     secondary: Option<T>,
     locales: &WebsiteLocales,
-) -> laravel::Result<Texts<'_, T>> {
-    let mut written = vec![(locales.primary.as_str(), primary)];
+) -> laravel::Result<Texts<T>> {
+    let mut written = vec![(locales.primary.clone(), primary)];
     if let Some(text) = secondary {
         if let Some(locale) = locales.secondary() {
-            written.push((locale, text));
+            written.push((locale.to_owned(), text));
         } else if !text.is_blank() || text.excludes_from_search_engines() {
             return Err(InvalidInput::new().with("secondary", "form.noSecondaryLocale").into());
         }

@@ -1,66 +1,73 @@
-use laravel::db;
-use laravel::model::{create, update};
+use laravel::model::{Fill, create, update};
 use serde_json::{Map, Value};
 
-use super::{Faq, FaqInput};
+use super::{Faq, FaqInput, FaqTextInput};
 use crate::admin_fields::resolve_optional;
-use crate::admin_form::{self, AdminForm, AdminSection, FormField};
+use crate::admin_form::{self, AdminForm, AdminFormProcessor, AdminSection, FormField};
 use crate::config::website_locales::WebsiteLocales;
 use crate::models::AdminUser;
-use crate::models::media::claim_media;
+use crate::models::translated_text::Texts;
 
 impl AdminForm for Faq {
     type Input = FaqInput;
 
     async fn fields(faq: Option<&Self>, _: &AdminUser) -> laravel::Result<Vec<FormField>> {
-        let spec = Self::field_spec();
-        let stored = faq.and_then(|faq| faq.image_media_id);
-        let image = admin_form::media_upload(Self::SECTION, "image_media_id", &spec, stored).await?;
+        let uploads = admin_form::media_uploads(faq).await?;
 
-        Ok(spec.form_fields_with([("image_media_id", image)]))
+        Ok(Self::field_spec().form_fields_with(uploads))
     }
 
     async fn extra_values(faq: Option<&Faq>) -> laravel::Result<Map<String, Value>> {
         Faq::text_form_values(faq).await
     }
 
-    async fn create_record(mut input: FaqInput, _: &AdminUser) -> laravel::Result<Self> {
-        let config = laravel::config();
-        let texts = input.take_validated_texts(config.section::<WebsiteLocales>()).await?;
-        let image = resolve_optional(input.image_media_id, None);
-        let sort = resolve_optional(input.sort, None);
-
-        db::transaction(async |_| {
-            claim_media::<Self>(None, &[("image_media_id", image)]).await?;
-            let faq = create!(Faq {
-                image_media_id: image,
-                sort: sort,
-                is_active: input.is_active,
-            })
-            .await?;
-            faq.save_texts(&texts).await?;
-
-            Ok(faq)
-        })
-        .await
+    async fn create_record(input: FaqInput, actor: &AdminUser) -> laravel::Result<Self> {
+        Self::process_create(input, actor).await
     }
 
-    async fn update_record(mut self, mut input: FaqInput, _: &AdminUser) -> laravel::Result<()> {
+    async fn update_record(self, input: FaqInput, actor: &AdminUser) -> laravel::Result<()> {
+        self.process_update(input, actor).await
+    }
+}
+
+#[derive(Fill)]
+#[fills(Faq)]
+pub struct FaqValues {
+    image_media_id: Option<u64>,
+    sort: Option<i32>,
+    is_active: bool,
+    #[fill(skip)]
+    texts: Texts<FaqTextInput>,
+}
+
+impl AdminFormProcessor for Faq {
+    type Prepared = FaqValues;
+
+    async fn prepare(record: Option<&Self>, mut input: FaqInput, _: &AdminUser) -> laravel::Result<FaqValues> {
         let config = laravel::config();
         let texts = input.take_validated_texts(config.section::<WebsiteLocales>()).await?;
-        let image = resolve_optional(input.image_media_id, self.image_media_id);
-        let sort = resolve_optional(input.sort, self.sort);
 
-        db::transaction(async |_| {
-            claim_media::<Self>(Some(self.id), &[("image_media_id", image)]).await?;
-            update!(self {
-                image_media_id: image,
-                sort: sort,
-                is_active: input.is_active,
-            })
-            .await?;
-            self.save_texts(&texts).await
+        Ok(FaqValues {
+            image_media_id: resolve_optional(input.image_media_id, record.and_then(|faq| faq.image_media_id)),
+            sort: resolve_optional(input.sort, record.and_then(|faq| faq.sort)),
+            is_active: input.is_active,
+            texts,
         })
-        .await
+    }
+
+    fn media_claims(values: &FaqValues) -> Vec<(&'static str, Option<u64>)> {
+        vec![("image_media_id", values.image_media_id)]
+    }
+
+    async fn insert(values: &FaqValues) -> laravel::Result<Self> {
+        create!(Faq { ..values }).await
+    }
+
+    async fn change(&mut self, values: &FaqValues) -> laravel::Result<()> {
+        update!(self { ..values }).await
+    }
+
+    async fn write_dependents(&self, values: &FaqValues) -> laravel::Result<()> {
+        self.save_texts(&values.texts).await
     }
 }
