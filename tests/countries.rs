@@ -128,6 +128,40 @@ async fn a_country_is_created_reopened_and_edited_in_the_form(app: Application) 
 }
 
 #[laravel::test]
+async fn each_country_save_shows_its_notice(app: Application) -> laravel::Result<()> {
+    let session = logged_in_as(&app, "su").await?;
+    authenticated(app.post(CREATE), &session)
+        .json(country("Italy", "it", "22"))
+        .follow_redirects()
+        .await
+        .assert_inertia()
+        .component("Admin/Edit")
+        .flash(
+            "notice",
+            json!({ "kind": "success", "label": "message.itemCreated", "params": { "record": "Italy" } }),
+        );
+    let id = Country::query().sole().await?.id;
+
+    for request in [
+        app.put(format!("/admin-era/edit/countries/{id}"))
+            .json(country("Italia", "it", "4")),
+        app.patch(format!("{LIST}/{id}"))
+            .from(LIST)
+            .json(json!({"field": "name", "value": "Italy"})),
+    ] {
+        authenticated(request, &session)
+            .follow_redirects()
+            .await
+            .assert_inertia()
+            .flash(
+                "notice",
+                json!({ "kind": "success", "label": "message.dataUpdated", "params": {} }),
+            );
+    }
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_form_and_list_refuse_invalid_country_values(app: Application) -> laravel::Result<()> {
     let login = logged_in_as(&app, "su").await?;
     create!(Country::factory() { iso_code: "FR" }).await?;

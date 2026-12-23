@@ -6,6 +6,7 @@
 mod fields;
 mod media;
 mod parent_tree;
+mod processor;
 
 use crate::field_spec::FieldSpec;
 use laravel::db::Builder;
@@ -20,6 +21,7 @@ use serde_json::{Map, Value};
 pub use fields::{FieldKind, FormField, FormTab, RelationOption, coordinates, shown};
 pub use media::{Cropper, ImageCrop, MediaUpload, SQUARE_CROPPER, StoredFile, image_crop, media_upload};
 pub use parent_tree::{TreeNode, TreeOption, parent_tree};
+pub use processor::AdminFormProcessor;
 
 use crate::models::AdminUser;
 

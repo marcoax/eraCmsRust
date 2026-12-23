@@ -7,16 +7,13 @@ use super::Country;
 use crate::admin_fields::RequiredTextField;
 use crate::admin_form::AdminSection;
 
-#[laravel::input(fills = Country)]
+#[laravel::input]
 #[derive(Debug, Clone, Serialize)]
 pub struct CountryInput {
-    #[fill(skip)]
     #[serde(serialize_with = "RequiredTextField::serialize")]
     pub name: Option<String>,
-    #[fill(skip)]
     #[serde(serialize_with = "RequiredTextField::serialize")]
     pub iso_code: Option<String>,
-    #[fill(skip)]
     pub vat: Option<Value>,
     pub eu: bool,
     pub is_active: bool,

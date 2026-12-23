@@ -576,6 +576,9 @@ flowchart TD
   V -->|PUT| U["update_from_request<br/>di norma chiama update_record"]
   C --> T["Transazione:<br/>record, traduzioni, relazioni, media"]
   U --> T
+  C -->|"Country, State"| PR["AdminFormProcessor<br/>prepare una volta, prima della transazione"]
+  U -->|"Country, State"| PR
+  PR --> T
   T --> TT["translated_fields!<br/>Domain Value, Metric, Tag, Article, Example, Widget, News, Faq"]
   TT --> ST["Entrambe le lingue<br/>Sometimes conserva i campi opzionali omessi"]
   ST --> D{"Titolo secondario svuotato<br/>e nessun altro contenuto inviato?"}
@@ -606,7 +609,9 @@ flowchart TD
                     </li>
                     <li>
                         Le quattordici sezioni con un form passano dallo stesso flusso; Contact e Newsletter hanno solo la lista. <code>create!</code> e <code>update!</code> restano
-                        nel modello, così il compilatore controlla le colonne.
+                        nel modello, così il compilatore controlla le colonne. Country e State salvano con
+                        <code>AdminFormProcessor</code> (<code>src/admin_form/processor.rs</code>, #323); le altre
+                        sezioni aprono ancora la propria transazione.
                     </li>
                     <li>
                         <code>translated_fields!</code> genera i binding tipizzati e <code>TRANSLATED_ATTRIBUTES</code>.

@@ -190,12 +190,26 @@ Every section with a form implements `AdminForm` (`src/admin_form/mod.rs`). The 
    - Article and Example declare `.group(Fields::seo)`. Both get the group in declaration order from `form_fields_with`. Use the same spec for primary input rules. Secondary Locale rules stay in the translated text block.
    - Example declares `.add(Field::date_range(DateRange::new()))` and `.add(Field::coordinates(Coordinates::new()))`. Each control owns two input keys. Use `date_range!("stay")` or `coordinates!("departure")` for prefixes, or override keys individually with `start_key`, `end_key`, `lat_key` and `lng_key`. Match the typed input and record bindings to those keys. PHP `DateRangeObject` requires both dates. In Example omitting both or clearing both clears a saved range. A missing partner fails validation.
 3. Implement `From<&Model>` for the input in `input.rs`. It is what Edit shows.
-4. In `form.rs`, implement `AdminForm`: `fields`, plus `create_record` and `update_record` with `create!` and `update!`, which keep the columns checked by the compiler. Only a save that also changes the session of the Admin User who saves supplies `update_from_request`, as `src/models/admin_user/form.rs` does.
+4. In `form.rs`, implement `AdminForm`: `fields`, plus `create_record` and `update_record` with `create!` and `update!`, which keep the columns checked by the compiler. A new section, like Country and State, implements [`AdminFormProcessor`](#save-through-the-shared-process) and the two methods only call `process_create` and `process_update`. Only a save that also changes the session of the Admin User who saves supplies `update_from_request`, as `src/models/admin_user/form.rs` does.
 5. Use `translated_fields!` in the model for translated text. Pass the generated `TRANSLATED_ATTRIBUTES` to `FieldSpec::translated`. The form derives `perLocale` for every matching key. A required field needs a value only in the Primary Locale unless the declaration uses `required_in_each_locale()`, as Tag and Example do. For another optional translated string, add its identifier to `text_fields`, its primary input as `Sometimes<Option<String>>` with `serialize_optional`, and its form control locally. The form middleware drops translated keys the Admin User may not write from both panels. Their values stay unless the whole Secondary Locale translation is removed by clearing the title and all other writable content (#272). Test both panels, including omission and clearing. Keep uploads separate.
    For translations or relations, mark the Secondary Locale input `#[serde(skip_serializing)]`, return those values from `extra_values`, and save them in the same transaction as the record.
 6. Test create, reopen, edit, a refused submission, and an optional field both omitted and cleared. With dependent writes, make one fail and check that nothing was saved.
 
 The handlers in `sections.rs` need no change.
+
+### Save through the shared process
+
+`AdminFormProcessor` (`src/admin_form/processor.rs`) is the save of eraCms PHP `AdminFormFieldsProcessor`, with typed steps. The section supplies:
+
+| Step | What it does | Where it runs |
+| --- | --- | --- |
+| `prepare` | Checks and transforms the validated input into `type Prepared`, a struct that derives `Fill` for the model | Once, before the transaction |
+| `insert`, `change` | `create!(Model { ..values })` and `update!(self { ..values })`: the columns are named once, in the struct | In the transaction |
+| `write_dependents` | Translations and relations of the saved record. Left out when there are none | In the same transaction, after the record |
+
+`process_create` and `process_update` run them in one transaction. An operation that takes a lock or retries calls `prepare` first, opens its own transaction and calls `write_new` or `write_changes` inside, loading the record it changes in each attempt: calling `process_*` there would nest a transaction. Effects outside the database go in `prepare` or after the commit.
+
+`src/models/country/form.rs` is the simple path and `tests/admin_form_processor.rs` shows dependent writes and retries. The other sections still write their own transaction ([#319](https://github.com/marcoax/eraCmsRust/issues/319)).
 
 ## Departures from PHP
 
