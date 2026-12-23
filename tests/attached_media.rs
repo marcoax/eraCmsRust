@@ -2,19 +2,19 @@ mod common;
 
 use std::sync::LazyLock;
 
-use app::admin_form::{AdminForm, AdminSection, FormField, media_upload};
+use app::admin_form::{AdminForm, AdminFormProcessor, AdminSection, FormField, media_uploads};
 use app::admin_list::{
     AdminList, Column, ColumnBinding, ListColumns, ListSection, NoFilters, SectionMenu, SectionRoutes,
 };
 use app::config::admin_list::{ADMIN_CMS_GROUP, ARTICLES, EXAMPLES, ROLES, SOCIALS, WIDGETS};
 use app::field_spec::{Field, FieldSpec};
-use app::models::{AdminUser, Article, Example, ExampleInput, Media, Social, Widget, claim_media};
+use app::models::{AdminUser, Article, Example, ExampleInput, Media, Social, Widget};
 use app::testing::on_committed_database_with_sections;
 use common::{PDF, authenticated, edit_article, login, on_created_database, upload_media};
 use laravel::db::{self, Builder};
 use laravel::http::Request;
 use laravel::http::client::Attachment;
-use laravel::model::{Column as ModelColumn, create, model, update};
+use laravel::model::{Column as ModelColumn, Fill, create, model, update};
 use laravel::routing::RouteModel;
 use laravel::storage;
 use laravel::testing::prelude::*;
@@ -99,35 +99,45 @@ impl AdminForm for Poster {
     type Input = PosterInput;
 
     async fn fields(record: Option<&Self>, _: &AdminUser) -> laravel::Result<Vec<FormField>> {
-        let spec = Self::field_spec();
-        let stored = record.and_then(|poster| poster.image_media_id);
-        let image = media_upload(Self::SECTION, "image_media_id", &spec, stored).await?;
-        Ok(spec.form_fields_with([("image_media_id", image)]))
+        Ok(Self::field_spec().form_fields_with(media_uploads(record).await?))
     }
 
-    async fn create_record(input: PosterInput, _: &AdminUser) -> laravel::Result<Self> {
-        db::transaction(async |_| {
-            claim_media::<Self>(None, &[("image_media_id", input.image_media_id)]).await?;
-            create!(Poster {
-                name: input.name.clone(),
-                image_media_id: input.image_media_id
-            })
-            .await
-        })
-        .await
+    async fn create_record(input: PosterInput, actor: &AdminUser) -> laravel::Result<Self> {
+        Self::process_create(input, actor).await
     }
 
-    async fn update_record(self, input: PosterInput, _: &AdminUser) -> laravel::Result<()> {
-        db::transaction(async |_| {
-            claim_media::<Self>(Some(self.id), &[("image_media_id", input.image_media_id)]).await?;
-            let mut poster = Self::find_or_fail(self.id).await?;
-            update!(poster {
-                name: input.name.clone(),
-                image_media_id: input.image_media_id
-            })
-            .await
+    async fn update_record(self, input: PosterInput, actor: &AdminUser) -> laravel::Result<()> {
+        self.process_update(input, actor).await
+    }
+}
+
+#[derive(Fill)]
+#[fills(Poster)]
+pub struct PosterValues {
+    name: String,
+    image_media_id: Option<u64>,
+}
+
+impl AdminFormProcessor for Poster {
+    type Prepared = PosterValues;
+
+    async fn prepare(_: Option<&Self>, input: PosterInput, _: &AdminUser) -> laravel::Result<PosterValues> {
+        Ok(PosterValues {
+            name: input.name,
+            image_media_id: input.image_media_id,
         })
-        .await
+    }
+
+    fn media_claims(values: &PosterValues) -> Vec<(&'static str, Option<u64>)> {
+        vec![("image_media_id", values.image_media_id)]
+    }
+
+    async fn insert(values: &PosterValues) -> laravel::Result<Self> {
+        create!(Poster { ..values }).await
+    }
+
+    async fn change(&mut self, values: &PosterValues) -> laravel::Result<()> {
+        update!(self { ..values }).await
     }
 }
 
@@ -457,6 +467,45 @@ async fn deleting_a_selection_leaves_images_documents_and_crops_behind(app: Appl
     for name in ["one", "one-crop", "two", "two-crop"] {
         disk.assert_exists(&format!("images/posters/{name}.png")).await;
     }
+    Ok(())
+}
+
+#[laravel::test(app = with_posters)]
+async fn a_form_with_two_uploads_shows_each_field_its_own_file(app: Application) -> laravel::Result<()> {
+    storage::fake("media")?;
+    let session = poster_session(&app).await?;
+    let image = upload_image(&app, &session, "cover.png").await;
+    let document = upload_media(
+        &app,
+        &session,
+        "/admin-era/media/articles/doc_media_id",
+        Attachment::from_data(PDF.to_vec(), "sheet.pdf"),
+    )
+    .await;
+    let article = create!(Article::factory() {
+        image_media_id: Some(image),
+        doc_media_id: Some(document)
+    })
+    .await?;
+
+    let page = app.get(edit_article(article.id)).with_cookies_from(&session).await;
+
+    let inertia = page.assert_inertia();
+    let fields = inertia.prop("fields").expect("the page has fields");
+    let stored: Vec<_> = fields
+        .as_array()
+        .expect("the fields are a list")
+        .iter()
+        .filter(|field| field.get("uploadUrl").is_some())
+        .map(|field| (field["key"].clone(), field["stored"]["name"].clone()))
+        .collect();
+    assert_eq!(
+        stored,
+        [
+            (json!("image_media_id"), json!("cover.png")),
+            (json!("doc_media_id"), json!("sheet.pdf"))
+        ]
+    );
     Ok(())
 }
 

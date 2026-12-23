@@ -609,8 +609,11 @@ async fn a_save_that_fails_on_its_texts_writes_nothing(app: Application) -> lara
         .statement()
         .await?;
 
+    storage::fake("media")?;
+    let image = upload_media(&app, &session, UPLOAD, Attachment::fake_image("kept-free.png", 64, 48)).await;
     let mut input = payload();
     input["title"] = json!("Refused");
+    input["image_media_id"] = json!(image);
     for request in [app.post(CREATE), app.put(edit(id))] {
         authenticated(request.json(input.clone()), &session)
             .await
@@ -619,6 +622,14 @@ async fn a_save_that_fails_on_its_texts_writes_nothing(app: Application) -> lara
 
     assert_eq!(Faq::query().count().await?, 1);
     assert_eq!(stored(id).await?, before);
+
+    // The failed saves claimed nothing: the image is still free.
+    input["title"] = json!("Accepted");
+    authenticated(app.put(edit(id)).json(input), &session)
+        .await
+        .assert_redirect()
+        .assert_valid(&["image_media_id"]);
+    assert_eq!(Faq::find_or_fail(id).await?.image_media_id, Some(image));
     Ok(())
 }
 
