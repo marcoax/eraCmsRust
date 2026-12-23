@@ -7,7 +7,7 @@ export default function SearchableSelectField(props: FieldProps) {
     const options = (props.field.options ?? []).filter(
         (option): option is RelationOption => typeof option.value !== 'string',
     );
-    const shared = { attributes: controlAttributes(props), labelId: props.labelId };
+    const shared = { attributes: controlAttributes(props), labelId: props.labelId, className: props.field.class };
 
     if (props.field.kind === 'multipleSelect') {
         const ids = Array.isArray(props.value) ? props.value : [];

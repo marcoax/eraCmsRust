@@ -24,7 +24,6 @@ pub const SECTIONS: &[&ListSection] = &[
     &ARTICLES,
     &CONTACTS,
     &NEWSLETTERS,
-    &EXAMPLES,
     &DOMAINS,
     &SETTINGS,
     &ROLES,
@@ -41,7 +40,14 @@ pub const SECTIONS: &[&ListSection] = &[
     &PROJECTS,
     &CATEGORIES,
     &PRODUCTS,
+    &EXAMPLES,
 ];
+
+/// The order above is the order of the sidebar and of the dashboard, where Example closes both.
+const _: () = assert!(
+    same(SECTIONS[SECTIONS.len() - 1].routes.model, EXAMPLES.routes.model),
+    "Example must stay the last section"
+);
 
 /// A section cannot select the filters of another model.
 const _: () = {
@@ -197,12 +203,10 @@ pub const COUNTRIES: ListSection = ListSection {
     roles: &["su"],
 };
 
+/// Out of the Tool Menu for now, as in PHP: the section stays reachable by its address.
 pub const STATES: ListSection = ListSection {
     routes: SectionRoutes::with_form::<State>(),
-    menu: SectionMenu {
-        tool: Some(6),
-        ..SectionMenu::new("section.states", "fas fa-flag", ADMIN_CMS_GROUP)
-    },
+    menu: SectionMenu::new("section.states", "fas fa-flag", ADMIN_CMS_GROUP),
     columns: State::COLUMNS,
     search: &[],
     actions: Actions::DEFAULT,

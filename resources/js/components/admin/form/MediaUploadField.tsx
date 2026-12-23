@@ -15,7 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { leaveIfSessionEnded } from '../leaveIfSessionEnded';
 import { xsrfToken } from '../xsrfToken';
 import SavedFile, { dropzoneLabel, fileSize } from './SavedFile';
-import type { FieldProps, StoredFile } from './types';
+import { controlClass, type FieldProps, type StoredFile } from './types';
 
 registerPlugin(FilePondPluginFileValidateType, FilePondPluginImagePreview);
 
@@ -143,7 +143,7 @@ export default function MediaUploadField({ field, id, labelId, value, onChange, 
     );
 
     return (
-        <div className={`media-field${invalid ? ' border-destructive' : ''}`}>
+        <div className={controlClass(field, `media-field${invalid ? ' border-destructive' : ''}`)}>
             <div className="media-dropzone">
                 {isImage && (
                     <label className="btn btn-primary mb-3 w-full normal-case tracking-normal sm:hidden">

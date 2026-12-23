@@ -1,11 +1,11 @@
 // Port of eraCmsPhp resources/views/admin/inputs/input.blade.php as StringComponent draws it.
-import { controlAttributes, text, type FieldProps } from './types';
+import { controlAttributes, controlClass, text, type FieldProps } from './types';
 
 export default function InputField(props: FieldProps) {
     return (
         <input
             type={props.field.kind === 'email' ? 'email' : 'text'}
-            className="form-control"
+            className={controlClass(props.field, 'form-control')}
             autoComplete="off"
             {...controlAttributes(props)}
             value={text(props.value)}

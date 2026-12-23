@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 
 use crate::admin_fields::{
-    DecimalField, IntegerField, RequiredTextField, TextField, TextRules, TransformedText, UniqueText,
+    DecimalField, IntegerField, RequiredTextField, SORT, TextField, TextRules, TransformedText, UniqueText,
 };
-use crate::admin_form::{FieldKind, FormField};
+use crate::admin_form::{FieldKind, FormField, SORT_CLASS, WHOLE_ROW};
 use crate::config::media::UploadLimits;
 use crate::config::website_locales::WebsiteLocales;
 use crate::models::coordinates::{Latitude, Longitude};
@@ -77,6 +77,7 @@ pub struct Field {
     extra_msg: Option<&'static str>,
     tip: Option<&'static str>,
     width: Option<&'static str>,
+    class: Option<&'static str>,
     saved_record_only: bool,
     key: &'static str,
     field: Definition,
@@ -103,6 +104,7 @@ impl Field {
             extra_msg: None,
             tip: None,
             width: None,
+            class: None,
             saved_record_only: false,
             readable_by: everyone,
             writable_by: everyone,
@@ -154,6 +156,12 @@ impl Field {
     /// The grid width of the control (`cssClassElement`), in place of its Field Kind's.
     pub fn width(mut self, width: &'static str) -> Self {
         self.width = Some(width);
+        self
+    }
+
+    /// CSS classes added to the control itself, inside its grid width, as PHP `cssClass`.
+    pub fn class(mut self, class: &'static str) -> Self {
+        self.class = Some(class);
         self
     }
 
@@ -209,6 +217,12 @@ impl Field {
 
     pub fn textarea(key: &'static str, field: TextField) -> Self {
         Self::new(key, Definition::Textarea(field))
+    }
+
+    /// The position of the record: key `sort`, rule `SORT`, an input as wide as the one in the lists. Its cell takes the
+    /// whole row, so an error is not squeezed under the input. With another key or rule, use [`Field::integer`].
+    pub fn sort() -> Self {
+        Self::integer("sort", SORT).width(WHOLE_ROW).class(SORT_CLASS)
     }
 
     pub fn integer(key: &'static str, field: IntegerField) -> Self {
@@ -325,6 +339,7 @@ impl Field {
         control.extra_msg = self.extra_msg;
         control.tip = self.tip.or(control.tip);
         control.width = self.width.or(control.width);
+        control.class = self.class;
         control.saved_record_only = self.saved_record_only;
         control.row = self.row;
         control.span = self.row.map(|_| self.span);

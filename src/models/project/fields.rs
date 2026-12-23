@@ -1,5 +1,5 @@
 use super::Project;
-use crate::admin_fields::{SORT, TextField};
+use crate::admin_fields::TextField;
 use crate::admin_form::{AdminSection, FieldKind};
 use crate::field_spec::{Field, FieldSpec, Fields};
 use crate::models::UploadField;
@@ -22,7 +22,7 @@ pub(super) fn field_spec() -> FieldSpec {
         .add(Field::text("permalink", TEXT))
         .add(Field::upload("doc_media_id", UploadField::document).label("field.doc"))
         .add(Field::text("video", TEXT))
-        .add(Field::integer("sort", SORT))
+        .add(Field::sort())
         .add(Field::checkbox("is_active", false))
         .group(Fields::seo)
 }

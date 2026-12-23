@@ -1,5 +1,5 @@
 // Port of eraCmsPhp DatePickerObject as DateComponent draws it with admin/inputs/input.blade.php.
-import { controlAttributes, text, type FieldProps } from './types';
+import { controlAttributes, controlClass, text, type FieldProps } from './types';
 import { DATE_PICKER, useDatePicker } from './useDatePicker';
 
 export default function DateField(props: FieldProps) {
@@ -8,7 +8,7 @@ export default function DateField(props: FieldProps) {
     return (
         <input
             type="text"
-            className="form-control datepicker"
+            className={controlClass(props.field, 'form-control datepicker')}
             autoComplete="off"
             {...controlAttributes(props)}
             {...picker}

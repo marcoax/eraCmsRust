@@ -65,6 +65,7 @@ function makeProps(): ListProps {
                 label: 'column.title',
                 type: 'editable',
                 class: '',
+                controlClass: '',
                 mobile: 'title',
                 orderable: false,
                 sortDirection: null,

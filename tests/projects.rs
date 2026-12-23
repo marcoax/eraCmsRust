@@ -596,17 +596,17 @@ async fn an_edit_keeps_what_it_omits_and_clears_what_it_empties(app: Application
     assert_eq!(saved.video, None);
     assert!(tags_of(id).await?.is_empty());
     let (en, it) = (text(id, "en").await?, text(id, "it").await?);
+    assert_eq!(en.permalink.as_deref(), Some("projects/launch"));
+    assert_eq!(it.permalink.as_deref(), Some("progetti-di-territorio/lancio"));
     assert_eq!((en.title.as_str(), en.slug.as_deref()), ("Revised", Some("launch")));
     assert_eq!((en.seo_title, en.seo_description, en.seo_no_index), (None, None, false));
     for text in [
         en.subtitle,
         en.r#abstract,
         en.description,
-        en.permalink,
         it.subtitle,
         it.r#abstract,
         it.description,
-        it.permalink,
     ] {
         assert!(text.is_none_or(|text| text.is_empty()));
     }
@@ -1082,5 +1082,39 @@ async fn deleting_a_category_leaves_its_projects_without_one(_app: Application) 
 
     assert_eq!(Project::find_or_fail(filed.id).await?.category_id, None);
     assert_eq!(CategoryTranslation::query().count().await?, 0);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_blank_permalink_is_generated_and_a_written_one_never_changes(app: Application) -> laravel::Result<()> {
+    let session = login(&app, "admin").await?;
+    authenticated(
+        app.post(CREATE).json(json!({
+            "title": "Big launch", "is_active": true, "permalink": " ", "secondary": { "title": "Grande lancio" }
+        })),
+        &session,
+    )
+    .await
+    .assert_redirect();
+    let id = Project::query().sole().await?.id;
+    let permalinks =
+        async || -> laravel::Result<_> { Ok((text(id, "en").await?.permalink, text(id, "it").await?.permalink)) };
+    let generated = (
+        Some("projects/big-launch".to_owned()),
+        Some("progetti-di-territorio/grande-lancio".to_owned()),
+    );
+    assert_eq!(permalinks().await?, generated);
+
+    authenticated(
+        app.put(edit(id)).json(json!({
+            "title": "Big launch", "is_active": true, "slug": "renamed", "permalink": "projects/big-launch",
+            "secondary": { "title": "Grande lancio", "slug": "rinominato" }
+        })),
+        &session,
+    )
+    .await
+    .assert_redirect();
+    assert_eq!(text(id, "en").await?.slug.as_deref(), Some("renamed"));
+    assert_eq!(permalinks().await?, generated);
     Ok(())
 }

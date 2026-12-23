@@ -33,6 +33,8 @@ export type CellProps = {
     /** The column's translated header, the cell's accessible name. */
     label: string;
     customTitles: string;
+    /** CSS classes the column adds to an editable cell's input. */
+    controlClass?: string;
     busy: boolean;
     /** Remounts the editable input, so a refused value gives way to the saved one. */
     revision: number;
@@ -86,14 +88,14 @@ function BooleanCell({ cell, label, busy, onSave }: CellProps) {
     );
 }
 
-function EditableCell({ rowId, cell, label, busy, revision, onSave }: CellProps) {
+function EditableCell({ rowId, cell, label, controlClass, busy, revision, onSave }: CellProps) {
     const saved = cellText(cell.value).replace(/\r\n?/g, '\n');
     if (!cell.edit) return saved;
     const Field = cell.edit.field === 'description' || saved.includes('\n') ? 'textarea' : 'input';
     return (
         <Field
             key={`${rowId}-${saved}-${revision}`}
-            className="form-control"
+            className={controlClass ? `form-control ${controlClass}` : 'form-control'}
             autoComplete="off"
             aria-label={label}
             defaultValue={saved}

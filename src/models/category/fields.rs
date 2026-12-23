@@ -1,5 +1,5 @@
 use super::Category;
-use crate::admin_fields::{SORT, TextField};
+use crate::admin_fields::TextField;
 use crate::admin_form::{AdminSection, FieldKind};
 use crate::field_spec::{Field, FieldSpec, Fields};
 use crate::models::UploadField;
@@ -15,7 +15,7 @@ pub(super) fn field_spec() -> FieldSpec {
         .add(Field::slug("slug"))
         .add(Field::textarea("description", RICH_TEXT).kind(|| FieldKind::RichText))
         .add(Field::upload("image_media_id", UploadField::image).label("field.image"))
-        .add(Field::integer("sort", SORT))
+        .add(Field::sort())
         .add(Field::checkbox("is_active", false))
         .group(Fields::seo)
 }

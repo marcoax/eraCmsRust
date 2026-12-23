@@ -1,11 +1,11 @@
 // A number input with the bounds and step its field declares, whole numbers by default, as PHP SortObject and NumberObject draw it.
-import { controlAttributes, text, type FieldProps, type FieldValue } from './types';
+import { controlAttributes, controlClass, text, type FieldProps, type FieldValue } from './types';
 
 export default function SortField(props: FieldProps) {
     return (
         <input
             type="number"
-            className="form-control"
+            className={controlClass(props.field, 'form-control')}
             autoComplete="off"
             min={props.field.min ?? undefined}
             max={props.field.max ?? undefined}

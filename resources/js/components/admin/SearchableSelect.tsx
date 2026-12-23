@@ -6,6 +6,8 @@ import { leaveIfSessionEnded } from './leaveIfSessionEnded';
 type Props = {
     attributes: InputHTMLAttributes<HTMLInputElement> & { id: string };
     labelId?: string;
+    /** CSS classes added to the whole control. */
+    className?: string;
     placeholder?: string;
     options?: RelationOption[];
     suggestUrl?: string;
@@ -106,7 +108,7 @@ export default function SearchableSelect(props: Props) {
 
     return (
         <div
-            className="relative"
+            className={props.className ? `relative ${props.className}` : 'relative'}
             onBlur={(event) => {
                 if (!event.currentTarget.contains(event.relatedTarget)) close();
             }}

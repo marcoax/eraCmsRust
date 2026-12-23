@@ -35,6 +35,7 @@ struct ColumnProps {
     #[serde(rename = "type")]
     kind: ColumnKind,
     class: &'static str,
+    control_class: &'static str,
     mobile: MobileRole,
     orderable: bool,
     sort_direction: Option<Direction>,
@@ -215,6 +216,7 @@ fn column_props(columns: &[&Column], sorts: &[ListSort]) -> Vec<ColumnProps> {
                 label: column.label,
                 kind: column.kind,
                 class: column.class.unwrap_or_default(),
+                control_class: column.control_class.unwrap_or_default(),
                 mobile: column.mobile,
                 orderable: column.order_field.is_some(),
                 sort_direction: rank.map(|rank| sorts[rank].direction),

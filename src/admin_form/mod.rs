@@ -18,7 +18,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
-pub use fields::{FieldKind, FormField, FormTab, RelationOption, coordinates, shown};
+pub use fields::{FieldKind, FormField, FormTab, RelationOption, SORT_CLASS, WHOLE_ROW, coordinates, shown};
 pub use media::{Cropper, ImageCrop, MediaUpload, SQUARE_CROPPER, StoredFile, image_crop, media_upload, media_uploads};
 pub use parent_tree::{TreeNode, TreeOption, ancestors_from, parent_tree};
 pub use processor::AdminFormProcessor;

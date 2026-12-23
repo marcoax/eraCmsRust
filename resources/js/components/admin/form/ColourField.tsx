@@ -2,7 +2,7 @@
 // a hex text input, its preview, the native picker and the clear button.
 import { useState, type ChangeEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { controlAttributes, text, type FieldProps } from './types';
+import { controlAttributes, controlClass, text, type FieldProps } from './types';
 
 const isHexColor = (color: string) => /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(color);
 
@@ -41,7 +41,7 @@ export default function ColourField(props: FieldProps) {
             <div className="input-group">
                 <input
                     type="text"
-                    className={`form-control${isTypedInvalid ? ' is-invalid' : ''}`}
+                    className={controlClass(props.field, `form-control${isTypedInvalid ? ' is-invalid' : ''}`)}
                     autoComplete="off"
                     {...controlAttributes(props)}
                     aria-invalid={props.invalid || isTypedInvalid || undefined}

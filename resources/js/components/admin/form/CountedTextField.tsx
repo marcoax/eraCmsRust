@@ -2,7 +2,7 @@
 // SeoCharsCounter.vue and composable/useCharsCounter.js: text counted against a recommended length, a warning only.
 import { useTranslation } from 'react-i18next';
 import ClearButton from './ClearButton';
-import { controlAttributes, text, type FieldProps } from './types';
+import { controlAttributes, controlClass, text, type FieldProps } from './types';
 
 type Level = 'empty' | 'short' | 'ok' | 'over';
 
@@ -27,7 +27,7 @@ export default function CountedTextField(props: FieldProps) {
     const level = levelOf(count, max);
     const hintId = `${props.id}-hint`;
     const attributes = {
-        className: 'form-control',
+        className: controlClass(props.field, 'form-control'),
         autoComplete: 'off',
         ...controlAttributes(props),
         'aria-describedby': [hintId, props.errorId].filter(Boolean).join(' '),

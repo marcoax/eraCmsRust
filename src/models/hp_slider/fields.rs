@@ -1,5 +1,5 @@
 use super::HpSlider;
-use crate::admin_fields::{SORT, TextField};
+use crate::admin_fields::TextField;
 use crate::admin_form::{AdminSection, FieldKind};
 use crate::field_spec::{Field, FieldSpec};
 use crate::models::translated_text::TITLE;
@@ -19,8 +19,5 @@ pub(super) fn field_spec() -> FieldSpec {
         )
         .add(Field::text("btn_title", BTN_TITLE).width("col-span-12 md:col-span-4"))
         .add(Field::image("image_media_id").label("field.image"))
-        .row([
-            Field::integer("sort", SORT).span(4),
-            Field::checkbox("is_active", true).span(4),
-        ])
+        .row([Field::sort().span(4), Field::checkbox("is_active", true).span(4)])
 }

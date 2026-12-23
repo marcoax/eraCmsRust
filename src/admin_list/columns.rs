@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use super::actions::allows;
 use super::{AdminList, ListPage, ListSection};
 use crate::admin_fields::Field;
-use crate::admin_form::AdminSection;
+use crate::admin_form::{AdminSection, SORT_CLASS};
 use crate::config::media as presets;
 use crate::models::{AdminUser, IMAGES, Media};
 
@@ -33,6 +33,8 @@ pub struct Column {
     /// The record field an extension Column Kind shows, as PHP `field`.
     pub field: Option<&'static str>,
     pub class: Option<&'static str>,
+    /// CSS classes for the input of an editable cell.
+    pub control_class: Option<&'static str>,
     pub order_field: Option<fn(Direction) -> Order>,
     editable: bool,
     pub mobile: MobileRole,
@@ -214,6 +216,7 @@ impl Column {
             kind,
             field: None,
             class: None,
+            control_class: None,
             order_field: None,
             editable: false,
             mobile: MobileRole::default_for(key, kind),
@@ -265,16 +268,22 @@ impl Column {
         }
     }
 
+    pub const fn control_class(self, control_class: &'static str) -> Self {
+        Self {
+            control_class: Some(control_class),
+            ..self
+        }
+    }
+
     pub const fn roles(self, roles: &'static [&'static str]) -> Self {
         Self { roles, ..self }
     }
 }
 
-/// PHP `option.php` `sort.list-class`.
-const SORT_CLASS: &str = "w-20";
-
 /// The editable `sort` column of a list: a section adds its ordering and writer.
-pub const SORT: Column = Column::new("sort", "column.sort", ColumnKind::Editable).class(SORT_CLASS);
+pub const SORT: Column = Column::new("sort", "column.sort", ColumnKind::Editable)
+    .class(SORT_CLASS)
+    .control_class(SORT_CLASS);
 
 impl MobileRole {
     /// PHP `ListMobileRole::forColumn` for a column without its own `mobile`.

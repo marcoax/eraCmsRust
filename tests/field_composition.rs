@@ -1,5 +1,6 @@
 use app::admin_fields::TextField;
 use app::admin_form::{FieldKind, FormTab};
+use app::admin_list::SORT;
 use app::field_spec::{Coordinates, DateRange, Field, FieldSpec, Fields};
 use app::models::AdminUser;
 use app::{coordinates, date_range};
@@ -200,4 +201,23 @@ async fn requiring_a_translated_field_defaults_to_the_primary_locale(_app: Appli
     };
     assert!(errors.errors().contains_key("city"));
     assert!(errors.errors().contains_key("secondary.district"));
+}
+
+#[test]
+fn the_sort_field_is_as_wide_as_the_one_in_the_lists_unless_the_section_says_otherwise() {
+    let [sort] = FieldSpec::new("pages")
+        .add(Field::sort())
+        .form_fields()
+        .try_into()
+        .unwrap();
+    assert_eq!((sort.key, sort.class), ("sort", SORT.control_class));
+    assert!(sort.class.unwrap().contains("w-[80px]"));
+
+    let [wider, city] = FieldSpec::new("pages")
+        .add(Field::sort().class("w-32"))
+        .add(Field::text("city", TextField { max_length: None }))
+        .form_fields()
+        .try_into()
+        .unwrap();
+    assert_eq!((wider.class, city.class), (Some("w-32"), None));
 }

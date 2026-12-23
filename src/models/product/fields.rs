@@ -1,7 +1,7 @@
 use laravel::validation::{DatabaseRules, Rule};
 
 use super::Product;
-use crate::admin_fields::{DecimalField, IntegerField, SORT, TextField, UniqueText};
+use crate::admin_fields::{DecimalField, IntegerField, TextField, UniqueText};
 use crate::admin_form::{AdminSection, FieldKind};
 use crate::config::capabilities::Capabilities;
 use crate::field_spec::{Field, FieldSpec, Fields};
@@ -69,10 +69,7 @@ pub(super) fn field_spec() -> FieldSpec {
         .add(Field::upload("doc_media_id", UploadField::document).label("field.doc"))
         .add(Field::text("video", TEXT))
         .group(quantities)
-        .row([
-            Field::integer("sort", SORT).span(6),
-            Field::checkbox("is_active", false).span(6),
-        ])
+        .row([Field::sort().span(6), Field::checkbox("is_active", false).span(6)])
         .group(Fields::seo)
 }
 

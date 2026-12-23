@@ -29,6 +29,8 @@ type Column = {
     label: string;
     type: ColumnKind;
     class: string;
+    /** CSS classes for the input of an editable cell. */
+    controlClass: string;
     /** Where the column sits in the card a row becomes below 768px (ListMobileRole.php). */
     mobile: 'media' | 'title' | 'meta' | 'control' | 'hidden';
     orderable: boolean;
@@ -328,6 +330,7 @@ export default function List({
                 cell={current}
                 label={column.label}
                 customTitles={customTitleList}
+                controlClass={column.controlClass}
                 busy={busy}
                 revision={revision}
                 onSave={save}

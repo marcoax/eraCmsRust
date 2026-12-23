@@ -202,7 +202,7 @@ fn declared_fields(parents: Value) -> Value {
         in_row(
             with(
                 plain("sort", "integer", "field.sort", false),
-                json!({ "min": 0, "max": null, "width": "col-span-4 sm:col-span-2 lg:col-span-1", "modalWidth": "col-span-4 sm:col-span-2 lg:col-span-1" })
+                json!({ "min": 0, "max": null, "width": "col-span-12 sm:col-span-9 lg:col-span-10", "modalWidth": "col-span-4 sm:col-span-2 lg:col-span-1", "class": "w-[80px] min-w-[80px]" })
             ),
             16,
             4

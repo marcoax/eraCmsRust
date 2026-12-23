@@ -15,11 +15,15 @@ export default function RichTextField(props: FieldProps) {
     );
     const loading = <div className="rich-text-loading" aria-busy="true" aria-labelledby={props.labelId} />;
 
-    if (!inBrowser) return loading;
-
     return (
-        <Suspense fallback={loading}>
-            <RichTextEditor {...props} />
-        </Suspense>
+        <div className={props.field.class}>
+            {inBrowser ? (
+                <Suspense fallback={loading}>
+                    <RichTextEditor {...props} />
+                </Suspense>
+            ) : (
+                loading
+            )}
+        </div>
     );
 }

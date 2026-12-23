@@ -1,7 +1,7 @@
 use laravel::validation::{DatabaseRules, Rule};
 
 use super::Widget;
-use crate::admin_fields::{SORT, TextField, UniqueText};
+use crate::admin_fields::{TextField, UniqueText};
 use crate::admin_form::{AdminSection, FieldKind};
 use crate::field_spec::{Field, FieldSpec};
 use crate::models::translated_text::TITLE;
@@ -28,5 +28,5 @@ pub(super) fn field_spec() -> FieldSpec {
         .add(Field::text("link", TEXT).extra_msg("form.linkOrArticleHelp"))
         .add(Field::checkbox("is_one_time", false))
         .add(Field::checkbox("is_active", true))
-        .add(Field::integer("sort", SORT))
+        .add(Field::sort())
 }

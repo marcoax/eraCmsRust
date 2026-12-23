@@ -12,6 +12,7 @@ mod fields;
 mod form;
 mod input;
 mod list;
+mod presenter;
 
 pub use input::ProductInput;
 
@@ -64,5 +65,6 @@ translated_fields! {
         description,
     },
     slug_and_seo: slug(Some(no_reserved_slug)),
+    generated_when_blank: { permalink: Product::full_slug },
     rich_text: [description],
 }

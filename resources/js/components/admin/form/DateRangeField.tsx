@@ -1,7 +1,7 @@
 // Port of eraCmsPhp resources/views/admin/inputs/date_range.blade.php (DateRangeObject): the start date, the end date's
 // label and the end date in one row, each date with its error under it.
 import { useTranslation } from 'react-i18next';
-import { controlAttributes, text, type FieldProps } from './types';
+import { controlAttributes, controlClass, text, type FieldProps } from './types';
 import { DATE_PICKER, useDatePicker } from './useDatePicker';
 
 export default function DateRangeField(props: FieldProps) {
@@ -16,7 +16,7 @@ export default function DateRangeField(props: FieldProps) {
             <div className="col-span-12 md:col-span-3 lg:col-span-5">
                 <input
                     type="text"
-                    className="form-control datetime-range"
+                    className={controlClass(props.field, 'form-control datetime-range')}
                     autoComplete="off"
                     {...controlAttributes(props)}
                     {...start}
@@ -31,7 +31,7 @@ export default function DateRangeField(props: FieldProps) {
             <div className="col-span-12 md:col-span-3 lg:col-span-5">
                 <input
                     type="text"
-                    className="form-control datetime-range"
+                    className={controlClass(props.field, 'form-control datetime-range')}
                     autoComplete="off"
                     id={end.id}
                     name={end.name}

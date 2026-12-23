@@ -5,7 +5,7 @@ use laravel::validation::{Rule, Rules};
 use serde_json::{Map, Value};
 
 use super::Social;
-use crate::admin_fields::{Field as InlineField, RequiredTextField, SORT, TextRules, text_value};
+use crate::admin_fields::{Field as InlineField, RequiredTextField, TextRules, text_value};
 use crate::admin_form::AdminSection;
 use crate::field_spec::{Field, FieldSpec};
 
@@ -72,6 +72,6 @@ pub(super) fn field_spec() -> FieldSpec {
         .add(Field::required_text("icon", IconField::TEXT).label("field.socialIcon"))
         .add(Field::required_text("link", LINK).label("field.socialLink"))
         .add(Field::image("image_media_id").label("field.image"))
-        .add(Field::integer("sort", SORT))
+        .add(Field::sort())
         .add(Field::checkbox("is_active", false))
 }

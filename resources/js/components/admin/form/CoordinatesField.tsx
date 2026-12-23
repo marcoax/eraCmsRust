@@ -10,7 +10,7 @@ import {
     type CoordinatesMap,
     type SearchFailure,
 } from './coordinatesMap';
-import { text, type FieldProps } from './types';
+import { controlClass, text, type FieldProps } from './types';
 
 /** Between the latitude and the longitude under the map, as AdminMapField.vue shows them. */
 const PAIR_SEPARATOR = ', ';
@@ -72,7 +72,7 @@ export default function CoordinatesField(props: FieldProps) {
 
     return (
         <div
-            className="@container flex min-w-0 flex-col gap-3"
+            className={controlClass(props.field, '@container flex min-w-0 flex-col gap-3')}
             role="group"
             aria-labelledby={props.labelId}
             aria-describedby={[props.errorId, lngField.errorId].filter(Boolean).join(' ') || undefined}
