@@ -20,7 +20,7 @@ List every **function** of the section, one row each: every column (with kind, o
 | # | Function | PHP source | Rust | Outcome | Evidence |
 | --- | --- | --- | --- | --- | --- |
 
-Start the table from [shared-rows.md](shared-rows.md): copy every row that applies, then add the section's own. Once the plan is approved, keep the table in one Markdown file outside the checkout: the build fills it, the reviewer reads it and the PR description carries it.
+Start the table from [shared-rows.md](shared-rows.md): copy every row that applies, then add the section's own. Keep the table in the [plan file](../SKILL.md#the-plan-file): the build fills it, the reviewer reads it and the PR description carries it.
 
 The plan shows the first three columns with the intended outcome. Where PHP contradicts itself (fieldspec against table, for example), ask.
 Every row where Rust differs from PHP and no default, issue or ADR already decides it, including a limit, a NOT NULL or a rule that PHP leaves to the database, is a question in the plan; its Evidence names where the maintainer or an issue approved it.
@@ -34,7 +34,7 @@ Before review, give each row one outcome:
 | Not supported | The issue covering the missing capability |
 | Missing | None: the work is not finished |
 
-Check the table against [lessons.md](lessons.md): for each recorded error that could apply here, confirm it did not recur.
+Then open the test each Ported row names and confirm that it asserts every value in the row.
 
 ## Separate review
 
@@ -49,7 +49,7 @@ Add every function it found that the table lacked as a Missing row. One Missing 
 
 The score is fixed at the first comparison, before any correction: `correct/total (missing, wrong)`, for example 21/24 (2 missing, 1 wrong). Total is every function on the merged list. A row is correct when the reviewer confirmed its outcome, so an honest *Not supported* counts; report how many those are beside the score.
 
-Append the run to [lessons.md](lessons.md), with every error, including those found later by the reviewer, the maintainer or after the merge. Give each one cause:
+Append the run to [lessons.md](lessons.md), the history that shows whether an error recurs: open it only now. Record every error, including those found later by the reviewer, the maintainer or after the merge. Give each one cause:
 
 | Cause | Action |
 | --- | --- |
