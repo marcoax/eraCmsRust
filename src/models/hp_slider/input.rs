@@ -24,18 +24,6 @@ pub struct HpSliderInput {
     #[serde(serialize_with = "serialize_optional")]
     pub sort: Sometimes<Option<i32>>,
     pub is_active: bool,
-    // The form never shows the slug and the SEO texts, so the field spec holds no rules for them.
-    #[serde(serialize_with = "serialize_optional")]
-    #[validate(regex(r"\A[a-z0-9-]+\z"), max_length(255))]
-    pub slug: Sometimes<Option<String>>,
-    #[serde(serialize_with = "serialize_optional")]
-    #[validate(max_length(255))]
-    pub seo_title: Sometimes<Option<String>>,
-    #[serde(serialize_with = "serialize_optional")]
-    #[validate(max_length(255))]
-    pub seo_description: Sometimes<Option<String>>,
-    #[serde(skip_serializing)]
-    pub seo_no_index: Sometimes<bool>,
     /// Shown by the form through `extra_values`, never from the record alone.
     #[serde(skip_serializing)]
     pub secondary: Option<HpSliderTextInput>,
@@ -52,10 +40,6 @@ impl Default for HpSliderInput {
             image_media_id: Sometimes::default(),
             sort: Sometimes::default(),
             is_active: HpSlider::field_spec().checkbox_default("is_active"),
-            slug: Sometimes::default(),
-            seo_title: Sometimes::default(),
-            seo_description: Sometimes::default(),
-            seo_no_index: Sometimes::default(),
             secondary: None,
         }
     }

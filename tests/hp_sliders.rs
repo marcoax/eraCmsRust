@@ -484,11 +484,9 @@ async fn the_form_draws_the_php_field_spec(app: Application) -> laravel::Result<
 }
 
 #[laravel::test]
-async fn a_slide_is_created_and_reopened_with_both_languages_and_no_slug(app: Application) -> laravel::Result<()> {
+async fn a_slide_is_created_and_reopened_with_both_languages(app: Application) -> laravel::Result<()> {
     let session = login(&app, "admin").await?;
-    let mut input = payload();
-    input["slug"] = json!("chosen");
-    let response = authenticated(app.post(CREATE).json(input), &session).await;
+    let response = authenticated(app.post(CREATE).json(payload()), &session).await;
     let created = HpSlider::query().sole().await?;
     response.assert_redirect_to(edit(created.id));
     assert_eq!(
@@ -496,9 +494,6 @@ async fn a_slide_is_created_and_reopened_with_both_languages_and_no_slug(app: Ap
         (Some(10), true, None)
     );
 
-    for locale in ["en", "it"] {
-        assert_eq!(text(created.id, locale).await?.slug, None);
-    }
     app.get(edit(created.id))
         .with_cookies_from(&session)
         .await

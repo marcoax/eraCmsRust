@@ -31,7 +31,6 @@ pub struct HpSlider {
     pub translation: HasOne<HpSliderTranslation>,
 }
 
-// eraCms PHP has neither slug nor SEO texts here: those columns of the block stay empty.
 translated_fields! {
     record: HpSlider,
     translation: HpSliderTranslation(hp_slider_id, hp_slider),
@@ -44,6 +43,5 @@ translated_fields! {
         #[validate(max_length(255))]
         btn_title,
     },
-    slug_and_seo: slug(None),
     rich_text: [description],
 }

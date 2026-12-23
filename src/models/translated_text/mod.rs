@@ -16,7 +16,8 @@ pub(crate) const TITLE: crate::admin_fields::RequiredTextField = crate::admin_fi
 };
 
 /// The same identifiers bind the translation columns, locale input and form values.
-/// The slug and SEO group is present only on translation tables with those columns.
+/// The slug and SEO group is present only on translation tables with those columns, `rich_text` only on those with
+/// texts to sanitize: each is declared without the other.
 ///
 /// The section's own input declares the Primary Locale text fields itself, as `Sometimes` like the Secondary Locale's, with the rules `text_fields` gives them:
 /// Laravel's Validate derive takes every field type of an input from the same place, so they cannot come from here.
@@ -27,9 +28,8 @@ macro_rules! translated_fields {
         text_input: $text_input:ident,
         input: $input:ident,
         text_fields: { $($(#[$rule:meta])* $field:ident,)* },
-        $(slug_and_seo: $slug:ident($reserved_slug:expr),
-          rich_text: [$($rich:ident),+ $(,)?],
-        )?
+        $(slug_and_seo: $slug:ident($reserved_slug:expr),)?
+        $(rich_text: [$($rich:ident),+ $(,)?],)?
     ) => {
         #[model(hooks)]
         pub struct $translation {
