@@ -91,8 +91,8 @@ function keepFocusInside(event: KeyboardEvent, dialog: HTMLElement | null) {
     const controls = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((control) => control.tabIndex >= 0);
     const [first, last] = [controls[0], controls.at(-1)];
     const focused = document.activeElement;
-    const isOutside = focused === document.body || focused === dialog;
-    if (event.shiftKey ? isOutside || focused === first : focused === document.body || focused === last) {
+    const isOutside = focused === dialog || (focused !== null && !dialog.contains(focused));
+    if (event.shiftKey ? isOutside || focused === first : isOutside || focused === last) {
         event.preventDefault();
         (event.shiftKey ? last : first)?.focus();
     }

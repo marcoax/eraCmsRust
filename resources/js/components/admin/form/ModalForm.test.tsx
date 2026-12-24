@@ -134,6 +134,10 @@ it('keeps the focus inside while open and gives it back when closed', () => {
     press('Tab');
     expect(document.activeElement).toBe(button('en'));
 
+    act(() => opener.focus());
+    press('Tab');
+    expect(document.activeElement).toBe(button('en'));
+
     act(() => root.render(null));
     expect(document.activeElement).toBe(opener);
 });
