@@ -4,6 +4,7 @@ use serde::Serialize;
 
 use crate::config::company::Company;
 use crate::config::website_locales::WebsiteLocales;
+use crate::http::website_menu::{MenuEntry, support_links};
 use crate::models::{Article, ArticleTranslation, Setting, Social, SortedBuilder};
 
 /// eraCms PHP finds these pages by the ids of its dump. Here the slug in the Primary Locale names them.
@@ -23,6 +24,8 @@ pub(crate) struct WebsiteFooter {
     version: &'static str,
     company: Company,
     socials: Vec<SocialLink>,
+    /// The "Support" column. The "Site" one shows the entries of the main menu.
+    support_links: Vec<MenuEntry>,
     #[serde(skip_serializing_if = "Option::is_none")]
     privacy_url: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -51,6 +54,7 @@ impl WebsiteFooter {
             version: laravel::VERSION,
             company: laravel::config().section::<Company>().clone(),
             socials: social_links().await?,
+            support_links: support_links(locale).await?,
             privacy_url: page_url(PRIVACY_SLUG, locale).await?,
             cookie_url: page_url(COOKIE_SLUG, locale).await?,
             credits_url: setting(CREDITS_URL).await?,

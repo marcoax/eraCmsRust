@@ -27,7 +27,7 @@ fn italian_only() -> Application {
 }
 
 fn local() -> Application {
-    app::testing::on_empty_database("local").create()
+    app::testing::on_empty_database_for_pages("local").create()
 }
 
 fn install(app: &Application, command: &str, profile: &'static str) -> TestCommand {

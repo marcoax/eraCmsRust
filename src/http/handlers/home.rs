@@ -21,6 +21,7 @@ pub async fn show(request: Request) -> laravel::Result<Page> {
     Ok(inertia::render(
         "Home",
         props! {
+            "currentArticle.id" => text.article_id,
             "article.title" => &text.title,
             if let Some(subtitle) = subtitle {
                 "article.subtitle" => subtitle,

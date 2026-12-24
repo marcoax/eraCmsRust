@@ -1,17 +1,12 @@
 import { Link } from '@inertiajs/react';
 import { useTranslation } from 'react-i18next';
+import { plainTitle, TITLE_LINE_BREAK } from '../components/website/plainTitle';
 
 const CRUMB_SEPARATOR = '/';
-const TITLE_LINE_BREAK = /<br\s*\/?>/i;
 
 /** A `<br>` typed in the title breaks the heading line, as eraCms PHP `headingTitle()`; the rest stays text. */
 function headingTitle(title: string) {
     return title.split(TITLE_LINE_BREAK).flatMap((line, index) => (index === 0 ? [line] : [<br key={index} />, line]));
-}
-
-/** The title on one line, for the breadcrumb, as eraCms PHP `plainTitle()` turns a `<br>` into a space. */
-function plainTitle(title: string) {
-    return title.split(TITLE_LINE_BREAK).join(' ');
 }
 
 interface Props {

@@ -4,16 +4,43 @@ import type { WebsiteLocale } from '../../i18n/website';
 
 const LANGUAGE_NAMES: Record<WebsiteLocale, string> = { en: 'English', it: 'italiano' };
 
-const ITEM =
+const JOINED_ITEM =
     "inline-flex min-h-11 items-center px-1.5 not-first:before:pr-1.5 not-first:before:text-ink-200 not-first:before:content-['/']";
+const JOINED = 'min-h-11 rounded-pill border px-2.5 text-[13px]';
+
+/** The looks of eraCms PHP: `.nav-lang`, the same with `.nav-lang-dark`, and `.nav-lang-pills.nav-lang-dark`. */
+const LOOKS = {
+    light: {
+        nav: `${JOINED} border-ink-200`,
+        current: `${JOINED_ITEM} text-surface-inverse`,
+        other: `${JOINED_ITEM} text-ink-400 hover:text-accent`,
+    },
+    dark: {
+        nav: `${JOINED} border-white/40`,
+        current: `${JOINED_ITEM} text-surface-inverse-foreground`,
+        other: `${JOINED_ITEM} text-ink-400 hover:text-accent`,
+    },
+    darkPills: {
+        nav: 'gap-1 text-xs md:text-[13px]',
+        current:
+            'inline-flex min-h-11 min-w-11 items-center justify-center rounded-pill bg-surface px-3 text-surface-foreground',
+        other: 'inline-flex min-h-11 min-w-11 items-center justify-center rounded-pill px-3 hover:text-accent',
+    },
+};
 
 interface Props {
     websiteLocale: WebsiteLocale;
     websiteLocales?: { locale: WebsiteLocale; href: string }[];
 }
 
-/** The `.nav-lang` pill of eraCms PHP, with a single Website Locale nothing. */
-export default function LanguageSelector({ className = '' }: { className?: string }) {
+/** With a single Website Locale, nothing. */
+export default function LanguageSelector({
+    look = 'light',
+    className = '',
+}: {
+    look?: keyof typeof LOOKS;
+    className?: string;
+}) {
     const { websiteLocale, websiteLocales } = usePage<Props & Record<string, unknown>>().props;
     const { t } = useTranslation('website');
 
@@ -21,7 +48,7 @@ export default function LanguageSelector({ className = '' }: { className?: strin
         websiteLocales && (
             <nav
                 aria-label={t('layout.languageSelector')}
-                className={`inline-flex min-h-11 items-center rounded-pill border border-ink-200 px-2.5 font-mono text-[13px] uppercase ${className}`}
+                className={`inline-flex items-center font-mono uppercase ${LOOKS[look].nav} ${className}`}
             >
                 {websiteLocales.map(({ locale, href }) =>
                     locale === websiteLocale ? (
@@ -30,7 +57,7 @@ export default function LanguageSelector({ className = '' }: { className?: strin
                             lang={locale}
                             title={LANGUAGE_NAMES[locale]}
                             aria-current="true"
-                            className={`${ITEM} text-surface-inverse`}
+                            className={LOOKS[look].current}
                         >
                             {locale}
                         </span>
@@ -41,7 +68,7 @@ export default function LanguageSelector({ className = '' }: { className?: strin
                             hrefLang={locale}
                             lang={locale}
                             title={LANGUAGE_NAMES[locale]}
-                            className={`${ITEM} text-ink-400 hover:text-accent`}
+                            className={LOOKS[look].other}
                         >
                             {locale}
                         </Link>

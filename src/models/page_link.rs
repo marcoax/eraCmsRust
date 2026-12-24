@@ -32,7 +32,7 @@ impl ValidationRule for PageLink {
 }
 
 /// Parsing alone would also take `https:example.com` and a URL with spaces.
-fn is_full_url(link: &str) -> bool {
+pub(crate) fn is_full_url(link: &str) -> bool {
     link.contains("://")
         && !link.contains(|c: char| c.is_whitespace() || c.is_control() || c == '\\')
         && Url::parse(link).is_ok_and(|url| matches!(url.scheme(), "http" | "https"))
