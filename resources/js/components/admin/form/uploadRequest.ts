@@ -19,9 +19,18 @@ export function uploadRefusal(t: TFunction<'admin'>, message: unknown, limits: U
             return t('media.tooLarge', { size: fileSize(limits.maxKilobytes) });
         case 'media.tooWide':
             return t('media.tooWide', { pixels: limits.maxDimension ?? 0 });
+        case 'media.unknownCategory':
+            return t('media.unknownCategory');
         default:
             return t('media.error');
     }
+}
+
+/** The refusal to show: the file's own error, or another field's such as a stale category. */
+export function uploadServerError(response: { errors?: Record<string, unknown[]> } | null): unknown {
+    const errors = response?.errors;
+
+    return errors?.[UPLOAD_FIELD]?.[0] ?? Object.values(errors ?? {}).flat()[0];
 }
 
 type Upload = {
@@ -57,7 +66,7 @@ export function uploadRequest({ url, fields = {}, args, accept, refuse }: Upload
         }
         const id = request.status >= 200 && request.status < 300 ? accept(response) : null;
         if (id === null) {
-            error(refuse(response?.errors?.[UPLOAD_FIELD]?.[0]));
+            error(refuse(uploadServerError(response)));
             return;
         }
         load(id);
