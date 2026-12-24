@@ -3,6 +3,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::Request;
 
 use crate::config::website_locales::WebsiteLocales;
+use crate::http::page_meta::article_page_meta;
 use crate::models::{Article, drop_blank};
 
 pub async fn show(request: Request) -> laravel::Result<Page> {
@@ -15,7 +16,7 @@ pub async fn show(request: Request) -> laravel::Result<Page> {
     let subtitle = drop_blank(text.subtitle.as_deref());
     let description = drop_blank(text.description.as_deref());
 
-    head::merge(Head::new().title(&text.title));
+    head::merge(article_page_meta(&text.title));
 
     Ok(inertia::render(
         "Home",

@@ -1,12 +1,13 @@
 use std::borrow::Cow;
 
-use laravel::head::{self, Head};
+use laravel::head;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use percent_encoding::percent_decode_str;
 
 use crate::config::website_locales::WebsiteLocales;
 use crate::http::middleware::language_links;
+use crate::http::page_meta::article_page_meta;
 use crate::models::{Article, ArticleTranslation, HOME_SLUG, drop_blank, is_reserved_slug};
 
 /// An Article's page on the website, the content of eraCms PHP `ArticleViewModel::show` with the `website.normal`
@@ -42,7 +43,7 @@ pub async fn show(request: Request) -> laravel::Result<Page> {
         None
     };
 
-    head::merge(Head::new().title(&text.title));
+    head::merge(article_page_meta(&text.title));
 
     Ok(inertia::render(
         "Article",
