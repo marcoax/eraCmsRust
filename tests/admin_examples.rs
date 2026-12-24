@@ -443,6 +443,36 @@ async fn the_example_form_lists_and_saves_all_four_article_relations(app: Applic
 }
 
 #[laravel::test]
+async fn the_example_form_offers_the_articles_in_the_order_of_the_list_filter(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    for title in ["Zeta", "alfa", "Èlite", "Beta"] {
+        Article::compose(ArticleInput {
+            title: Some(title.into()),
+            ..Default::default()
+        })
+        .await?;
+    }
+    let labels = |fields: &Value, key: &str| -> Vec<String> {
+        let field = fields.as_array().unwrap().iter().find(|field| field["key"] == key);
+        field.unwrap()["options"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|option| option["label"].as_str().unwrap().to_owned())
+            .collect()
+    };
+
+    let form = app.get(CREATE).with_cookies_from(&login).await.assert_inertia();
+    let list = app.get(LIST).with_cookies_from(&login).await.assert_inertia();
+
+    let offered = labels(form.prop("fields").unwrap(), "article_id");
+    assert_eq!(offered.len(), 4);
+    assert_eq!(offered, labels(list.prop("search.fields").unwrap(), "article_id"));
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn an_omitted_article_selection_is_cleared_like_an_empty_one(app: Application) -> laravel::Result<()> {
     let login = logged_in(&app).await?;
     let article = Article::factory().create().await?;

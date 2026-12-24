@@ -111,7 +111,7 @@ impl Article {
             .order_by(Article::id)
     }
 
-    /// The Articles with a Primary Locale title, as the parent tree places them.
+    /// The Articles with a Primary Locale title, by title then id, for the parent tree and the flat Article options.
     pub(in crate::models) async fn tree_nodes() -> laravel::Result<Vec<TreeNode>> {
         let nodes = Article::query()
             .titles_with((Article::parent_id, Article::sort))
