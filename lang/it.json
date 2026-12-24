@@ -228,5 +228,21 @@
     "User Reset Password Notification": "Notifica richiesta reset password",
     "You are receiving this email because we received a password reset request for your account.": "Ti abbiamo mandato questo messaggio perchè hai richiesto il reset della password.",
     "If you did not request a password reset, no further action is required.": "Se non hai richiesto il reset della password ignora questo messaggio.",
-    "Reset password": "Reset password"
+    "Reset password": "Reset password",
+    "surname": "Cognome",
+    "phone": "Telefono",
+    "company": "Azienda",
+    "subject": "Oggetto",
+    "message": "Messaggio",
+    "privacy": "Privacy",
+    "Name": "Nome",
+    "Company": "Azienda",
+    "Email": "Email",
+    "Telephone": "Telefono",
+    "Subject": "Oggetto",
+    "Message": "Messaggio",
+    "Contacts": "Contatti",
+    "New request info from": "Nuova richiesta informazioni da",
+    "The reCAPTCHA verification failed. Please try again.": "La verifica reCAPTCHA non è riuscita. Riprova.",
+    "Too many requests. Please try again in a minute.": "Troppe richieste. Riprova tra un minuto."
 }

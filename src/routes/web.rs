@@ -1,8 +1,11 @@
+use laravel::http::middleware::PreventRequestForgery;
 use laravel::prelude::*;
 
 use crate::config::admin_path::AdminPath;
 use crate::config::website_locales::WebsiteLocales;
-use crate::http::handlers::{articles, home, news, news_tags};
+use crate::config::website_routes::CONTACTS;
+use crate::http::handlers::{articles, contacts, home, news, news_tags};
+use crate::http::middleware::{limit_submissions, require_capability, require_csrf_token, set_website_locale};
 use crate::routes::admin;
 
 pub(crate) fn routes(
@@ -20,6 +23,7 @@ pub(crate) fn routes(
             route.get(&format!("/{locale}/news"), news::index);
             route.get(&format!("/{locale}/news/tags/{{tag}}"), news_tags::show);
             route.get(&format!("/{locale}/news/{{slug}}"), news::show);
+            contact_routes(route, locale, &format!("/{locale}"));
             route.get(&format!("/{locale}/{{slug}}"), articles::show);
         }
         route.fallback(async || laravel::abort(404));
@@ -28,7 +32,28 @@ pub(crate) fn routes(
         route.get("/news", news::index);
         route.get("/news/tags/{tag}", news_tags::show);
         route.get("/news/{slug}", news::show);
+        contact_routes(route, &locales.primary, "");
         // As the fallback, the Article lookup comes after the files in `public/`, which share its root.
         route.fallback(articles::show);
     }
+}
+
+/// A Website Locale without a path pattern has no Contacts page.
+fn contact_routes(route: &mut Router, locale: &str, prefix: &str) {
+    let Some(path) = CONTACTS.resolve(locale, &[]) else {
+        return;
+    };
+    let path = format!("{prefix}/{path}");
+    route.get(&path, contacts::show).middleware(set_website_locale);
+    route
+        .without_middleware::<PreventRequestForgery>()
+        .middleware((
+            limit_submissions("contact-form", 5),
+            require_capability(|capabilities| capabilities.contact_form),
+            require_csrf_token,
+            set_website_locale,
+        ))
+        .group(|route| {
+            route.post(&path, contacts::store);
+        });
 }

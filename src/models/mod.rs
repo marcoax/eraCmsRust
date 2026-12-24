@@ -31,7 +31,7 @@ mod tag;
 mod translated_text;
 mod widget;
 pub use category::{Category, CategoryTranslation};
-pub use contact::Contact;
+pub use contact::{Contact, ContactRequest};
 pub use country::Country;
 pub use domain::{Domain, DomainBuilder, DomainFactory, DomainTranslation};
 pub use example::{Example, ExampleFactory, ExampleInput, ExampleTextInput, ExampleTranslation};

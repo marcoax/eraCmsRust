@@ -21,3 +21,14 @@ pub struct Setting {
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
+
+impl Setting {
+    /// The value of the Setting `key`, when it exists and is not blank.
+    pub async fn filled(key: &str) -> laravel::Result<Option<String>> {
+        let setting = Self::query().filter(Self::key.eq(key)).first().await?;
+
+        Ok(setting
+            .and_then(|setting| setting.value)
+            .filter(|value| !value.trim().is_empty()))
+    }
+}

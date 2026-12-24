@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 @import '@fortawesome/fontawesome-free/css/all.css';
 @import './website/news.css';
+@import './website/contacts.css';
 
 @source '../js';
 
@@ -34,6 +35,10 @@
     --color-dots-dot: #00000022;
     --color-contact: oklch(0.93 0.01 0);
     --color-contact-hover: oklch(0.77 0.02 40.73);
+    --color-feedback-success: #e9f6ee;
+    --color-feedback-success-foreground: #14532d;
+    --color-feedback-error: #fdecec;
+    --color-feedback-error-foreground: #8f1016;
 
     /* Neutral greys, light to dark: dividers, glyphs, secondary text. */
     --color-ink-100: #eeeeee;

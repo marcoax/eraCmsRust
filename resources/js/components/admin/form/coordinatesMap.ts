@@ -24,14 +24,6 @@ export type GoogleMaps = {
     };
 };
 
-declare global {
-    interface Window {
-        google?: { maps?: GoogleMaps };
-        /** Called by Google when it rejects the API key. */
-        gm_authFailure?: () => void;
-    }
-}
-
 /** A position as its two fields post it. */
 export type Coordinates = { lat: string; lng: string };
 
@@ -110,31 +102,4 @@ export function mountCoordinatesMap(
             marker.setMap(null);
         },
     };
-}
-
-let loading: Promise<GoogleMaps> | null = null;
-
-/** Shares the pending Maps script request and allows a retry after a load failure. */
-export function loadGoogleMaps(key: string): Promise<GoogleMaps> {
-    const loaded = window.google?.maps;
-    if (loaded) return Promise.resolve(loaded);
-    loading ??= new Promise<GoogleMaps>((resolve, reject) => {
-        const script = document.createElement('script');
-        script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}`;
-        script.async = true;
-        script.onload = () => {
-            const maps = window.google?.maps;
-            if (maps) resolve(maps);
-            else reject(new Error('Google Maps did not load.'));
-        };
-        script.onerror = () => {
-            script.remove();
-            reject(new Error('Google Maps did not load.'));
-        };
-        document.head.append(script);
-    }).catch((error: unknown) => {
-        loading = null;
-        throw error;
-    });
-    return loading;
 }

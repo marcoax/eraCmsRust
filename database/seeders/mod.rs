@@ -127,6 +127,20 @@ const SETTINGS: &[(&str, &str, &str, &str)] = &[
         "1",
         "Email and phone bar at the bottom of the screen on phones (1 = on)",
     ),
+    (
+        "captcha",
+        "captcha_site",
+        "",
+        "Google reCAPTCHA v3 site key of the website forms (blank = no check)",
+    ),
+    (
+        "captcha",
+        "captcha_secret",
+        "",
+        "Google reCAPTCHA v3 secret key of the website forms",
+    ),
+    ("GMAPS", "LAT", "", "Latitude of the marker on the Contacts map"),
+    ("GMAPS", "LNG", "", "Longitude of the marker on the Contacts map"),
 ];
 
 #[seeder]

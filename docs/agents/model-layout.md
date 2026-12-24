@@ -44,7 +44,7 @@ The PHP presenters of the models that exist here, under `app/eraCms/Domain/` unl
 | Article | `Article/ArticlePresenter.php` | – | Address: `getFullSlug`, `getPermalink`, `getPermalinkById`, `navLink`. Texts: `navTitle` (menu title, else title), `btnTitle`, `altSeoTitle` (SEO title, else menu title). Style: `isFeaturedInMenu`, `navCssClass`, `breadcrumbColor` |
 | News | `News/NewsPresenter.php` | – | `getPermalink`, `listUrl`, `getFormattedDate` and `getCardDate` (publication date in the site's format), `getExcerpt` (description cut to a length, with or without tags) |
 | Category | `Category/CategoryPresenter.php` | – | `getFullSlug`, `getPermalink`, `nav_title`, `nav_link` |
-| Contact | `Contact/ContactPresenter.php` | – | `fullName` (name and surname) |
+| Contact | `Contact/ContactPresenter.php` | `full_name` | – |
 | Newsletter | `Newsletter/NewsletterPresenter.php` | – | `coupon_url` |
 | Social | `Social/SocialPresenter.php` | `link_href` (`mailto:` for an email address), `opens_in_new_tab` | `hasStackedIcon`: `WebsiteFooter.tsx` splits the icon |
 | Media | `Media/MediaPresenter.php`, `Media/ImagePresenter.php` | `url` and `variant_url` (`preview`, `previewThumb`), in `media/mod.rs` and `media/variant.rs` because they read the disk | `getFileSize` (readable size), `fileExtension`, `fileTypeIcon`, `category` |

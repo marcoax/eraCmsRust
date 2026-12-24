@@ -4,7 +4,11 @@ use laravel::time::Timestamp;
 use super::Product;
 
 mod factory;
+mod input;
 mod list;
+mod presenter;
+
+pub use input::ContactRequest;
 
 /// An information request. The website creates it, the admin lists it and marks it as read.
 #[model]
