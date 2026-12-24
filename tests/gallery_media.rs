@@ -10,10 +10,12 @@ use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
-const HILLS: &[u8] = include_bytes!("../database/seeders/media/sample-hills.jpg");
-
 fn jpg(name: &str) -> Attachment {
-    Attachment::from_data(HILLS.to_vec(), name.to_owned())
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    image::RgbImage::new(64, 48)
+        .write_to(&mut bytes, image::ImageFormat::Jpeg)
+        .expect("a JPEG encodes");
+    Attachment::from_data(bytes.into_inner(), name.to_owned())
 }
 
 fn pdf(name: &str) -> Attachment {

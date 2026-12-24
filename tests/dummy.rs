@@ -52,15 +52,24 @@ async fn log_in(app: &Application) -> laravel::Result<TestResponse> {
 async fn assert_every_page_opens(app: &Application) -> laravel::Result<()> {
     for text in ArticleTranslation::query().get().await? {
         let address = text.page_path().expect("a sample page has an address");
-        let home = text.slug.as_deref() == Some("home");
         app.get(&address)
             .await
             .assert_ok()
             .assert_dont_see_html("noindex")
             .assert_inertia()
-            .component(if home { "Home" } else { "Article" })
-            .equals("article.title", &text.title)
-            .has("article.description");
+            .component(match text.slug.as_deref() {
+                Some("home") => "Home",
+                Some("contacts" | "contatti") => "Contacts",
+                Some("news") => "News/Index",
+                _ => "Article",
+            })
+            .equals(
+                match text.slug.as_deref() {
+                    Some("contacts" | "contatti" | "news") => "title",
+                    _ => "article.title",
+                },
+                &text.title,
+            );
     }
     Ok(())
 }
@@ -215,19 +224,19 @@ async fn the_sample_content_is_connected_on_the_website_and_in_the_admin(app: Ap
             .iter()
             .map(|metric| (metric.value, metric.unit.as_deref()))
             .collect::<Vec<_>>(),
-        [(100, Some("+")), (13, None), (8, Some(".5"))]
+        [(100, Some("+")), (0, Some(".5")), (1, Some(".99"))]
     );
     app.get("/admin-era/list/metrics")
         .with_cookies_from(&login)
         .await
         .assert_inertia()
         .has_count("rows", 3)
-        .equals("rows.0.cells.1.value", "websites built with eraCms");
+        .equals("rows.0.cells.1.value", "websites built with eraCms PHP");
     let italian = MetricTranslation::query()
         .filter(MetricTranslation::locale.eq("it") & MetricTranslation::metric_id.eq(metrics[0].id))
         .sole()
         .await?;
-    assert_eq!(italian.title, "siti realizzati con eraCms");
+    assert_eq!(italian.title, "siti realizzati con eraCms PHP");
 
     let tags = Tag::query().with(Tag::translations).order_by(Tag::id).get().await?;
     let title = |tag: &Tag, locale: &str| {
@@ -266,11 +275,7 @@ async fn the_sample_content_is_connected_on_the_website_and_in_the_admin(app: Ap
                 widget.sort
             ))
             .collect::<Vec<_>>(),
-        [
-            (Some("modal-promo"), true, true, Some(10)),
-            (Some("shop-banner"), true, false, Some(20)),
-            (Some("min-order-amount-banner"), true, false, Some(30)),
-        ]
+        [(Some("modal-promo"), true, true, Some(10))]
     );
     let promo = &widgets[0];
     assert_eq!(
@@ -291,14 +296,12 @@ async fn the_sample_content_is_connected_on_the_website_and_in_the_admin(app: Ap
     };
     assert_eq!(title(promo, "en"), "Welcome to the eraCms demo");
     assert_eq!(title(promo, "it"), "Benvenuto nella demo di eraCms");
-    assert_eq!(title(&widgets[1], "en"), "Demo store");
-    assert_eq!(title(&widgets[2], "en"), "Min order amount");
-    assert_eq!(WidgetTranslation::query().count().await?, 6);
+    assert_eq!(WidgetTranslation::query().count().await?, 2);
     app.get("/admin-era/list/widgets")
         .with_cookies_from(&login)
         .await
         .assert_inertia()
-        .has_count("rows", 3)
+        .has_count("rows", 1)
         .equals("rows.0.label", "Welcome to the eraCms demo");
 
     let faqs = Faq::query().with(Faq::translations).order_by(Faq::sort).get().await?;
@@ -331,8 +334,16 @@ async fn the_sample_content_is_connected_on_the_website_and_in_the_admin(app: Ap
     assert_eq!(
         texts,
         [
-            ("en", "eraCms, the open-source CMS for Laravel", Some("About eraCms")),
-            ("it", "eraCms, il CMS open source per Laravel", Some("Il progetto")),
+            (
+                "en",
+                "eraCms, the open-source CMS for Laravel for Rust",
+                Some("About eraCms")
+            ),
+            (
+                "it",
+                "eraCms, il CMS open source per Laravel for Rust",
+                Some("Il progetto")
+            ),
         ]
     );
     for text in slide.translations.iter() {
@@ -361,6 +372,7 @@ async fn the_sample_content_is_connected_on_the_website_and_in_the_admin(app: Ap
                 };
                 let mut tags: Vec<_> = news.tags.iter().filter_map(|tag| tag.slug.clone()).collect();
                 tags.sort();
+                assert!(news.image_media_id.is_some() && news.video.is_none());
                 (
                     news.published_at.map(|date| date.to_string()).unwrap_or_default(),
                     text("en"),
@@ -384,8 +396,8 @@ async fn the_sample_content_is_connected_on_the_website_and_in_the_admin(app: Ap
             ),
             (
                 "2026-12-01",
-                "From catalogue to cart",
-                "Dal catalogo al carrello",
+                "The media library: images and documents",
+                "La libreria media: immagini e documenti",
                 "artisan php tag",
             ),
         ]
@@ -441,22 +453,12 @@ async fn assert_sample_products() -> laravel::Result<()> {
         .iter()
         .map(|product| {
             assert!(product.is_active && product.image_media_id.is_some());
-            for (locale, subtitle, notice) in [
-                ("en", "Demo product", "Demo store: no real purchases are made."),
-                (
-                    "it",
-                    "Prodotto dimostrativo",
-                    "Store dimostrativo: nessun acquisto è reale.",
-                ),
-            ] {
+            for (locale, subtitle) in [("en", "Demo product"), ("it", "Prodotto dimostrativo")] {
                 let text = product.translations.iter().find(|text| text.locale == locale).unwrap();
                 let summary = text.seo_description.as_deref().unwrap();
                 assert_eq!(text.subtitle.as_deref(), Some(subtitle));
                 assert_eq!(text.seo_title.as_deref(), Some(text.title.as_str()));
-                assert_eq!(
-                    text.description.as_deref(),
-                    Some(format!("<p>{summary}</p>\n<p>{notice}</p>").as_str())
-                );
+                assert_eq!(text.description.as_deref(), Some(format!("<p>{summary}</p>").as_str()));
                 assert!(
                     text.permalink
                         .as_deref()
@@ -512,6 +514,7 @@ async fn assert_sample_projects() -> laravel::Result<()> {
                 let (permalink, slug) = (text(locale).permalink.as_deref(), text(locale).slug.as_deref());
                 assert!(permalink.unwrap().ends_with(&format!("/{}", slug.unwrap())));
             }
+            assert!(project.video.is_none());
             (
                 project.sort.unwrap(),
                 project.category.as_ref().map_or("", HasTranslations::primary_title),
@@ -519,7 +522,6 @@ async fn assert_sample_projects() -> laravel::Result<()> {
                 text("it").title.as_str(),
                 tags.join(" "),
                 project.image_media_id.is_some(),
-                project.video.is_some(),
             )
         })
         .collect();
@@ -532,8 +534,7 @@ async fn assert_sample_projects() -> laravel::Result<()> {
                 "Fruit farm website",
                 "Sito di un’azienda agricola",
                 "artisan e-commerce php tag",
-                true,
-                false
+                true
             ),
             (
                 20,
@@ -541,7 +542,6 @@ async fn assert_sample_projects() -> laravel::Result<()> {
                 "Cheese shop catalogue",
                 "Catalogo di un caseificio",
                 "php tag",
-                true,
                 true
             ),
             (
@@ -550,8 +550,7 @@ async fn assert_sample_projects() -> laravel::Result<()> {
                 "Mountain hut portfolio",
                 "Portfolio di un rifugio",
                 "e-commerce",
-                true,
-                false
+                true
             ),
             (
                 40,
@@ -559,8 +558,7 @@ async fn assert_sample_projects() -> laravel::Result<()> {
                 "Local news site",
                 "Sito di notizie locali",
                 "e-commerce php",
-                false,
-                true
+                false
             ),
             (
                 50,
@@ -568,20 +566,73 @@ async fn assert_sample_projects() -> laravel::Result<()> {
                 "Delicatessen website",
                 "Sito di una gastronomia",
                 "e-commerce php",
-                true,
-                false
+                true
             ),
         ]
-        .map(|(sort, category, en, it, tags, image, video)| (
-            sort,
-            category,
-            en,
-            it,
-            tags.to_owned(),
-            image,
-            video
-        ))
+        .map(|(sort, category, en, it, tags, image)| (sort, category, en, it, tags.to_owned(), image))
     );
+    Ok(())
+}
+
+type Links = &'static [(&'static str, &'static str)];
+
+const ENGLISH_MENU: Links = &[
+    ("Home", "/en/"),
+    ("About eraCms", "/en/company"),
+    ("Getting started", "/en/getting-started"),
+    ("Page with an image", "/en/page-with-image"),
+    ("Page with a document", "/en/page-with-document"),
+    ("News", "/en/news"),
+    ("Contacts", "/en/contacts"),
+    ("Installation Guide", README),
+];
+const ITALIAN_MENU: Links = &[
+    ("Home", "/it/"),
+    ("Il progetto", "/it/azienda"),
+    ("Per iniziare", "/it/per-iniziare"),
+    ("Pagina con immagine", "/it/pagina-con-immagine"),
+    ("Pagina con documento", "/it/pagina-con-documento"),
+    ("News", "/it/news"),
+    ("Contatti", "/it/contatti"),
+    ("Guida all’installazione", README),
+];
+const README: &str = "https://github.com/marcoax/eraCmsRust/blob/main/README.md";
+
+/// The menu, the policies of the footer and every part of the Home, the banner leading to Contacts.
+async fn assert_home_and_menus(app: &Application, home: &str, menu: Links, contacts: &str) {
+    let entries = move |entries: Vec<Value>| {
+        entries
+            .iter()
+            .map(|entry| (entry["label"].as_str().unwrap(), entry["href"].as_str().unwrap()))
+            .eq(menu.iter().copied())
+    };
+    let prefix = home.trim_end_matches('/');
+
+    app.get(home)
+        .await
+        .assert_inertia()
+        .satisfies("mainMenu", entries)
+        .equals("footer.supportLinks.0.label", "Cookie Policy")
+        .has_count("footer.supportLinks", 1)
+        .equals("footer.cookieUrl", format!("{prefix}/cookie-policy"))
+        .equals("footer.privacyUrl", format!("{prefix}/privacy"))
+        .has("article.description")
+        .has_count("slider.slides", 1)
+        .has_count("metrics", 3)
+        .has("about.image")
+        .has("about.button.href")
+        .has_count("news", 3)
+        .has("banner.image")
+        .equals("banner.button.href", contacts);
+}
+
+#[laravel::test]
+async fn the_menu_and_the_home_are_complete_in_both_locales(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("media")?;
+    app.seed(seeders::dummy).await;
+
+    assert_home_and_menus(&app, "/en", ENGLISH_MENU, "/en/contacts").await;
+    assert_home_and_menus(&app, "/it", ITALIAN_MENU, "/it/contatti").await;
     Ok(())
 }
 
@@ -605,6 +656,11 @@ async fn a_single_website_locale_gets_no_text_in_the_other(app: Application) -> 
         .chain(NewsTranslation::query().pluck(NewsTranslation::locale).await?)
         .collect();
     assert_eq!(locales, HashSet::from(["it".to_owned()]));
+    let menu: Vec<_> = ITALIAN_MENU
+        .iter()
+        .map(|(label, href)| (*label, href.strip_prefix("/it").unwrap_or(href)))
+        .collect();
+    assert_home_and_menus(&app, "/", menu.leak(), "/contatti").await;
     assert_every_page_opens(&app).await
 }
 
@@ -631,6 +687,7 @@ async fn sample_media_are_served_and_owned_by_one_content_each(app: Application)
         .partition(|media| media.owner_section.is_some());
     assert_eq!(gallery.len(), 5);
     owners.extend(HpSlider::query().sole().await?.image_media_id);
+    owners.extend(News::query().pluck(News::image_media_id).await?.into_iter().flatten());
     owners.extend(
         Category::query()
             .pluck(Category::image_media_id)
@@ -652,12 +709,12 @@ async fn sample_media_are_served_and_owned_by_one_content_each(app: Application)
             .into_iter()
             .flatten(),
     );
-    assert_eq!(owners.len(), 15);
+    assert_eq!(owners.len(), 20);
     assert_eq!(
         owners.iter().copied().collect::<HashSet<_>>(),
         media.iter().map(|media| media.id).collect()
     );
-    assert_eq!(media.len(), 15);
+    assert_eq!(media.len(), 20);
 
     for media in media.iter().chain(&gallery) {
         let served = app.get(media_path(&media.url().await?)).await;
@@ -665,10 +722,12 @@ async fn sample_media_are_served_and_owned_by_one_content_each(app: Application)
         assert_eq!(served.bytes().len() as u64, media.size);
     }
 
-    let with_image = Article::query()
-        .filter(Article::image_media_id.is_not_null())
+    let with_image = ArticleTranslation::query()
+        .filter(ArticleTranslation::slug.eq("page-with-image"))
+        .with(ArticleTranslation::article)
         .sole()
-        .await?;
+        .await?
+        .article;
     // Opening the form makes the variants it shows.
     app.get(format!("/admin-era/edit/articles/{}", with_image.id))
         .with_cookies_from(&login)
