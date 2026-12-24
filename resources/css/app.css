@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import '@fortawesome/fontawesome-free/css/all.css';
+@import './website/news.css';
 
 @source '../js';
 
@@ -29,6 +30,8 @@
     --color-surface-foreground: #111111;
     --color-surface-inverse: #111111;
     --color-surface-inverse-foreground: #ffffff;
+    --color-dots: #e4e4e4;
+    --color-dots-dot: #00000022;
     --color-contact: oklch(0.93 0.01 0);
     --color-contact-hover: oklch(0.77 0.02 40.73);
 

@@ -456,14 +456,14 @@ async fn sample_socials() -> laravel::Result<()> {
         (
             "GitHub repository",
             "github",
-            "https://github.com/marcoax/eracms",
+            "https://github.com/marcoax/eraCmsRust",
             30,
             true,
         ),
         (
             "Bugs and proposals",
             "github-alt",
-            "https://github.com/marcoax/eracms/issues",
+            "https://github.com/marcoax/eraCmsRust/issues",
             40,
             true,
         ),

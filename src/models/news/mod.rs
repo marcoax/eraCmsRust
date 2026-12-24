@@ -1,4 +1,5 @@
-use laravel::model::{BelongsTo, BelongsToMany, Changes, Draft, HasMany, HasOne, model};
+use laravel::db::{self, Builder, Condition};
+use laravel::model::{BelongsTo, BelongsToMany, Changes, Draft, HasMany, HasOne, Relation, model};
 use laravel::time::{Timestamp, civil::Date};
 use laravel::validation::{Rule, Validate};
 
@@ -6,6 +7,7 @@ use super::Tag;
 use super::tag::taggable;
 use super::translated_text::{no_reserved_slug, translated_fields};
 use crate::config::website_locales::WebsiteLocales;
+use crate::config::website_routes;
 
 mod factory;
 mod fields;
@@ -50,4 +52,36 @@ translated_fields! {
     },
     slug_and_seo: slug(Some(no_reserved_slug)),
     rich_text: [description],
+}
+
+impl News {
+    /// The News visible in this Website Locale, newest first: an undated one by its creation date, then by id.
+    pub fn visible(locale: &str) -> laravel::Result<Builder<News>> {
+        Ok(News::query()
+            .filter(News::visible_in(locale)?)
+            .order_by(db::raw!("coalesce(news.published_at, news.created_at)").desc())
+            .order_by(News::id.desc()))
+    }
+
+    /// Active, its publication date missing or reached, and with a title in this locale: there is no fallback.
+    pub(super) fn visible_in(locale: &str) -> laravel::Result<Condition> {
+        let reached = News::published_at.is_null() | News::published_at.le(crate::admin_list::today()?);
+        let titled =
+            News::translations.exists_where(NewsTranslation::locale.eq(locale) & NewsTranslation::title.ne(""));
+
+        Ok(News::is_active.eq(true) & reached & titled)
+    }
+}
+
+impl NewsTranslation {
+    /// The address of this text's page on the website, `None` without a slug. The page shows only while visible.
+    pub fn page_path(&self) -> Option<String> {
+        let path = website_routes::NEWS.resolve(&self.locale, &[("news", self.slug.as_deref()?)])?;
+
+        Some(
+            laravel::config()
+                .section::<WebsiteLocales>()
+                .address(&self.locale, &path),
+        )
+    }
 }

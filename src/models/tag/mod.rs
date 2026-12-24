@@ -1,7 +1,8 @@
-use laravel::model::{BelongsTo, HasMany, HasOne, model};
+use laravel::model::{BelongsTo, BelongsToMany, HasMany, HasOne, model};
 use laravel::time::Timestamp;
 use laravel::validation::{Rule, Validate};
 
+use super::News;
 use crate::config::website_locales::WebsiteLocales;
 
 mod factory;
@@ -25,6 +26,15 @@ pub struct Tag {
     pub translations: HasMany<TagTranslation>,
     #[has_one(filter = TagTranslation::locale.eq(&laravel::config().section::<WebsiteLocales>().primary))]
     pub translation: HasOne<Option<TagTranslation>>,
+    #[belongs_to_many(table = "news_tag")]
+    pub news: BelongsToMany<News>,
+}
+
+impl Tag {
+    /// The tags with at least one News visible in this Website Locale.
+    pub fn with_visible_news(locale: &str) -> laravel::Result<laravel::db::Builder<Tag>> {
+        Ok(Tag::query().has_where(Tag::news, News::visible_in(locale)?))
+    }
 }
 
 super::translated_text::translated_fields! {

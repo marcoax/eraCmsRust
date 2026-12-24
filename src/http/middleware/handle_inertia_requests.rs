@@ -6,7 +6,7 @@ use laravel::view::Html;
 use crate::config::admin_path::AdminPath;
 use crate::config::website_locales::WebsiteLocales;
 use crate::http::guards::AdminSession;
-use crate::http::handlers::articles;
+use crate::http::handlers::{articles, news};
 use crate::http::website_footer::WebsiteFooter;
 use crate::http::website_menu::main_menu;
 
@@ -31,8 +31,12 @@ impl inertia::Middleware for HandleInertiaRequests {
         } else {
             None
         };
-        // An Article page shares the addresses of the same Article instead.
-        let website_locales = if locales.is_multilingual() && !is_admin && !request.route_is(articles::show) {
+        // The page of an Article or a News shares the addresses of the same record instead.
+        let website_locales = if locales.is_multilingual()
+            && !is_admin
+            && !request.route_is(articles::show)
+            && !request.route_is(news::show)
+        {
             let query = request
                 .uri()
                 .query()

@@ -3,6 +3,18 @@
 /// The longest path a `permalink` column holds.
 const MAX_LENGTH: usize = 255;
 
+pub(crate) const NEWS_LIST: RoutePattern = RoutePattern { en: "news", it: "news" };
+
+pub(crate) const NEWS: RoutePattern = RoutePattern {
+    en: "news/{news}",
+    it: "news/{news}",
+};
+
+pub(crate) const NEWS_TAG: RoutePattern = RoutePattern {
+    en: "news/tags/{tag}",
+    it: "news/tags/{tag}",
+};
+
 pub(crate) const PRODUCT: RoutePattern = RoutePattern {
     en: "products/{category}/{product}",
     it: "prodotti/{category}/{product}",

@@ -4,7 +4,7 @@ use laravel::head::{Head, OgImage, TwitterCard};
 
 const DEFAULT_SOCIAL_IMAGE: &str = "/website/images/logo-share.jpg";
 
-/// The title and social image of a page that shows an Article, Home included.
+/// The title and social image of a page that shows an Article, Home included, or News.
 pub(crate) fn article_page_meta(title: &str) -> Head {
     Head::new()
         .title(title)
