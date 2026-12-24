@@ -2,7 +2,7 @@
 # Stops a commit CI would reject on formatting, lint, `npm ci` or data in a migration. Install with `npx vp hooks enable`.
 set -e
 
-# Match the documentation exclusions in .github/workflows/ci.yml.
+# A commit that only changes documentation needs none of these checks.
 if git diff --cached --quiet --no-renames -- \
     ':(exclude,glob)**/*.md' \
     ':(exclude,glob)docs/**' \

@@ -1,15 +1,8 @@
 name: CI
 
+# Off for now: nothing is deployed yet, so the checks run locally. Start it by hand, or restore the `push` and
+# `pull_request` triggers before the first deploy.
 on:
-    push:
-        branches: [main, master, 0.x]
-        paths-ignore: &documentation
-            - '**/*.md'
-            - 'docs/**'
-            - '.agents/skills/**'
-            - '.claude/skills/**'
-    pull_request:
-        paths-ignore: *documentation
     workflow_dispatch:
 
 permissions:
