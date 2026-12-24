@@ -34,6 +34,13 @@ pub fn primary_italian() -> Application {
         .create()
 }
 
+/// The store on, for what the Product form has only with it.
+pub fn with_store() -> Application {
+    app::testing::configure()
+        .with_env("ERACMS_STORE_ENABLED", "true")
+        .create()
+}
+
 /// Logs in a new Admin User holding `role`.
 pub async fn login(app: &Application, role: &'static str) -> laravel::Result<TestResponse> {
     let user = create!(AdminUser::factory().role(role) { password: PASSWORD }).await?;

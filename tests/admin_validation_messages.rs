@@ -15,7 +15,7 @@ use laravel::{Application, lang};
 use serde_json::{Map, Value, json};
 
 mod common;
-use common::{authenticated, italian_superuser, login, login_in_italian};
+use common::{authenticated, italian_superuser, login, login_in_italian, with_store};
 
 const ITALIAN_LABELS: &str = include_str!("../resources/js/i18n/it/admin.json");
 const ENGLISH_LABELS: &str = include_str!("../resources/js/i18n/en/admin.json");
@@ -128,7 +128,7 @@ fn unreadable<'a>(inputs: impl IntoIterator<Item = &'a String>) -> Value {
 ///
 /// It cannot see an input neither drawn by the form nor among its values. Those of the requests that are not a form
 /// are listed by hand in `every_validated_input_outside_a_form_has_its_italian_name`.
-#[laravel::test]
+#[laravel::test(app = with_store)]
 async fn every_validated_form_field_has_its_italian_form_label(app: Application) -> laravel::Result<()> {
     let session = italian_superuser(&app).await?;
     lang::set_locale("it");

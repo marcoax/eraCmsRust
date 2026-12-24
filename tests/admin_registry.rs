@@ -88,7 +88,7 @@ async fn only_communications_starts_closed(app: Application) -> laravel::Result<
         .await
         .assert_inertia()
         .satisfies("sections", |sections: Vec<Value>| {
-            sections.len() == SECTIONS.len()
+            sections.len() == SECTIONS.iter().filter(|section| section.menu.visible).count()
                 && sections.iter().all(|section| {
                     let expected = (section["group"] == "group.communications").then_some(&Value::Bool(true));
                     section.get("startClosed") == expected

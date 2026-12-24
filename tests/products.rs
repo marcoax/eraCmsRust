@@ -3,7 +3,7 @@ mod common;
 use app::models::{Article, Category, CategoryTranslation, Contact, Media, Product, ProductTranslation};
 use common::{
     PDF, absolute, at, authenticated, ids, login, login_in_italian, primary_italian, send, single_website_locale,
-    upload_media,
+    upload_media, with_store,
 };
 use laravel::http::client::Attachment;
 use laravel::model::{create, update};
@@ -212,16 +212,29 @@ async fn the_list_shows_the_php_columns_actions_and_values(app: Application) -> 
 }
 
 #[laravel::test]
-async fn the_dashboard_counts_the_products_and_the_list_refuses_an_unlisted_page_size(
-    app: Application,
-) -> laravel::Result<()> {
+async fn no_role_sees_the_products_in_the_menu_or_on_the_dashboard(app: Application) -> laravel::Result<()> {
+    Product::factory().create().await?;
+    for role in ["su", "admin", "user", "Guest"] {
+        let session = login(&app, role).await?;
+        app.get(DASHBOARD)
+            .with_cookies_from(&session)
+            .await
+            .assert_inertia()
+            .component("Admin/Dashboard")
+            .missing("sectionCounts.products")
+            .satisfies("sections", |sections: Vec<Value>| {
+                sections.iter().all(|section| {
+                    let links = section["submenu"].as_array().unwrap();
+                    section["key"] != "products" && links.iter().all(|link| link["key"] != "products")
+                })
+            });
+    }
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_list_refuses_an_unlisted_page_size(app: Application) -> laravel::Result<()> {
     let session = login(&app, "user").await?;
-    Product::factory().count(2).create().await?;
-    app.get(DASHBOARD)
-        .with_cookies_from(&session)
-        .await
-        .assert_inertia()
-        .equals("sectionCounts.products", 2);
     for (requested, used) in [(5, 5), (7, 25)] {
         app.get(format!("{LIST}?per_page={requested}"))
             .with_cookies_from(&session)
@@ -420,7 +433,7 @@ async fn deleting_a_product_leaves_the_others_and_the_contact_that_asked_for_it(
     Ok(())
 }
 
-#[laravel::test]
+#[laravel::test(app = with_store)]
 async fn the_form_draws_the_php_field_spec(app: Application) -> laravel::Result<()> {
     let session = login(&app, "admin").await?;
     let (sites, apps) = (category("Sites").await?, category("Apps").await?);
@@ -523,7 +536,7 @@ async fn the_form_draws_the_php_field_spec(app: Application) -> laravel::Result<
     Ok(())
 }
 
-#[laravel::test]
+#[laravel::test(app = with_store)]
 async fn a_product_is_created_and_reopened_with_both_languages(app: Application) -> laravel::Result<()> {
     let session = login(&app, "admin").await?;
     let sites = category("Sites").await?;
@@ -572,7 +585,7 @@ async fn a_product_is_created_and_reopened_with_both_languages(app: Application)
     Ok(())
 }
 
-#[laravel::test]
+#[laravel::test(app = with_store)]
 async fn an_edit_keeps_what_it_omits_and_clears_what_it_empties(app: Application) -> laravel::Result<()> {
     let session = login(&app, "admin").await?;
     let sites = category("Sites").await?;
@@ -732,7 +745,7 @@ async fn a_blank_slug_comes_from_the_title_and_takes_the_first_free_suffix_of_it
     Ok(())
 }
 
-#[laravel::test]
+#[laravel::test(app = with_store)]
 async fn invalid_values_are_refused_and_change_nothing(app: Application) -> laravel::Result<()> {
     let session = login(&app, "admin").await?;
     let sites = category("Sites").await?;
