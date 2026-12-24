@@ -7,14 +7,12 @@ use laravel::http::UploadedFile;
 use laravel::model::update;
 use laravel::prelude::*;
 use laravel::routing::Bound;
-use laravel::validation::{InvalidInput, Rules, ValidRequest, ValidatesRequest};
+use laravel::validation::{Rules, ValidRequest, ValidatesRequest};
 
 use super::media::file_rules;
 use crate::admin_form::{AdminForm, Galleries, PUBLISHERS, galleries};
 use crate::admin_list::{ListSection, Sections};
-use crate::models::{
-    AdminUser, Domain, DomainBuilder, GalleryUpload, IMAGE_CATEGORY_DOMAIN, IMAGES, Media, UploadField, gallery_of,
-};
+use crate::models::{AdminUser, GalleryUpload, IMAGES, Media, UploadField, check_image_category, gallery_of};
 
 #[laravel::input]
 pub struct GalleryFile {
@@ -75,14 +73,7 @@ pub async fn store<S: AdminForm>(
     let section = tab_section(&user, &record).await?;
     let category = upload.category.filter(|_| section.actions.media_tab.categories);
     if let Some(category) = category {
-        let known = Domain::query()
-            .by_domain(IMAGE_CATEGORY_DOMAIN)
-            .filter(Domain::id.eq(category))
-            .exists()
-            .await?;
-        if !known {
-            return Err(InvalidInput::new().with("category", "media.unknownCategory").into());
-        }
+        check_image_category("category", category).await?;
     }
     let gallery = GalleryUpload {
         section: section.routes.key,
@@ -136,11 +127,12 @@ pub async fn destroy<S: AdminForm>(
 }
 
 /// The media the path names, only if it is the record's own.
-async fn own_media(section: &ListSection, record: u64, request: &Request) -> laravel::Result<Media> {
+pub(super) async fn own_media(section: &ListSection, record: u64, request: &Request) -> laravel::Result<Media> {
     let id: u64 = request.route("media").and_then(|id| id.parse().ok()).or_abort(404)?;
 
     gallery_of(section.routes.key, record)
         .filter(Media::id.eq(id))
+        .with(Media::translation)
         .first_or_fail()
         .await
 }

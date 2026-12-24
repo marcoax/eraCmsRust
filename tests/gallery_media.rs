@@ -1,7 +1,7 @@
 mod common;
 
 use app::config::media::ADMIN;
-use app::models::{Article, Domain, Media, MediaTranslation, News, NewsTranslation, Role, Social};
+use app::models::{Article, Domain, DomainTranslation, Media, MediaTranslation, News, NewsTranslation, Role, Social};
 use common::{PDF, absolute, article, authenticated, edit_article, login, send, upload_media};
 use laravel::http::client::Attachment;
 use laravel::model::{create, update};
@@ -288,6 +288,11 @@ async fn a_media_belongs_to_one_record_alone(app: Application) -> laravel::Resul
     ] {
         let item = format!("{url}/{image}");
         authenticated(app.delete(&item), &session).await.assert_not_found();
+        app.get(&item).with_cookies_from(&session).await.assert_not_found();
+        authenticated(app.put(&item), &session)
+            .json(json!({"title": "Stolen"}))
+            .await
+            .assert_not_found();
         authenticated(app.patch(&item), &session)
             .json(json!({"is_active": false}))
             .await
@@ -315,6 +320,7 @@ async fn a_media_belongs_to_one_record_alone(app: Application) -> laravel::Resul
 
     let media = Media::find_or_fail(image).await?;
     assert!(media.is_active);
+    assert_ne!(texts(image, "en").await?.0, "Stolen");
     assert!(disk.exists(media.file_name.as_str()).await?);
     Ok(())
 }
@@ -376,5 +382,262 @@ async fn deleting_records_deletes_their_gallery_media_alone(app: Application) ->
     assert!(Media::find(attached).await?.is_some());
     assert!(disk.exists(&Media::find_or_fail(attached).await?.file_name).await?);
     assert_eq!(MediaTranslation::query().count().await?, 1);
+    Ok(())
+}
+
+/// An image of `record`'s gallery with every field filled, in both Website Locales.
+async fn filled_image(app: &Application, session: &TestResponse, record: u64) -> laravel::Result<(u64, Domain)> {
+    let category = image_category(true).await?;
+    let id = added(app, session, &gallery("articles", record), jpg("a.jpg"), "images").await;
+    let mut media = Media::find_or_fail(id).await?;
+    update!(media {
+        media_category_id: Some(category.id),
+        lang: Some("it".to_owned()),
+        sort: Some(30)
+    })
+    .await?;
+    MediaTranslation::query().delete().await?;
+    for (locale, title) in [("en", "Lake"), ("it", "Lago")] {
+        create!(MediaTranslation {
+            media_id: id,
+            locale: locale,
+            title: title,
+            alt: Some(format!("{title} alt")),
+            description: Some(format!("{title} text")),
+        })
+        .await?;
+    }
+    Ok((id, category))
+}
+
+async fn image_category(is_active: bool) -> laravel::Result<Domain> {
+    let category = create!(Domain {
+        domain: "imagetype",
+        value: "",
+        sort: 10,
+        is_active: is_active
+    })
+    .await?;
+    create!(DomainTranslation {
+        domain_id: category.id,
+        locale: "en",
+        title: "Piers"
+    })
+    .await?;
+    Ok(category)
+}
+
+/// The title, alt and description of a media in one locale.
+async fn texts(media: u64, locale: &str) -> laravel::Result<(String, Option<String>, Option<String>)> {
+    let texts = MediaTranslation::query()
+        .filter(MediaTranslation::media_id.eq(media))
+        .filter(MediaTranslation::locale.eq(locale))
+        .first_or_fail()
+        .await?;
+    Ok((texts.title, texts.alt, texts.description))
+}
+
+fn all_texts(title: &str) -> (String, Option<String>, Option<String>) {
+    (
+        title.to_owned(),
+        Some(format!("{title} alt")),
+        Some(format!("{title} text")),
+    )
+}
+
+#[laravel::test]
+async fn whoever_edits_the_record_edits_a_media_with_its_status(app: Application) -> laravel::Result<()> {
+    storage::fake("media")?;
+    let admin = login(&app, Role::ADMIN).await?;
+    let id = new_article("Lakes").await?;
+    let other = added(&app, &admin, &gallery("articles", id), jpg("b.jpg"), "images").await;
+    let (image, _) = filled_image(&app, &admin, id).await?;
+    let mut second = Media::find_or_fail(other).await?;
+    update!(second { sort: Some(20) }).await?;
+    let item = format!("{}/{image}", gallery("articles", id));
+
+    for role in [Role::SU, Role::ADMIN, Role::USER] {
+        let session = login(&app, role).await?;
+        let mut media = Media::find_or_fail(image).await?;
+        update!(media {
+            is_active: true,
+            sort: Some(30),
+            lang: Some("it".to_owned())
+        })
+        .await?;
+        MediaTranslation::query()
+            .filter(MediaTranslation::media_id.eq(image))
+            .filter(MediaTranslation::locale.eq("it"))
+            .delete()
+            .await?;
+        create!(MediaTranslation {
+            media_id: image,
+            locale: "it",
+            title: "Lago",
+            alt: Some("Lago alt".to_owned())
+        })
+        .await?;
+        let category = image_category(true).await?;
+
+        let form = app.get(&item).with_cookies_from(&session).await;
+        form.assert_ok();
+        let form = form.json().clone();
+        assert_eq!(form["locales"], json!(["en", "it"]));
+        assert_eq!(form["values"]["file_name"], media.name());
+        assert_eq!(form["values"]["lang"], "it");
+        assert_eq!(form["values"]["secondary"]["title"], "Lago");
+        let keys: Vec<_> = form["fields"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|field| &field["key"])
+            .collect();
+        assert_eq!(
+            json!(keys),
+            json!([
+                "file_name",
+                "media_category_id",
+                "lang",
+                "title",
+                "alt",
+                "description",
+                "sort",
+                "is_active"
+            ])
+        );
+
+        let title = format!("Pier {role}");
+        let response = authenticated(app.put(&item), &session)
+            .json(json!({
+                "file_name": "forged.jpg",
+                "media_category_id": category.id,
+                "lang": "",
+                "title": title,
+                "alt": "Wooden pier",
+                "description": "At dusk",
+                "sort": 5,
+                "is_active": false,
+                "secondary": {"title": "Molo", "alt": "", "description": "Al tramonto"},
+            }))
+            .await;
+
+        // The answer is the refreshed gallery, the media in its new place.
+        assert_eq!(ids_of(&response, "images"), [image, other]);
+        let shown = &response.json()["images"][0];
+        assert_eq!(shown["title"], title);
+        assert_eq!(shown["categoryId"], category.id);
+        assert_eq!(shown["category"], "Piers");
+        assert_eq!(shown["published"], false);
+
+        let saved = Media::find_or_fail(image).await?;
+        assert_eq!(saved.file_name, media.file_name);
+        assert_eq!((saved.lang, saved.sort, saved.is_active), (None, Some(5), false));
+        assert_eq!(
+            texts(image, "en").await?,
+            (title, Some("Wooden pier".into()), Some("At dusk".into()))
+        );
+        assert_eq!(
+            texts(image, "it").await?,
+            ("Molo".into(), None, Some("Al tramonto".into()))
+        );
+    }
+    Ok(())
+}
+
+#[laravel::test]
+async fn omitted_media_fields_and_translations_are_kept(app: Application) -> laravel::Result<()> {
+    storage::fake("media")?;
+    let session = login(&app, Role::ADMIN).await?;
+    let id = new_article("Lakes").await?;
+    let (image, category) = filled_image(&app, &session, id).await?;
+    let mut media = Media::find_or_fail(image).await?;
+    update!(media { is_active: false }).await?;
+    let item = format!("{}/{image}", gallery("articles", id));
+
+    authenticated(app.put(&item), &session)
+        .json(json!({"title": "Pier"}))
+        .await
+        .assert_ok();
+
+    let saved = Media::find_or_fail(image).await?;
+    assert_eq!(saved.media_category_id, Some(category.id));
+    assert_eq!(
+        (saved.lang.as_deref(), saved.sort, saved.is_active),
+        (Some("it"), Some(30), false)
+    );
+    let (title, alt, description) = texts(image, "en").await?;
+    assert_eq!(title, "Pier");
+    assert_eq!((alt, description), (Some("Lake alt".into()), Some("Lake text".into())));
+    assert_eq!(texts(image, "it").await?, all_texts("Lago"));
+    Ok(())
+}
+
+#[laravel::test]
+async fn refused_media_metadata_changes_nothing(app: Application) -> laravel::Result<()> {
+    storage::fake("media")?;
+    let session = login(&app, Role::ADMIN).await?;
+    let id = new_article("Lakes").await?;
+    let (image, category) = filled_image(&app, &session, id).await?;
+    let item = format!("{}/{image}", gallery("articles", id));
+    let hidden = image_category(false).await?;
+
+    for (input, refused) in [
+        (json!({"alt": "Changed", "sort": 5}), "title"),
+        (json!({"title": "", "sort": 5}), "title"),
+        (
+            json!({"title": "Pier", "sort": 5, "media_category_id": hidden.id}),
+            "media_category_id",
+        ),
+        (json!({"title": "Pier", "sort": 5, "lang": "xx"}), "lang"),
+        (json!({"title": "Pier", "sort": 5, "alt": "a".repeat(256)}), "alt"),
+        (
+            json!({"title": "Pier", "sort": 5, "secondary": {"alt": "a".repeat(256)}}),
+            "secondary.alt",
+        ),
+    ] {
+        authenticated(app.put(&item), &session)
+            .header("Accept", "application/json")
+            .json(input)
+            .await
+            .assert_invalid(&[refused]);
+        assert_eq!(Media::find_or_fail(image).await?.sort, Some(30));
+        assert_eq!(texts(image, "en").await?, all_texts("Lake"));
+    }
+
+    for token in [None, Some("wrong")] {
+        let mut request = app.put(&item).with_cookies_from(&session);
+        if let Some(token) = token {
+            request = request.header("X-CSRF-TOKEN", token);
+        }
+        request.json(json!({"title": "Pier"})).await.assert_status(403);
+        assert_eq!(texts(image, "en").await?, all_texts("Lake"));
+    }
+
+    // A category hidden after it was chosen, and a locale the site no longer has, stay valid while unchanged.
+    let mut category = category;
+    update!(category { is_active: false }).await?;
+    let mut media = Media::find_or_fail(image).await?;
+    update!(media {
+        lang: Some("de".to_owned())
+    })
+    .await?;
+    let form = app.get(&item).with_cookies_from(&session).await;
+    let options = |key: &str| {
+        let fields = form.json()["fields"].as_array().unwrap().clone();
+        let field = fields.into_iter().find(|field| field["key"] == key).unwrap();
+        let options = field["options"].as_array().unwrap().clone();
+        options
+            .into_iter()
+            .map(|option| option["value"].clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(options("media_category_id"), [json!(category.id)]);
+    assert!(form.text().contains(r#""label":"Italiano""#));
+    assert_eq!(options("lang"), [json!("en"), json!("it"), json!("de")]);
+    authenticated(app.put(&item), &session)
+        .json(json!({"title": "Pier", "media_category_id": category.id, "lang": "de"}))
+        .await
+        .assert_ok();
+    assert_eq!(texts(image, "en").await?.0, "Pier");
     Ok(())
 }

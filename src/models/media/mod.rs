@@ -3,24 +3,30 @@ use std::path::Path;
 
 use image::ImageReader;
 use laravel::http::UploadedFile;
-use laravel::model::{HasMany, HasOne, create, model};
+use laravel::model::{BelongsTo, HasMany, HasOne, create, model};
 use laravel::str::{self, Str};
 use laravel::time::Timestamp;
+use laravel::validation::{Rule, Validate};
 use laravel::{db, storage, task};
 
 use crate::config::filesystems::MEDIA_DISK;
 use crate::config::media::{self as limits, UploadLimits};
 use crate::config::website_locales::WebsiteLocales;
+use crate::models::translated_text::translated_fields;
 
 mod attachment;
 mod cropped_image;
+mod fields;
+mod form;
 mod gallery;
+mod input;
 mod variant;
 
 pub use attachment::claim_media;
 pub(crate) use attachment::{AttachableMedia, AttachedMediaColumns};
 pub use cropped_image::{CroppedImage, ValidCrop};
-pub use gallery::{GalleryUpload, IMAGE_CATEGORY_DOMAIN, MediaTranslation, gallery_of};
+pub use gallery::{GalleryUpload, IMAGE_CATEGORY_DOMAIN, check_image_category, gallery_of, image_categories};
+pub use input::MediaInput;
 pub use variant::render_variant;
 
 /// The collection of every uploaded document, the folder of the media disk it is written to, as eraCms PHP `docs`.
@@ -65,6 +71,18 @@ pub struct Media {
     pub translations: HasMany<MediaTranslation>,
     #[has_one(filter = MediaTranslation::locale.eq(&laravel::config().section::<WebsiteLocales>().primary))]
     pub translation: HasOne<Option<MediaTranslation>>,
+}
+
+translated_fields! {
+    record: Media,
+    translation: MediaTranslation(media_id, media),
+    text_input: MediaTextInput,
+    input: MediaInput,
+    text_fields: {
+        #[validate(max_length(255))]
+        alt,
+        description,
+    },
 }
 
 /// A field of an Admin Section that takes an upload: the collection it fills, its folder and its limits.

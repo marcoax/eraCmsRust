@@ -55,6 +55,13 @@ fn reject_taken_email(error: laravel::Error) -> laravel::Error {
 }
 
 impl AdminUser {
+    /// The name of a language the admin interface speaks, as the PHP `admin_lang` Domain.
+    pub fn locale_name(locale: &str) -> Option<&'static str> {
+        ADMIN_LOCALES
+            .iter()
+            .find_map(|(code, name)| (*code == locale).then_some(*name))
+    }
+
     /// The language to show the admin interface in: English when the stored one has no Label catalog.
     pub fn admin_locale(&self) -> &'static str {
         ADMIN_LOCALES

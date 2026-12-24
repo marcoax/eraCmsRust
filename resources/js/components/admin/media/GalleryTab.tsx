@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import Sortable from 'sortablejs';
 import AdminImagePreview from '../AdminImagePreview';
 import { notifyAdmin, useAdminConfirm } from '../AdminNotifier';
+import ModalForm, { loadModalForm, type ModalFormData } from '../form/ModalForm';
 import { dropzoneLabel, fileSize } from '../form/SavedFile';
 import { LIST_SEPARATOR, UPLOAD_FIELD, uploadRefusal, uploadRequest } from '../form/uploadRequest';
 import { leaveIfSessionEnded } from '../leaveIfSessionEnded';
@@ -57,6 +58,8 @@ export default function GalleryTab({ gallery }: { gallery: Gallery }) {
     const [filtered, setFiltered] = useState(false);
     const [saving, setSaving] = useState<Record<Kind, boolean>>({ images: false, documents: false });
     const [publishing, setPublishing] = useState<number[]>([]);
+    const [editing, setEditing] = useState<{ url: string; form: ModalFormData } | null>(null);
+    const opening = useRef(false);
 
     function change(kind: Kind, update: (items: GalleryItem[]) => GalleryItem[]) {
         setLists((current) => ({ ...current, [kind]: update(current[kind]) }));
@@ -96,6 +99,15 @@ export default function GalleryTab({ gallery }: { gallery: Gallery }) {
         setPublishing((current) => current.filter((id) => id !== image.id));
     }
 
+    async function edit({ actionUrl: url }: GalleryItem) {
+        if (opening.current) return;
+        opening.current = true;
+        const form = await loadModalForm(url);
+        opening.current = false;
+        if (form) setEditing({ url, form });
+        else notifyAdmin(t('media.error'), 'error');
+    }
+
     async function remove(kind: Kind, media: GalleryItem) {
         const accepted = await confirm({
             title: t('media.deleteTitle'),
@@ -125,6 +137,7 @@ export default function GalleryTab({ gallery }: { gallery: Gallery }) {
                 busy={saving[kind]}
                 onUp={index === 0 ? null : () => move(index, index - 1)}
                 onDown={index === shown.length - 1 ? null : () => move(index, index + 1)}
+                onEdit={() => void edit(media)}
                 onDelete={() => void remove(kind, media)}
             />
         );
@@ -263,6 +276,14 @@ export default function GalleryTab({ gallery }: { gallery: Gallery }) {
             </div>
             {gallery.imagesOrderUrl && list('images', gallery.imagesOrderUrl)}
             {gallery.documentsOrderUrl && list('documents', gallery.documentsOrderUrl)}
+            {editing && (
+                <ModalForm<Galleries>
+                    {...editing}
+                    model={t('form.media')}
+                    onSaved={setLists}
+                    onClose={() => setEditing(null)}
+                />
+            )}
         </div>
     );
 }
@@ -332,6 +353,7 @@ function MediaActions({
     busy,
     onUp,
     onDown,
+    onEdit,
     onDelete,
 }: {
     media: GalleryItem;
@@ -340,6 +362,7 @@ function MediaActions({
     /** `null` at the edge of the list. */
     onUp: (() => void) | null;
     onDown: (() => void) | null;
+    onEdit: () => void;
     onDelete: () => void;
 }) {
     const { t } = useTranslation('admin');
@@ -364,6 +387,15 @@ function MediaActions({
                     <i className={`fa-solid fa-${icon}`} aria-hidden="true" />
                 </button>
             ))}
+            <button
+                type="button"
+                data-role="edit-media"
+                aria-label={t('list.edit')}
+                title={t('list.edit')}
+                onClick={onEdit}
+            >
+                <i className="fa-solid fa-pen" aria-hidden="true" />
+            </button>
             {media.url &&
                 (isImage ? (
                     <AdminImagePreview

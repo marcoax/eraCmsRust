@@ -26,7 +26,8 @@ Every model with an Admin Section follows [Model layout](model-layout.md): which
 | Layout, column visibility, inline permission, defaults and domain exceptions | Section declaration and model. Showing a field on a form never grants inline access. |
 | Preparing values, processing submitted fields, saving records and applicable side effects | Shared form flow with typed model bindings. Keep exceptional behaviour explicit. |
 | Whether a record may refer to a media | `src/models/media/attachment.rs`, for every section. The section only declares its columns in `ATTACHED_MEDIA`. |
-| Media tab and Gallery Media | `src/config/admin_list.rs` declares `actions.media_tab`; upload, order, publication, deletion and the tab are shared (`src/admin_form/gallery.rs`, `src/http/handlers/admin/gallery_*.rs`, `src/models/media/gallery.rs`). |
+| Media tab and Gallery Media | `src/config/admin_list.rs` declares `actions.media_tab`; upload, order, publication, deletion, the edit modal and the tab are shared (`src/admin_form/gallery.rs`, `src/http/handlers/admin/gallery_*.rs`, `src/models/media/`). |
+| Form in a modal | `ModalForm` in `src/admin_form/mod.rs` is what a handler answers to open one: fields, values and locales. `resources/js/components/admin/form/ModalForm.tsx` draws it over the page, saves it with `PUT` to the same URL and shows its errors; the caller refreshes its own page in `onSaved`. `gallery_media_forms.rs` and `GalleryTab.tsx` use it. |
 | Updating one cell | Shared inline flow, using the same conversion and rules for that field. Only update the authorized target. |
 
 Keep compiler-checked model access. Never turn a client-supplied key into unrestricted attribute assignment.
