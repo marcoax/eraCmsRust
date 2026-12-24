@@ -1,6 +1,6 @@
-//! The Dummy profile: the pages, the Example, the Socials, the Metrics, the Tags, the Widgets, the FAQs, the News,
-//! the home slide, the Categories, the Projects and the Products of eraCms PHP `db/era_install.sql`, limited to what
-//! this port offers.
+//! The Dummy profile: the pages and their menus, the Example, the Socials, the Metrics, the Tags, the Widgets, the
+//! FAQs, the News, the home slide, the Categories, the Projects and the Products of eraCms PHP `db/era_install.sql`,
+//! limited to what this port offers.
 
 use laravel::db::seeder;
 use laravel::model::create;
@@ -21,6 +21,11 @@ use crate::models::{
 };
 use laravel::time::civil::date;
 
+const README_URL: &str = "https://github.com/marcoax/eraCmsRust/blob/main/README.md";
+/// The only sample image in the repository.
+const PLACEHOLDER: &[u8] = include_bytes!("../../public/website/images/placeholder.png");
+const PLACEHOLDER_NAME: &str = "placeholder.png";
+
 struct Page {
     en: Text,
     it: Text,
@@ -29,6 +34,8 @@ struct Page {
 struct Text {
     slug: &'static str,
     title: &'static str,
+    /// The label in the menu and on a Home button; empty leaves the title.
+    menu_title: &'static str,
     subtitle: &'static str,
     description: &'static str,
 }
@@ -37,18 +44,16 @@ const HOME: Page = Page {
     en: Text {
         slug: HOME_SLUG,
         title: "Welcome to eraCms",
+        menu_title: "Home",
         subtitle: "Multilingual websites, one admin panel",
-        description: "<p>Build multilingual websites and manage pages and media from one admin panel.</p>\
-            <p>This is the sample <strong>Home</strong>: edit it or unpublish it in the admin to see this page \
-            change.</p>",
+        description: "<p>Build multilingual websites and manage pages, news and media from one admin panel, with a contact form for your visitors.</p><p>This is the sample <strong>Home</strong>: edit it or unpublish it in the admin to see this page change.</p><p><a href=\"https://github.com/marcoax/eraCmsRust/blob/main/README.md\">Installation Guide →</a></p>",
     },
     it: Text {
         slug: HOME_SLUG,
         title: "Benvenuti in eraCms",
+        menu_title: "Home",
         subtitle: "Siti multilingua, un unico pannello",
-        description: "<p>Crea siti multilingua e gestisci pagine e media da un unico pannello di \
-            amministrazione.</p><p>Questa è la <strong>Home</strong> di esempio: modificala o ritira la pubblicazione \
-            nell’amministrazione per vedere cambiare la pagina.</p>",
+        description: "<p>Crea siti multilingua e gestisci pagine, news e media da un unico pannello di amministrazione, con un modulo contatti per i visitatori.</p><p>Questa è la <strong>Home</strong> di esempio: modificala o ritira la pubblicazione nell’amministrazione per vedere cambiare la pagina.</p><p><a href=\"https://github.com/marcoax/eraCmsRust/blob/main/README.md\">Guida all’installazione →</a></p>",
     },
 };
 
@@ -56,18 +61,16 @@ const ABOUT: Page = Page {
     en: Text {
         slug: "company",
         title: "About eraCms",
+        menu_title: "About eraCms",
         subtitle: "The project",
-        description: "<p>eraCms is an open-source foundation for building websites with Laravel. Use the admin panel \
-            to organize pages and subpages and to manage their translations.</p><p>This site shows eraCms in \
-            action.</p>",
+        description: "<p>eraCms is an open-source foundation for building websites with Laravel for Rust. Use the admin panel to organize pages and subpages and to manage their translations.</p><p>This site shows eraCms in action. Follow the installation guide to get started.</p>",
     },
     it: Text {
         slug: "azienda",
         title: "Il progetto",
+        menu_title: "Il progetto",
         subtitle: "eraCms",
-        description: "<p>eraCms è una base open source per sviluppare siti con Laravel. Dal pannello di \
-            amministrazione puoi organizzare pagine e sottopagine e gestire le traduzioni.</p><p>Questo sito mostra \
-            eraCms in pratica.</p>",
+        description: "<p>eraCms è una base open source per sviluppare siti con Laravel for Rust. Dal pannello di amministrazione puoi organizzare pagine e sottopagine e gestire le traduzioni.</p><p>Questo sito mostra eraCms in pratica. Segui la guida all’installazione per iniziare.</p>",
     },
 };
 
@@ -75,6 +78,7 @@ const GETTING_STARTED: Page = Page {
     en: Text {
         slug: "getting-started",
         title: "Getting started",
+        menu_title: "",
         subtitle: "Install eraCms",
         description: "<p>Configure an empty database in <code>.env</code>, then run:</p>\
             <p><code>laravel eracms:install</code></p>\
@@ -84,6 +88,7 @@ const GETTING_STARTED: Page = Page {
     it: Text {
         slug: "per-iniziare",
         title: "Per iniziare",
+        menu_title: "",
         subtitle: "Installare eraCms",
         description: "<p>Configura un database vuoto in <code>.env</code>, poi lancia:</p>\
             <p><code>laravel eracms:install</code></p>\
@@ -96,12 +101,14 @@ const WITH_IMAGE: Page = Page {
     en: Text {
         slug: "page-with-image",
         title: "Page with an image",
+        menu_title: "",
         subtitle: "",
         description: "<p>An image is attached to this page: open it in the admin to see it or replace it.</p>",
     },
     it: Text {
         slug: "pagina-con-immagine",
         title: "Pagina con immagine",
+        menu_title: "",
         subtitle: "",
         description: "<p>A questa pagina è allegata un’immagine: aprila nell’amministrazione per vederla o \
             sostituirla.</p>",
@@ -112,15 +119,85 @@ const WITH_DOCUMENT: Page = Page {
     en: Text {
         slug: "page-with-document",
         title: "Page with a document",
+        menu_title: "",
         subtitle: "",
         description: "<p>A document is attached to this page: open it in the admin to download it or replace it.</p>",
     },
     it: Text {
         slug: "pagina-con-documento",
         title: "Pagina con documento",
+        menu_title: "",
         subtitle: "",
         description: "<p>A questa pagina è allegato un documento: aprila nell’amministrazione per scaricarlo o \
             sostituirlo.</p>",
+    },
+};
+
+const NEWS: Page = Page {
+    en: Text {
+        slug: "news",
+        title: "News",
+        menu_title: "News",
+        subtitle: "",
+        description: "<p><em>These sample articles show how eraCms organizes and publishes news.</em></p>",
+    },
+    it: Text {
+        slug: "news",
+        title: "News",
+        menu_title: "News",
+        subtitle: "",
+        description: "<p><em>Questi articoli dimostrativi mostrano come eraCms organizza e pubblica le notizie.</em></p>",
+    },
+};
+
+const CONTACTS: Page = Page {
+    en: Text {
+        slug: "contacts",
+        title: "Contacts",
+        menu_title: "Contacts",
+        subtitle: "",
+        description: "<p>Write to us about eraCms: your questions and proposals are welcome.</p>",
+    },
+    it: Text {
+        slug: "contatti",
+        title: "Contatti",
+        menu_title: "Contatti",
+        subtitle: "",
+        description: "<p>Scrivici a proposito di eraCms: domande e proposte sono benvenute.</p>",
+    },
+};
+
+const INSTALLATION_GUIDE: Page = Page {
+    en: Text {
+        slug: "installation-guide",
+        title: "Installation Guide",
+        menu_title: "Installation Guide",
+        subtitle: "",
+        description: "<p>The installation guide is the README of the eraCmsRust repository: <a href=\"https://github.com/marcoax/eraCmsRust/blob/main/README.md\">read it on GitHub</a>.</p>",
+    },
+    it: Text {
+        slug: "guida-installazione",
+        title: "Guida all’installazione",
+        menu_title: "Guida all’installazione",
+        subtitle: "",
+        description: "<p>La guida all’installazione è il README del repository di eraCmsRust: <a href=\"https://github.com/marcoax/eraCmsRust/blob/main/README.md\">leggila su GitHub</a>.</p>",
+    },
+};
+
+const BANNER: Page = Page {
+    en: Text {
+        slug: "call-to-action-banner",
+        title: "Get started with eraCms",
+        menu_title: "Contact us",
+        subtitle: "Open source",
+        description: "<p>Do you have a question or a proposal about eraCms? Write to us.</p>",
+    },
+    it: Text {
+        slug: "call-to-action-banner",
+        title: "Inizia con eraCms",
+        menu_title: "Contattaci",
+        subtitle: "Open source",
+        description: "<p>Hai una domanda o una proposta su eraCms? Scrivici.</p>",
     },
 };
 
@@ -128,14 +205,33 @@ const PRIVACY: Page = Page {
     en: Text {
         slug: "privacy",
         title: "Privacy Policy",
+        menu_title: "",
         subtitle: "",
-        description: "<p>This is a sample text: replace it with the privacy policy of your site.</p>",
+        description: "<p>This privacy policy describes how this eraCms demo site handles personal data.</p><p><strong>Contact form.</strong> When you send a contact request, the site stores what you enter in the form (name, surname, email address, phone, company, subject and message) and emails it to the owner of the site. The data is used only to answer you.</p><p><strong>Technical data.</strong> The server records technical data such as IP address, browser and requested pages to keep the site secure and working.</p><p><strong>Your rights.</strong> You can ask to access, correct or delete your data at any time by writing to the contact address shown in the footer.</p>",
     },
     it: Text {
         slug: "privacy",
         title: "Informativa sulla privacy",
+        menu_title: "",
         subtitle: "",
-        description: "<p>Questo è un testo di esempio: sostituiscilo con l’informativa del tuo sito.</p>",
+        description: "<p>Questa informativa descrive come questo sito dimostrativo di eraCms tratta i dati personali.</p><p><strong>Modulo contatti.</strong> Quando invii una richiesta di contatto, il sito conserva quello che inserisci nel modulo (nome, cognome, indirizzo email, telefono, azienda, oggetto e messaggio) e lo invia per email al titolare del sito. I dati servono solo a risponderti.</p><p><strong>Dati tecnici.</strong> Il server registra dati tecnici come indirizzo IP, browser e pagine richieste per mantenere il sito sicuro e funzionante.</p><p><strong>I tuoi diritti.</strong> Puoi chiedere in qualsiasi momento di accedere ai tuoi dati, correggerli o cancellarli scrivendo all’indirizzo di contatto indicato nel footer.</p>",
+    },
+};
+
+const COOKIE_POLICY: Page = Page {
+    en: Text {
+        slug: "cookie-policy",
+        title: "Cookie Policy",
+        menu_title: "",
+        subtitle: "",
+        description: "<p>This site uses only technical cookies, which are needed for it to work. They do not require consent.</p><ul><li><strong>Session</strong>: ties your requests together while you browse, for example to confirm that your contact request was sent.</li><li><strong>XSRF-TOKEN</strong>: protects forms against cross-site request forgery.</li><li><strong>remember_admin</strong>: set only for an administrator who chooses “Remember me” when signing in.</li></ul><p>This site does not use analytics, advertising or profiling cookies. If its owner turns on Google reCAPTCHA for the contact form, Google sets its own cookies there. You can delete cookies at any time from your browser settings.</p>",
+    },
+    it: Text {
+        slug: "cookie-policy",
+        title: "Cookie Policy",
+        menu_title: "",
+        subtitle: "",
+        description: "<p>Questo sito usa solo cookie tecnici, necessari al suo funzionamento. Non richiedono il consenso.</p><ul><li><strong>Sessione</strong>: collega le tue richieste durante la navigazione, per esempio per confermare l’invio della richiesta di contatto.</li><li><strong>XSRF-TOKEN</strong>: protegge i moduli dagli attacchi cross-site request forgery.</li><li><strong>remember_admin</strong>: impostato solo per un amministratore che sceglie “Ricordami” all’accesso.</li></ul><p>Questo sito non usa cookie statistici, pubblicitari o di profilazione. Se il titolare attiva Google reCAPTCHA sul modulo contatti, Google vi imposta i propri cookie. Puoi cancellare i cookie in qualsiasi momento dalle impostazioni del browser.</p>",
     },
 };
 
@@ -152,19 +248,14 @@ pub async fn dummy() -> laravel::Result<()> {
     };
     home.revise(input).await?;
 
-    let about = sample_page(&ABOUT, 100, |input| input.top_menu = Some(true)).await?;
+    let about_image = placeholder(Article::SECTION).await?;
+    let about = sample_page(&ABOUT, 100, |input| input.image_media_id = Some(about_image)).await?;
     let getting_started = sample_page(&GETTING_STARTED, 110, |input| input.parent_id = Some(about.id)).await?;
 
-    let image = Media::store_bytes(
-        "sample-hills.jpg",
-        include_bytes!("media/sample-hills.jpg"),
-        "image/jpeg",
-        UploadField::image("articles"),
-    )
-    .await?;
+    let image = placeholder(Article::SECTION).await?;
     let with_image = sample_page(&WITH_IMAGE, 120, |input| {
         input.parent_id = Some(about.id);
-        input.image_media_id = Some(image.id);
+        input.image_media_id = Some(image);
     })
     .await?;
 
@@ -181,7 +272,7 @@ pub async fn dummy() -> laravel::Result<()> {
     })
     .await?;
 
-    sample_page(&PRIVACY, 2200, |input| input.top_menu = Some(false)).await?;
+    sample_main_pages().await?;
 
     sample_example(&about, &getting_started, &[&with_image, &with_document]).await?;
     sample_socials().await?;
@@ -197,6 +288,38 @@ pub async fn dummy() -> laravel::Result<()> {
     sample_galleries(&about).await
 }
 
+/// The rest of the main menu, the banner of the Home and the two policies, which only the footer links.
+async fn sample_main_pages() -> laravel::Result<()> {
+    sample_page(&NEWS, 400, |_| {}).await?;
+    let contacts = sample_page(&CONTACTS, 600, |_| {}).await?;
+    sample_page(&INSTALLATION_GUIDE, 900, |input| {
+        input.link = Present(Some(README_URL.into()));
+    })
+    .await?;
+    let image = placeholder(Article::SECTION).await?;
+    sample_page(&BANNER, 500, |input| {
+        input.top_menu = Some(false);
+        input.link = Present(Some(contacts.id.to_string()));
+        input.image_media_id = Some(image);
+    })
+    .await?;
+    sample_page(&COOKIE_POLICY, 2100, |input| {
+        input.top_menu = Some(false);
+        input.footer_menu = Some(true);
+    })
+    .await?;
+    sample_page(&PRIVACY, 2200, |input| input.top_menu = Some(false)).await?;
+
+    Ok(())
+}
+
+/// The placeholder of the website as a new Media of `section`: each content owns its own.
+async fn placeholder(section: &'static str) -> laravel::Result<u64> {
+    let media = Media::store_bytes(PLACEHOLDER_NAME, PLACEHOLDER, "image/png", UploadField::image(section)).await?;
+
+    Ok(media.id)
+}
+
 /// A gallery for one page and one project.
 async fn sample_galleries(about: &Article) -> laravel::Result<()> {
     let media_gallery = Domain::query()
@@ -206,37 +329,15 @@ async fn sample_galleries(about: &Article) -> laravel::Result<()> {
     let project = Project::query().order_by(Project::id).first_or_fail().await?;
     let page = (Article::SECTION, "articles", about.id);
     let project = (Project::SECTION, "projects", project.id);
-    let images: [(_, _, &[u8], _, _); 3] = [
-        (
-            page,
-            "sample-hills.jpg",
-            include_bytes!("media/sample-hills.jpg"),
-            "image/jpeg",
-            Some(media_gallery.id),
-        ),
-        (
-            page,
-            "sample-lake.png",
-            include_bytes!("media/sample-lake.png"),
-            "image/png",
-            None,
-        ),
-        (
-            project,
-            "sample-lake.png",
-            include_bytes!("media/sample-lake.png"),
-            "image/png",
-            None,
-        ),
-    ];
-    for ((section, table, record), name, bytes, mime_type, category) in images {
+    for ((section, table, record), category) in [(page, Some(media_gallery.id)), (page, None), (project, None)] {
         let owner = GalleryUpload {
             section,
             table,
             record,
             category,
         };
-        Media::store_gallery_bytes(name, bytes, mime_type, UploadField::image(section), owner).await?;
+        let field = UploadField::image(section);
+        Media::store_gallery_bytes(PLACEHOLDER_NAME, PLACEHOLDER, "image/png", field, owner).await?;
     }
     for (section, table, record) in [page, project] {
         let owner = GalleryUpload {
@@ -354,6 +455,7 @@ impl Page {
             subtitle: text.subtitle,
             description: text.description,
             secondary: locales.secondary().map(|locale| self.text(locale).article_text()),
+            menu_title: text.menu_title,
             ..ArticleInput::titled(primary.title)
         }
     }
@@ -364,6 +466,7 @@ impl Text {
         ArticleTextInput {
             slug: sent(self.slug),
             title: sent(self.title),
+            menu_title: Present((!self.menu_title.is_empty()).then(|| self.menu_title.into())),
             subtitle: Present((!self.subtitle.is_empty()).then(|| self.subtitle.into())),
             description: sent(self.description),
             ..Default::default()
@@ -373,13 +476,7 @@ impl Text {
 
 async fn sample_example(about: &Article, getting_started: &Article, others: &[&Article]) -> laravel::Result<()> {
     let spec = Example::field_spec();
-    let image = Media::store_bytes(
-        "sample-lake.png",
-        include_bytes!("media/sample-lake.png"),
-        "image/png",
-        spec.get("image_media_id").expect("Example's image field"),
-    )
-    .await?;
+    let image = placeholder(Example::SECTION).await?;
     let document = Media::store_bytes(
         "sample-example-document.pdf",
         include_bytes!("media/sample-example-document.pdf"),
@@ -407,7 +504,7 @@ async fn sample_example(about: &Article, getting_started: &Article, others: &[&A
         lat: Some("45.612310".into()),
         lng: Some("9.694187".into()),
         color: sent("#3b486c"),
-        image_media_id: Some(image.id),
+        image_media_id: Some(image),
         doc_media_id: Some(document.id),
         sort: Some(10),
         is_active: true,
@@ -484,16 +581,18 @@ async fn sample_socials() -> laravel::Result<()> {
 
 /// The three Metrics of the PHP dump, titled in each Website Locale.
 async fn sample_metrics() -> laravel::Result<()> {
+    // A Metric counts whole numbers, so the unit carries the decimals of a version. The versions are those of
+    // `Cargo.toml`.
     let metrics = [
         (
             100,
             Some("+"),
             10,
-            "websites built with eraCms",
-            "siti realizzati con eraCms",
+            "websites built with eraCms PHP",
+            "siti realizzati con eraCms PHP",
         ),
-        (13, None, 20, "Laravel framework", "Framework Laravel"),
-        (8, Some(".5"), 30, "PHP minimum version", "Versione minima di PHP"),
+        (0, Some(".5"), 20, "Laravel for Rust", "Laravel for Rust"),
+        (1, Some(".99"), 30, "Rust minimum version", "Versione minima di Rust"),
     ];
     let config = laravel::config();
     let locales = config.section::<WebsiteLocales>();
@@ -544,94 +643,38 @@ async fn sample_tags() -> laravel::Result<()> {
     Ok(())
 }
 
-/// The three Widgets of the PHP dump, titled in each Website Locale. The sample image `fragole.webp` is not in the
-/// dump and the form upload waits for #158, so the first Widget has no image here.
+/// The promo Widget of the PHP dump as a sample record: the website shows no popup.
 async fn sample_widgets() -> laravel::Result<()> {
     let config = laravel::config();
     let locales = config.section::<WebsiteLocales>();
-    let widgets = [
-        (
-            "modal-promo",
-            true,
-            Some(date(2026, 8, 14)),
-            Some(date(2026, 8, 14)),
-            10,
-            (
-                "Welcome to the eraCms demo",
-                Some("Demo Store"),
-                Some("Discover offer"),
-                "<p>This popup appears once per visitor. Manage it from Widgets in the admin panel.</p>",
-                Some("5"),
-            ),
+    let widget = create!(Widget {
+        code: Some("modal-promo".to_owned()),
+        is_active: true,
+        is_one_time: true,
+        date_start: Some(date(2026, 8, 14)),
+        date_end: Some(date(2026, 8, 14)),
+        sort: Some(10),
+    })
+    .await?;
+    for locale in &locales.locales {
+        let (title, description) = if locale == "it" {
             (
                 "Benvenuto nella demo di eraCms",
-                Some("Store demo"),
-                Some("Scopri l'offerta"),
-                "<p>Questo popup compare una sola volta per visitatore. Si gestisce da Widget nel pannello.</p>",
-                Some("5"),
-            ),
-        ),
-        (
-            "shop-banner",
-            false,
-            None,
-            None,
-            20,
+                "<p>Un Widget di esempio: si modifica da Widget nel pannello.</p>",
+            )
+        } else {
             (
-                "Demo store",
-                None,
-                None,
-                "<p>This is a demo store: you can add items to the cart, no real purchases are made.</p>",
-                None,
-            ),
-            (
-                "Store demo",
-                None,
-                None,
-                "<p>Questo è uno Store dimostrativo: puoi aggiungere articoli al carrello, nessun acquisto è reale.</p>",
-                None,
-            ),
-        ),
-        (
-            "min-order-amount-banner",
-            false,
-            None,
-            None,
-            30,
-            ("Min order amount", None, None, "<p>Min order amount:</p>", None),
-            (
-                "Minimo import per l'ordine",
-                None,
-                None,
-                "<p>Min importo per l'ordine:</p>",
-                None,
-            ),
-        ),
-    ];
-
-    for (code, is_one_time, date_start, date_end, sort, en, it) in widgets {
-        let widget = create!(Widget {
-            code: Some(code.to_owned()),
-            is_active: true,
-            is_one_time: is_one_time,
-            date_start: date_start,
-            date_end: date_end,
-            sort: Some(sort),
+                "Welcome to the eraCms demo",
+                "<p>A sample Widget: edit it from Widgets in the admin panel.</p>",
+            )
+        };
+        create!(WidgetTranslation {
+            widget_id: widget.id,
+            locale: locale,
+            title: title,
+            description: description,
         })
         .await?;
-        for locale in &locales.locales {
-            let (title, subtitle, btn_title, description, link) = if locale == "it" { it } else { en };
-            create!(WidgetTranslation {
-                widget_id: widget.id,
-                locale: locale,
-                title: title,
-                subtitle: subtitle,
-                btn_title: btn_title,
-                description: description,
-                link: link,
-            })
-            .await?;
-        }
     }
 
     Ok(())
@@ -688,30 +731,28 @@ async fn sample_faqs() -> laravel::Result<()> {
     Ok(())
 }
 
-/// The three News of the PHP dump, tagged as there, without their images, which are not in the dump.
+/// The three News of the PHP dump, tagged as there, the third about the media library instead of the store.
 async fn sample_news() -> laravel::Result<()> {
     let config = laravel::config();
     let locales = config.section::<WebsiteLocales>();
     let news = [
         (
             date(2026, 11, 10),
-            None,
             Some(0),
             &[][..],
             (
                 "how-the-eracms-homepage-is-built",
                 "How the eraCms homepage is built",
-                "<p>The homepage of this site is made of reusable parts: a slider, a page introduction, metrics, content blocks, a product carousel and a final banner.</p>\n<p>Each part reads its text from the admin panel: the slider from the Home slider module, metrics from Metrics, the blocks from the Home page. Changing a text never requires touching the template.</p>",
+                "<p>The homepage of this site is made of reusable parts: a slider, an introduction, metrics, the About section, the latest News and a final banner.</p>\n<p>Each part reads its text from the admin panel: the slider from the Home slider module, metrics from Metrics, the introduction, About and the banner from their pages. Changing a text never requires touching the template.</p>",
             ),
             (
                 "come-e-costruita-la-home-di-eracms",
                 "Come è costruita la Home di eraCms",
-                "<p>La Home di questo sito è composta da parti riutilizzabili: uno slider, un’introduzione, le metriche, i blocchi di contenuto, un carosello prodotti e un banner finale.</p>\n<p>Ogni parte prende i testi dal pannello di amministrazione: lo slider dal modulo Slider Home, le metriche da Metriche, i blocchi dalla pagina Home. Per cambiare un testo non serve toccare il template.</p>",
+                "<p>La Home di questo sito è composta da parti riutilizzabili: uno slider, un’introduzione, le metriche, la sezione sul progetto, le ultime news e un banner finale.</p>\n<p>Ogni parte prende i testi dal pannello di amministrazione: lo slider dal modulo Slider Home, le metriche da Metriche, l’introduzione, il progetto e il banner dalle loro pagine. Per cambiare un testo non serve toccare il template.</p>",
             ),
         ),
         (
             date(2026, 11, 20),
-            Some("3LXr89pMU2Q"),
             None,
             &["artisan", "php"][..],
             (
@@ -728,25 +769,25 @@ async fn sample_news() -> laravel::Result<()> {
         (
             date(2026, 12, 1),
             None,
-            None,
             &["artisan", "php", "tag"][..],
             (
-                "from-catalogue-to-cart",
-                "From catalogue to cart",
-                "<p>The demo store shows the path of a visitor: from a category to a product page, then to the cart.</p>\n<p>Products, categories and prices are managed in the admin panel. In this demo the journey ends at the cart: no real purchases are made.</p>",
+                "the-media-library",
+                "The media library: images and documents",
+                "<p>Images and documents are uploaded straight from the form of the content that uses them, and a page or a project can also collect several in a gallery.</p>\n<p>The site makes the image sizes it needs from the file you upload, so there is nothing to resize by hand.</p>",
             ),
             (
-                "dal-catalogo-al-carrello",
-                "Dal catalogo al carrello",
-                "<p>Lo Store dimostrativo mostra il percorso di un visitatore: da una categoria alla scheda prodotto, poi al carrello.</p>\n<p>Prodotti, categorie e prezzi si gestiscono dal pannello di amministrazione. In questa demo il percorso si ferma al carrello: nessun acquisto è reale.</p>",
+                "la-libreria-media",
+                "La libreria media: immagini e documenti",
+                "<p>Immagini e documenti si caricano direttamente dal modulo del contenuto che li usa, e una pagina o un progetto possono anche raccoglierne diversi in una galleria.</p>\n<p>Il sito ricava dal file caricato le dimensioni delle immagini che gli servono: non c’è nulla da ridimensionare a mano.</p>",
             ),
         ),
     ];
 
-    for (published_at, video, sort, tags, en, it) in news {
+    for (published_at, sort, tags, en, it) in news {
+        let image_media_id = placeholder(News::SECTION).await?;
         let news = create!(News {
             published_at: Some(published_at),
-            video: video.map(str::to_owned),
+            image_media_id: Some(image_media_id),
             sort: sort,
             is_active: true,
         })
@@ -778,26 +819,20 @@ async fn sample_news() -> laravel::Result<()> {
     Ok(())
 }
 
-/// The home slide of the PHP dump, naming this port. The dump does not ship its image, so it takes a sample one.
+/// The home slide of the PHP dump, naming this port.
 async fn sample_hp_slider(about: &Article) -> laravel::Result<()> {
     let config = laravel::config();
     let locales = config.section::<WebsiteLocales>();
-    let image = Media::store_bytes(
-        "sample-hills.jpg",
-        include_bytes!("media/sample-hills.jpg"),
-        "image/jpeg",
-        UploadField::image(HpSlider::SECTION),
-    )
-    .await?;
+    let image = placeholder(HpSlider::SECTION).await?;
     let slide = create!(HpSlider {
-        image_media_id: Some(image.id),
+        image_media_id: Some(image),
         sort: Some(10),
         is_active: true,
     })
     .await?;
 
-    let en = ("eraCms, the open-source CMS for Laravel", "About eraCms");
-    let it = ("eraCms, il CMS open source per Laravel", "Il progetto");
+    let en = ("eraCms, the open-source CMS for Laravel for Rust", "About eraCms");
+    let it = ("eraCms, il CMS open source per Laravel for Rust", "Il progetto");
     for locale in &locales.locales {
         let (title, btn_title) = if locale == "it" { it } else { en };
         create!(HpSliderTranslation {
@@ -814,37 +849,36 @@ async fn sample_hp_slider(about: &Article) -> laravel::Result<()> {
     Ok(())
 }
 
-/// The categories of the PHP dump, the last two inactive as there. It names the images of the first three without
-/// shipping them, so each one takes a sample.
+/// The categories of the PHP dump, the last two inactive as there. Only the first three have an image and a text.
 async fn sample_categories() -> laravel::Result<Vec<u64>> {
     let config = laravel::config();
     let locales = config.section::<WebsiteLocales>();
     let samples = [
-        (
-            ("website-kits", "Website kits"),
-            ("kit-siti", "Kit per siti"),
-            Some(HILLS),
-        ),
+        (("website-kits", "Website kits"), ("kit-siti", "Kit per siti"), true),
         (
             ("portfolio-kits", "Portfolio kits"),
             ("kit-portfolio", "Kit portfolio"),
-            Some(LAKE),
+            true,
         ),
         (
             ("catalogue-kits", "Catalogue kits"),
             ("kit-catalogo", "Kit catalogo"),
-            Some(HILLS),
+            true,
         ),
-        (("course", "Course"), ("corso", "Corso"), None),
-        (("update", "Update"), ("aggiornamento", "Aggiornamento"), None),
+        (("course", "Course"), ("corso", "Corso"), false),
+        (("update", "Update"), ("aggiornamento", "Aggiornamento"), false),
     ];
 
     let mut categories = Vec::new();
-    for (sort, (en, it, image)) in (10..).step_by(10).zip(samples) {
+    for (sort, (en, it, is_shown)) in (10..).step_by(10).zip(samples) {
+        let image_media_id = match is_shown {
+            true => Some(placeholder(Category::SECTION).await?),
+            false => None,
+        };
         let category = create!(Category {
-            image_media_id: sample_image(Category::SECTION, image).await?,
+            image_media_id: image_media_id,
             sort: Some(sort),
-            is_active: image.is_some(),
+            is_active: is_shown,
         })
         .await?;
         for locale in &locales.locales {
@@ -858,7 +892,7 @@ async fn sample_categories() -> laravel::Result<Vec<u64>> {
                 locale: locale,
                 title: title,
                 slug: slug,
-                description: image.map(|_| description.to_owned()),
+                description: is_shown.then(|| description.to_owned()),
             })
             .await?;
         }
@@ -868,82 +902,56 @@ async fn sample_categories() -> laravel::Result<Vec<u64>> {
     Ok(categories)
 }
 
-type SampleImage = (&'static str, &'static [u8], &'static str);
-
-const HILLS: SampleImage = (
-    "sample-hills.jpg",
-    include_bytes!("media/sample-hills.jpg"),
-    "image/jpeg",
-);
-const LAKE: SampleImage = ("sample-lake.png", include_bytes!("media/sample-lake.png"), "image/png");
-
-async fn sample_image(section: &'static str, image: Option<SampleImage>) -> laravel::Result<Option<u64>> {
-    let Some((name, bytes, mime)) = image else {
-        return Ok(None);
-    };
-
-    Ok(Some(
-        Media::store_bytes(name, bytes, mime, UploadField::image(section))
-            .await?
-            .id,
-    ))
-}
-
-/// The projects of the PHP dump. It names their images without shipping them, so each one takes a sample.
+/// The projects of the PHP dump, without their video.
 async fn sample_projects(categories: &[u64]) -> laravel::Result<()> {
-    const VIDEO: Option<&str> = Some("3LXr89pMU2Q");
-
     let config = laravel::config();
     let locales = config.section::<WebsiteLocales>();
     let projects = [
         (
             Some(categories[0]),
-            Some(HILLS),
-            None,
+            true,
             &["artisan", "e-commerce", "php", "tag"][..],
             ("fruit-farm-website", "Fruit farm website"),
             ("sito-di-unazienda-agricola", "Sito di un’azienda agricola"),
         ),
         (
             None,
-            Some(LAKE),
-            VIDEO,
+            true,
             &["php", "tag"][..],
             ("cheese-shop-catalogue", "Cheese shop catalogue"),
             ("catalogo-di-un-caseificio", "Catalogo di un caseificio"),
         ),
         (
             None,
-            Some(HILLS),
-            None,
+            true,
             &["e-commerce"][..],
             ("mountain-hut-portfolio", "Mountain hut portfolio"),
             ("portfolio-di-un-rifugio", "Portfolio di un rifugio"),
         ),
         (
             None,
-            None,
-            VIDEO,
+            false,
             &["e-commerce", "php"][..],
             ("local-news-site", "Local news site"),
             ("sito-di-notizie-locali", "Sito di notizie locali"),
         ),
         (
             Some(categories[1]),
-            Some(LAKE),
-            None,
+            true,
             &["e-commerce", "php"][..],
             ("delicatessen-website", "Delicatessen website"),
             ("sito-di-una-gastronomia", "Sito di una gastronomia"),
         ),
     ];
 
-    for (sort, (category_id, image, video, tags, en, it)) in (10..).step_by(10).zip(projects) {
-        let image_media_id = sample_image(Project::SECTION, image).await?;
+    for (sort, (category_id, has_image, tags, en, it)) in (10..).step_by(10).zip(projects) {
+        let image_media_id = match has_image {
+            true => Some(placeholder(Project::SECTION).await?),
+            false => None,
+        };
         let project = create!(Project {
             category_id: category_id,
             image_media_id: image_media_id,
-            video: video.map(str::to_owned),
             sort: Some(sort),
             is_active: true,
         })
@@ -996,7 +1004,6 @@ struct SampleProduct {
     max_quantity: Option<i32>,
     sort: i32,
     on_sale: bool,
-    image: SampleImage,
     en: ProductText,
     it: ProductText,
 }
@@ -1008,7 +1015,7 @@ struct ProductText {
     summary: &'static str,
 }
 
-/// The products of the PHP dump. As for the projects, each one takes a sample image.
+/// The products of the PHP dump.
 async fn sample_products(categories: &[u64]) -> laravel::Result<()> {
     let config = laravel::config();
     let locales = config.section::<WebsiteLocales>();
@@ -1024,7 +1031,6 @@ async fn sample_products(categories: &[u64]) -> laravel::Result<()> {
             max_quantity: None,
             sort: 20,
             on_sale: true,
-            image: HILLS,
             en: ProductText {
                 folder: "products/website-kits",
                 slug: "business-website-starter-kit",
@@ -1049,7 +1055,6 @@ async fn sample_products(categories: &[u64]) -> laravel::Result<()> {
             max_quantity: Some(100),
             sort: 30,
             on_sale: false,
-            image: LAKE,
             en: ProductText {
                 folder: "products/portfolio-kits",
                 slug: "portfolio-starter-kit",
@@ -1074,18 +1079,17 @@ async fn sample_products(categories: &[u64]) -> laravel::Result<()> {
             max_quantity: Some(100),
             sort: 10,
             on_sale: true,
-            image: HILLS,
             en: ProductText {
                 folder: "products/catalogue-kits",
                 slug: "catalogue-starter-kit",
                 title: "Catalogue Starter Kit",
-                summary: "A sample product for exploring categories and trying the cart.",
+                summary: "A sample product for browsing a catalogue by category.",
             },
             it: ProductText {
                 folder: "prodotti/kit-catalogo",
                 slug: "starter-kit-catalogo",
                 title: "Starter Kit Catalogo",
-                summary: "Un prodotto di esempio per esplorare le categorie e provare il carrello.",
+                summary: "Un prodotto di esempio per sfogliare un catalogo per categorie.",
             },
         },
     ];
@@ -1096,7 +1100,7 @@ async fn sample_products(categories: &[u64]) -> laravel::Result<()> {
             code: Some(sample.code.to_owned()),
             price: Some(Decimal::from(sample.price)),
             full_price: sample.full_price.map(Decimal::from),
-            image_media_id: sample_image(Product::SECTION, Some(sample.image)).await?,
+            image_media_id: Some(placeholder(Product::SECTION).await?),
             quantity: sample.quantity,
             quantity_step: sample.quantity_step,
             min_quantity: sample.min_quantity,
@@ -1107,14 +1111,10 @@ async fn sample_products(categories: &[u64]) -> laravel::Result<()> {
         })
         .await?;
         for locale in &locales.locales {
-            let (text, subtitle, notice) = if locale == "it" {
-                (
-                    &sample.it,
-                    "Prodotto dimostrativo",
-                    "Store dimostrativo: nessun acquisto è reale.",
-                )
+            let (text, subtitle) = if locale == "it" {
+                (&sample.it, "Prodotto dimostrativo")
             } else {
-                (&sample.en, "Demo product", "Demo store: no real purchases are made.")
+                (&sample.en, "Demo product")
             };
             create!(ProductTranslation {
                 product_id: product.id,
@@ -1122,7 +1122,7 @@ async fn sample_products(categories: &[u64]) -> laravel::Result<()> {
                 title: text.title,
                 slug: text.slug,
                 subtitle: subtitle,
-                description: format!("<p>{}</p>\n<p>{notice}</p>", text.summary),
+                description: format!("<p>{}</p>", text.summary),
                 permalink: format!("{}/{}", text.folder, text.slug),
                 seo_title: text.title,
                 seo_description: text.summary,
