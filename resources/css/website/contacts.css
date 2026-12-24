@@ -1,0 +1,134 @@
+/* eraCms PHP `resources/css/website/page.css`, "Contacts: map, address column and form card". */
+@layer components {
+    .contact-map-wrap {
+        @apply mx-auto w-full max-w-[1320px] px-3 pt-2 md:px-6;
+    }
+
+    .contact-map-wrap #map {
+        @apply h-[260px] overflow-hidden rounded-[20px] md:h-[380px] md:rounded-[28px];
+    }
+
+    .contact-section {
+        @apply mx-auto flex w-full max-w-[1320px] flex-col gap-8 px-3 pt-8 pb-14 md:flex-row md:flex-wrap md:items-start md:gap-12 md:px-6 md:pt-16 md:pb-30;
+    }
+
+    .contact-title {
+        @apply m-0 font-display text-[40px] leading-none font-extrabold md:text-7xl;
+    }
+
+    .contact-address {
+        @apply flex flex-col gap-6 not-italic md:flex-[0_1_360px];
+    }
+
+    .contact-address__name {
+        @apply flex flex-col gap-1.5 text-base leading-[1.6] text-ink-750 md:text-[17px];
+
+        strong {
+            @apply font-semibold text-primary;
+        }
+    }
+
+    .contact-address__list {
+        @apply m-0 flex flex-col border-t border-ink-300;
+
+        > a,
+        > div {
+            @apply flex min-h-11 items-center justify-between gap-4 border-b border-ink-300 py-4 text-primary no-underline;
+        }
+
+        dt {
+            @apply font-mono text-xs text-ink-500 uppercase;
+        }
+
+        dd {
+            @apply m-0 text-right;
+        }
+    }
+
+    .contact-card,
+    .contact-body {
+        @apply min-w-0 rounded-[20px] bg-surface p-5 md:flex-[1_1_620px] md:rounded-[28px] md:p-10;
+    }
+
+    .contact-body {
+        @apply text-[17px] leading-[1.7] text-ink-850 md:text-lg;
+
+        h2 {
+            @apply mt-0 mb-5 font-display text-3xl font-bold text-primary;
+        }
+    }
+
+    .contact-alert {
+        @apply mb-5 flex items-start gap-3 rounded-2xl px-4 py-3.5 text-[15px] md:px-[18px];
+
+        i {
+            @apply mt-1;
+        }
+
+        p,
+        ul {
+            @apply m-0 list-none p-0;
+        }
+    }
+
+    .contact-alert--success {
+        @apply bg-feedback-success text-feedback-success-foreground;
+    }
+
+    .contact-alert--error {
+        @apply border border-accent bg-feedback-error text-feedback-error-foreground;
+    }
+
+    .contact-form {
+        @apply grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-5;
+
+        .contact-form__wide {
+            @apply md:col-span-2;
+        }
+
+        label {
+            @apply mb-2 block font-mono text-xs tracking-[.06em] text-ink-500 uppercase;
+        }
+
+        input.form-control,
+        textarea {
+            @apply min-h-[52px] w-full rounded-[14px] border border-ink-300 bg-surface px-4 text-base text-primary;
+        }
+
+        textarea {
+            @apply py-3.5;
+        }
+
+        .text-danger {
+            @apply mt-1 block text-sm text-accent;
+        }
+    }
+
+    .contact-form__privacy {
+        @apply rounded-[14px] bg-page px-4 py-3.5 text-sm leading-normal text-ink-750;
+
+        label {
+            @apply m-0 inline font-sans text-sm tracking-normal text-ink-750 normal-case;
+        }
+
+        a {
+            @apply text-ink-750 underline underline-offset-4;
+        }
+
+        .form-check {
+            @apply flex items-start gap-3;
+        }
+
+        input[type='checkbox'] {
+            @apply mt-1 size-[18px] shrink-0;
+        }
+    }
+
+    .contact-form__actions {
+        @apply flex justify-end;
+    }
+
+    .contact-form__send {
+        @apply inline-flex cursor-pointer items-center justify-center rounded-pill bg-accent px-7 py-4 text-base font-semibold text-white transition-colors hover:bg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-default disabled:opacity-60;
+    }
+}

@@ -1,0 +1,14 @@
+{% extends "laravel::mail.message" %}
+
+{% block content %}
+    <p>{{ __("New request info from") }}:</p>
+    <ul>
+        <li><b>{{ __("Name") }}</b>: {{ full_name }}</li>
+        {% if company %}<li><b>{{ __("Company") }}</b>: {{ company }}</li>{% endif %}
+        <li><b>{{ __("Email") }}</b>: {{ email }}</li>
+        <li><b>{{ __("Telephone") }}</b>: {{ phone }}</li>
+        <li><b>{{ __("Subject") }}</b>: {{ subject }}</li>
+    </ul>
+    <h5>{{ __("Message") }}</h5>
+    <p>{% for line in lines %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}</p>
+{% endblock %}

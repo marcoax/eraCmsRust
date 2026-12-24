@@ -63,5 +63,17 @@
         "previous": "Indietro",
         "next": "Avanti",
         "goTo": "Vai alla pagina {{page}}"
+    },
+    "contacts": {
+        "name": "Nome",
+        "surname": "Cognome",
+        "email": "E-mail",
+        "phone": "Telefono",
+        "company": "Azienda",
+        "subject": "Oggetto",
+        "message": "Messaggio",
+        "privacy": "Acconsento al trattamento dei dati",
+        "send": "Invia",
+        "sent": "Grazie per aver inviato la tua richiesta"
     }
 }

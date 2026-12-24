@@ -4,12 +4,13 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-    loadGoogleMaps,
     mountCoordinatesMap,
     type Coordinates,
     type CoordinatesMap,
     type SearchFailure,
+    type GoogleMaps,
 } from './coordinatesMap';
+import { loadGoogleMaps } from '../../loadGoogleMaps';
 import { controlClass, text, type FieldProps } from './types';
 
 /** Between the latitude and the longitude under the map, as AdminMapField.vue shows them. */
@@ -40,7 +41,7 @@ export default function CoordinatesField(props: FieldProps) {
         let disposed = false;
         const authFailure = () => setKeyRejected(true);
         window.gm_authFailure = authFailure;
-        loadGoogleMaps(mapsKey).then(
+        loadGoogleMaps<GoogleMaps>(mapsKey).then(
             (maps) => {
                 if (disposed) return;
                 map.current = mountCoordinatesMap(maps, element, saved.current, {

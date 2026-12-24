@@ -5,6 +5,8 @@ use laravel::config::Section;
 pub(crate) struct Capabilities {
     #[env("ERACMS_STORE_ENABLED", default = false)]
     pub store: bool,
+    #[env("ERACMS_CONTACT_FORM", default = true)]
+    pub contact_form: bool,
 }
 
 #[cfg(test)]
@@ -19,5 +21,13 @@ mod tests {
 
         assert!(!store(Env::default()));
         assert!(store(Env::from_iter([("ERACMS_STORE_ENABLED", "true")])));
+    }
+
+    #[test]
+    fn the_contact_form_is_on_until_the_variable_turns_it_off() {
+        let contact_form = |env: Env| Capabilities::from_env(&env).contact_form;
+
+        assert!(contact_form(Env::default()));
+        assert!(!contact_form(Env::from_iter([("ERACMS_CONTACT_FORM", "false")])));
     }
 }

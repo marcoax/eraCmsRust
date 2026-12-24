@@ -63,5 +63,17 @@
         "previous": "Previous",
         "next": "Next",
         "goTo": "Go to page {{page}}"
+    },
+    "contacts": {
+        "name": "Name",
+        "surname": "Surname",
+        "email": "E-mail",
+        "phone": "Telephone",
+        "company": "Company",
+        "subject": "Subject",
+        "message": "Message",
+        "privacy": "I accept terms and conditions of use and read the privacy note.",
+        "send": "Send",
+        "sent": "Thanks for your request. The eraCms team"
     }
 }

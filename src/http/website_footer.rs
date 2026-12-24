@@ -47,7 +47,7 @@ struct SocialLink {
 
 impl WebsiteFooter {
     pub async fn in_locale(locale: &str) -> laravel::Result<Self> {
-        let contact_bar = setting(FOOTER_CONTACT).await?;
+        let contact_bar = Setting::filled(FOOTER_CONTACT).await?;
 
         Ok(Self {
             year: laravel::now().year(),
@@ -57,7 +57,7 @@ impl WebsiteFooter {
             support_links: support_links(locale).await?,
             privacy_url: page_url(PRIVACY_SLUG, locale).await?,
             cookie_url: page_url(COOKIE_SLUG, locale).await?,
-            credits_url: setting(CREDITS_URL).await?,
+            credits_url: Setting::filled(CREDITS_URL).await?,
             has_contact_bar: contact_bar.is_some_and(|value| value != "0"),
         })
     }
@@ -95,12 +95,4 @@ async fn page_url(primary_slug: &str, locale: &str) -> laravel::Result<Option<St
         .await?;
 
     Ok(text.and_then(|text| text.page_path()))
-}
-
-async fn setting(key: &str) -> laravel::Result<Option<String>> {
-    let setting = Setting::query().filter(Setting::key.eq(key)).first().await?;
-
-    Ok(setting
-        .and_then(|setting| setting.value)
-        .filter(|value| !value.trim().is_empty()))
 }
