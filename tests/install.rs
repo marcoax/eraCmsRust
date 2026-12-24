@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use app::models::{AdminUser, Article, ArticleTranslation, Role};
 use app::seeders;
-use app::testing::on_empty_database;
+use app::testing::{on_empty_database, on_empty_database_for_pages};
 use common::authenticated;
 use laravel::db::{self, Driver};
 use laravel::model::create;
@@ -20,11 +20,11 @@ const LOGIN: &str = "/admin-era/login";
 const PASSWORD: &str = "Lovelace!2026";
 
 fn local() -> Application {
-    on_empty_database("local").create()
+    on_empty_database_for_pages("local").create()
 }
 
 fn local_in_italian() -> Application {
-    on_empty_database("local")
+    on_empty_database_for_pages("local")
         .with_envs([("WEBSITE_LOCALES", "it"), ("WEBSITE_PRIMARY_LOCALE", "it")])
         .create()
 }

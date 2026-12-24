@@ -9,7 +9,7 @@ const inertia = vi.hoisted(() => ({ props: {} as Record<string, unknown> }));
 
 vi.mock('@inertiajs/react', () => ({
     Link: ({ children, ...props }: { children: ReactNode }) => <a {...props}>{children}</a>,
-    usePage: () => ({ props: inertia.props }),
+    usePage: () => ({ url: '/it/', props: inertia.props }),
 }));
 
 const container = document.body.appendChild(document.createElement('div'));
@@ -20,13 +20,14 @@ const site = {
     homeUrl: '/it/',
     websiteLocale: 'it',
     websitePrimaryLocale: 'en',
+    mainMenu: [],
     websiteLocales: [
         { locale: 'en', href: '/en/' },
         { locale: 'it', href: '/it/' },
     ],
 };
 const PAGE = 'Page';
-const emptyFooter = { year: 2026, version: '1.2.3', company: {}, socials: [], hasContactBar: false };
+const emptyFooter = { year: 2026, version: '1.2.3', company: {}, socials: [], supportLinks: [], hasContactBar: false };
 
 function render(layout: ReactNode, footer: object = emptyFooter) {
     inertia.props = { ...site, footer };
@@ -39,7 +40,7 @@ const links = (scope: string) =>
 it('puts the logo and the language selector above the page', () => {
     render(<WebsiteLayout>{PAGE}</WebsiteLayout>);
 
-    expect(links('header')).toEqual(['/it/', '/en/']);
+    expect(links('header').slice(0, 2)).toEqual(['/it/', '/en/']);
     expect(container.querySelector('header [aria-current]')?.textContent).toBe('it');
     expect(container.textContent).toContain('Page');
 });

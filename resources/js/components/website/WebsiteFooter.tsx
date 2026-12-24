@@ -1,11 +1,12 @@
 import { usePage } from '@inertiajs/react';
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
+import { type MenuEntry, MenuEntryLink } from './MenuEntryLink';
 
 const ADDRESS_SEPARATOR = ' - ';
 const LEGAL_SEPARATOR = ' | ';
 
-interface SocialLink {
+export interface SocialLink {
     title: string;
     icon: string;
     href: string;
@@ -25,6 +26,7 @@ interface Footer {
         email?: string;
     };
     socials: SocialLink[];
+    supportLinks: MenuEntry[];
     privacyUrl?: string;
     cookieUrl?: string;
     creditsUrl?: string;
@@ -33,7 +35,12 @@ interface Footer {
 
 /** eraCms PHP `partials/footer.blade.php`: a part without content is not drawn. */
 export default function WebsiteFooter() {
-    const { name, footer } = usePage<{ name: string; footer: Footer }>().props;
+    const { name, footer, mainMenu } = usePage<{ name: string; footer: Footer; mainMenu: MenuEntry[] }>().props;
+    const { t } = useTranslation('website');
+    const columns = [
+        { title: t('footer.site'), entries: mainMenu },
+        { title: t('footer.support'), entries: footer.supportLinks },
+    ].filter(({ entries }) => entries.length > 0);
     const { email, phone } = footer.company;
     const hasContactBar = footer.hasContactBar && Boolean(email || phone);
 
@@ -42,10 +49,17 @@ export default function WebsiteFooter() {
             <div
                 className={`mx-auto flex w-full max-w-[1320px] flex-col gap-6 px-5 py-8 md:gap-10 md:px-6 md:py-14 ${hasContactBar ? 'max-sm:pb-20' : ''}`}
             >
-                {/* The newsletter form (#386) goes before the socials, and the menu columns (#121) after this row. */}
+                {/* The newsletter form (#386) goes before the socials. */}
                 {footer.socials.length > 0 && (
                     <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between md:gap-10">
                         <Socials socials={footer.socials} />
+                    </div>
+                )}
+                {columns.length > 0 && (
+                    <div className="grid grid-cols-2 gap-6 md:flex md:gap-16">
+                        {columns.map((column) => (
+                            <LinkColumn key={column.title} {...column} />
+                        ))}
                     </div>
                 )}
                 <div className="flex flex-col gap-4 border-ink-100 text-xs leading-relaxed text-ink-600 not-first:border-t not-first:pt-6 md:flex-row md:items-end md:justify-between md:gap-10">
@@ -55,6 +69,25 @@ export default function WebsiteFooter() {
             </div>
             {hasContactBar && <ContactBar email={email} phone={phone} />}
         </footer>
+    );
+}
+
+function LinkColumn({ title, entries }: { title: string; entries: MenuEntry[] }) {
+    const titleId = useId();
+
+    return (
+        <nav className="flex flex-col gap-3" aria-labelledby={titleId}>
+            <p id={titleId} className="text-xs tracking-[.12em] text-ink-600 uppercase">
+                {title}
+            </p>
+            <ul className="flex flex-col gap-2">
+                {entries.map((entry) => (
+                    <li key={entry.id}>
+                        <MenuEntryLink entry={entry} className="hover:text-accent" />
+                    </li>
+                ))}
+            </ul>
+        </nav>
     );
 }
 

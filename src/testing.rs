@@ -104,3 +104,9 @@ pub fn on_empty_database(environment: &str) -> ApplicationBuilder {
             ("WEBSITE_PRIMARY_LOCALE", "en"),
         ])
 }
+
+/// `on_empty_database` for a test that opens a page: its shared props query together, and each connection has an
+/// in-memory database of its own.
+pub fn on_empty_database_for_pages(environment: &str) -> ApplicationBuilder {
+    on_empty_database(environment).with_envs([("DB_MAX_CONNECTIONS", "1")])
+}

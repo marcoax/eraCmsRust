@@ -55,6 +55,10 @@ pub async fn show(request: Request) -> laravel::Result<Page> {
                 "parent.title" => title,
                 "parent.url" => url,
             }
+            "currentArticle.id" => text.article_id,
+            if let Some(parent_id) = text.article.parent_id {
+                "currentArticle.parentId" => parent_id,
+            }
             "article.title" => &text.title,
             if let Some(menu_title) = drop_blank(text.menu_title.as_deref()) {
                 "article.menuTitle" => menu_title,
