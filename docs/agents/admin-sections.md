@@ -186,6 +186,7 @@ Use `ActionAvailability` consistently. `Enabled` still requires the applicable s
 | `selectable` | Enabled | Can only restrict bulk deletion further. |
 | `copy` | Disabled | Also requires `create`. No copy endpoint in #140. |
 | `view` | Disabled | Keep unavailable in all sections pending separate work. |
+| `impersonate` | Disabled | Admin Users only, `su`. `can_impersonate` decides for the list and the start request; a row shows it only where `AdminList::impersonation_url` answers. |
 | `export` | Disabled | No export endpoint in #140. |
 | `placeholder_content` | Disabled when absent | Requires explicit configuration, the global feature switch, creation permission and the configured roles. |
 

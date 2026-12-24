@@ -9,7 +9,7 @@ use serde::Serialize;
 use crate::admin_form::AdminSection;
 use crate::admin_list::{ListSection, Sections};
 use crate::http::guards::AdminSession;
-use crate::http::handlers::admin::{dashboard, sessions};
+use crate::http::handlers::admin::{dashboard, impersonations, sessions};
 use crate::models::AdminUser;
 
 #[derive(Serialize)]
@@ -110,6 +110,15 @@ pub async fn authenticate_admin(
             initials => admin_user.initials(),
         },
     )?;
+    if AdminSession::is_impersonating(&request)? {
+        inertia::share(
+            "impersonation",
+            props! {
+                name => admin_user.full_name(),
+                stopUrl => route!(impersonations::destroy)?,
+            },
+        )?;
+    }
     inertia::share("adminDashboardUrl", route!(dashboard::show)?)?;
     let profile_url = match registry.find(AdminUser::SECTION) {
         Some(section) => section.edit_url(&admin_user, admin_user.id)?,

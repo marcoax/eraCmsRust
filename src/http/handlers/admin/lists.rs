@@ -15,6 +15,7 @@ use crate::admin_list::{
     AdminList, Column, ColumnKind, Direction, FilterKind, FilterOption, ListPage, ListSection, ListSort, MobileRole,
     SearchField, Sections,
 };
+use crate::http::guards::AdminSession;
 use crate::models::AdminUser;
 
 /// The list's order and page size, as the query string carries them; the filters are the section's own.
@@ -149,10 +150,11 @@ pub async fn index<S: AdminList>(
     }
 
     let page = S::Page::load(records.items()).await?;
+    let impersonating = AdminSession::is_impersonating(&request)?;
     let rows = records
         .items()
         .iter()
-        .map(|record| row(record, &page, &columns, &admin_user, config))
+        .map(|record| row(record, &page, &columns, &admin_user, config, impersonating))
         .collect::<laravel::Result<Vec<_>>>()?;
     let from = (!rows.is_empty()).then(|| (records.current_page() - 1) * per_page + 1);
     let pagination = Pagination {
@@ -302,6 +304,7 @@ fn row<S: AdminList>(
     columns: &[&Column],
     admin_user: &AdminUser,
     config: &ListSection,
+    impersonating: bool,
 ) -> laravel::Result<Row> {
     let id = record.id();
     let change_url = route!(list_changes::update::<S>, id)?;
@@ -332,6 +335,17 @@ fn row<S: AdminList>(
     }
     if config.actions.copy.allows(admin_user) && config.can_create(admin_user) {
         actions.push(Action::link("copy", "list.copy", "fa-copy", "POST", None));
+    }
+    if config.can_impersonate(admin_user)
+        && let Some(url) = record.impersonation_url(admin_user, impersonating)?
+    {
+        actions.push(Action::link(
+            "impersonate",
+            "list.impersonate",
+            "fa-users",
+            "POST",
+            Some(url),
+        ));
     }
     if config.can_delete(admin_user) {
         actions.push(Action::link(

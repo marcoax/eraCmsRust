@@ -85,7 +85,7 @@ impl RememberCookie {
     pub(super) async fn remember(&self, admin_user: &AdminUser, password_fingerprint: String) -> laravel::Result<()> {
         let token = match admin_user.remember_token().filter(|token| !token.is_empty()) {
             Some(token) => token.to_owned(),
-            None => new_token(admin_user).await?,
+            None => new_token(admin_user.id).await?,
         };
         let value = serde_json::to_string(&Remembered {
             id: admin_user.id,
@@ -104,10 +104,10 @@ impl RememberCookie {
 }
 
 /// Saves a new remember token, writing that column only: no hooks run and `updated_at` stays.
-pub(super) async fn new_token(admin_user: &AdminUser) -> laravel::Result<String> {
+pub(super) async fn new_token(admin_user_id: u64) -> laravel::Result<String> {
     let token = laravel::str::random(TOKEN_LENGTH);
     db::table("admin_users")
-        .filter(db::col("id").eq(admin_user.id))
+        .filter(db::col("id").eq(admin_user_id))
         .update(db::values! { remember_token: token.clone() })
         .await?;
     Ok(token)

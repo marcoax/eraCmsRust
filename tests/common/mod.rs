@@ -22,7 +22,7 @@ use serde_json::Value;
 pub const PDF: &[u8] = b"%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n";
 
 const LOGIN: &str = "/admin-era/login";
-const PASSWORD: &str = "Str0ng!Passw0rd";
+pub const PASSWORD: &str = "Str0ng!Passw0rd";
 
 pub fn single_website_locale() -> Application {
     app::testing::configure().with_env("WEBSITE_LOCALES", "en").create()

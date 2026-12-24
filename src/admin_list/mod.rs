@@ -58,6 +58,12 @@ pub trait AdminList: AdminSection + ListColumns {
     /// The value of the column `key` in the record's row.
     fn cell(&self, key: &str, page: &Self::Page) -> laravel::Result<Value>;
 
+    /// Where `impersonator` starts to impersonate the record; `None` leaves the action out of its row. Asked of a section
+    /// whose `can_impersonate` allows `impersonator`.
+    fn impersonation_url(&self, _impersonator: &AdminUser, _impersonating: bool) -> laravel::Result<Option<String>> {
+        Ok(None)
+    }
+
     /// The selected records still there, in the order they can be deleted.
     fn selected(ids: &[u64]) -> impl Future<Output = laravel::Result<Vec<Self>>> + Send {
         model_query::<Self>().find_many(ids)

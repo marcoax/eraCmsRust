@@ -1,3 +1,5 @@
+use std::net::IpAddr;
+
 use app::models::{AdminUser, Article, ArticleTranslation, Role, User};
 use laravel::model::{create, update};
 use laravel::testing::TestResponse;
@@ -317,6 +319,81 @@ async fn the_lock_leaves_other_emails_and_addresses_free_to_log_in(app: Applicat
         .await
         .assert_redirect_to(DASHBOARD);
 
+    Ok(())
+}
+
+async fn log_in_from(app: &Application, ip: &str, password: &str) -> TestResponse {
+    app.post(LOGIN)
+        .from(LOGIN)
+        .with_ip(ip.parse::<IpAddr>().unwrap())
+        .form([("email", "ada@example.com"), ("password", password)])
+        .await
+}
+
+#[laravel::test]
+async fn the_lock_covers_an_ipv6_network_and_a_single_ipv4_address(app: Application) -> laravel::Result<()> {
+    ada().await?;
+    app.freeze_second();
+    for host in 1..=5 {
+        for ip in [format!("2001:db8:0:1::{host}"), "203.0.113.7".to_owned()] {
+            let response = log_in_from(&app, &ip, "wrong").await;
+            assert_login_error(&app, &response, "login.failed", None).await;
+        }
+    }
+
+    for ip in ["2001:db8:0:1:ffff::6", "203.0.113.7"] {
+        let response = log_in_from(&app, ip, PASSWORD).await;
+        assert_login_error(&app, &response, "login.throttle", Some(60)).await;
+    }
+    for ip in ["2001:db8:0:2::1", "203.0.113.8"] {
+        log_in_from(&app, ip, PASSWORD).await.assert_redirect_to(DASHBOARD);
+    }
+    Ok(())
+}
+
+const PROXY: &str = "10.0.0.2";
+
+fn behind_a_proxy() -> Application {
+    app::testing::configure()
+        .with_env("ERACMS_TRUSTED_PROXIES", "10.0.0.0/8, 192.0.2.1")
+        .create()
+}
+
+async fn log_in_through(app: &Application, peer: &str, client: &str, password: &str) -> TestResponse {
+    app.post(LOGIN)
+        .from(LOGIN)
+        .with_ip(peer.parse::<IpAddr>().unwrap())
+        .header("x-forwarded-for", client)
+        .form([("email", "ada@example.com"), ("password", password)])
+        .await
+}
+
+#[laravel::test(app = behind_a_proxy)]
+async fn behind_a_trusted_proxy_the_lock_holds_only_the_client_that_failed(app: Application) -> laravel::Result<()> {
+    ada().await?;
+    app.freeze_second();
+    for _ in 0..5 {
+        log_in_through(&app, PROXY, "203.0.113.7", "wrong").await;
+    }
+
+    let response = log_in_through(&app, PROXY, "203.0.113.7", PASSWORD).await;
+    assert_login_error(&app, &response, "login.throttle", Some(60)).await;
+    log_in_through(&app, PROXY, "203.0.113.8", PASSWORD)
+        .await
+        .assert_redirect_to(DASHBOARD);
+    Ok(())
+}
+
+#[laravel::test]
+async fn without_a_trusted_proxy_a_forged_address_does_not_escape_the_lock(app: Application) -> laravel::Result<()> {
+    ada().await?;
+    app.freeze_second();
+    for host in 1..=5 {
+        log_in_through(&app, PROXY, &format!("203.0.113.{host}"), "wrong").await;
+    }
+
+    let response = log_in_through(&app, PROXY, "203.0.113.6", PASSWORD).await;
+    assert_login_error(&app, &response, "login.throttle", Some(60)).await;
     Ok(())
 }
 

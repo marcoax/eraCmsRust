@@ -33,7 +33,12 @@ pub async fn create(session: Session) -> Page {
 }
 
 pub async fn store(session: Session, login: ValidRequest<AdminLogin>) -> laravel::Result<Redirect> {
-    let identity = format!("{}|{}", AdminUser::normalize_email(&login.email), login.request().ip());
+    // The network, not the address: an IPv6 client can change address within its /64 on every attempt.
+    let identity = format!(
+        "{}|{}",
+        AdminUser::normalize_email(&login.email),
+        login.request().ip_network()
+    );
     let key = format!(
         "admin-login-window:{}",
         hex::encode(Sha256::digest(identity.as_bytes()))

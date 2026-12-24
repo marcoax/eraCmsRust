@@ -1,5 +1,6 @@
 use laravel::db::{self, Builder};
 use laravel::model::update;
+use laravel::prelude::route;
 use serde_json::{Value, json};
 
 use super::fields::{Email, FIRST_NAME, LAST_NAME};
@@ -11,6 +12,7 @@ use crate::admin_list::{
     is_active_column, list_columns, updated_at_column,
 };
 use crate::field_spec::FieldSpec;
+use crate::http::handlers::admin::impersonations;
 use crate::models::Role;
 
 impl AdminSection for AdminUser {
@@ -66,6 +68,12 @@ impl AdminList for AdminUser {
         } else {
             query.doesnt_have_where(Self::roles, Role::name.eq(Role::SU))
         }
+    }
+
+    fn impersonation_url(&self, impersonator: &AdminUser, impersonating: bool) -> laravel::Result<Option<String>> {
+        self.may_be_impersonated_by(impersonator, impersonating)
+            .then(|| route!(impersonations::store, self.id))
+            .transpose()
     }
 
     fn cell(&self, key: &str, _: &()) -> laravel::Result<Value> {

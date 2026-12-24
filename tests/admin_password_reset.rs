@@ -213,6 +213,20 @@ async fn a_link_stops_working_for_a_deactivated_admin_user_and_for_another_email
 }
 
 #[laravel::test]
+async fn a_link_stops_working_once_the_password_changes(app: Application) -> laravel::Result<()> {
+    let mut ada = ada().await?;
+    let mail = mail::fake();
+    ask_link(&app, "ada@example.com").await;
+    let link = links(&mail).remove(0);
+
+    update!(ada { password: NEW_PASSWORD }).await?;
+
+    assert_refused(&app, &reset(&app, "ada@example.com", token_of(&link), PASSWORD).await).await;
+    log_in(&app, NEW_PASSWORD).await.assert_redirect_to(DASHBOARD);
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_refused_password_leaves_the_link_usable(app: Application) -> laravel::Result<()> {
     ada().await?;
     let mail = mail::fake();
