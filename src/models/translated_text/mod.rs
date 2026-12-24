@@ -16,7 +16,7 @@ pub(crate) const TITLE: crate::admin_fields::RequiredTextField = crate::admin_fi
 };
 
 /// The translation of a record: its model, its link to the record and its hooks. `translated_fields!` includes it and adds
-/// what a form saves; a record whose texts no form edits yet, such as a Gallery Media, declares this alone.
+/// what a form saves.
 macro_rules! translation_model {
     (
         record: $record:ident,

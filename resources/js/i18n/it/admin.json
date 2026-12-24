@@ -243,6 +243,8 @@
         "itemCreated": "L'elemento \"{{record}}\" è stato creato!"
     },
     "field": {
+        "alt": "Alternative attributo",
+        "mediaCategory": "Media Category",
         "isoCode": "ISO CODE 2 digit",
         "vat": "Vat %",
         "eu": "EU",
@@ -351,6 +353,10 @@
         "deleted": "Il file è stato eliminato"
     },
     "form": {
+        "modalTitle": "EDIT - {{model}}",
+        "modalRecordTitle": "EDIT - {{model}}: {{title}}",
+        "expandModal": "Ingrandisci modale",
+        "collapseModal": "Ripristina dimensione modale",
         "invalidRoles": "Seleziona almeno un ruolo consentito.",
         "articleRequired": "Scegli un articolo.",
         "invalidArticle": "L’articolo selezionato non esiste.",

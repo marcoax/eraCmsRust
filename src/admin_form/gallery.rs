@@ -10,7 +10,7 @@ use serde::Serialize;
 use super::AdminSection;
 use crate::admin_list::{ActionAvailability, ListSection, MediaTab};
 use crate::config::media::{self as limits, UploadLimits};
-use crate::models::{AdminUser, DOCS, Domain, IMAGE_CATEGORY_DOMAIN, IMAGES, Media, TranslationBuilder, gallery_of};
+use crate::models::{AdminUser, DOCS, IMAGES, Media, gallery_of, image_categories};
 
 /// Who, among those who can edit the record, may publish or hide its images.
 pub const PUBLISHERS: ActionAvailability = ActionAvailability::WithRoles(&["su", "admin"]);
@@ -58,7 +58,7 @@ struct GalleryItem {
     /// What View opens, as `StoredFile::url`.
     url: Option<String>,
     thumbnail: Option<String>,
-    /// Where the publication is saved and the media deleted.
+    /// Where the media is edited, published and deleted.
     action_url: String,
 }
 
@@ -106,14 +106,6 @@ pub async fn gallery_tab(section: &ListSection, record: u64, actor: &AdminUser) 
         can_publish: PUBLISHERS.allows(actor),
         lists: galleries(section, record).await?,
     }))
-}
-
-/// Every `imagetype` value, the hidden ones too: a media keeps the name of its category.
-async fn image_categories() -> laravel::Result<Vec<(u64, String, bool)>> {
-    Domain::query()
-        .filter(Domain::domain.eq(IMAGE_CATEGORY_DOMAIN))
-        .titles_with(Domain::is_active)
-        .await
 }
 
 /// The address of the record's galleries, below its edit page, as `register_gallery_routes` declares it.

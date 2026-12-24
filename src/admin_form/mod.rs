@@ -130,6 +130,15 @@ pub trait AdminForm: AdminSection {
     }
 }
 
+/// What the page's modal draws to edit a record in place, in the same field declarations as the `Admin/Edit` page.
+#[derive(Serialize)]
+pub struct ModalForm {
+    pub fields: Vec<FormField>,
+    pub values: Value,
+    /// The Website Locales, the Primary Locale first.
+    pub locales: Vec<String>,
+}
+
 /// The values the form of a new record, or of the saved `record`, starts from.
 pub async fn form_values<S: AdminForm>(record: Option<&S>) -> laravel::Result<Value> {
     let input = record.map(S::Input::from).unwrap_or_default();

@@ -243,6 +243,8 @@
         "itemCreated": "The item \"{{record}}\" has been created!"
     },
     "field": {
+        "alt": "Alternative attribute",
+        "mediaCategory": "Media Category",
         "isoCode": "ISO CODE 2 digit",
         "vat": "Vat %",
         "eu": "EU",
@@ -351,6 +353,10 @@
         "deleted": "Media has been deleted"
     },
     "form": {
+        "modalTitle": "EDIT - {{model}}",
+        "modalRecordTitle": "EDIT - {{model}}: {{title}}",
+        "expandModal": "Expand modal",
+        "collapseModal": "Restore modal size",
         "invalidRoles": "Select at least one permitted role.",
         "articleRequired": "Choose an Article.",
         "invalidArticle": "The selected Article does not exist.",

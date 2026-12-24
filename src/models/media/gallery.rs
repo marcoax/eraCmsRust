@@ -1,21 +1,15 @@
 //! Gallery Media: the images and documents owned by one record, uploaded from its Media tab and deleted with it.
 
 use laravel::db::{self, AssertSqlSafe, Builder};
-use laravel::model::{BelongsTo, create, model};
-use laravel::time::Timestamp;
+use laravel::model::create;
+use laravel::validation::InvalidInput;
 
-use super::Media;
+use super::{Media, MediaTranslation};
 use crate::config::website_locales::WebsiteLocales;
-use crate::models::translated_text::translation_model;
+use crate::models::{Domain, DomainBuilder, TranslationBuilder};
 
 /// The Domain whose values are the categories of a Gallery Media, as eraCms PHP.
 pub const IMAGE_CATEGORY_DOMAIN: &str = "imagetype";
-
-translation_model! {
-    record: Media,
-    translation: MediaTranslation(media_id, media),
-    text_fields: { alt, description, },
-}
 
 /// The record a new Gallery Media belongs to.
 #[derive(Debug, Clone, Copy)]
@@ -47,6 +41,28 @@ impl GalleryUpload {
 /// The Gallery Media of one record, images and documents together.
 pub fn gallery_of(section: &str, record: u64) -> Builder<Media> {
     Media::query().filter(Media::owner_section.eq(section) & Media::owner_id.eq(record))
+}
+
+/// Every `imagetype` value with its title and whether it is active: a media keeps the name of a hidden category.
+pub async fn image_categories() -> laravel::Result<Vec<(u64, String, bool)>> {
+    Domain::query()
+        .filter(Domain::domain.eq(IMAGE_CATEGORY_DOMAIN))
+        .titles_with(Domain::is_active)
+        .await
+}
+
+/// Refuses, on the form's `field`, a category that is not an active `imagetype` value.
+pub async fn check_image_category(field: &'static str, category: u64) -> laravel::Result<()> {
+    let known = Domain::query()
+        .by_domain(IMAGE_CATEGORY_DOMAIN)
+        .filter(Domain::id.eq(category))
+        .exists()
+        .await?;
+    if !known {
+        return Err(InvalidInput::new().with(field, "media.unknownCategory").into());
+    }
+
+    Ok(())
 }
 
 impl Media {

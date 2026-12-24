@@ -4,9 +4,12 @@ use laravel::prelude::*;
 use super::write_routes;
 use crate::admin_form::AdminForm;
 use crate::admin_list::{AdminList, ListSection};
-use crate::http::handlers::admin::{gallery_media, gallery_orders, list_changes, list_selections, lists, sections};
+use crate::field_spec::FieldSpec;
+use crate::http::handlers::admin::{
+    gallery_media, gallery_media_forms, gallery_orders, list_changes, list_selections, lists, sections,
+};
 use crate::http::middleware::{SectionAccess, require_section_role};
-use crate::models::AdminUser;
+use crate::models::{AdminUser, Media};
 use laravel::auth::Authenticated;
 
 pub(crate) fn register_list_routes<S: AdminList>(route: &mut Router, section: &'static ListSection) {
@@ -48,10 +51,10 @@ pub(crate) fn register_form_routes<S: AdminList + AdminForm>(route: &mut Router,
     write_routes(route).group(|route| {
         route
             .post(&create, sections::store::<S>)
-            .middleware((access(SectionAccess::Store), prepare_form(section)));
+            .middleware((access(SectionAccess::Store), prepare_form(section.routes.field_spec)));
         route
             .put(&edit, sections::update::<S>)
-            .middleware((access(SectionAccess::Edit), prepare_form(section)));
+            .middleware((access(SectionAccess::Edit), prepare_form(section.routes.field_spec)));
     });
 }
 
@@ -64,10 +67,14 @@ fn register_gallery_routes<S: AdminForm>(route: &mut Router, section: &'static L
     route
         .middleware(require_section_role(section, SectionAccess::Edit))
         .group(|route| {
+            route.get(&item, gallery_media_forms::edit::<S>);
             write_routes(route).group(|route| {
                 route.post(&gallery, gallery_media::store::<S>);
                 route.patch(&item, gallery_media::update::<S>);
                 route.delete(&item, gallery_media::destroy::<S>);
+                route
+                    .put(&item, gallery_media_forms::update::<S>)
+                    .middleware(prepare_form(Media::field_spec));
                 route.put(&order, gallery_orders::update::<S>);
             });
         });
@@ -78,9 +85,9 @@ async fn prepare_form(
     Authenticated(actor): Authenticated<AdminUser>,
     mut request: Request,
     next: Next,
-    section: &'static ListSection,
+    field_spec: fn() -> FieldSpec,
 ) -> laravel::Result<Response> {
-    let spec = (section.routes.field_spec)();
+    let spec = field_spec();
     spec.prepare_form(&mut request);
     spec.drop_protected(&actor, &mut request);
     Ok(next.run(request).await)

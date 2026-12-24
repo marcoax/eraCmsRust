@@ -31,7 +31,7 @@ import SwitchField from './SwitchField';
 import TimeField from './TimeField';
 import type { FieldKind, FieldProps, FieldValue, FormField, FormTab } from './types';
 
-type KindDrawing = {
+export type KindDrawing = {
     component: ComponentType<FieldProps>;
     /** Whether the control carries the field id, so the label can point at it; the others are named by the label. */
     labelFor: boolean;
@@ -44,7 +44,7 @@ type KindDrawing = {
 };
 
 /** One React component per Field Kind: a new kind adds its entry here and its variant to `FieldKind` in src/admin_form/fields.rs. */
-const FIELD_KINDS: Record<FieldKind, KindDrawing> = {
+export const FIELD_KINDS: Record<FieldKind, KindDrawing> = {
     readOnly: { component: ReadOnlyField, labelFor: true },
     textarea: { component: TextareaField, labelFor: true },
     email: { component: InputField, labelFor: true },
@@ -97,7 +97,7 @@ const CONTROL_CLASS = 'col-span-12 sm:col-span-9 lg:col-span-10';
 /** A form's values as they are posted: the Secondary Locale panel nests its fields under `secondary`. */
 export type AdminFormValues = Record<string, FieldValue | Record<string, FieldValue>>;
 
-type Errors = Partial<Record<string, string>>;
+export type Errors = Partial<Record<string, string>>;
 
 /** The display names of the Website Locales, as `app.locales` in eraCms PHP. */
 const LOCALE_NAMES: Record<string, string> = { en: 'English', it: 'Italiano' };
@@ -120,7 +120,7 @@ const LOCALE_PANEL_CLASS =
     'flex-1 [.card>&]:p-0 data-[state=inactive]:hidden focus-visible:outline-2 focus-visible:outline-ring p-0';
 
 /** The posted name of a field in the `index`-th locale panel: the Primary Locale's keeps its key. */
-function nameIn(index: number, key: string): string {
+export function nameIn(index: number, key: string): string {
     return index === 0 ? key : `secondary.${key}`;
 }
 
@@ -142,7 +142,7 @@ function rowsOf(fields: FormField[]): FormField[][] {
 }
 
 /** A field as drawn: its posted name and the locale panel holding it, if any. */
-type Placed = { field: FormField; name: string; locale: string | null };
+export type Placed = { field: FormField; name: string; locale: string | null };
 
 type Part = { kind: 'fields'; fields: Placed[] } | { kind: 'panels'; panels: { locale: string; fields: Placed[] }[] };
 
@@ -234,7 +234,6 @@ export default function AdminForm({
     onLocaleChange: (locale: string) => void;
     onChange: (name: string, value: FieldValue) => void;
 }) {
-    const { t } = useTranslation('admin');
     const parts = partsOf(fields, locales);
     const drawn = parts.map((part) =>
         part.kind === 'fields' ? (
@@ -267,21 +266,6 @@ export default function AdminForm({
 
     if (!parts.some((part) => part.kind === 'panels')) return drawn;
 
-    function onSelectorKey(event: KeyboardEvent<HTMLDivElement>) {
-        const index = locales.indexOf(active);
-        const next = {
-            ArrowRight: index + 1,
-            ArrowLeft: index - 1,
-            Home: 0,
-            End: locales.length - 1,
-        }[event.key];
-        if (next === undefined) return;
-        event.preventDefault();
-        const locale = locales[(next + locales.length) % locales.length];
-        onLocaleChange(locale);
-        document.getElementById(`locale-tab-${tab}-${locale}`)?.focus();
-    }
-
     const section = heading ? LOCALE_SECTION.card : LOCALE_SECTION.plain;
 
     return (
@@ -295,53 +279,170 @@ export default function AdminForm({
                 </div>
             )}
             <div className={section.selector}>
-                <div
-                    role="tablist"
-                    aria-label={t('form.locale')}
-                    aria-orientation="horizontal"
-                    data-slot="tabs-list"
-                    className={LOCALE_LIST_CLASS}
-                    onKeyDown={onSelectorKey}
-                >
-                    {locales.map((locale) => (
-                        <button
-                            key={locale}
-                            type="button"
-                            role="tab"
-                            id={`locale-tab-${tab}-${locale}`}
-                            aria-selected={locale === active}
-                            aria-controls={`locale-panel-${tab}-${locale}`}
-                            data-state={locale === active ? 'active' : 'inactive'}
-                            data-slot="tabs-trigger"
-                            data-tab-value={locale}
-                            tabIndex={locale === active ? 0 : -1}
-                            title={LOCALE_NAMES[locale] ?? locale}
-                            className={LOCALE_TRIGGER_CLASS}
-                            onClick={() => onLocaleChange(locale)}
-                        >
-                            <span className="font-mono uppercase">{locale}</span>
-                        </button>
-                    ))}
-                </div>
+                <LocaleSelector
+                    locales={locales}
+                    active={active}
+                    tabId={(locale) => `locale-tab-${tab}-${locale}`}
+                    panelId={(locale) => `locale-panel-${tab}-${locale}`}
+                    onLocaleChange={onLocaleChange}
+                />
             </div>
             <div className={section.panels}>{drawn}</div>
         </div>
     );
 }
 
-function FieldRows({
-    fields,
-    values,
-    errors,
-    onChange,
+/** The language selector, as LocaleTabs.vue: arrows, Home and End move between the locales. */
+export function LocaleSelector({
+    locales,
+    active,
+    tabId,
+    panelId,
+    onLocaleChange,
 }: {
-    fields: Placed[];
+    locales: string[];
+    active: string;
+    tabId: (locale: string) => string;
+    panelId: (locale: string) => string;
+    onLocaleChange: (locale: string) => void;
+}) {
+    const { t } = useTranslation('admin');
+
+    function onSelectorKey(event: KeyboardEvent<HTMLDivElement>) {
+        const index = locales.indexOf(active);
+        const next = {
+            ArrowRight: index + 1,
+            ArrowLeft: index - 1,
+            Home: 0,
+            End: locales.length - 1,
+        }[event.key];
+        if (next === undefined) return;
+        event.preventDefault();
+        const locale = locales[(next + locales.length) % locales.length];
+        onLocaleChange(locale);
+        document.getElementById(tabId(locale))?.focus();
+    }
+
+    return (
+        <div
+            role="tablist"
+            aria-label={t('form.locale')}
+            aria-orientation="horizontal"
+            data-slot="tabs-list"
+            className={LOCALE_LIST_CLASS}
+            onKeyDown={onSelectorKey}
+        >
+            {locales.map((locale) => (
+                <button
+                    key={locale}
+                    type="button"
+                    role="tab"
+                    id={tabId(locale)}
+                    aria-selected={locale === active}
+                    aria-controls={panelId(locale)}
+                    data-state={locale === active ? 'active' : 'inactive'}
+                    data-slot="tabs-trigger"
+                    data-tab-value={locale}
+                    tabIndex={locale === active ? 0 : -1}
+                    title={LOCALE_NAMES[locale] ?? locale}
+                    className={LOCALE_TRIGGER_CLASS}
+                    onClick={() => onLocaleChange(locale)}
+                >
+                    <span className="font-mono uppercase">{locale}</span>
+                </button>
+            ))}
+        </div>
+    );
+}
+
+type FieldSource = {
     values: AdminFormValues;
     errors: Errors;
     onChange: (name: string, value: FieldValue) => void;
-}) {
+};
+
+/** Draws the label, control and error of a field, tied by their ids; the caller lays them out. */
+export function useFieldDrawing({ values, errors, onChange }: FieldSource, idPrefix = '') {
     const { t, i18n } = useTranslation('admin');
     const message = (error: string) => (i18n.exists(error, { ns: 'admin' }) ? String(t(error as 'form.save')) : error);
+    const drawError = (text: string | undefined, messageId: string | undefined) =>
+        text && (
+            <p id={messageId} className="mt-1 text-[13px] text-destructive">
+                {message(text)}
+            </p>
+        );
+
+    return (
+        { field, name }: Placed,
+        drawing: KindDrawing = FIELD_KINDS[field.kind],
+        label = String(t(field.label as 'form.save')),
+    ) => {
+        const { component: Field, labelFor, hint, fullRow, ownsErrors } = drawing;
+        const id = `${idPrefix}field-${name}`;
+        const extraMsg = field.extraMsg ?? hint;
+        const error = errors[name];
+        const errorId = error ? `${idPrefix}${name}-error` : undefined;
+        const tipId = field.tip ? `${id}-help` : undefined;
+        const errorMessage = drawError(error, errorId);
+        const paired = pairedKey(field);
+        const pairedError = paired ? errors[paired] : undefined;
+        const pairedErrorId = pairedError ? `${idPrefix}${paired}-error` : undefined;
+        const pairedControl = paired
+            ? {
+                  name: paired,
+                  id: `${idPrefix}field-${paired}`,
+                  value: valueAt(values, paired),
+                  onChange: (value: FieldValue) => onChange(paired, value),
+                  invalid: Boolean(pairedError),
+                  errorId: pairedErrorId,
+                  error: drawError(pairedError, pairedErrorId),
+              }
+            : undefined;
+
+        return {
+            fullRow,
+            label: (
+                <>
+                    {field.tip && tipId && <FieldTip id={tipId} text={String(t(field.tip as 'form.save'))} />}
+                    <label id={`${id}-label`} htmlFor={labelFor ? id : undefined} className="form-label sm:mb-0">
+                        {label}
+                        {field.required && SPACE}
+                        {field.required && <mark aria-hidden="true">{REQUIRED_MARK}</mark>}
+                        {extraMsg && (
+                            <>
+                                <br />
+                                <span className="text-[0.875em] extraMsg">
+                                    {inParentheses(t(extraMsg as 'form.save'))}
+                                </span>
+                            </>
+                        )}
+                    </label>
+                </>
+            ),
+            control: (
+                <Field
+                    field={field}
+                    name={name}
+                    id={id}
+                    labelId={`${id}-label`}
+                    label={label}
+                    value={valueAt(values, name)}
+                    onChange={(value) => onChange(name, value)}
+                    required={field.required}
+                    invalid={Boolean(error)}
+                    errorId={errorId}
+                    tipId={tipId}
+                    error={errorMessage}
+                    paired={pairedControl}
+                />
+            ),
+            error: ownsErrors ? undefined : errorMessage,
+        };
+    };
+}
+
+function FieldRows({ fields, ...source }: FieldSource & { fields: Placed[] }) {
+    const draw = useFieldDrawing(source);
     const placedBy = new Map(fields.map((placed) => [placed.field, placed]));
 
     return rowsOf(fields.map((placed) => placed.field)).map((row) => (
@@ -354,56 +455,14 @@ function FieldRows({
             }
         >
             {row.map((field) => {
-                const { name } = placedBy.get(field)!;
-                const { component: Field, labelFor, hint, fullRow, ownsErrors } = FIELD_KINDS[field.kind];
-                const id = `field-${name}`;
-                const label = String(t(field.label as 'form.save'));
-                const extraMsg = field.extraMsg ?? hint;
-                const error = errors[name];
-                const errorId = error ? `${name}-error` : undefined;
-                const tipId = field.tip ? `${id}-help` : undefined;
-                const drawError = (text: string | undefined, messageId: string | undefined) =>
-                    text && (
-                        <p id={messageId} className="mt-1 text-[13px] text-destructive">
-                            {message(text)}
-                        </p>
-                    );
-                const errorMessage = drawError(error, errorId);
-                const paired = pairedKey(field);
-                const pairedError = paired ? errors[paired] : undefined;
-                const pairedControl = paired
-                    ? {
-                          name: paired,
-                          id: `field-${paired}`,
-                          value: valueAt(values, paired),
-                          onChange: (value: FieldValue) => onChange(paired, value),
-                          invalid: Boolean(pairedError),
-                          errorId: pairedError ? `${paired}-error` : undefined,
-                          error: drawError(pairedError, pairedError ? `${paired}-error` : undefined),
-                      }
-                    : undefined;
-                const control = (
-                    <Field
-                        field={field}
-                        name={name}
-                        id={id}
-                        labelId={`${id}-label`}
-                        label={label}
-                        value={valueAt(values, name)}
-                        onChange={(value) => onChange(name, value)}
-                        required={field.required}
-                        invalid={Boolean(error)}
-                        errorId={errorId}
-                        tipId={tipId}
-                        error={errorMessage}
-                        paired={pairedControl}
-                    />
-                );
+                const placed = placedBy.get(field)!;
+                const { name } = placed;
+                const { fullRow, label, control, error } = draw(placed);
 
                 const content = fullRow ? (
                     <div key={`${name}-control`} className="col-span-12">
                         {control}
-                        {errorMessage}
+                        {error}
                     </div>
                 ) : (
                     [
@@ -413,24 +472,7 @@ function FieldRows({
                                 field.row === undefined ? LABEL_CLASS : 'col-span-12 md:col-span-4 md:text-right'
                             }
                         >
-                            {field.tip && tipId && <FieldTip id={tipId} text={String(t(field.tip as 'form.save'))} />}
-                            <label
-                                id={`${id}-label`}
-                                htmlFor={labelFor ? id : undefined}
-                                className="form-label sm:mb-0"
-                            >
-                                {label}
-                                {field.required && SPACE}
-                                {field.required && <mark aria-hidden="true">{REQUIRED_MARK}</mark>}
-                                {extraMsg && (
-                                    <>
-                                        <br />
-                                        <span className="text-[0.875em] extraMsg">
-                                            {inParentheses(t(extraMsg as 'form.save'))}
-                                        </span>
-                                    </>
-                                )}
-                            </label>
+                            {label}
                         </div>,
                         <div
                             key={`${name}-control`}
@@ -439,7 +481,7 @@ function FieldRows({
                             }
                         >
                             {control}
-                            {!ownsErrors && errorMessage}
+                            {error}
                         </div>,
                     ]
                 );
