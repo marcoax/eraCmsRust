@@ -1,5 +1,5 @@
 //! The Dummy profile: the pages and their menus, the Example, the Socials, the Metrics, the Tags, the Widgets, the
-//! FAQs, the News, the home slide, the Categories, the Projects and the Products of eraCms PHP `db/era_install.sql`,
+//! FAQs, the News, the home slides, the Categories, the Projects and the Products of eraCms PHP `db/era_install.sql`,
 //! limited to what this port offers.
 
 use laravel::db::seeder;
@@ -272,7 +272,7 @@ pub async fn dummy() -> laravel::Result<()> {
     })
     .await?;
 
-    sample_main_pages().await?;
+    let (news, guide) = sample_main_pages().await?;
 
     sample_example(&about, &getting_started, &[&with_image, &with_document]).await?;
     sample_socials().await?;
@@ -281,7 +281,7 @@ pub async fn dummy() -> laravel::Result<()> {
     sample_widgets().await?;
     sample_faqs().await?;
     sample_news().await?;
-    sample_hp_slider(&about).await?;
+    sample_hp_sliders(&about, &guide, &news).await?;
     let categories = sample_categories().await?;
     sample_projects(&categories).await?;
     sample_products(&categories).await?;
@@ -289,10 +289,11 @@ pub async fn dummy() -> laravel::Result<()> {
 }
 
 /// The rest of the main menu, the banner of the Home and the two policies, which only the footer links.
-async fn sample_main_pages() -> laravel::Result<()> {
-    sample_page(&NEWS, 400, |_| {}).await?;
+/// Returns the News page and the Installation Guide, which the home slides link to.
+async fn sample_main_pages() -> laravel::Result<(Article, Article)> {
+    let news = sample_page(&NEWS, 400, |_| {}).await?;
     let contacts = sample_page(&CONTACTS, 600, |_| {}).await?;
-    sample_page(&INSTALLATION_GUIDE, 900, |input| {
+    let guide = sample_page(&INSTALLATION_GUIDE, 900, |input| {
         input.link = Present(Some(README_URL.into()));
     })
     .await?;
@@ -310,7 +311,7 @@ async fn sample_main_pages() -> laravel::Result<()> {
     .await?;
     sample_page(&PRIVACY, 2200, |input| input.top_menu = Some(false)).await?;
 
-    Ok(())
+    Ok((news, guide))
 }
 
 /// The placeholder of the website as a new Media of `section`: each content owns its own.
@@ -819,31 +820,57 @@ async fn sample_news() -> laravel::Result<()> {
     Ok(())
 }
 
-/// The home slide of the PHP dump, naming this port.
-async fn sample_hp_slider(about: &Article) -> laravel::Result<()> {
+/// The home slide of the PHP dump, naming this port, and two more, so that the slider shows its counter and controls.
+async fn sample_hp_sliders(about: &Article, guide: &Article, news: &Article) -> laravel::Result<()> {
     let config = laravel::config();
     let locales = config.section::<WebsiteLocales>();
-    let image = placeholder(HpSlider::SECTION).await?;
-    let slide = create!(HpSlider {
-        image_media_id: Some(image),
-        sort: Some(10),
-        is_active: true,
-    })
-    .await?;
+    // Page, then title, description and button in English and in Italian.
+    let samples = [
+        (
+            about,
+            (
+                "eraCms, the open-source CMS for Laravel for Rust",
+                "Open source · Laravel for Rust",
+                "About eraCms",
+            ),
+            (
+                "eraCms, il CMS open source per Laravel for Rust",
+                "Open source · Laravel for Rust",
+                "Il progetto",
+            ),
+        ),
+        (
+            guide,
+            ("Up and running in minutes", "Installation", "Installation Guide"),
+            ("Pronto in pochi minuti", "Installazione", "Guida all’installazione"),
+        ),
+        (
+            news,
+            ("News in every language", "Multilingual", "Read the news"),
+            ("News in ogni lingua", "Multilingua", "Leggi le news"),
+        ),
+    ];
 
-    let en = ("eraCms, the open-source CMS for Laravel for Rust", "About eraCms");
-    let it = ("eraCms, il CMS open source per Laravel for Rust", "Il progetto");
-    for locale in &locales.locales {
-        let (title, btn_title) = if locale == "it" { it } else { en };
-        create!(HpSliderTranslation {
-            hp_slider_id: slide.id,
-            locale: locale,
-            title: title,
-            description: "Open source · Laravel for Rust",
-            link: Some(about.id.to_string()),
-            btn_title: btn_title,
+    for (sort, (page, en, it)) in (10..).step_by(10).zip(samples) {
+        let image = placeholder(HpSlider::SECTION).await?;
+        let slide = create!(HpSlider {
+            image_media_id: Some(image),
+            sort: Some(sort),
+            is_active: true,
         })
         .await?;
+        for locale in &locales.locales {
+            let (title, description, btn_title) = if locale == "it" { it } else { en };
+            create!(HpSliderTranslation {
+                hp_slider_id: slide.id,
+                locale: locale,
+                title: title,
+                description: description,
+                link: Some(page.id.to_string()),
+                btn_title: btn_title,
+            })
+            .await?;
+        }
     }
 
     Ok(())
