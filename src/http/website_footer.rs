@@ -3,9 +3,8 @@
 use serde::Serialize;
 
 use crate::config::company::Company;
-use crate::config::website_locales::WebsiteLocales;
 use crate::http::website_menu::{MenuEntry, support_links};
-use crate::models::{Article, ArticleTranslation, Setting, Social, SortedBuilder};
+use crate::models::{Article, Setting, Social, SortedBuilder};
 
 /// eraCms PHP finds these pages by the ids of its dump. Here the slug in the Primary Locale names them.
 const PRIVACY_SLUG: &str = "privacy";
@@ -79,20 +78,8 @@ async fn social_links() -> laravel::Result<Vec<SocialLink>> {
         .collect())
 }
 
-/// The address in `locale` of the Published Article with this slug in the Primary Locale.
 async fn page_url(primary_slug: &str, locale: &str) -> laravel::Result<Option<String>> {
-    let config = laravel::config();
-    let primary = &config.section::<WebsiteLocales>().primary;
-    let Some(page) = Article::page(primary, primary_slug).first().await? else {
-        return Ok(None);
-    };
-    if locale == primary {
-        return Ok(page.page_path());
-    }
-    let text = Article::published_texts(locale)
-        .filter(ArticleTranslation::article_id.eq(page.article_id))
-        .first()
-        .await?;
+    let text = Article::page_by_primary_slug(locale, primary_slug).await?;
 
     Ok(text.and_then(|text| text.page_path()))
 }

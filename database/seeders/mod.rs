@@ -126,6 +126,18 @@ const SETTINGS: &[(&str, &str, &str, &str)] = &[
         "Email and phone bar at the bottom of the screen on phones (1 = on)",
     ),
     (
+        "website",
+        "HP_SLIDER_TYPE",
+        "ken-burns",
+        "Home slider type (swiper or ken-burns)",
+    ),
+    (
+        "website",
+        "home:hpslider.sort",
+        "sort",
+        "Field that orders the Home slides (sort, id, title, created_at or updated_at)",
+    ),
+    (
         "captcha",
         "captcha_site",
         "",

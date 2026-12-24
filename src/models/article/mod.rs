@@ -96,6 +96,23 @@ impl Article {
         Article::published_texts(locale).filter(ArticleTranslation::slug.eq(slug))
     }
 
+    /// The text in `locale` of the Published Article with this slug in the Primary Locale, without content fallback.
+    pub async fn page_by_primary_slug(locale: &str, primary_slug: &str) -> laravel::Result<Option<ArticleTranslation>> {
+        let config = laravel::config();
+        let primary = &config.section::<WebsiteLocales>().primary;
+        let Some(page) = Article::page(primary, primary_slug).first().await? else {
+            return Ok(None);
+        };
+        if locale == primary {
+            return Ok(Some(page));
+        }
+
+        Article::published_texts(locale)
+            .filter(ArticleTranslation::article_id.eq(page.article_id))
+            .first()
+            .await
+    }
+
     /// The texts in this Website Locale of the Published Articles: an Article without one does not exist in that locale.
     pub fn published_texts(locale: &str) -> Builder<ArticleTranslation> {
         ArticleTranslation::query()

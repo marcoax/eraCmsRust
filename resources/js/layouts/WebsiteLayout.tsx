@@ -9,10 +9,13 @@ import { createWebsiteI18n, type WebsiteLocale } from '../i18n/website';
 
 /** The header and footer of eraCms PHP `website/app.blade.php` around a page. */
 export default function WebsiteLayout({ children }: { children: ReactNode }) {
+    // The Home slider lies under the bar, which is transparent over it.
+    const hasSlider = Boolean(usePage().props.slider);
+
     return (
         <WebsiteDocument>
-            <div className="pt-(--navbar-height-mobile) lg:pt-(--navbar-height)">
-                <WebsiteHeader />
+            <div className={hasSlider ? undefined : 'pt-(--navbar-height-mobile) lg:pt-(--navbar-height)'}>
+                <WebsiteHeader overSlider={hasSlider} />
                 {children}
                 <WebsiteFooter />
             </div>

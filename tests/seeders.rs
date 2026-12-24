@@ -188,7 +188,7 @@ async fn the_settings_of_the_contacts_page_start_blank(_app: Application) -> lar
 async fn the_settings_of_the_footer_start_as_in_the_php_dump(app: Application) -> laravel::Result<()> {
     seeders::settings().await?;
 
-    app.assert_database_count("settings", 6).await;
+    app.assert_database_count("settings", 8).await;
     for (key, value) in [("credits_url", ""), ("widgets:footer_contact", "1")] {
         let setting = Setting::query().filter(Setting::key.eq(key)).sole().await?;
         assert_eq!(
@@ -216,7 +216,7 @@ async fn seeding_the_settings_again_keeps_what_an_operator_changed(app: Applicat
 
     seeders::settings().await?;
 
-    app.assert_database_count("settings", 6).await;
+    app.assert_database_count("settings", 8).await;
     assert_eq!(Setting::find_or_fail(bar.id).await?.value.as_deref(), Some("0"));
     Ok(())
 }

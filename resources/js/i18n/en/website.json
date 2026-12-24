@@ -22,7 +22,14 @@
         "contactPhone": "Call us"
     },
     "home": {
-        "landmark": "Home"
+        "landmark": "Home",
+        "readMore": "Continue",
+        "watchVideo": "Watch the video",
+        "slider": "Highlights",
+        "previousSlide": "Previous slide",
+        "nextSlide": "Next slide",
+        "pause": "Pause the slides",
+        "play": "Play the slides"
     },
     "article": {
         "breadcrumb": "Breadcrumb",

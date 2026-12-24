@@ -3,6 +3,7 @@
 @import './website/news.css';
 @import './website/contacts.css';
 @import './website/page.css';
+@import './website/home.css';
 
 @source '../js';
 

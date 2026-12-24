@@ -22,7 +22,14 @@
         "contactPhone": "Chiama"
     },
     "home": {
-        "landmark": "Pagina iniziale"
+        "landmark": "Pagina iniziale",
+        "readMore": "Continua",
+        "watchVideo": "Guarda il video",
+        "slider": "In primo piano",
+        "previousSlide": "Slide precedente",
+        "nextSlide": "Slide successiva",
+        "pause": "Ferma le slide",
+        "play": "Avvia le slide"
     },
     "article": {
         "breadcrumb": "Percorso",

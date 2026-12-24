@@ -58,7 +58,7 @@ pub use media::{
     MediaTranslation, UploadField, ValidCrop, check_image_category, claim_media, gallery_of, image_categories,
     image_dimensions, render_variant,
 };
-pub(crate) use page_link::is_full_url;
+pub(crate) use page_link::{PageLink, is_full_url};
 pub use role::{Role, RoleBuilder, RoleFactory};
 pub use translated_text::sent;
 pub(crate) use translated_text::{drop_blank, value_or_none};

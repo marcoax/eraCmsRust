@@ -4,6 +4,7 @@ use laravel::prelude::Request;
 
 use crate::config::website_locales::WebsiteLocales;
 use crate::http::page_meta::article_page_meta;
+use crate::http::website_home;
 use crate::models::{Article, drop_blank};
 
 pub async fn show(request: Request) -> laravel::Result<Page> {
@@ -15,6 +16,12 @@ pub async fn show(request: Request) -> laravel::Result<Page> {
 
     let subtitle = drop_blank(text.subtitle.as_deref());
     let description = drop_blank(text.description.as_deref());
+
+    let slider = website_home::slider(locale, text.article_id).await?;
+    let metrics = website_home::metrics(locale).await?;
+    let about = website_home::about(locale).await?;
+    let news = website_home::latest_news(locale).await?;
+    let banner = website_home::banner(locale).await?;
 
     head::merge(article_page_meta(&text.title));
 
@@ -28,6 +35,21 @@ pub async fn show(request: Request) -> laravel::Result<Page> {
             }
             if let Some(description) = description {
                 "article.description" => description,
+            }
+            if let Some(slider) = slider {
+                slider => slider,
+            }
+            if !metrics.is_empty() {
+                metrics => metrics,
+            }
+            if let Some(about) = about {
+                about => about,
+            }
+            if !news.is_empty() {
+                news => news,
+            }
+            if let Some(banner) = banner {
+                banner => banner,
             }
         },
     ))
