@@ -322,37 +322,60 @@ async fn the_sample_content_is_connected_on_the_website_and_in_the_admin(app: Ap
     assert_eq!(title(&faqs[1], "it"), "Quali sono i requisiti per installare eraCms?");
     assert_eq!(FaqTranslation::query().count().await?, 4);
 
-    let slide = HpSlider::query().with(HpSlider::translations).sole().await?;
-    assert_eq!((slide.is_active, slide.sort), (true, Some(10)));
-    assert!(slide.image_media_id.is_some());
-    let mut texts: Vec<_> = slide
-        .translations
-        .iter()
-        .map(|text| (text.locale.as_str(), text.title.as_str(), text.btn_title.as_deref()))
-        .collect();
-    texts.sort();
-    assert_eq!(
-        texts,
-        [
+    let slides = HpSlider::query()
+        .with(HpSlider::translations)
+        .order_by(HpSlider::sort)
+        .get()
+        .await?;
+    let expected = [
+        (
+            10,
             (
-                "en",
                 "eraCms, the open-source CMS for Laravel for Rust",
-                Some("About eraCms")
+                "About eraCms",
+                "company",
             ),
             (
-                "it",
                 "eraCms, il CMS open source per Laravel for Rust",
-                Some("Il progetto")
+                "Il progetto",
+                "azienda",
             ),
-        ]
-    );
-    for text in slide.translations.iter() {
-        let page = text
-            .link
-            .as_deref()
-            .and_then(|link| link.parse::<u64>().ok())
-            .expect("a page id");
-        assert!(Article::find_or_fail(page).await?.is_active);
+        ),
+        (
+            20,
+            ("Up and running in minutes", "Installation Guide", "installation-guide"),
+            (
+                "Pronto in pochi minuti",
+                "Guida all’installazione",
+                "guida-installazione",
+            ),
+        ),
+        (
+            30,
+            ("News in every language", "Read the news", "news"),
+            ("News in ogni lingua", "Leggi le news", "news"),
+        ),
+    ];
+    assert_eq!(slides.len(), expected.len());
+    for (slide, (sort, en, it)) in slides.iter().zip(expected) {
+        assert_eq!((slide.is_active, slide.sort), (true, Some(sort)));
+        assert!(slide.image_media_id.is_some());
+        assert_eq!(slide.translations.len(), 2);
+        for (locale, (title, button, slug)) in [("en", en), ("it", it)] {
+            let text = slide
+                .translations
+                .iter()
+                .find(|text| text.locale == locale)
+                .expect("a text in each Website Locale");
+            assert_eq!((text.title.as_str(), text.btn_title.as_deref()), (title, Some(button)));
+            let page: u64 = text.link.as_deref().expect("a link").parse().expect("a page id");
+            let linked = ArticleTranslation::query()
+                .filter(ArticleTranslation::article_id.eq(page))
+                .filter(ArticleTranslation::locale.eq(locale))
+                .sole()
+                .await?;
+            assert_eq!(linked.slug.as_deref(), Some(slug));
+        }
     }
 
     let news = News::query()
@@ -617,7 +640,7 @@ async fn assert_home_and_menus(app: &Application, home: &str, menu: Links, conta
         .equals("footer.cookieUrl", format!("{prefix}/cookie-policy"))
         .equals("footer.privacyUrl", format!("{prefix}/privacy"))
         .has("article.description")
-        .has_count("slider.slides", 1)
+        .has_count("slider.slides", 3)
         .has_count("metrics", 3)
         .has("about.image")
         .has("about.button.href")
@@ -686,7 +709,13 @@ async fn sample_media_are_served_and_owned_by_one_content_each(app: Application)
         .into_iter()
         .partition(|media| media.owner_section.is_some());
     assert_eq!(gallery.len(), 5);
-    owners.extend(HpSlider::query().sole().await?.image_media_id);
+    owners.extend(
+        HpSlider::query()
+            .pluck(HpSlider::image_media_id)
+            .await?
+            .into_iter()
+            .flatten(),
+    );
     owners.extend(News::query().pluck(News::image_media_id).await?.into_iter().flatten());
     owners.extend(
         Category::query()
@@ -709,12 +738,12 @@ async fn sample_media_are_served_and_owned_by_one_content_each(app: Application)
             .into_iter()
             .flatten(),
     );
-    assert_eq!(owners.len(), 20);
+    assert_eq!(owners.len(), 22);
     assert_eq!(
         owners.iter().copied().collect::<HashSet<_>>(),
         media.iter().map(|media| media.id).collect()
     );
-    assert_eq!(media.len(), 20);
+    assert_eq!(media.len(), 22);
 
     for media in media.iter().chain(&gallery) {
         let served = app.get(media_path(&media.url().await?)).await;
