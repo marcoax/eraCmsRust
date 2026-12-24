@@ -11,7 +11,7 @@ use crate::admin_fields::resolve_optional;
 use crate::admin_form::{self, AdminForm, AdminFormProcessor, AdminSection, FieldKind, FormField, RelationOption};
 use crate::config::website_locales::WebsiteLocales;
 use crate::models::translated_text::Texts;
-use crate::models::{AdminUser, Domain};
+use crate::models::{AdminUser, TranslationBuilder};
 
 impl AdminForm for Article {
     type Input = ArticleInput;
@@ -20,15 +20,10 @@ impl AdminForm for Article {
         let spec = Self::field_spec();
         let parents = admin_form::parent_tree(Article::tree_nodes().await?, article.map(|article| article.id));
         let templates = templates()
-            .with(Domain::translation)
-            .order_by(Domain::id)
-            .get()
+            .titles()
             .await?
             .into_iter()
-            .map(|template| RelationOption {
-                value: template.id,
-                label: template.translation.title.clone(),
-            })
+            .map(|(value, label)| RelationOption { value, label })
             .collect();
         let mut populated = vec![
             ("parent_id", parents),

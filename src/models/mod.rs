@@ -3,8 +3,8 @@ mod article;
 pub(crate) use article::placeholder_content::TextSize;
 mod builder;
 pub use builder::{
-    HasActiveStatus, HasSortPosition, HasTranslations, SortedBuilder, StatusBuilder, Translated, TranslationBuilder,
-    translated,
+    HasActiveStatus, HasSortPosition, HasTranslations, SortedBuilder, StatusBuilder, TitleColumns, Translated,
+    TranslationBuilder, translated,
 };
 mod category;
 mod contact;

@@ -32,8 +32,7 @@ impl AdminForm for Example {
 
     async fn fields(example: Option<&Example>, _: &crate::models::AdminUser) -> laravel::Result<Vec<FormField>> {
         let spec = Self::field_spec();
-        let mut nodes = Article::tree_nodes().await?;
-        nodes.sort_by(|a, b| a.title.cmp(&b.title).then(a.id.cmp(&b.id)));
+        let nodes = Article::tree_nodes().await?;
         let options: Vec<_> = nodes
             .iter()
             .map(|node| RelationOption {

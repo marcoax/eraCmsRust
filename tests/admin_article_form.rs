@@ -1,7 +1,10 @@
 mod common;
 
+use std::sync::{Arc, Mutex};
+
 use app::models::{Article, ArticleInput, ArticleTextInput, Domain, sent};
 use common::{absolute, article, edit_article as edit, italian_superuser as logged_in, single_website_locale};
+use laravel::db;
 use laravel::model::{create, update};
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -864,6 +867,35 @@ async fn the_parent_options_come_in_tree_order_by_sort_indented_with_an_empty_ro
                     json!({ "value": history.id, "label": "|____Storia", "disabled": false }),
                 ]
         });
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_parent_tree_reads_the_articles_with_one_query_whatever_their_number(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let queries = Arc::new(Mutex::new(Vec::new()));
+    let seen = Arc::clone(&queries);
+    db::listen(move |query| {
+        if query.sql.contains("articles") || query.sql.contains("article_translations") {
+            seen.lock()
+                .expect("no test panics while holding it")
+                .push(query.sql.to_string());
+        }
+    });
+    let count = async || {
+        queries.lock().expect("unpoisoned").clear();
+        app.get(CREATE).with_cookies_from(&login).await.assert_ok();
+        queries.lock().expect("unpoisoned").len()
+    };
+
+    let empty = count().await;
+    tree().await?;
+
+    assert_eq!(empty, 1);
+    assert_eq!(count().await, 1);
 
     Ok(())
 }

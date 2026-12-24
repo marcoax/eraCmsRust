@@ -130,6 +130,16 @@ Without `TRANSLATION`, a missing `title` or `list_query` fails `cargo build`, th
 
 Both joins also load the relation. None filters by publication or by title.
 
+Code that needs only the titles of a translated model, as options, suggestions or labels, uses the shared read, never `with(translation)` or a query of its own. It takes one query with an inner join on the Primary Locale translation, reads only the columns named, leaves out the records without it and orders by title, then `id`. Add filters and `limit` before the call.
+
+```rust
+Tag::query().titles().await?;                               // (id, title)
+Category::query().titles_with(Category::parent_id).await?; // (id, title, parent_id)
+Article::query().titles_with((Article::parent_id, Article::sort)).await?;
+```
+
+A list cell showing the title of a related record loads the relation instead, `with(Relation.with(X::translation))`: it reads only the rows of the page.
+
 ### Attach media
 
 A media belongs to at most one record across all sections. Replacing it, clearing it or deleting the record only removes the reference: the row and the file stay.

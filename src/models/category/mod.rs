@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
-use laravel::model::{BelongsTo, Changes, Draft, HasMany, HasOne, model};
+use laravel::db;
+use laravel::model::{BelongsTo, Changes, Draft, HasMany, HasOne, Model, model};
 use laravel::time::Timestamp;
 use laravel::validation::{InvalidInput, Rule, Validate};
 
@@ -50,32 +51,26 @@ impl Category {
     /// The Categories a relation offers, by title in the Primary Locale, the order eraCms PHP gives the options of a
     /// translated relation. As a parent of `child`, neither it nor its descendants are offered.
     pub(super) async fn options(child: Option<u64>) -> laravel::Result<Vec<RelationOption>> {
-        let categories = Category::query()
-            .left_join_translation()
-            .order_by(CategoryTranslation::title)
-            .order_by(Category::id)
-            .get()
-            .await?;
-        let parents: HashMap<u64, Option<u64>> = categories
-            .iter()
-            .map(|category| (category.id, category.parent_id))
-            .collect();
+        // Read apart from the titles: an untitled Category still links its descendants to `child`.
+        let parents: HashMap<u64, Option<u64>> = match child {
+            Some(_) => db::table(<Category as Model>::META.table)
+                .select((Category::id, Category::parent_id))
+                .get::<(u64, Option<u64>)>()
+                .await?
+                .into_iter()
+                .collect(),
+            None => HashMap::new(),
+        };
 
         let mut options = Vec::new();
-        for category in &categories {
-            let Some(text) = category.translation.as_ref() else {
-                continue;
-            };
+        for (value, label) in Category::query().titles().await? {
             if let Some(child) = child {
                 let parent_of = |id| std::future::ready(Ok(parents.get(&id).copied().flatten()));
-                if ancestors_from(Some(category.id), parent_of).await?.contains(&child) {
+                if ancestors_from(Some(value), parent_of).await?.contains(&child) {
                     continue;
                 }
             }
-            options.push(RelationOption {
-                value: category.id,
-                label: text.title.clone(),
-            });
+            options.push(RelationOption { value, label });
         }
 
         Ok(options)

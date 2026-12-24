@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use laravel::db::{self, Builder, Condition};
 use laravel::errors::Status;
 use laravel::model::{BelongsTo, Changes, Draft, HasMany, HasOne, Hooks, model};
@@ -10,7 +8,7 @@ use super::translated_text::translated_fields;
 use crate::admin_form::{TreeNode, ancestors_from};
 use crate::config::admin_path::{AdminPath, RESERVED_PREFIXES};
 use crate::config::website_locales::WebsiteLocales;
-use crate::models::{Domain, DomainBuilder, StatusBuilder, lock_table_writes};
+use crate::models::{Domain, DomainBuilder, StatusBuilder, TranslationBuilder, lock_table_writes};
 
 mod builder;
 mod factory;
@@ -113,28 +111,17 @@ impl Article {
             .order_by(Article::id)
     }
 
-    /// Every Article titled in the Primary Locale, read with two queries whatever the size of the tree.
-    ///
-    /// Titles are matched here rather than eager loaded: `with(Article::translation)` grew quadratically past a thousand Articles...
+    /// The Articles with a Primary Locale title, by title then id, for the parent tree and the flat Article options.
     pub(in crate::models) async fn tree_nodes() -> laravel::Result<Vec<TreeNode>> {
-        let config = laravel::config();
-        let primary = &config.section::<WebsiteLocales>().primary;
-        let mut titles: HashMap<u64, String> = ArticleTranslation::query()
-            .filter(ArticleTranslation::locale.eq(primary))
-            .get()
-            .await?
-            .into_iter()
-            .map(|text| (text.article_id, text.title))
-            .collect();
         let nodes = Article::query()
-            .get()
+            .titles_with((Article::parent_id, Article::sort))
             .await?
             .into_iter()
-            .map(|node| TreeNode {
-                id: node.id,
-                parent_id: node.parent_id,
-                sort: node.sort,
-                title: titles.remove(&node.id).unwrap_or_default(),
+            .map(|(id, title, parent_id, sort)| TreeNode {
+                id,
+                parent_id,
+                sort,
+                title,
             })
             .collect();
 

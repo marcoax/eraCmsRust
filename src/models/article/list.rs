@@ -97,17 +97,15 @@ impl AdminList for Article {
 
 /// Only the Articles that have children can be chosen as the parent filter.
 async fn parent_options() -> laravel::Result<Vec<FilterOption>> {
-    let parents = Article::with_translation().has(Article::children).get().await?;
-    let mut options: Vec<FilterOption> = parents
-        .into_iter()
-        .map(|parent| FilterOption {
-            value: parent.id.to_string(),
-            label: parent.translation.title.clone(),
-        })
-        .collect();
-    options.sort_by(|first, second| first.label.cmp(&second.label));
+    let parents = Article::query().has(Article::children).titles().await?;
 
-    Ok(options)
+    Ok(parents
+        .into_iter()
+        .map(|(id, label)| FilterOption {
+            value: id.to_string(),
+            label,
+        })
+        .collect())
 }
 
 /// Orders the selection deepest first, counting only selected ancestors, so each parent comes after its selected children.

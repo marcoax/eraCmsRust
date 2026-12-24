@@ -493,6 +493,25 @@ async fn a_category_never_sits_under_itself_or_its_descendants(app: Application)
 }
 
 #[laravel::test]
+async fn a_descendant_under_an_untitled_category_is_not_offered_as_parent(app: Application) -> laravel::Result<()> {
+    let session = login(&app, "admin").await?;
+    let root = category("Root", None, None).await?;
+    let untitled = create!(Category {
+        parent_id: root,
+        is_active: true,
+    })
+    .await?;
+    category("Leaf", Some(untitled.id), None).await?;
+
+    app.get(edit(root))
+        .with_cookies_from(&session)
+        .await
+        .assert_inertia()
+        .equals("fields.0.options", json!([]));
+    Ok(())
+}
+
+#[laravel::test]
 async fn deleting_a_category_moves_its_children_to_the_root_and_unfiles_its_projects(
     app: Application,
 ) -> laravel::Result<()> {

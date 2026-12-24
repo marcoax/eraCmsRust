@@ -1,4 +1,6 @@
-use laravel::db::{Builder, Condition};
+use std::pin::Pin;
+
+use laravel::db::{Builder, Condition, Decode, Selection};
 use laravel::model::{Column, Model};
 
 use crate::admin_list::Direction;
@@ -58,6 +60,10 @@ pub trait HasTranslations: Model {
 
     fn load_primary_translation(query: Builder<Self>) -> Builder<Self>;
 
+    fn key_column() -> Column<Self, u64>;
+
+    fn title_column() -> Column<Self::Translation, String>;
+
     /// The loaded Primary Locale title, empty for a record without that translation.
     fn primary_title(&self) -> &str;
 }
@@ -95,9 +101,48 @@ pub const fn translated<T>(translation: Option<Translated<T>>) -> Translated<T> 
     }
 }
 
+/// The columns of the record that `TranslationBuilder::titles_with` reads beside the id and the title: one, or a pair.
+pub trait TitleColumns<T> {
+    type Row: Send + 'static;
+
+    fn read(self, query: Builder, id: Column<T, u64>, title: impl Into<Selection>) -> Read<Self::Row>;
+}
+
+type Read<R> = Pin<Box<dyn Future<Output = laravel::Result<Vec<R>>> + Send>>;
+
+impl<T: 'static, A: Decode + Send + 'static> TitleColumns<T> for Column<T, A> {
+    type Row = (u64, String, A);
+
+    fn read(self, query: Builder, id: Column<T, u64>, title: impl Into<Selection>) -> Read<Self::Row> {
+        Box::pin(query.select((id, title.into(), self)).get())
+    }
+}
+
+impl<T: 'static, A: Decode + Send + 'static, B: Decode + Send + 'static> TitleColumns<T>
+    for (Column<T, A>, Column<T, B>)
+{
+    type Row = (u64, String, A, B);
+
+    fn read(self, query: Builder, id: Column<T, u64>, title: impl Into<Selection>) -> Read<Self::Row> {
+        Box::pin(query.select((id, title.into(), self.0, self.1)).get())
+    }
+}
+
 /// The Primary Locale translation of the records of a query, whatever the Admin Locale. A joined translation also has
 /// its columns available to filters and ordering. None of these looks at publication or at the title.
 pub trait TranslationBuilder: Sized {
+    type Record: HasTranslations;
+
+    /// The id and Primary Locale title of the records that have one, by title then id, read with one query of those
+    /// columns alone. Add filters, `limit` and any order that comes first before the call.
+    fn titles(self) -> impl Future<Output = laravel::Result<Vec<(u64, String)>>> + Send;
+
+    /// `titles` with the named columns of the record after the title.
+    fn titles_with<C: TitleColumns<Self::Record>>(
+        self,
+        columns: C,
+    ) -> impl Future<Output = laravel::Result<Vec<C::Row>>> + Send;
+
     /// Loads the relation alone.
     fn with_translation(self) -> Self;
 
@@ -109,6 +154,17 @@ pub trait TranslationBuilder: Sized {
 }
 
 impl<T: HasTranslations> TranslationBuilder for Builder<T> {
+    type Record = T;
+
+    fn titles(self) -> impl Future<Output = laravel::Result<Vec<(u64, String)>>> + Send {
+        let query = title_rows(self);
+        query.select((T::key_column(), T::title_column())).get()
+    }
+
+    fn titles_with<C: TitleColumns<T>>(self, columns: C) -> impl Future<Output = laravel::Result<Vec<C::Row>>> + Send {
+        columns.read(title_rows(self), T::key_column(), T::title_column())
+    }
+
     fn with_translation(self) -> Self {
         T::load_primary_translation(self)
     }
@@ -122,6 +178,15 @@ impl<T: HasTranslations> TranslationBuilder for Builder<T> {
         self.left_join(T::Translation::META.table, in_primary_locale::<T>())
             .with_translation()
     }
+}
+
+/// The joined query of `titles`, without the eager load: its rows are not models.
+fn title_rows<T: HasTranslations>(query: Builder<T>) -> Builder {
+    query
+        .join(T::Translation::META.table, in_primary_locale::<T>())
+        .order_by(T::title_column())
+        .order_by(T::key_column())
+        .select_column(T::key_column())
 }
 
 fn in_primary_locale<T: HasTranslations>() -> Condition {
