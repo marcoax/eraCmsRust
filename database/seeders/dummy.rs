@@ -9,15 +9,15 @@ use laravel::validation::Sometimes::Present;
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::{GALLERY_CATEGORIES, HOME_TITLE, MEDIA_GALLERY, refuse_production, skeleton};
+use super::{GALLERY_CATEGORIES, HOME_TITLE, refuse_production, skeleton};
 use crate::admin_form::AdminSection;
 use crate::config::website_locales::WebsiteLocales;
 use crate::models::{
     Article, ArticleInput, ArticleTextInput, ArticleTranslation, Category, CategoryTranslation, Domain,
     DomainTranslation, Example, ExampleInput, ExampleTextInput, Faq, FaqTranslation, GalleryUpload, HOME_SLUG,
-    HpSlider, HpSliderTranslation, IMAGE_CATEGORY_DOMAIN, Media, Metric, MetricTranslation, News, NewsTranslation,
-    Product, ProductTranslation, Project, ProjectTranslation, Social, Tag, TagTranslation, UploadField, Widget,
-    WidgetTranslation, sent, value_or_none,
+    HpSlider, HpSliderTranslation, IMAGE_CATEGORY_DOMAIN, MEDIA_GALLERY_CATEGORY, Media, Metric, MetricTranslation,
+    News, NewsTranslation, Product, ProductTranslation, Project, ProjectTranslation, Social, Tag, TagTranslation,
+    UploadField, Widget, WidgetTranslation, sent, value_or_none,
 };
 use laravel::time::civil::date;
 
@@ -200,7 +200,7 @@ pub async fn dummy() -> laravel::Result<()> {
 /// A gallery for one page and one project.
 async fn sample_galleries(about: &Article) -> laravel::Result<()> {
     let media_gallery = Domain::query()
-        .filter(Domain::domain.eq(IMAGE_CATEGORY_DOMAIN) & Domain::value.eq(MEDIA_GALLERY))
+        .filter(Domain::domain.eq(IMAGE_CATEGORY_DOMAIN) & Domain::value.eq(MEDIA_GALLERY_CATEGORY))
         .sole()
         .await?;
     let project = Project::query().order_by(Project::id).first_or_fail().await?;

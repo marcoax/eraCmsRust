@@ -4,7 +4,7 @@ use laravel::model::create;
 use crate::config::website_locales::WebsiteLocales;
 use crate::models::{
     Article, ArticleInput, ArticleTextInput, ArticleTranslation, Domain, DomainTranslation, HOME_SLUG,
-    IMAGE_CATEGORY_DOMAIN, Role, Setting, sent,
+    IMAGE_CATEGORY_DOMAIN, MEDIA_GALLERY_CATEGORY, Role, Setting, sent,
 };
 
 mod countries;
@@ -68,12 +68,10 @@ pub async fn roles() -> laravel::Result<()> {
     Ok(())
 }
 
-const MEDIA_GALLERY: &str = "media gallery";
-
 /// The `imagetype` Domain Values of the PHP dump that a gallery uses: value, title and sort.
 const GALLERY_CATEGORIES: [(&str, &str, i32); 2] = [
     ("Header slider", "Header slider", 10),
-    (MEDIA_GALLERY, "Media gallery", 20),
+    (MEDIA_GALLERY_CATEGORY, "Media gallery", 20),
 ];
 
 /// Fills in the gallery categories only while there are none: an operator can rename every field of one, so nothing

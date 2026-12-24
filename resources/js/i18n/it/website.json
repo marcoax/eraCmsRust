@@ -26,7 +26,15 @@
     },
     "article": {
         "breadcrumb": "Percorso",
-        "home": "Home"
+        "home": "Home",
+        "documents": "Documenti",
+        "gallery": "Galleria",
+        "video": "Video",
+        "previous": "Immagine precedente",
+        "next": "Immagine successiva",
+        "close": "Chiudi",
+        "enlarge": "Ingrandisci l'immagine {{number}}",
+        "slide": "Immagine {{number}} di {{total}}"
     },
     "comingSoon": {
         "title": "Prossimamente",

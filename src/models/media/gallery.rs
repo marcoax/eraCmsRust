@@ -10,6 +10,8 @@ use crate::models::{Domain, DomainBuilder, TranslationBuilder};
 
 /// The Domain whose values are the categories of a Gallery Media, as eraCms PHP.
 pub const IMAGE_CATEGORY_DOMAIN: &str = "imagetype";
+/// The `imagetype` value of the images the website shows in a grid.
+pub const MEDIA_GALLERY_CATEGORY: &str = "media gallery";
 
 /// The record a new Gallery Media belongs to.
 #[derive(Debug, Clone, Copy)]

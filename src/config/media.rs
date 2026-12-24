@@ -108,5 +108,13 @@ pub const LARGE: ImagePreset = ImagePreset {
     quality: 60,
 };
 
+/// An image of a page's grid.
+pub const THUMBNAIL: ImagePreset = ImagePreset {
+    name: "thumbnail",
+    width: 600,
+    height: Some(400),
+    quality: 70,
+};
+
 /// Every preset an image may have a cached variant of, all deleted with it.
-pub const IMAGE_PRESETS: [ImagePreset; 5] = [ADMIN, MEDIUM, CARD, SMALL, LARGE];
+pub const IMAGE_PRESETS: [ImagePreset; 6] = [ADMIN, MEDIUM, CARD, SMALL, LARGE, THUMBNAIL];

@@ -25,7 +25,9 @@ mod variant;
 pub use attachment::claim_media;
 pub(crate) use attachment::{AttachableMedia, AttachedMediaColumns};
 pub use cropped_image::{CroppedImage, ValidCrop};
-pub use gallery::{GalleryUpload, IMAGE_CATEGORY_DOMAIN, check_image_category, gallery_of, image_categories};
+pub use gallery::{
+    GalleryUpload, IMAGE_CATEGORY_DOMAIN, MEDIA_GALLERY_CATEGORY, check_image_category, gallery_of, image_categories,
+};
 pub use input::MediaInput;
 pub use variant::render_variant;
 

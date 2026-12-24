@@ -1,0 +1,149 @@
+/* The page of an Article, after eraCms PHP `resources/css/website/page.css`. */
+
+@layer components {
+    .page-heading-section {
+        @apply px-0 pt-2 pb-6 lg:pb-10;
+    }
+
+    .page-heading {
+        @apply flex flex-col justify-between gap-8 rounded-card px-5 py-5 text-surface-inverse-foreground md:gap-14 md:rounded-card-lg md:px-12 md:py-8;
+    }
+
+    .page-heading__breadcrumb {
+        @apply flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[11px] tracking-[.08em] text-ink-300 uppercase md:text-xs;
+
+        a {
+            @apply py-1 text-ink-300 no-underline hover:text-surface-inverse-foreground;
+        }
+    }
+
+    .page-section {
+        @apply px-0 pt-0 pb-12 lg:pb-14;
+    }
+
+    /* Mobile: the aside dissolves so media comes before the text and documents after it. */
+    .page-article {
+        @apply flex flex-col gap-8 lg:flex-row lg:items-start lg:gap-12;
+    }
+
+    .page-article__body {
+        @apply min-w-0 px-2 lg:flex-1 lg:px-0;
+    }
+
+    .page-article__aside {
+        @apply contents lg:flex lg:w-[420px] lg:shrink-0 lg:flex-col lg:gap-4;
+
+        > * {
+            @apply order-1 lg:order-none;
+        }
+
+        > .page-article__media {
+            @apply -order-1 lg:order-none;
+        }
+    }
+
+    .page-article__media {
+        @apply overflow-hidden rounded-card;
+
+        img {
+            @apply aspect-[4/3] w-full object-cover;
+        }
+
+        iframe {
+            @apply block;
+        }
+    }
+
+    .document-list {
+        @apply rounded-card bg-surface p-5 md:p-6;
+    }
+
+    .document-list-item {
+        @apply flex min-h-11 items-center gap-3 border-t border-ink-100 py-3.5 text-primary no-underline hover:text-accent;
+    }
+
+    .document-list-item__badge {
+        @apply inline-flex shrink-0 items-center justify-center rounded-lg bg-surface-inverse px-2 py-1.5 text-[11px] text-surface-inverse-foreground;
+    }
+
+    .slide-button {
+        @apply absolute top-1/2 inline-flex size-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-pill border-0 bg-surface text-primary hover:text-accent;
+    }
+
+    .thumbnail-item {
+        @apply relative block w-full cursor-pointer overflow-hidden rounded-2xl border-0 p-0;
+
+        img {
+            @apply block aspect-square w-full object-cover;
+        }
+    }
+
+    .thumbnail-caption {
+        @apply absolute right-0 bottom-0 left-0 bg-surface-inverse/60 px-3 py-2 text-left font-mono text-xs text-surface-inverse-foreground uppercase;
+    }
+
+    .lightbox {
+        @apply m-auto max-w-[min(92vw,1100px)] rounded-2xl border-0 bg-surface-inverse p-0 text-surface-inverse-foreground backdrop:bg-black/80;
+
+        img {
+            @apply mx-auto block max-h-[80vh] max-w-full;
+        }
+
+        figcaption {
+            @apply px-4 py-3 text-center font-mono text-xs uppercase;
+        }
+    }
+
+    /* The dark dotted panel, `.dotsd` of eraCms PHP. */
+    .dots-inverse {
+        background-color: #1a1a1a;
+        background-image: radial-gradient(#ffffff26 1.2px, transparent 1.3px);
+        background-size: 14px 14px;
+    }
+}
+
+/* Unlayered, like typography.css: utilities cannot override its h1/h2 sizes and margins. */
+.page-title {
+    @apply m-0 font-display text-[40px] leading-none font-extrabold md:text-7xl;
+}
+
+.page-prose {
+    @apply text-[17px] leading-[1.7] text-ink-850 md:text-lg;
+
+    p,
+    ul,
+    ol {
+        @apply mt-0 mb-5;
+    }
+
+    /* Lead paragraph: only when more text follows, so a one-paragraph page stays at body size. */
+    > p:first-child:has(+ p, + h2, + h3, + ul, + ol) {
+        @apply text-[19px] leading-normal text-primary md:text-2xl;
+    }
+
+    h2,
+    h3 {
+        @apply mt-8 mb-3 font-sans text-[23px] leading-tight font-semibold tracking-[-.01em] text-primary normal-case md:mt-10 md:mb-4 md:text-3xl;
+    }
+
+    h3 {
+        @apply text-xl md:text-2xl;
+    }
+
+    > h2:first-child,
+    > h3:first-child {
+        @apply mt-0;
+    }
+
+    ul {
+        @apply flex list-disc flex-col gap-2 pl-[22px];
+    }
+
+    ol {
+        @apply flex list-decimal flex-col gap-2 pl-[22px];
+    }
+
+    a {
+        @apply text-primary underline underline-offset-4 hover:text-accent;
+    }
+}

@@ -2,6 +2,7 @@
 @import '@fortawesome/fontawesome-free/css/all.css';
 @import './website/news.css';
 @import './website/contacts.css';
+@import './website/page.css';
 
 @source '../js';
 

@@ -54,8 +54,9 @@ pub use article::{
     Article, ArticleFactory, ArticleHasChildren, ArticleInput, ArticleTextInput, ArticleTranslation, HOME_SLUG,
 };
 pub use media::{
-    CroppedImage, DOCS, GalleryUpload, IMAGE_CATEGORY_DOMAIN, IMAGES, Media, MediaInput, MediaTranslation, UploadField,
-    ValidCrop, check_image_category, claim_media, gallery_of, image_categories, image_dimensions, render_variant,
+    CroppedImage, DOCS, GalleryUpload, IMAGE_CATEGORY_DOMAIN, IMAGES, MEDIA_GALLERY_CATEGORY, Media, MediaInput,
+    MediaTranslation, UploadField, ValidCrop, check_image_category, claim_media, gallery_of, image_categories,
+    image_dimensions, render_variant,
 };
 pub(crate) use page_link::is_full_url;
 pub use role::{Role, RoleBuilder, RoleFactory};
