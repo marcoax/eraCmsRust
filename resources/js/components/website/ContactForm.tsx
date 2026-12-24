@@ -1,22 +1,11 @@
 import { useForm, usePage } from '@inertiajs/react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { captchaToken, useCaptchaScript } from './captcha';
 
 /** The reCAPTCHA action the server expects from this form. */
 const CAPTCHA_ACTION = 'contact';
-const CAPTCHA_SCRIPT = 'https://www.google.com/recaptcha/api.js';
 const REQUIRED_MARK = ' *';
-
-type Recaptcha = {
-    ready(callback: () => void): void;
-    execute(key: string, options: { action: string }): PromiseLike<string>;
-};
-
-declare global {
-    interface Window {
-        grecaptcha?: Recaptcha;
-    }
-}
 
 const FIELDS = [
     { name: 'name', label: 'contacts.name', type: 'text', required: true, autoComplete: 'given-name' },
@@ -26,27 +15,6 @@ const FIELDS = [
     { name: 'company', label: 'contacts.company', type: 'text', required: false, autoComplete: 'organization' },
     { name: 'subject', label: 'contacts.subject', type: 'text', required: true, autoComplete: 'off' },
 ] as const;
-
-/** A token for this submission, or none when Google's script is not there: the server then refuses the request. */
-function captchaToken(key: string): Promise<string> {
-    const recaptcha = window.grecaptcha;
-    if (!recaptcha) return Promise.resolve('');
-    return new Promise((resolve) => {
-        recaptcha.ready(() => {
-            recaptcha.execute(key, { action: CAPTCHA_ACTION }).then(resolve, () => resolve(''));
-        });
-    });
-}
-
-function useCaptchaScript(key: string | undefined, locale: string) {
-    useEffect(() => {
-        if (!key) return;
-        const script = document.createElement('script');
-        script.src = `${CAPTCHA_SCRIPT}?${new URLSearchParams({ hl: locale, render: key })}`;
-        document.head.append(script);
-        return () => script.remove();
-    }, [key, locale]);
-}
 
 /** eraCms PHP `website/form/contact.blade.php`: the form, replaced by the confirmation once the request is stored. */
 export default function ContactForm({ action, captchaKey }: { action: string; captchaKey?: string }) {
@@ -80,7 +48,7 @@ export default function ContactForm({ action, captchaKey }: { action: string; ca
         event.preventDefault();
         if (preparing || form.processing) return;
         setPreparing(true);
-        const token = captchaKey ? await captchaToken(captchaKey) : undefined;
+        const token = captchaKey ? await captchaToken(captchaKey, CAPTCHA_ACTION) : undefined;
         form.transform((data) => ({ ...data, captcha_token: token }));
         form.post(action, { preserveScroll: true });
         setPreparing(false);
@@ -174,9 +142,9 @@ export default function ContactForm({ action, captchaKey }: { action: string; ca
                                 />
                                 <label htmlFor="contact-privacy">
                                     {footer.privacyUrl ? (
-                                        <a href={footer.privacyUrl}>{t('contacts.privacy')}</a>
+                                        <a href={footer.privacyUrl}>{t('form.privacy')}</a>
                                     ) : (
-                                        t('contacts.privacy')
+                                        t('form.privacy')
                                     )}
                                 </label>
                             </div>
@@ -188,7 +156,7 @@ export default function ContactForm({ action, captchaKey }: { action: string; ca
                                 className="contact-form__send"
                                 disabled={preparing || form.processing}
                             >
-                                {t('contacts.send')}
+                                {t('form.send')}
                             </button>
                         </div>
                     </form>

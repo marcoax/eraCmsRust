@@ -87,8 +87,15 @@
         "company": "Company",
         "subject": "Subject",
         "message": "Message",
-        "privacy": "I accept terms and conditions of use and read the privacy note.",
-        "send": "Send",
         "sent": "Thanks for your request. The eraCms team"
+    },
+    "form": {
+        "privacy": "I accept terms and conditions of use and read the privacy note.",
+        "send": "Send"
+    },
+    "newsletter": {
+        "label": "Email address for the newsletter",
+        "placeholder": "Subscribe our newsletter type your email",
+        "subscribed": "Welcome to the eraCms community and thanks for signing up to receive our emails."
     }
 }

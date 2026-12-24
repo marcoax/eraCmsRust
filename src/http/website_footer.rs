@@ -2,7 +2,11 @@
 
 use serde::Serialize;
 
+use crate::config::capabilities::Capabilities;
 use crate::config::company::Company;
+use crate::config::website_locales::WebsiteLocales;
+use crate::http::captcha;
+use crate::http::handlers::newsletter_subscriptions;
 use crate::http::website_menu::{MenuEntry, support_links};
 use crate::models::{Article, Setting, Social, SortedBuilder};
 
@@ -22,6 +26,8 @@ pub(crate) struct WebsiteFooter {
     /// The framework version, as eraCms PHP prints the one of Laravel.
     version: &'static str,
     company: Company,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    newsletter: Option<NewsletterForm>,
     socials: Vec<SocialLink>,
     /// The "Support" column. The "Site" one shows the entries of the main menu.
     support_links: Vec<MenuEntry>,
@@ -32,6 +38,14 @@ pub(crate) struct WebsiteFooter {
     #[serde(skip_serializing_if = "Option::is_none")]
     credits_url: Option<String>,
     has_contact_bar: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct NewsletterForm {
+    action: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    captcha_key: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -52,6 +66,7 @@ impl WebsiteFooter {
             year: laravel::now().year(),
             version: laravel::VERSION,
             company: laravel::config().section::<Company>().clone(),
+            newsletter: newsletter_form(locale).await?,
             socials: social_links().await?,
             support_links: support_links(locale).await?,
             privacy_url: page_url(PRIVACY_SLUG, locale).await?,
@@ -60,6 +75,20 @@ impl WebsiteFooter {
             has_contact_bar: contact_bar.is_some_and(|value| value != "0"),
         })
     }
+}
+
+async fn newsletter_form(locale: &str) -> laravel::Result<Option<NewsletterForm>> {
+    let config = laravel::config();
+    if !config.section::<Capabilities>().newsletter {
+        return Ok(None);
+    }
+
+    Ok(Some(NewsletterForm {
+        action: config
+            .section::<WebsiteLocales>()
+            .address(locale, newsletter_subscriptions::PATH),
+        captcha_key: captcha::site_key().await?,
+    }))
 }
 
 async fn social_links() -> laravel::Result<Vec<SocialLink>> {

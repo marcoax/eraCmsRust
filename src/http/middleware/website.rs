@@ -37,15 +37,16 @@ pub(crate) async fn require_capability(
 }
 
 /// At most `per_minute` submissions for each client, counted in `bucket` whatever their outcome. Beyond that a form
-/// goes back with the message as its `form` error, so what was typed stays.
+/// goes back with the message as the `form` error of the form named `form`, so what was typed stays.
 #[middleware]
 pub async fn limit_submissions(
     request: Request,
     next: Next,
     bucket: &'static str,
+    form: &'static str,
     per_minute: u32,
 ) -> laravel::Result<Response> {
-    let back = request.path().to_owned();
+    let path = request.path().to_owned();
     let expects_json = request.expects_json();
     let result = Throttle::per_minute(per_minute)
         .bucket(bucket)
@@ -55,11 +56,11 @@ pub async fn limit_submissions(
     match result {
         Err(error) if !expects_json && error.downcast_ref::<TooManyAttempts>().is_some() => {
             let config = laravel::config();
-            lang::set_locale(config.section::<WebsiteLocales>().for_path(&back).0);
-            let mut errors = InvalidInput::new();
+            lang::set_locale(config.section::<WebsiteLocales>().for_path(&path).0);
+            let mut errors = InvalidInput::new().for_form(form);
             errors.add("form", lang::get!("Too many requests. Please try again in a minute."));
 
-            Ok(Redirect::to(back).with_errors(errors).into_response())
+            Ok(Redirect::back().with_errors(errors).into_response())
         }
         result => result,
     }

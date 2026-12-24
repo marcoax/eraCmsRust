@@ -1,0 +1,7 @@
+{% extends "laravel::mail.message" %}
+
+{% block content %}
+    <p>{{ __("Dear Admin,") }}</p>
+    <p>{{ __("New newsletter subscription from:") }}</p>
+    <p>{{ email }}</p>
+{% endblock %}

@@ -2,9 +2,11 @@ use laravel::model::model;
 use laravel::time::Timestamp;
 
 mod factory;
+mod input;
 mod list;
 
 pub use factory::NewsletterFactory;
+pub use input::NewsletterSubscription;
 
 /// A newsletter subscription. The website creates it, the admin lists and deletes it.
 #[model]
