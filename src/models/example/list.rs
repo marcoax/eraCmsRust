@@ -1,6 +1,3 @@
-use std::collections::HashMap;
-
-use laravel::db::{self, Builder};
 use laravel::model::Column as ModelColumn;
 use laravel::time::civil::Date;
 use serde_json::{Value, json};
@@ -15,7 +12,7 @@ use crate::admin_list::{
 };
 use crate::config::website_locales::WebsiteLocales;
 use crate::field_spec::FieldSpec;
-use crate::models::{ArticleTranslation, Translated};
+use crate::models::{Article, ArticleTranslation, Translated, TranslationBuilder};
 
 impl AdminSection for Example {
     const SECTION: &'static str = "examples";
@@ -39,7 +36,7 @@ impl AdminSection for Example {
 #[derive(Default)]
 pub struct ExamplesPage {
     thumbnails: Thumbnails,
-    article_titles: HashMap<u64, String>,
+    article_titles: Vec<(u64, String)>,
     custom_titles: Vec<String>,
 }
 
@@ -73,9 +70,18 @@ list_filters!(
     sort: i32 => Filter::number("column.sort", |query, sort| query.filter(Example::sort.eq(sort))),
 );
 
+impl ExamplesPage {
+    fn article_title(&self, id: u64) -> Option<&String> {
+        self.article_titles
+            .iter()
+            .find(|(article_id, _)| *article_id == id)
+            .map(|(_, title)| title)
+    }
+}
+
 impl ListPage<Example> for ExamplesPage {
     async fn load(examples: &[Example]) -> laravel::Result<Self> {
-        let article_titles = article_titles().get::<(u64, String)>().await?.into_iter().collect();
+        let article_titles = Article::query().titles().await?;
         if examples.is_empty() {
             return Ok(ExamplesPage {
                 article_titles,
@@ -111,8 +117,8 @@ impl AdminList for Example {
         Ok(match key {
             "id" => json!(self.id),
             "date" => admin_list::calendar_date(self.date),
-            "article" => json!(self.article_id.and_then(|id| page.article_titles.get(&id))),
-            "article_2" => json!(self.article_2_id.and_then(|id| page.article_titles.get(&id))),
+            "article" => json!(self.article_id.and_then(|id| page.article_title(id))),
+            "article_2" => json!(self.article_2_id.and_then(|id| page.article_title(id))),
             "image" => page.thumbnails.cell(self),
             "title" | "readonly" | "custom" => json!(self.translation.title),
             "slug" => json!(self.translation.slug),
@@ -127,7 +133,7 @@ impl AdminList for Example {
 }
 
 fn article_options(page: &ExamplesPage) -> FilterOptions {
-    let mut options: Vec<FilterOption> = page
+    let options: Vec<FilterOption> = page
         .article_titles
         .iter()
         .map(|(id, label)| FilterOption {
@@ -135,14 +141,13 @@ fn article_options(page: &ExamplesPage) -> FilterOptions {
             label: label.clone(),
         })
         .collect();
-    options.sort_by(|a, b| (&a.label, &a.value).cmp(&(&b.label, &b.value)));
 
     Box::pin(async move { Ok(options) })
 }
 
 fn selected_article(page: &ExamplesPage, id: Option<u64>) -> FilterOptions {
     let selected = id.and_then(|id| {
-        let label = page.article_titles.get(&id)?.clone();
+        let label = page.article_title(id)?.clone();
         Some(FilterOption {
             value: id.to_string(),
             label,
@@ -152,22 +157,12 @@ fn selected_article(page: &ExamplesPage, id: Option<u64>) -> FilterOptions {
     Box::pin(async move { Ok(selected.into_iter().collect()) })
 }
 
-fn article_titles() -> Builder {
-    let config = laravel::config();
-    let primary = &config.section::<WebsiteLocales>().primary;
-    db::table("article_translations")
-        .select((ArticleTranslation::article_id, ArticleTranslation::title))
-        .filter(ArticleTranslation::locale.eq(primary))
-}
-
 impl Example {
     pub(crate) async fn article_suggestions(term: String) -> laravel::Result<Vec<Suggestion>> {
-        Ok(article_titles()
+        Ok(Article::query()
             .filter(ArticleTranslation::title.contains(&term))
-            .order_by(ArticleTranslation::title)
-            .order_by(ArticleTranslation::article_id)
             .limit(10)
-            .get::<(u64, String)>()
+            .titles()
             .await?
             .into_iter()
             .map(|(value, caption)| Suggestion { value, caption })

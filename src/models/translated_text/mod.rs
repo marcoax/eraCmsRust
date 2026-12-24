@@ -128,6 +128,14 @@ macro_rules! translated_fields {
                 query.with(Self::translation)
             }
 
+            fn key_column() -> laravel::model::Column<Self, u64> {
+                Self::id
+            }
+
+            fn title_column() -> laravel::model::Column<$translation, String> {
+                $translation::title
+            }
+
             fn primary_title(&self) -> &str {
                 let text: Option<&$translation> = (&*self.translation).into();
                 text.map_or("", |text| &text.title)
