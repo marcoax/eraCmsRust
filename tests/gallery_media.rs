@@ -1,0 +1,380 @@
+mod common;
+
+use app::config::media::ADMIN;
+use app::models::{Article, Domain, Media, MediaTranslation, News, NewsTranslation, Role, Social};
+use common::{PDF, absolute, article, authenticated, edit_article, login, send, upload_media};
+use laravel::http::client::Attachment;
+use laravel::model::{create, update};
+use laravel::storage;
+use laravel::testing::TestResponse;
+use laravel::testing::prelude::*;
+use serde_json::{Value, json};
+
+const HILLS: &[u8] = include_bytes!("../database/seeders/media/sample-hills.jpg");
+
+fn jpg(name: &str) -> Attachment {
+    Attachment::from_data(HILLS.to_vec(), name.to_owned())
+}
+
+fn pdf(name: &str) -> Attachment {
+    Attachment::from_data(PDF.to_vec(), name.to_owned())
+}
+
+fn gallery(section: &str, record: u64) -> String {
+    format!("/admin-era/edit/{section}/{record}/gallery")
+}
+
+fn record(id: u64) -> String {
+    format!("/admin-era/list/articles/{id}")
+}
+
+async fn new_news() -> laravel::Result<News> {
+    let news = create!(News {}).await?;
+    create!(NewsTranslation {
+        news_id: news.id,
+        locale: "en",
+        title: "Fiera"
+    })
+    .await?;
+    Ok(news)
+}
+
+async fn new_article(title: &str) -> laravel::Result<u64> {
+    Ok(Article::compose(article(title, 10)).await?.id)
+}
+
+fn ids_of(response: &TestResponse, list: &str) -> Vec<u64> {
+    response.assert_ok();
+    response.json()[list]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| item["id"].as_u64().unwrap())
+        .collect()
+}
+
+/// Uploads and returns the new media: the list's last one, ids growing and no position given.
+async fn added(app: &Application, session: &TestResponse, url: &str, file: Attachment, list: &str) -> u64 {
+    *ids_of(&send(app, session, url, file).await, list)
+        .last()
+        .expect("the new media")
+}
+
+#[laravel::test]
+async fn the_tab_is_on_the_saved_records_of_enabled_sections_only(app: Application) -> laravel::Result<()> {
+    storage::fake("media")?;
+    let session = login(&app, Role::SU).await?;
+    let id = new_article("Lakes").await?;
+
+    let create = app.get("/admin-era/create/articles").with_cookies_from(&session).await;
+    assert_eq!(create.assert_inertia().prop("gallery"), Some(&Value::Null));
+
+    let page = app.get(edit_article(id)).with_cookies_from(&session).await;
+    let tab = page.assert_inertia().prop("gallery").unwrap().clone();
+    assert_eq!(tab["uploadUrl"], absolute(&gallery("articles", id)));
+    assert_eq!(tab["categories"], json!([]));
+    assert_eq!(tab["canPublish"], true);
+    assert_eq!(tab["lists"], json!({"images": [], "documents": []}));
+    assert!(tab["extensions"].as_array().unwrap().contains(&json!("pdf")));
+
+    let news = new_news().await?;
+    let page = app
+        .get(format!("/admin-era/edit/news/{}", news.id))
+        .with_cookies_from(&session)
+        .await;
+    let tab = page.assert_inertia().prop("gallery").unwrap().clone();
+    assert_eq!(tab["documentsOrderUrl"], Value::Null);
+    assert_eq!(tab["categories"], Value::Null);
+
+    // A section without the flags has neither the tab nor its routes.
+    let social = Social::factory().create().await?;
+    let page = app
+        .get(format!("/admin-era/edit/socials/{}", social.id))
+        .with_cookies_from(&session)
+        .await;
+    assert_eq!(page.assert_inertia().prop("gallery"), Some(&Value::Null));
+    send(&app, &session, &gallery("socials", social.id), jpg("a.jpg"))
+        .await
+        .assert_not_found();
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_upload_is_published_unplaced_and_titled_after_its_file(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("media")?;
+    let session = login(&app, Role::ADMIN).await?;
+    let id = new_article("Lakes").await?;
+    let category = create!(Domain {
+        domain: "imagetype",
+        value: "",
+        sort: 10,
+        is_active: true
+    })
+    .await?;
+
+    let response = authenticated(app.post(gallery("articles", id)), &session)
+        .header("Accept", "application/json")
+        .form([("category", category.id.to_string())])
+        .attach("file", jpg("Blue Lake.jpg"))
+        .await;
+    response.assert_ok();
+
+    let item = response.json()["images"][0].clone();
+    assert_eq!(item["title"], item["fileName"]);
+    assert_eq!(item["published"], true);
+    assert_eq!(item["categoryId"], category.id);
+    let media = Media::find_or_fail(item["id"].as_u64().unwrap()).await?;
+    assert_eq!(
+        (media.owner_section.as_deref(), media.owner_id),
+        (Some("articles"), Some(id))
+    );
+    assert_eq!(media.sort, None);
+    assert_eq!(MediaTranslation::query().count().await?, 1);
+    assert!(disk.exists(media.file_name.as_str()).await?);
+
+    let documents = send(&app, &session, &gallery("articles", id), pdf("plan.pdf")).await;
+    assert_eq!(ids_of(&documents, "documents").len(), 1);
+    Ok(())
+}
+
+#[laravel::test]
+async fn refused_files_and_categories_store_nothing(app: Application) -> laravel::Result<()> {
+    storage::fake("media")?;
+    let session = login(&app, Role::ADMIN).await?;
+    let id = new_article("Lakes").await?;
+    let news = new_news().await?;
+
+    let text = Attachment::from_data(b"notes".to_vec(), "notes.txt");
+    send(&app, &session, &gallery("articles", id), text)
+        .await
+        .assert_invalid(&["file"]);
+    let mut heavy = PDF.to_vec();
+    heavy.resize(2049 * 1024, b' ');
+    send(
+        &app,
+        &session,
+        &gallery("articles", id),
+        Attachment::from_data(heavy, "big.pdf"),
+    )
+    .await
+    .assert_invalid(&["file"]);
+    // News lists images alone.
+    send(&app, &session, &gallery("news", news.id), pdf("plan.pdf"))
+        .await
+        .assert_invalid(&["file"]);
+    let other = create!(Domain {
+        domain: "another",
+        value: "",
+        sort: 10,
+        is_active: true
+    })
+    .await?;
+    authenticated(app.post(gallery("articles", id)), &session)
+        .header("Accept", "application/json")
+        .form([("category", other.id.to_string())])
+        .attach("file", jpg("a.jpg"))
+        .await
+        .assert_invalid(&["category"]);
+
+    assert_eq!(Media::query().count().await?, 0);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_order_is_saved_in_steps_of_ten(app: Application) -> laravel::Result<()> {
+    storage::fake("media")?;
+    let session = login(&app, Role::ADMIN).await?;
+    let id = new_article("Lakes").await?;
+    let url = gallery("articles", id);
+    let first = added(&app, &session, &url, jpg("a.jpg"), "images").await;
+    let second = added(&app, &session, &url, jpg("b.jpg"), "images").await;
+    let document = added(&app, &session, &url, pdf("c.pdf"), "documents").await;
+    let order = format!("{url}/order/images");
+
+    // A media of the other list makes the whole order not found.
+    authenticated(app.put(&order), &session)
+        .json(json!({"media": [second, document]}))
+        .await
+        .assert_not_found();
+    assert_eq!(Media::find_or_fail(second).await?.sort, None);
+
+    let response = authenticated(app.put(&order), &session)
+        .json(json!({"media": [second, first]}))
+        .await;
+    assert_eq!(ids_of(&response, "images"), [second, first]);
+    assert_eq!(Media::find_or_fail(second).await?.sort, Some(10));
+    assert_eq!(Media::find_or_fail(first).await?.sort, Some(20));
+    Ok(())
+}
+
+#[laravel::test]
+async fn publication_is_for_su_and_admin(app: Application) -> laravel::Result<()> {
+    storage::fake("media")?;
+    let admin = login(&app, Role::ADMIN).await?;
+    let id = new_article("Lakes").await?;
+    let url = gallery("articles", id);
+    let image = added(&app, &admin, &url, jpg("a.jpg"), "images").await;
+    let item = format!("{url}/{image}");
+    let hidden = json!({"is_active": false});
+
+    for role in [Role::SU, Role::ADMIN] {
+        let session = login(&app, role).await?;
+        let mut media = Media::find_or_fail(image).await?;
+        update!(media { is_active: true }).await?;
+        authenticated(app.patch(&item), &session)
+            .json(&hidden)
+            .await
+            .assert_ok();
+        assert!(!Media::find_or_fail(image).await?.is_active);
+    }
+
+    // Another role that can edit the record still manages the files, but not their publication.
+    let user = login(&app, Role::USER).await?;
+    let response = authenticated(app.patch(&item), &user)
+        .json(json!({"is_active": true}))
+        .await;
+    assert!(response.status().is_client_error() || response.status().is_redirection());
+    assert!(!Media::find_or_fail(image).await?.is_active);
+    Ok(())
+}
+
+#[laravel::test]
+async fn writes_need_the_csrf_token(app: Application) -> laravel::Result<()> {
+    storage::fake("media")?;
+    let session = login(&app, Role::ADMIN).await?;
+    let id = new_article("Lakes").await?;
+    let url = gallery("articles", id);
+    let image = added(&app, &session, &url, jpg("a.jpg"), "images").await;
+    let item = format!("{url}/{image}");
+
+    for token in [None, Some("wrong")] {
+        let mut request = app
+            .delete(&item)
+            .with_cookies_from(&session)
+            .header("Accept", "application/json");
+        if let Some(token) = token {
+            request = request.header("X-CSRF-TOKEN", token);
+        }
+        request.await.assert_status(403);
+        assert_eq!(Media::query().count().await?, 1);
+    }
+
+    authenticated(app.delete(&item), &session).await.assert_ok();
+    assert_eq!(Media::query().count().await?, 0);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_media_belongs_to_one_record_alone(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("media")?;
+    let session = login(&app, Role::ADMIN).await?;
+    let id = new_article("Lakes").await?;
+    let other = new_article("Hills").await?;
+    // A News record with the Article's id: the section, not the id, tells the owners apart.
+    let news = create!(News { id: id }).await?;
+    create!(NewsTranslation {
+        news_id: id,
+        locale: "en",
+        title: "Fiera"
+    })
+    .await?;
+    let image = added(&app, &session, &gallery("articles", id), jpg("a.jpg"), "images").await;
+
+    // Another record of the section, and the record with the same id in another section.
+    for url in [
+        gallery("articles", other),
+        gallery("news", news.id),
+        gallery("projects", id),
+    ] {
+        let item = format!("{url}/{image}");
+        authenticated(app.delete(&item), &session).await.assert_not_found();
+        authenticated(app.patch(&item), &session)
+            .json(json!({"is_active": false}))
+            .await
+            .assert_not_found();
+    }
+    authenticated(
+        app.put(format!("{}/order/images", gallery("articles", other))),
+        &session,
+    )
+    .json(json!({"media": [image]}))
+    .await
+    .assert_not_found();
+
+    // Nor can a form field claim it.
+    let response = authenticated(app.put(edit_article(other)), &session)
+        .header("Accept", "application/json")
+        .form([
+            ("title", "Hills".to_string()),
+            ("sort", "10".into()),
+            ("is_active", "1".into()),
+            ("image_media_id", image.to_string()),
+        ])
+        .await;
+    response.assert_invalid(&["image_media_id"]);
+
+    let media = Media::find_or_fail(image).await?;
+    assert!(media.is_active);
+    assert!(disk.exists(media.file_name.as_str()).await?);
+    Ok(())
+}
+
+#[laravel::test]
+async fn deleting_records_deletes_their_gallery_media_alone(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("media")?;
+    let session = login(&app, Role::SU).await?;
+    let parent = new_article("Lakes").await?;
+    let single = new_article("Hills").await?;
+    let bulk = new_article("Woods").await?;
+    let attached = upload_media(
+        &app,
+        &session,
+        "/admin-era/media/articles/image_media_id",
+        jpg("own.jpg"),
+    )
+    .await;
+    let mut owner = Article::find_or_fail(single).await?;
+    update!(owner {
+        image_media_id: Some(attached)
+    })
+    .await?;
+    let child = new_article("Child").await?;
+    let mut nested = Article::find_or_fail(child).await?;
+    update!(nested {
+        parent_id: Some(parent)
+    })
+    .await?;
+
+    let mut paths = Vec::new();
+    for record in [parent, single, bulk] {
+        let image = added(&app, &session, &gallery("articles", record), jpg("a.jpg"), "images").await;
+        let media = Media::find_or_fail(image).await?;
+        media.variant_url(ADMIN).await;
+        paths.push((image, media.file_name.clone(), media.variant_path(ADMIN)));
+    }
+
+    // A parent keeps its children, so its deletion is refused and nothing of it goes.
+    authenticated(app.delete(record(parent)), &session).await;
+    assert!(Article::find(parent).await?.is_some());
+    assert!(disk.exists(&paths[0].1).await?);
+    assert!(disk.exists(&paths[0].2).await?);
+
+    authenticated(app.delete(record(single)), &session).await;
+    assert!(Article::find(single).await?.is_none());
+    authenticated(app.delete("/admin-era/list/articles"), &session)
+        .json(json!({"ids": [bulk]}))
+        .await
+        .assert_redirect();
+    assert!(Article::find(bulk).await?.is_none());
+
+    for (image, file, variant) in &paths[1..] {
+        assert!(Media::find(*image).await?.is_none());
+        assert!(!disk.exists(file).await?);
+        assert!(!disk.exists(variant).await?);
+    }
+    assert!(Media::find(paths[0].0).await?.is_some());
+    assert!(Media::find(attached).await?.is_some());
+    assert!(disk.exists(&Media::find_or_fail(attached).await?.file_name).await?);
+    assert_eq!(MediaTranslation::query().count().await?, 1);
+    Ok(())
+}

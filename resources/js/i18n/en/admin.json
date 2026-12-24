@@ -328,7 +328,27 @@
         "taken": "The file belongs to another record: upload it again.",
         "tooWide": "The image may not be larger than {{pixels}} px on its longest side.",
         "takePhotos": "Take or add photos",
-        "close": "Close"
+        "close": "Close",
+        "imageGallery": "Images gallery",
+        "documentGallery": "Docs gallery",
+        "type": "Media Type",
+        "unknownCategory": "The chosen category no longer exists.",
+        "noCategory": "No category",
+        "filterCategory": "Filter by category",
+        "filterHelp": "Enable to show only media in the selected category. Disable to show all categories.",
+        "noCategoryMatches": "No media in the selected category.",
+        "noImages": "No images yet.",
+        "noDocuments": "No documents yet.",
+        "dragToReorder": "Drag to reorder",
+        "moveUp": "Move up",
+        "moveDown": "Move down",
+        "published": "Published",
+        "preview": "Preview",
+        "orderNotSaved": "The new order could not be saved.",
+        "publicationNotSaved": "The image's publication could not be saved.",
+        "deleteTitle": "Delete media",
+        "deleteConfirm": "Do you really want to delete {{name}}?",
+        "deleted": "Media has been deleted"
     },
     "form": {
         "invalidRoles": "Select at least one permitted role.",
@@ -394,7 +414,8 @@
         "fullPriceHint": "Add the full price if you want to show the discounted price on the website",
         "quantityStepHint": "interval by which customers can increase the quantity",
         "minQuantityHint": "minimum quantity that must be added to the cart",
-        "maxQuantityHint": "maximum quantity that can be added to the cart - leave empty to ignore"
+        "maxQuantityHint": "maximum quantity that can be added to the cart - leave empty to ignore",
+        "media": "Media"
     },
     "seo": {
         "title": "Seo Title",

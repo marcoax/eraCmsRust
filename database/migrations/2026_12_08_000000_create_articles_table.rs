@@ -19,6 +19,14 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.boolean("top_menu").default(true);
             table.boolean("footer_menu").default(false);
             table.boolean("ignore_slug_translation").default(false);
+            for column in ["image_media_id", "doc_media_id"] {
+                table
+                    .foreign_id(column)
+                    .nullable()
+                    .references("media")
+                    .null_on_delete();
+                table.unique([column]);
+            }
             table.timestamp("created_at");
             table.timestamp("updated_at");
         })

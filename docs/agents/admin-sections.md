@@ -26,6 +26,7 @@ Every model with an Admin Section follows [Model layout](model-layout.md): which
 | Layout, column visibility, inline permission, defaults and domain exceptions | Section declaration and model. Showing a field on a form never grants inline access. |
 | Preparing values, processing submitted fields, saving records and applicable side effects | Shared form flow with typed model bindings. Keep exceptional behaviour explicit. |
 | Whether a record may refer to a media | `src/models/media/attachment.rs`, for every section. The section only declares its columns in `ATTACHED_MEDIA`. |
+| Media tab and Gallery Media | `src/config/admin_list.rs` declares `actions.media_tab`; upload, order, publication, deletion and the tab are shared (`src/admin_form/gallery.rs`, `src/http/handlers/admin/gallery_*.rs`, `src/models/media/gallery.rs`). |
 | Updating one cell | Shared inline flow, using the same conversion and rules for that field. Only update the authorized target. |
 
 Keep compiler-checked model access. Never turn a client-supplied key into unrestricted attribute assignment.
@@ -43,6 +44,7 @@ What a second use declares, all in the model's own files:
 | Create and update | `process_create`, `process_update` and `impl AdminFormProcessor` in `form.rs` | `src/models/country/form.rs` |
 | Submitted values | `field_spec().submitted_*` in `prepare` | `src/models/state/form.rs` |
 | Attached Media | `ATTACHED_MEDIA`, `media_uploads(record)` in `fields`, `media_claims` | `src/models/social/form.rs` |
+| Media tab | `actions: Actions { media_tab: MediaTab { images, documents, categories }, ..Actions::DEFAULT }` in `src/config/admin_list.rs`; nothing in the model or the edit page | `ARTICLES`, `NEWS`, `PROJECTS` |
 | Translated text | `Texts<…>` with `#[fill(skip)]`, `take_validated_texts` in `prepare`, `save_texts` in `write_dependents` | `src/models/metric/form.rs` |
 | Tags | The `tags` relation and `taggable!(Model)` in `mod.rs`; `Tag::options()` in `fields`, `Self::tag_ids(record)` in `extra_values`, `Tag::existing_tags` in `rules`, `save_tags` in `write_dependents`; `tag_titles()` for the cell and `Tag::filter_options()` for a filter. The shared owner is `src/models/tag/taggable.rs` | `src/models/news/`, `src/models/project/` |
 | Many-to-many relation | `sync` in `write_dependents` | `src/models/example/form.rs` |
@@ -142,7 +144,7 @@ A list cell showing the title of a related record loads the relation instead, `w
 
 ### Attach media
 
-A media belongs to at most one record across all sections. Replacing it, clearing it or deleting the record only removes the reference: the row and the file stay.
+A media belongs to at most one record across all sections. For Attached Media, replacing it, clearing it or deleting the record only removes the reference: the row and the file stay. Gallery Media are different: the record owns them (`media.owner_section`, `media.owner_id`), deleting the record deletes their rows and files, and no upload field can claim one.
 
 1. List every column that refers to `media` in `AdminSection::ATTACHED_MEDIA`, in `list.rs`, even one the form offers no upload for. The column name is the field key. The other sections then refuse its media.
 2. Declare the uploads in `fields.rs`, and pass `media_uploads(record)` to `form_fields_with`: each upload shows the file of its own column. Their spec rules refuse a missing media, a wrong collection, one attached elsewhere, or one over the limits. Pass the record's id to `rules(rules, current_id)`, or a kept media is refused.

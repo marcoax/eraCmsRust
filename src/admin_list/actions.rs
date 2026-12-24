@@ -16,6 +16,29 @@ pub struct Actions {
     pub export: ActionAvailability,
     pub copy: ActionAvailability,
     pub view: ActionAvailability,
+    /// PHP `showMedia*`: the galleries of the edit form's Media tab.
+    pub media_tab: MediaTab,
+}
+
+/// What a section's Media tab holds; without images or documents the section has no tab.
+#[derive(Clone, Copy)]
+pub struct MediaTab {
+    pub images: bool,
+    pub documents: bool,
+    /// Whether an upload takes a category and the lists can be filtered by it.
+    pub categories: bool,
+}
+
+impl MediaTab {
+    pub const NONE: Self = Self {
+        images: false,
+        documents: false,
+        categories: false,
+    };
+
+    pub fn is_shown(&self) -> bool {
+        self.images || self.documents
+    }
 }
 
 impl Actions {
@@ -30,6 +53,7 @@ impl Actions {
         export: ActionAvailability::Disabled,
         copy: ActionAvailability::Disabled,
         view: ActionAvailability::Disabled,
+        media_tab: MediaTab::NONE,
     };
 }
 

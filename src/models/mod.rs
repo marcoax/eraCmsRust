@@ -54,7 +54,8 @@ pub use article::{
     Article, ArticleFactory, ArticleHasChildren, ArticleInput, ArticleTextInput, ArticleTranslation, HOME_SLUG,
 };
 pub use media::{
-    CroppedImage, DOCS, IMAGES, Media, UploadField, ValidCrop, claim_media, image_dimensions, render_variant,
+    CroppedImage, DOCS, GalleryUpload, IMAGE_CATEGORY_DOMAIN, IMAGES, Media, MediaTranslation, UploadField, ValidCrop,
+    claim_media, gallery_of, image_dimensions, render_variant,
 };
 pub use role::{Role, RoleBuilder, RoleFactory};
 pub use translated_text::sent;

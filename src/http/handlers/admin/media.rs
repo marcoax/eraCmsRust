@@ -64,22 +64,28 @@ impl ValidatesRequest for MediaUpload {
 
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
         let field = upload_field(request).await?;
-        let limits = field.limits;
-        let over_limit = self.file.size() > limits.max_kilobytes as u64 * 1024;
-        let ole_document = field.is_ole_document(&self.file);
-        let mut file = vec![Rule::bail()];
-        // A Word document over the limit is still a Word document: the size rule names the error.
-        if !(ole_document && over_limit) && !field.is_word_document_in_ole(&self.file).await? {
-            file.push(Rule::mimes(limits.extensions.iter().copied()).message("media.wrongType"));
-        }
-        file.push(Rule::max_kilobytes(limits.max_kilobytes).message("media.tooLarge"));
-        if let Some(max_dimension) = limits.max_dimension {
-            file.insert(1, Rule::image().message("media.wrongType"));
-            file.push(Rule::custom(MaxDimension(max_dimension)));
-        }
 
-        Ok(rules.field("file", file))
+        Ok(rules.field("file", file_rules(&self.file, field).await?))
     }
+}
+
+/// What a file must be to fill `field`.
+pub(super) async fn file_rules(file: &UploadedFile, field: UploadField) -> laravel::Result<Vec<Rule>> {
+    let limits = field.limits;
+    let over_limit = file.size() > limits.max_kilobytes as u64 * 1024;
+    let ole_document = field.is_ole_document(file);
+    let mut rules = vec![Rule::bail()];
+    // A Word document over the limit is still a Word document: the size rule names the error.
+    if !(ole_document && over_limit) && !field.is_word_document_in_ole(file).await? {
+        rules.push(Rule::mimes(limits.extensions.iter().copied()).message("media.wrongType"));
+    }
+    rules.push(Rule::max_kilobytes(limits.max_kilobytes).message("media.tooLarge"));
+    if let Some(max_dimension) = limits.max_dimension {
+        rules.insert(1, Rule::image().message("media.wrongType"));
+        rules.push(Rule::custom(MaxDimension(max_dimension)));
+    }
+
+    Ok(rules)
 }
 
 /// An image whose width and height are both within the limit, as Laravel PHP

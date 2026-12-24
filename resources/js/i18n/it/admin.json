@@ -328,7 +328,27 @@
         "taken": "Il file appartiene a un altro contenuto: caricalo di nuovo.",
         "tooWide": "L'immagine non può superare {{pixels}} px sul lato più lungo.",
         "takePhotos": "Scatta o aggiungi foto",
-        "close": "Chiudi"
+        "close": "Chiudi",
+        "imageGallery": "Galleria Immagini",
+        "documentGallery": "Galleria Documenti",
+        "type": "Tipo Media",
+        "unknownCategory": "La categoria scelta non esiste più.",
+        "noCategory": "Nessuna categoria",
+        "filterCategory": "Filtra per categoria",
+        "filterHelp": "Attiva per mostrare solo i media della categoria selezionata. Disattiva per mostrare tutte le categorie.",
+        "noCategoryMatches": "Nessun media nella categoria selezionata.",
+        "noImages": "Ancora nessuna immagine.",
+        "noDocuments": "Ancora nessun documento.",
+        "dragToReorder": "Trascina per riordinare",
+        "moveUp": "Sposta su",
+        "moveDown": "Sposta giù",
+        "published": "Pubblicata",
+        "preview": "Anteprima",
+        "orderNotSaved": "Non è stato possibile salvare il nuovo ordine.",
+        "publicationNotSaved": "Non è stato possibile salvare la pubblicazione dell'immagine.",
+        "deleteTitle": "Eliminazione media",
+        "deleteConfirm": "Sei sicuro di voler cancellare {{name}}?",
+        "deleted": "Il file è stato eliminato"
     },
     "form": {
         "invalidRoles": "Seleziona almeno un ruolo consentito.",
@@ -394,7 +414,8 @@
         "fullPriceHint": "Aggiungi il prezzo pieno se vuoi mostrare il prezzo scontato sul sito",
         "quantityStepHint": "intervallo secondo cui i clienti possono aumentare la quantità",
         "minQuantityHint": "quantità minima che deve essere aggiunta al carrello",
-        "maxQuantityHint": "quantità massima che può essere aggiunta al carrello - lasciare vuoto per ignorare"
+        "maxQuantityHint": "quantità massima che può essere aggiunta al carrello - lasciare vuoto per ignorare",
+        "media": "Media"
     },
     "seo": {
         "title": "Titolo Seo",

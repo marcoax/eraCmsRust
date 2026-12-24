@@ -1,6 +1,6 @@
 //! The Dummy profile: the pages, the Example, the Socials, the Metrics, the Tags, the Widgets, the FAQs, the News,
-//! the home slide, the Categories, the Projects and the Products of eraCms PHP `db/era_install.sql`, limited to what this port offers.
-//! No Setting or Domain Value is here, because no feature reads one yet.
+//! the home slide, the Categories, the Projects, the Products and the `imagetype` Domain Values of eraCms PHP
+//! `db/era_install.sql`, limited to what this port offers. No Setting is here, because no feature reads one yet.
 
 use laravel::db::seeder;
 use laravel::model::create;
@@ -13,10 +13,11 @@ use super::{HOME_TITLE, refuse_production, skeleton};
 use crate::admin_form::AdminSection;
 use crate::config::website_locales::WebsiteLocales;
 use crate::models::{
-    Article, ArticleInput, ArticleTextInput, ArticleTranslation, Category, CategoryTranslation, Example, ExampleInput,
-    ExampleTextInput, Faq, FaqTranslation, HOME_SLUG, HpSlider, HpSliderTranslation, Media, Metric, MetricTranslation,
-    News, NewsTranslation, Product, ProductTranslation, Project, ProjectTranslation, Social, Tag, TagTranslation,
-    UploadField, Widget, WidgetTranslation, sent, value_or_none,
+    Article, ArticleInput, ArticleTextInput, ArticleTranslation, Category, CategoryTranslation, Domain,
+    DomainTranslation, Example, ExampleInput, ExampleTextInput, Faq, FaqTranslation, GalleryUpload, HOME_SLUG,
+    HpSlider, HpSliderTranslation, IMAGE_CATEGORY_DOMAIN, Media, Metric, MetricTranslation, News, NewsTranslation,
+    Product, ProductTranslation, Project, ProjectTranslation, Social, Tag, TagTranslation, UploadField, Widget,
+    WidgetTranslation, sent, value_or_none,
 };
 use laravel::time::civil::date;
 
@@ -192,7 +193,86 @@ pub async fn dummy() -> laravel::Result<()> {
     sample_hp_slider(&about).await?;
     let categories = sample_categories().await?;
     sample_projects(&categories).await?;
-    sample_products(&categories).await
+    sample_products(&categories).await?;
+    sample_galleries(&about).await
+}
+
+/// The `imagetype` values of the PHP dump, and a gallery for one page and one project.
+async fn sample_galleries(about: &Article) -> laravel::Result<()> {
+    let config = laravel::config();
+    let mut categories = Vec::new();
+    for (title, sort) in [("Header slider", 10), ("media gallery", 20)] {
+        let domain = create!(Domain {
+            domain: IMAGE_CATEGORY_DOMAIN,
+            value: "",
+            sort: sort,
+            is_active: true,
+        })
+        .await?;
+        for locale in &config.section::<WebsiteLocales>().locales {
+            create!(DomainTranslation {
+                domain_id: domain.id,
+                locale: locale,
+                title: title,
+            })
+            .await?;
+        }
+        categories.push(domain.id);
+    }
+
+    let project = Project::query().order_by(Project::id).first_or_fail().await?;
+    let page = (Article::SECTION, "articles", about.id);
+    let project = (Project::SECTION, "projects", project.id);
+    let images: [(_, _, &[u8], _, _); 3] = [
+        (
+            page,
+            "sample-hills.jpg",
+            include_bytes!("media/sample-hills.jpg"),
+            "image/jpeg",
+            Some(categories[1]),
+        ),
+        (
+            page,
+            "sample-lake.png",
+            include_bytes!("media/sample-lake.png"),
+            "image/png",
+            None,
+        ),
+        (
+            project,
+            "sample-lake.png",
+            include_bytes!("media/sample-lake.png"),
+            "image/png",
+            None,
+        ),
+    ];
+    for ((section, table, record), name, bytes, mime_type, category) in images {
+        let owner = GalleryUpload {
+            section,
+            table,
+            record,
+            category,
+        };
+        Media::store_gallery_bytes(name, bytes, mime_type, UploadField::image(section), owner).await?;
+    }
+    for (section, table, record) in [page, project] {
+        let owner = GalleryUpload {
+            section,
+            table,
+            record,
+            category: None,
+        };
+        Media::store_gallery_bytes(
+            "sample-page-document.pdf",
+            include_bytes!("media/sample-page-document.pdf"),
+            "application/pdf",
+            UploadField::document(section),
+            owner,
+        )
+        .await?;
+    }
+
+    Ok(())
 }
 
 /// Dummy overwrites the Home, so run by name it must not meet content an operator wrote.
@@ -210,7 +290,8 @@ async fn untouched_home() -> laravel::Result<Article> {
         && !Category::query().exists().await?
         && !Project::query().exists().await?
         && !Product::query().exists().await?
-        && !Media::query().exists().await?;
+        && !Media::query().exists().await?
+        && !Domain::query().exists().await?;
     for text in &texts {
         untouched &= holds_only(text, json!({ "title": HOME_TITLE, "slug": HOME_SLUG }))?;
     }

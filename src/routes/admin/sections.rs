@@ -4,7 +4,7 @@ use laravel::prelude::*;
 use super::write_routes;
 use crate::admin_form::AdminForm;
 use crate::admin_list::{AdminList, ListSection};
-use crate::http::handlers::admin::{list_changes, list_selections, lists, sections};
+use crate::http::handlers::admin::{gallery_media, gallery_orders, list_changes, list_selections, lists, sections};
 use crate::http::middleware::{SectionAccess, require_section_role};
 use crate::models::AdminUser;
 use laravel::auth::Authenticated;
@@ -42,6 +42,9 @@ pub(crate) fn register_form_routes<S: AdminList + AdminForm>(route: &mut Router,
     route
         .get(&edit, sections::edit::<S>)
         .middleware(access(SectionAccess::Edit));
+    if section.actions.media_tab.is_shown() {
+        register_gallery_routes::<S>(route, section);
+    }
     write_routes(route).group(|route| {
         route
             .post(&create, sections::store::<S>)
@@ -50,6 +53,24 @@ pub(crate) fn register_form_routes<S: AdminList + AdminForm>(route: &mut Router,
             .put(&edit, sections::update::<S>)
             .middleware((access(SectionAccess::Edit), prepare_form(section)));
     });
+}
+
+/// Whoever can edit the record manages its galleries.
+fn register_gallery_routes<S: AdminForm>(route: &mut Router, section: &'static ListSection) {
+    let gallery = format!("/edit/{}/{{{}}}/gallery", S::SECTION, S::PARAMETER);
+    let item = format!("{gallery}/{{media}}");
+    let order = format!("{gallery}/order/{{collection}}");
+
+    route
+        .middleware(require_section_role(section, SectionAccess::Edit))
+        .group(|route| {
+            write_routes(route).group(|route| {
+                route.post(&gallery, gallery_media::store::<S>);
+                route.patch(&item, gallery_media::update::<S>);
+                route.delete(&item, gallery_media::destroy::<S>);
+                route.put(&order, gallery_orders::update::<S>);
+            });
+        });
 }
 
 #[middleware]

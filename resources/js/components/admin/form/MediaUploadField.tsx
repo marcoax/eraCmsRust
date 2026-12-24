@@ -12,15 +12,11 @@ import FilePondPluginImagePreview from 'filepond-plugin-image-preview';
 import { type ChangeEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { FilePond, registerPlugin } from 'react-filepond';
 import { useTranslation } from 'react-i18next';
-import { leaveIfSessionEnded } from '../leaveIfSessionEnded';
-import { xsrfToken } from '../xsrfToken';
 import SavedFile, { dropzoneLabel, fileSize } from './SavedFile';
 import { controlClass, type FieldProps, type StoredFile } from './types';
+import { LIST_SEPARATOR, UPLOAD_FIELD, uploadRefusal, uploadRequest } from './uploadRequest';
 
 registerPlugin(FilePondPluginFileValidateType, FilePondPluginImagePreview);
-
-const UPLOAD_FIELD = 'file';
-const LIST_SEPARATOR = ', ';
 
 export default function MediaUploadField({ field, id, labelId, value, onChange, errorId, invalid }: FieldProps) {
     const { t } = useTranslation('admin');
@@ -43,59 +39,28 @@ export default function MediaUploadField({ field, id, labelId, value, onChange, 
         else input.removeAttribute('aria-describedby');
     });
 
-    /** The server's refusal, a Label key such as `media.wrongType`, in the Admin Locale. */
-    function refusal(message: unknown): string {
-        switch (message) {
-            case 'media.wrongType':
-                return t('media.wrongType', { extensions: extensions.join(LIST_SEPARATOR) });
-            case 'media.tooLarge':
-                return t('media.tooLarge', { size: fileSize(maxKilobytes) });
-            case 'media.tooWide':
-                return t('media.tooWide', { pixels: field.maxDimension ?? 0 });
-            default:
-                return t('media.error');
-        }
-    }
-
-    const process: ProcessServerConfigFunction = (fieldName, file, _metadata, load, error, progress, abort) => {
+    const process: ProcessServerConfigFunction = (...args) => {
         setUploadError('');
-        const body = new FormData();
-        body.append(fieldName, file, file.name);
-        const request = new XMLHttpRequest();
-        request.open('POST', field.uploadUrl ?? '');
-        request.setRequestHeader('Accept', 'application/json');
-        request.setRequestHeader('X-XSRF-TOKEN', xsrfToken());
-        request.upload.onprogress = (event) => progress(event.lengthComputable, event.loaded, event.total);
-        const fail = (message: string) => {
-            setUploadError(message);
-            error(message);
-        };
-        request.onerror = () => fail(t('media.error'));
-        request.ontimeout = () => fail(t('media.error'));
-        request.onload = () => {
-            if (leaveIfSessionEnded(request.status)) return;
-            let response: { id?: unknown; errors?: Record<string, unknown[]> } | null = null;
-            try {
-                response = JSON.parse(request.responseText);
-            } catch {
-                response = null;
-            }
-            if (request.status < 200 || request.status >= 300 || typeof response?.id !== 'number') {
-                fail(refusal(response?.errors?.[UPLOAD_FIELD]?.[0]));
-                return;
-            }
-            uploaded.current = true;
-            load(String(response.id));
-            onChange(response.id);
-        };
-        request.send(body);
-
-        return {
-            abort: () => {
-                request.abort();
-                abort();
+        return uploadRequest({
+            url: field.uploadUrl ?? '',
+            args,
+            accept: (response) => {
+                const media = (response as { id?: unknown } | null)?.id;
+                if (typeof media !== 'number') return null;
+                uploaded.current = true;
+                onChange(media);
+                return String(media);
             },
-        };
+            refuse: (message) => {
+                const refusal = uploadRefusal(t, message, {
+                    extensions,
+                    maxKilobytes,
+                    maxDimension: field.maxDimension,
+                });
+                setUploadError(refusal);
+                return refusal;
+            },
+        });
     };
 
     /** The × on the uploaded item: the stored file is the value again, nothing was saved yet. */

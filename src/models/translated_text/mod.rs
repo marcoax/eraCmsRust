@@ -15,6 +15,89 @@ pub(crate) const TITLE: crate::admin_fields::RequiredTextField = crate::admin_fi
     unique: None,
 };
 
+/// The translation of a record: its model, its link to the record and its hooks. `translated_fields!` includes it and adds
+/// what a form saves; a record whose texts no form edits yet, such as a Gallery Media, declares this alone.
+macro_rules! translation_model {
+    (
+        record: $record:ident,
+        translation: $translation:ident ($owner_key:ident, $owner:ident),
+        text_fields: { $($field:ident,)* },
+        $(slug_and_seo: $slug:ident,)?
+        $(rich_text: [$($rich:ident),+ $(,)?],)?
+    ) => {
+        #[model(hooks)]
+        pub struct $translation {
+            pub id: u64,
+            pub $owner_key: u64,
+            pub locale: String,
+            pub title: String,
+            $(pub $field: Option<String>,)*
+            $(
+                pub $slug: Option<String>,
+                pub seo_title: Option<String>,
+                pub seo_description: Option<String>,
+                #[default]
+                pub seo_no_index: bool,
+            )?
+            pub created_at: Timestamp,
+            pub updated_at: Timestamp,
+            #[belongs_to]
+            pub $owner: BelongsTo<$record>,
+        }
+
+        impl $crate::models::HasTranslations for $record {
+            type Translation = $translation;
+
+            fn translation_link(locale: &str) -> laravel::db::Condition {
+                $translation::$owner_key.eq(Self::id) & $translation::locale.eq(locale)
+            }
+
+            fn load_primary_translation(query: laravel::db::Builder<Self>) -> laravel::db::Builder<Self> {
+                query.with(Self::translation)
+            }
+
+            fn key_column() -> laravel::model::Column<Self, u64> {
+                Self::id
+            }
+
+            fn title_column() -> laravel::model::Column<$translation, String> {
+                $translation::title
+            }
+
+            fn primary_title(&self) -> &str {
+                let text: Option<&$translation> = (&*self.translation).into();
+                text.map_or("", |text| &text.title)
+            }
+        }
+
+        /// Rich text is sanitized here, on every create and update of a translation.
+        ///
+        /// Writes that skip hooks (`insert`, `upsert`, `update!` on a query) would save the HTML as it is.
+        impl laravel::model::Hooks for $translation {
+            $(async fn creating(text: &mut Draft<Self>) -> laravel::Result<()> {
+                for column in [$(Self::$rich),+] {
+                    if let Some(cleaned) = text.get(column).map($crate::models::translated_text::clean_html) {
+                        text.set(column, cleaned);
+                    }
+                }
+
+                Ok(())
+            }
+
+            async fn updating(&mut self, _changes: &Changes<Self>) -> laravel::Result<()> {
+                $(self.$rich = $crate::models::translated_text::clean_html(&self.$rich);)+
+
+                Ok(())
+            })?
+
+            async fn deleting(&self) -> laravel::Result<()> {
+                laravel::abort_if(self.locale == laravel::config().section::<WebsiteLocales>().primary, 409)
+            }
+        }
+    };
+}
+pub(super) use translation_model;
+
 /// The same identifiers bind the translation columns, locale input and form values.
 /// The slug and SEO group is present only on translation tables with those columns, `rich_text` only on those with
 /// texts to sanitize: each is declared without the other.
@@ -38,24 +121,12 @@ macro_rules! translated_fields {
         )?
         $(rich_text: [$($rich:ident),+ $(,)?],)?
     ) => {
-        #[model(hooks)]
-        pub struct $translation {
-            pub id: u64,
-            pub $owner_key: u64,
-            pub locale: String,
-            pub title: String,
-            $(pub $field: Option<String>,)*
-            $(
-                pub $slug: Option<String>,
-                pub seo_title: Option<String>,
-                pub seo_description: Option<String>,
-                #[default]
-                pub seo_no_index: bool,
-            )?
-            pub created_at: Timestamp,
-            pub updated_at: Timestamp,
-            #[belongs_to]
-            pub $owner: BelongsTo<$record>,
+        $crate::models::translated_text::translation_model! {
+            record: $record,
+            translation: $translation($owner_key, $owner),
+            text_fields: { $($field,)* },
+            $(slug_and_seo: $slug,)?
+            $(rich_text: [$($rich),+],)?
         }
 
         #[laravel::input(fills = $translation)]
@@ -115,31 +186,6 @@ macro_rules! translated_fields {
                 let Self { $slug: _, seo_no_index, .. } = self;
                 matches!(seo_no_index, laravel::validation::Sometimes::Present(true))
             })?
-        }
-
-        impl $crate::models::HasTranslations for $record {
-            type Translation = $translation;
-
-            fn translation_link(locale: &str) -> laravel::db::Condition {
-                $translation::$owner_key.eq(Self::id) & $translation::locale.eq(locale)
-            }
-
-            fn load_primary_translation(query: laravel::db::Builder<Self>) -> laravel::db::Builder<Self> {
-                query.with(Self::translation)
-            }
-
-            fn key_column() -> laravel::model::Column<Self, u64> {
-                Self::id
-            }
-
-            fn title_column() -> laravel::model::Column<$translation, String> {
-                $translation::title
-            }
-
-            fn primary_title(&self) -> &str {
-                let text: Option<&$translation> = (&*self.translation).into();
-                text.map_or("", |text| &text.title)
-            }
         }
 
         impl $record {
@@ -282,31 +328,6 @@ macro_rules! translated_fields {
                     ("seo_no_index".into(), serde_json::json!(text.is_some_and(|text| text.seo_no_index))),
                     )?
                 ])
-            }
-        }
-
-        /// Rich text is sanitized here, on every create and update of a translation.
-        ///
-        /// Writes that skip hooks (`insert`, `upsert`, `update!` on a query) would save the HTML as it is.
-        impl laravel::model::Hooks for $translation {
-            $(async fn creating(text: &mut Draft<Self>) -> laravel::Result<()> {
-                for column in [$(Self::$rich),+] {
-                    if let Some(cleaned) = text.get(column).map($crate::models::translated_text::clean_html) {
-                        text.set(column, cleaned);
-                    }
-                }
-
-                Ok(())
-            }
-
-            async fn updating(&mut self, _changes: &Changes<Self>) -> laravel::Result<()> {
-                $(self.$rich = $crate::models::translated_text::clean_html(&self.$rich);)+
-
-                Ok(())
-            })?
-
-            async fn deleting(&self) -> laravel::Result<()> {
-                laravel::abort_if(self.locale == laravel::config().section::<WebsiteLocales>().primary, 409)
             }
         }
     };

@@ -4,6 +4,7 @@
 //! validated (the typed input of the model does that).
 
 mod fields;
+mod gallery;
 mod media;
 mod parent_tree;
 mod processor;
@@ -19,6 +20,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
 pub use fields::{FieldKind, FormField, FormTab, RelationOption, SORT_CLASS, WHOLE_ROW, coordinates, shown};
+pub use gallery::{Galleries, GalleryTab, PUBLISHERS, delete_with_gallery, galleries, gallery_tab, upload_limits};
 pub use media::{Cropper, ImageCrop, MediaUpload, SQUARE_CROPPER, StoredFile, image_crop, media_upload, media_uploads};
 pub use parent_tree::{TreeNode, TreeOption, ancestors_from, parent_tree};
 pub use processor::AdminFormProcessor;

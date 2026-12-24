@@ -2,8 +2,8 @@
 //! (`section.*`) and `config/eraCms/admin/option.php`. A new Admin Section adds an entry here, not a list page.
 
 use crate::admin_list::{
-    ActionAvailability, Actions, DashboardGroup, Direction, ListColumns, ListSection, SectionMenu, SectionRoutes,
-    TopBar,
+    ActionAvailability, Actions, DashboardGroup, Direction, ListColumns, ListSection, MediaTab, SectionMenu,
+    SectionRoutes, TopBar,
 };
 use crate::models::{
     AdminUser, Article, Category, Contact, Country, Domain, Example, Faq, HpSlider, Metric, News, Newsletter, Product,
@@ -80,6 +80,11 @@ pub const ARTICLES: ListSection = ListSection {
         placeholder_content: ActionAvailability::WithRoles(&["su", "admin"]),
         export: ActionAvailability::Enabled,
         copy: ActionAvailability::Enabled,
+        media_tab: MediaTab {
+            images: true,
+            documents: true,
+            categories: true,
+        },
         ..Actions::DEFAULT
     },
     default_order: &[("sort", Direction::Asc), ("title", Direction::Asc)],
@@ -324,6 +329,11 @@ pub const NEWS: ListSection = ListSection {
     actions: Actions {
         export: ActionAvailability::Enabled,
         copy: ActionAvailability::Enabled,
+        media_tab: MediaTab {
+            images: true,
+            documents: false,
+            categories: false,
+        },
         ..Actions::DEFAULT
     },
     default_order: &[("published_at", Direction::Desc)],
@@ -415,7 +425,14 @@ pub const PROJECTS: ListSection = ListSection {
     },
     columns: Project::COLUMNS,
     search: &[],
-    actions: Actions::DEFAULT,
+    actions: Actions {
+        media_tab: MediaTab {
+            images: true,
+            documents: true,
+            categories: false,
+        },
+        ..Actions::DEFAULT
+    },
     default_order: &[("sort", Direction::Asc)],
     page_sizes: PAGE_SIZES,
     default_page_size: DEFAULT_PAGE_SIZE,

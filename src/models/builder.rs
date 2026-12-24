@@ -51,7 +51,7 @@ where
     }
 }
 
-/// A record with a translation per Website Locale. `translated_fields!` implements it.
+/// A record with a translation per Website Locale. `translated_fields!` and `translation_model!` implement it.
 pub trait HasTranslations: Model {
     type Translation: Model;
 

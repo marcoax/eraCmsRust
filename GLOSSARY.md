@@ -62,6 +62,10 @@ _Avoid_: Duplicate, clone, replica
 An uploaded file attached to at most one content at a time, added while editing it. Replacing it, clearing it or deleting the content only removes the reference: the file stays.
 _Avoid_: Linked media, related media, attachment (alone)
 
+**Gallery Media**:
+An image or document owned by exactly one content, uploaded into that content's image gallery or document list. It never moves to another content, and deleting the content deletes it, file included.
+_Avoid_: Attached Media (a single file the content only refers to), gallery item, media (alone)
+
 ## Website
 
 **Home**:
