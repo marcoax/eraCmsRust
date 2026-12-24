@@ -3,21 +3,24 @@ use std::path::Path;
 
 use image::ImageReader;
 use laravel::http::UploadedFile;
-use laravel::model::{create, model};
+use laravel::model::{HasMany, HasOne, create, model};
 use laravel::str::{self, Str};
 use laravel::time::Timestamp;
 use laravel::{db, storage, task};
 
 use crate::config::filesystems::MEDIA_DISK;
 use crate::config::media::{self as limits, UploadLimits};
+use crate::config::website_locales::WebsiteLocales;
 
 mod attachment;
 mod cropped_image;
+mod gallery;
 mod variant;
 
 pub use attachment::claim_media;
 pub(crate) use attachment::{AttachableMedia, AttachedMediaColumns};
 pub use cropped_image::{CroppedImage, ValidCrop};
+pub use gallery::{GalleryUpload, IMAGE_CATEGORY_DOMAIN, MediaTranslation, gallery_of};
 pub use variant::render_variant;
 
 /// The collection of every uploaded document, the folder of the media disk it is written to, as eraCms PHP `docs`.
@@ -46,8 +49,22 @@ pub struct Media {
     pub original_name: String,
     pub width: Option<u32>,
     pub height: Option<u32>,
+    /// The section and record that own a Gallery Media; `None` for an Attached Media.
+    pub owner_section: Option<String>,
+    pub owner_id: Option<u64>,
+    /// The Website Locale the media is meant for; `None` for all of them.
+    pub lang: Option<String>,
+    pub media_category_id: Option<u64>,
+    /// The place in its gallery; `None` until the gallery is ordered.
+    pub sort: Option<i32>,
+    #[default]
+    pub is_active: bool,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+    #[has_many]
+    pub translations: HasMany<MediaTranslation>,
+    #[has_one(filter = MediaTranslation::locale.eq(&laravel::config().section::<WebsiteLocales>().primary))]
+    pub translation: HasOne<Option<MediaTranslation>>,
 }
 
 /// A field of an Admin Section that takes an upload: the collection it fills, its folder and its limits.
@@ -121,6 +138,23 @@ impl Media {
 
     /// Writes an upload already validated against the field's limits to the media disk and records it.
     pub async fn upload(file: &UploadedFile, field: UploadField) -> laravel::Result<Media> {
+        Self::store_upload(file, field, None).await
+    }
+
+    /// Writes an upload already validated to the media disk as a Gallery Media of its record.
+    pub async fn upload_to_gallery(
+        file: &UploadedFile,
+        field: UploadField,
+        gallery: GalleryUpload,
+    ) -> laravel::Result<Media> {
+        Self::store_upload(file, field, Some(gallery)).await
+    }
+
+    async fn store_upload(
+        file: &UploadedFile,
+        field: UploadField,
+        gallery: Option<GalleryUpload>,
+    ) -> laravel::Result<Media> {
         let dimensions = match field.limits.max_dimension {
             Some(_) => image_dimensions(file).await?,
             None => None,
@@ -139,7 +173,7 @@ impl Media {
             content: Content::Upload(file),
         };
 
-        Self::store(incoming, field).await
+        Self::store(incoming, field, gallery).await
     }
 
     /// Writes an image the Admin User cropped, already validated, to the media disk and records it.
@@ -158,7 +192,7 @@ impl Media {
             collection: CROPPED_IMAGES,
             ..UploadField::image(folder)
         };
-        Self::store(incoming, field).await
+        Self::store(incoming, field, None).await
     }
 
     /// Stores a file the application ships, such as sample content, as an upload to `field` would be.
@@ -168,27 +202,28 @@ impl Media {
         mime_type: &str,
         field: UploadField,
     ) -> laravel::Result<Media> {
-        let dimensions = match field.limits.max_dimension {
-            Some(_) => Some(
-                ImageReader::new(Cursor::new(bytes))
-                    .with_guessed_format()?
-                    .into_dimensions()?,
-            ),
-            None => None,
-        };
-        let incoming = Incoming {
-            client_name: name,
-            extension: name.rsplit('.').next().unwrap_or_default(),
-            size: bytes.len() as u64,
-            mime_type: Some(mime_type),
-            dimensions,
-            content: Content::Bytes(bytes),
-        };
+        let incoming = Self::incoming_bytes(name, bytes, mime_type, field)?;
 
-        Self::store(incoming, field).await
+        Self::store(incoming, field, None).await
     }
 
-    async fn store(incoming: Incoming<'_>, field: UploadField) -> laravel::Result<Media> {
+    /// Stores a file the application ships as a Gallery Media of its record.
+    pub(crate) async fn store_gallery_bytes(
+        name: &str,
+        bytes: &'static [u8],
+        mime_type: &str,
+        field: UploadField,
+        gallery: GalleryUpload,
+    ) -> laravel::Result<Media> {
+        let media = Self::incoming_bytes(name, bytes, mime_type, field)?;
+        Self::store(media, field, Some(gallery)).await
+    }
+
+    async fn store(
+        incoming: Incoming<'_>,
+        field: UploadField,
+        gallery: Option<GalleryUpload>,
+    ) -> laravel::Result<Media> {
         let extension = incoming.extension;
         let directory = format!("{}/{}", field.collection, field.folder);
         let stem = file_stem(&directory, incoming.client_name, extension);
@@ -198,6 +233,9 @@ impl Media {
             let path = format!("{directory}/{name}");
             if disk.missing(&path).await? {
                 let result = db::transaction(async |_| {
+                    if let Some(gallery) = &gallery {
+                        gallery.lock_record().await?;
+                    }
                     let media = create!(Media {
                         collection_name: field.collection,
                         disk: MEDIA_DISK,
@@ -210,8 +248,15 @@ impl Media {
                         original_name: shortened(incoming.client_name, COLUMN_LENGTH),
                         width: incoming.dimensions.map(|(width, _)| width),
                         height: incoming.dimensions.map(|(_, height)| height),
+                        owner_section: gallery.as_ref().map(|gallery| gallery.section.to_owned()),
+                        owner_id: gallery.as_ref().map(|gallery| gallery.record),
+                        media_category_id: gallery.as_ref().and_then(|gallery| gallery.category),
+                        is_active: true,
                     })
                     .await?;
+                    if gallery.is_some() {
+                        media.title_after_its_file().await?;
+                    }
                     match incoming.content {
                         Content::Upload(file) => {
                             file.store_as(directory.as_str(), name.as_str())
@@ -230,6 +275,30 @@ impl Media {
             }
             name = format!("{}-{stem}.{extension}", random_prefix());
         }
+    }
+
+    fn incoming_bytes<'a>(
+        name: &'a str,
+        bytes: &'a [u8],
+        mime_type: &'a str,
+        field: UploadField,
+    ) -> laravel::Result<Incoming<'a>> {
+        let dimensions = match field.limits.max_dimension {
+            Some(_) => Some(
+                ImageReader::new(Cursor::new(bytes))
+                    .with_guessed_format()?
+                    .into_dimensions()?,
+            ),
+            None => None,
+        };
+        Ok(Incoming {
+            client_name: name,
+            extension: name.rsplit('.').next().unwrap_or_default(),
+            size: bytes.len() as u64,
+            mime_type: Some(mime_type),
+            dimensions,
+            content: Content::Bytes(bytes),
+        })
     }
 
     /// The name the file is shown with: its own, without the folders.

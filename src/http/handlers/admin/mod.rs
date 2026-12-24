@@ -1,4 +1,6 @@
 pub mod dashboard;
+pub mod gallery_media;
+pub mod gallery_orders;
 pub mod impersonations;
 pub mod list_changes;
 pub mod list_selections;

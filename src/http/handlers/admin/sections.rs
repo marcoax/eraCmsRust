@@ -12,7 +12,7 @@ use laravel::routing::Bound;
 use laravel::validation::ValidRequest;
 
 use super::{Notice, admin_label, list_query, website_locales};
-use crate::admin_form::{self, AdminForm};
+use crate::admin_form::{self, AdminForm, delete_with_gallery, gallery_tab};
 use crate::admin_list::{AdminList, Sections};
 use crate::models::AdminUser;
 
@@ -74,7 +74,7 @@ pub async fn destroy<S: AdminList>(
     let record = S::find_with_title(record.id()).await?;
     let title = record.title().to_owned();
 
-    match record.delete_record().await {
+    match delete_with_gallery(record).await {
         Ok(()) => Notice::success("dialog.deletedItems").with("count", 1).flash()?,
         Err(error) => match S::refused_deletion(&error) {
             Some(label) => Notice::error(label).with("record", title).flash()?,
@@ -106,6 +106,10 @@ async fn form_page<S: AdminForm>(record: Option<&S>, request: &Request) -> larav
     let spec = (section.routes.field_spec)();
     spec.apply_locales(&mut fields);
     spec.omit_unreadable(&user, &mut fields, &mut values);
+    let gallery = match record {
+        Some(record) => gallery_tab(section, record.id(), &user).await?,
+        None => None,
+    };
 
     Ok(inertia::render(
         "Admin/Edit",
@@ -114,6 +118,7 @@ async fn form_page<S: AdminForm>(record: Option<&S>, request: &Request) -> larav
             title => record.map(|record| record.title().to_owned()),
             fields => admin_form::shown(fields, record.is_some()),
             values,
+            gallery,
             locales => website_locales(),
             method => if record.is_some() { "put" } else { "post" },
             action => request.full_url(),

@@ -624,7 +624,12 @@ async fn sample_media_are_served_and_owned_by_one_content_each(app: Application)
     }
     let example = Example::query().sole().await?;
     owners.extend([example.image_media_id, example.doc_media_id].into_iter().flatten());
-    let media = Media::query().get().await?;
+    let (gallery, media): (Vec<_>, Vec<_>) = Media::query()
+        .get()
+        .await?
+        .into_iter()
+        .partition(|media| media.owner_section.is_some());
+    assert_eq!(gallery.len(), 5);
     owners.extend(HpSlider::query().sole().await?.image_media_id);
     owners.extend(
         Category::query()
@@ -654,7 +659,7 @@ async fn sample_media_are_served_and_owned_by_one_content_each(app: Application)
     );
     assert_eq!(media.len(), 15);
 
-    for media in &media {
+    for media in media.iter().chain(&gallery) {
         let served = app.get(media_path(&media.url().await?)).await;
         served.assert_ok();
         assert_eq!(served.bytes().len() as u64, media.size);

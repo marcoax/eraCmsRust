@@ -1,6 +1,7 @@
 use laravel::auth::Authenticated;
 use laravel::prelude::*;
 
+use crate::admin_form::delete_with_gallery;
 use crate::admin_list::AdminList;
 use crate::http::handlers::admin::Notice;
 use crate::models::AdminUser;
@@ -29,7 +30,7 @@ pub async fn destroy<S: AdminList>(
     // One transaction per record, as PHP sends one request per row: a failure leaves the others deleted.
     for record in records {
         let id = record.id();
-        match laravel::db::transaction(async |_| record.delete_record().await).await {
+        match delete_with_gallery(record).await {
             Ok(()) => deleted += 1,
             Err(error) if S::refused_deletion(&error).is_some() => {}
             Err(error) => laravel::report(error.context(format!("Cannot delete {} {id} of a selection", S::SECTION))),

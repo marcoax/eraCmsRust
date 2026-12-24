@@ -1,12 +1,15 @@
 // Port of eraCmsPhp resources/views/admin/common/edit-form.blade.php with ui/action-bar.blade.php (edit branch),
 // common/side_bar_action.blade.php and common/form_submit_button.blade.php: the create and edit page of any Admin Section,
-// its fields drawn from the section's declaration. The Content and SEO tabs: Blocks and Media have no fields yet.
+// its fields drawn from the section's declaration. The Content and SEO tabs, and the Media tab of the sections that
+// have one: Blocks have no fields yet.
 import { Link, useForm } from '@inertiajs/react';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import AdminForm, { type AdminFormValues, FORM_TABS, firstError } from '../../components/admin/form/AdminForm';
 import type { FormField, FormTab } from '../../components/admin/form/types';
+import type { Gallery } from '../../components/admin/media/gallery';
+import GalleryTab from '../../components/admin/media/GalleryTab';
 import { sameValues, useUnsavedChangesWarning } from '../../components/admin/form/useUnsavedChangesWarning';
 import type { AdminSectionKey } from '../../i18n/admin';
 import AdminLayout from '../../layouts/AdminLayout';
@@ -18,6 +21,8 @@ type Props = {
     title: string | null;
     fields: FormField[];
     values: AdminFormValues;
+    /** The Media tab of a saved record in a section that has one; `null` otherwise. */
+    gallery: Gallery | null;
     method: 'post' | 'put';
     /** Where the form saves: this page's address, carrying the list's query string. */
     action: string;
@@ -36,12 +41,15 @@ const SIDE_BAR_LINK =
     'flex min-h-[44px] items-center gap-2.5 rounded-md px-2.5 text-foreground hover:bg-muted lg:min-h-[38px]';
 const BREADCRUMB_SEPARATOR = '/';
 const SQUARE_BUTTON = 'btn btn-outline w-[38px] px-0 any-pointer-coarse:w-[44px]';
+/** A tab of the fields, or the Media tab, whose actions are saved apart from the form. */
+type EditTab = FormTab | 'media';
+
 /** Each tab's trigger, and the heading of the card that holds its language selector, as LocaleTabs.vue's `heading`. */
 const TABS: Record<
-    FormTab,
+    EditTab,
     {
         icon: string;
-        label: 'form.content' | 'form.seo';
+        label: 'form.content' | 'form.seo' | 'form.media';
         heading?: { title: 'seo.searchEngines'; description: 'seo.searchEnginesHint' };
     }
 > = {
@@ -51,17 +59,18 @@ const TABS: Record<
         label: 'form.seo',
         heading: { title: 'seo.searchEngines', description: 'seo.searchEnginesHint' },
     },
+    media: { icon: 'image', label: 'form.media' },
 };
 
 /** The tab shown and the locale shown in each tab: kept across saves, which redraw the form. */
 type TabState = {
-    active: FormTab;
+    active: EditTab;
     locales: Record<FormTab, string>;
-    show: (tab: FormTab, locale?: string | null) => void;
+    show: (tab: EditTab, locale?: string | null) => void;
 };
 
 function useTabState(primaryLocale: string): TabState {
-    const [active, setActive] = useState<FormTab>('content');
+    const [active, setActive] = useState<EditTab>('content');
     const [locales, setLocales] = useState<Record<FormTab, string>>({ content: primaryLocale, seo: primaryLocale });
 
     return {
@@ -91,6 +100,7 @@ function EditForm({
     title,
     fields,
     values,
+    gallery,
     method,
     action,
     listUrl,
@@ -105,7 +115,8 @@ function EditForm({
 }) {
     const { t } = useTranslation('admin');
     const form = useForm<AdminFormValues>(values);
-    const tabs = FORM_TABS.filter((tab) => fields.some((field) => field.tab === tab));
+    const formTabs = FORM_TABS.filter((tab) => fields.some((field) => field.tab === tab));
+    const tabs: EditTab[] = gallery ? [...formTabs, 'media'] : formTabs;
     const recordName = title || t('form.new');
     const setSaving = useUnsavedChangesWarning(!sameValues(form.data, values), t('form.unsavedChanges'));
 
@@ -127,7 +138,7 @@ function EditForm({
         });
     }
 
-    function onTabKey(key: string, tab: FormTab) {
+    function onTabKey(key: string, tab: EditTab) {
         const index = tabs.indexOf(tab);
         const next = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: tabs.length - 1 }[key];
         if (next === undefined) return;
@@ -220,7 +231,7 @@ function EditForm({
                         <div className="min-w-0">
                             <form id="edit-form" className="form-wrapper" noValidate onSubmit={submit}>
                                 <div className="card">
-                                    {tabs.map((tab) => (
+                                    {formTabs.map((tab) => (
                                         <div
                                             key={tab}
                                             role="tabpanel"
@@ -247,6 +258,17 @@ function EditForm({
                                             />
                                         </div>
                                     ))}
+                                    {gallery && (
+                                        <div
+                                            role="tabpanel"
+                                            id="panel-media_tab"
+                                            aria-labelledby="tab-media_tab"
+                                            data-state={tabState.active === 'media' ? 'active' : 'inactive'}
+                                            className="data-[state=inactive]:hidden"
+                                        >
+                                            <GalleryTab gallery={gallery} />
+                                        </div>
+                                    )}
                                 </div>
                                 {/* Below 1024px a bar fixed to the bottom of the screen, so saving needs no scrolling. */}
                                 <div

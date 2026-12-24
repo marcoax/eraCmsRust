@@ -82,6 +82,9 @@ async fn refusal(registry: &Sections, section: &str, key: &str, id: u64) -> lara
     let Some(media) = media.filter(|media| media.collection_name == upload.collection) else {
         return Ok(Some("media.missing"));
     };
+    if media.owner_section.is_some() {
+        return Ok(Some("media.taken"));
+    }
     for other in registry.0 {
         if (other.routes.attached_media.refers_to)(id).await? {
             return Ok(Some("media.taken"));
