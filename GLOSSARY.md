@@ -9,7 +9,7 @@ The set of initial records an installation starts with, chosen by whoever instal
 _Avoid_: Preset, starter, demo mode
 
 **Skeleton**:
-The Installation Profile every site starts from: only the records the site cannot work without, which are the built-in roles and one Home Article, not Published.
+The Installation Profile every site starts from: the built-in roles, the Countries, the Domain Values and Settings its features read, and one Home Article, not Published.
 _Avoid_: Minimal install, empty install, default data
 
 **Dummy**:

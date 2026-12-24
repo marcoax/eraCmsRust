@@ -453,9 +453,11 @@ pub const CATEGORIES: ListSection = ListSection {
 };
 
 /// eraCms PHP also lists Attributes (#209), Attribute Groups (#210) and Product Types (#211) under this entry.
+/// Hidden from the menu and the dashboard until the store sections are complete (#381); its routes still answer.
 pub const PRODUCTS: ListSection = ListSection {
     routes: SectionRoutes::with_form::<Product>(),
     menu: SectionMenu {
+        visible: false,
         home: true,
         top_bar: TopBar {
             show: true,

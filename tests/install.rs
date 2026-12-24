@@ -88,7 +88,9 @@ async fn assert_skeleton(app: &Application) -> laravel::Result<()> {
         ["su"]
     );
 
-    for table in ["users", "examples", "media", "settings", "domains"] {
+    app.assert_database_count("countries", 247).await;
+    app.assert_database_count("domains", 2).await;
+    for table in ["users", "examples", "media", "settings"] {
         app.assert_database_empty(table).await;
     }
     Ok(())
@@ -250,7 +252,17 @@ async fn production_refuses_every_seeder_run_directly(app: Application) -> larav
     app.command("db:seed --force").await.assert_failed();
     app.command("migrate --seed --force").await.assert_failed();
 
-    for table in ["roles", "articles", "admin_users", "users", "media", "examples"] {
+    for table in [
+        "roles",
+        "countries",
+        "domains",
+        "settings",
+        "articles",
+        "admin_users",
+        "users",
+        "media",
+        "examples",
+    ] {
         app.assert_database_empty(table).await;
     }
     Ok(())

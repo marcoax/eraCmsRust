@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use app::config::media::{ADMIN, MEDIUM};
 use app::models::{
-    AdminUser, Article, ArticleTranslation, Category, CategoryTranslation, Example, ExampleTranslation, Faq,
+    AdminUser, Article, ArticleTranslation, Category, CategoryTranslation, Domain, Example, ExampleTranslation, Faq,
     FaqTranslation, HasTranslations, HpSlider, HpSliderTranslation, Media, Metric, MetricTranslation, News,
     NewsTranslation, Product, Project, ProjectTranslation, Role, Social, Tag, TagTranslation, Widget,
     WidgetTranslation,
@@ -709,6 +709,47 @@ async fn dummy_fills_in_the_home_that_skeleton_made(app: Application) -> laravel
     Ok(())
 }
 
+#[laravel::test]
+async fn dummy_uses_the_gallery_categories_that_skeleton_made(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("media")?;
+    app.seed(seeders::skeleton).await;
+
+    app.command("db:seed dummy").await.assert_successful();
+
+    app.assert_database_count("domains", 2).await;
+    app.assert_database_count("domain_translations", 4).await;
+    app.assert_database_count("countries", 247).await;
+    let media_gallery = Domain::query().filter(Domain::value.eq("media gallery")).sole().await?;
+    let categories = Media::query().pluck(Media::media_category_id).await?;
+    assert_eq!(categories.into_iter().flatten().collect::<Vec<_>>(), [media_gallery.id]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn run_by_name_dummy_refuses_domain_values_an_operator_changed(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("media")?;
+    for edit in [
+        "UPDATE domains SET domain = 'template' WHERE sort = 20",
+        "UPDATE domains SET value = 'photos' WHERE sort = 20",
+        "UPDATE domains SET sort = 30 WHERE sort = 20",
+        "UPDATE domains SET is_active = false WHERE sort = 20",
+        "UPDATE domain_translations SET title = 'Foto' WHERE locale = 'it'",
+        "DELETE FROM domain_translations WHERE locale = 'it'",
+        "DELETE FROM domains WHERE sort = 20",
+        "INSERT INTO domains (domain, value, created_at, updated_at)
+         VALUES ('template', 'products', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+    ] {
+        seeders::home_article().await?;
+        seeders::gallery_categories().await?;
+        db::default_connection()?.query(AssertSqlSafe(edit)).statement().await?;
+
+        assert_dummy_refused(&app).await;
+
+        Domain::query().delete().await?;
+    }
+    Ok(())
+}
+
 async fn assert_dummy_refused(app: &Application) {
     app.command("db:seed dummy")
         .await
@@ -800,7 +841,9 @@ async fn run_by_name_a_refused_dummy_writes_no_skeleton_record(app: Application)
 
     assert_dummy_refused(&app).await;
 
-    app.assert_database_empty("roles").await;
+    for table in ["roles", "countries", "domains"] {
+        app.assert_database_empty(table).await;
+    }
     assert_eq!(Article::query().sole().await?.id, page.id);
     app.assert_database_count("article_translations", 1).await;
     Ok(())

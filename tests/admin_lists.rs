@@ -907,8 +907,8 @@ async fn admin_navigation_shares_ordered_sections_and_counts_only_on_the_dashboa
     dashboard
         .assert_inertia()
         .component("Admin/Dashboard")
-        .equals("sectionCounts", json!({"articles": 3, "contacts": 0, "examples": 1, "faqs": 0, "hpsliders": 0, "news": 0, "newsletters": 0, "products": 0, "projects": 0, "socials": 0, "widgets": 0}))
-        .has_count("sections", 20)
+        .equals("sectionCounts", json!({"articles": 3, "contacts": 0, "examples": 1, "faqs": 0, "hpsliders": 0, "news": 0, "newsletters": 0, "projects": 0, "socials": 0, "widgets": 0}))
+        .has_count("sections", 19)
         .equals("sections.0", json!({
             "key": "articles", "title": "section.articles", "icon": "fas fa-newspaper", "group": "group.cms",
             "home": true, "topBar": true, "groupInSidebar": true, "tool": null,
@@ -1015,14 +1015,6 @@ async fn admin_navigation_shares_ordered_sections_and_counts_only_on_the_dashboa
             "listUrl": absolute("/admin-era/list/categories"), "createUrl": absolute("/admin-era/create/categories"),
         }))
         .equals("sections.18", json!({
-            "key": "products", "title": "section.products", "icon": "fas fa-cube", "group": "group.shop",
-            "home": true, "topBar": true, "groupInSidebar": false, "tool": null,
-            "submenu": [
-                {"key": "categories", "title": "section.categories", "icon": "fas fa-folder", "listUrl": absolute("/admin-era/list/categories")},
-            ],
-            "listUrl": absolute("/admin-era/list/products"), "createUrl": absolute("/admin-era/create/products"),
-        }))
-        .equals("sections.19", json!({
             "key": "examples", "title": "section.examples", "icon": "fas fa-graduation-cap", "group": "group.example",
             "home": true, "topBar": true, "groupInSidebar": false, "tool": null,
             "submenu": [],
@@ -1034,7 +1026,7 @@ async fn admin_navigation_shares_ordered_sections_and_counts_only_on_the_dashboa
         .await
         .assert_inertia()
         .component("Admin/List")
-        .has_count("sections", 20)
+        .has_count("sections", 19)
         .missing("sectionCounts");
 
     Ok(())

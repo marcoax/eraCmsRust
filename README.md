@@ -12,7 +12,7 @@ The installer asks for a profile, runs the migrations, seeds the profile and ask
 
 | Profile | Content |
 | --- | --- |
-| Skeleton (default) | The built-in roles and an unpublished Home Article. Visitors see a "coming soon" notice until you publish it in the admin. |
+| Skeleton (default) | The built-in roles, the Countries, the gallery categories and an unpublished Home Article. Visitors see a "coming soon" notice until you publish it in the admin. |
 | Dummy | The same, with the Home filled in and published, plus connected sample pages, images, documents and an Example, for trying the features out. |
 
 If the First Administrator's details are refused, finish with `laravel eracms:create-admin`. The command needs an installed database: on one that was only migrated, it stops because the built-in roles are missing.
