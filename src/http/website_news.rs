@@ -8,6 +8,7 @@ use serde::Serialize;
 use crate::config::media::ImagePreset;
 use crate::config::website_locales::WebsiteLocales;
 use crate::config::website_routes;
+use crate::http::plain_text::plain_text;
 use crate::models::{Media, News, NewsTranslation, Tag, TagTranslation, drop_blank};
 
 /// The `date_format` of eraCms PHP.
@@ -114,20 +115,8 @@ pub(crate) fn date(date: Option<Date>) -> Option<String> {
 
 /// The first whole words of the text of this sanitized HTML, as eraCms PHP `StringHelper::truncate`.
 fn excerpt(html: &str, length: usize) -> String {
-    // Blocks written without a line break between them must not join their words.
-    let spaced = ["</p>", "</li>", "</h2>", "</h3>", "</td>", "<br>"]
-        .iter()
-        .fold(html.to_owned(), |html, tag| html.replace(tag, &format!("{tag} ")));
-    let escaped = ammonia::Builder::empty().clean(&spaced).to_string();
-    // The serializer escapes only these in a text.
-    let text = escaped
-        .replace("&nbsp;", " ")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&amp;", "&");
-
     let mut excerpt = String::new();
-    for word in text.split_whitespace() {
+    for word in plain_text(html).split(' ') {
         let separator = usize::from(!excerpt.is_empty());
         if excerpt.chars().count() + separator + word.chars().count() > length {
             excerpt.push_str("...");

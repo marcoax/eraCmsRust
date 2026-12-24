@@ -3,6 +3,7 @@ pub mod guards;
 pub mod handlers;
 pub mod middleware;
 mod page_meta;
+mod plain_text;
 mod website_footer;
 pub(crate) mod website_home;
 pub(crate) mod website_media;
