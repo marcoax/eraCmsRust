@@ -26,7 +26,15 @@
     },
     "article": {
         "breadcrumb": "Breadcrumb",
-        "home": "Home"
+        "home": "Home",
+        "documents": "Documents",
+        "gallery": "Gallery",
+        "video": "Video",
+        "previous": "Previous image",
+        "next": "Next image",
+        "close": "Close",
+        "enlarge": "Enlarge image {{number}}",
+        "slide": "Image {{number}} of {{total}}"
     },
     "comingSoon": {
         "title": "Coming soon",

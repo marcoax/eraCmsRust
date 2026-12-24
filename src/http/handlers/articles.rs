@@ -5,13 +5,15 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use percent_encoding::percent_decode_str;
 
+use crate::admin_form::AdminSection;
+use crate::config::media::MEDIUM;
 use crate::config::website_locales::WebsiteLocales;
 use crate::http::middleware::language_links;
 use crate::http::page_meta::article_page_meta;
-use crate::models::{Article, ArticleTranslation, HOME_SLUG, drop_blank, is_reserved_slug};
+use crate::http::website_media::{Gallery, SideMedia};
+use crate::models::{Article, ArticleTranslation, HOME_SLUG, Media, drop_blank, is_reserved_slug};
 
-/// An Article's page on the website, the content of eraCms PHP `ArticleViewModel::show` with the `website.normal`
-/// template, not yet its theme.
+/// An Article's page on the website, as eraCms PHP `ArticleViewModel::show` with the `website.normal` template.
 ///
 /// Home has its own address, the root of the Website Locale, so its slug is not a page of its own.
 /// With a single Website Locale this is the web fallback, which has no `{slug}` parameter, so the slug is the whole
@@ -43,6 +45,20 @@ pub async fn show(request: Request) -> laravel::Result<Page> {
         None
     };
 
+    let article = &text.article;
+    let gallery = Gallery::of(Article::SECTION, text.article_id, locale).await?;
+    let side = side_media(article, &gallery).await?;
+    let grid = gallery.grid().await?;
+    let documents = gallery.documents().await?;
+    let document = match article.doc_media_id {
+        Some(id) => match Media::find(id).await? {
+            Some(media) => Some(media.url().await?),
+            None => None,
+        },
+        None => None,
+    };
+    let url = text.page_path().map(|path| format!("{}{path}", request.origin()));
+
     head::merge(article_page_meta(&text.title));
 
     Ok(inertia::render(
@@ -66,14 +82,50 @@ pub async fn show(request: Request) -> laravel::Result<Page> {
             if let Some(subtitle) = drop_blank(text.subtitle.as_deref()) {
                 "article.subtitle" => subtitle,
             }
-            if let Some(r#abstract) = drop_blank(text.r#abstract.as_deref()) {
-                "article.abstract" => r#abstract,
-            }
             if let Some(description) = drop_blank(text.description.as_deref()) {
                 "article.description" => description,
             }
+            if let Some(url) = url {
+                "article.url" => url,
+            }
+            if let Some(video) = side.video {
+                "article.video" => video,
+            }
+            if !side.carousel.is_empty() {
+                "article.carousel" => side.carousel,
+            }
+            if let Some(image) = side.image {
+                "article.image" => image,
+            }
+            if let Some(document) = document {
+                "article.document" => document,
+            }
+            if !documents.is_empty() {
+                "article.documents" => documents,
+            }
+            if !grid.is_empty() {
+                "article.gallery" => grid,
+            }
         },
     ))
+}
+
+/// The video when there is one, otherwise the image gallery, otherwise the Article's image.
+async fn side_media(article: &Article, gallery: &Gallery) -> laravel::Result<SideMedia> {
+    let mut side = SideMedia::default();
+    if let Some(video) = drop_blank(article.video.as_deref()) {
+        side.video = Some(video.to_owned());
+        return Ok(side);
+    }
+    side.carousel = gallery.slides().await?;
+    if side.carousel.is_empty()
+        && let Some(id) = article.image_media_id
+        && let Some(media) = Media::find(id).await?
+    {
+        side.image = media.variant_url(MEDIUM).await;
+    }
+
+    Ok(side)
 }
 
 /// The parent's title and address for the breadcrumb, when the parent has a page in this Website Locale.

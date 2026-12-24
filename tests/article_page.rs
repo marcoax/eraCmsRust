@@ -1,7 +1,14 @@
-use app::models::{Article, ArticleInput, ArticleTextInput, sent};
-use laravel::model::update;
+mod common;
+
+use std::io::Cursor;
+
+use app::admin_form::AdminSection;
+use app::models::{Article, ArticleInput, ArticleTextInput, DOCS, Domain, IMAGES, Media, MediaTranslation, sent};
+use common::absolute;
+use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 use laravel::validation::Sometimes::Present;
+use laravel::{db, storage};
 
 fn about_us() -> ArticleInput {
     ArticleInput {
@@ -45,7 +52,8 @@ async fn a_published_article_shows_its_page_with_its_sanitized_text(app: Applica
                 .equals("title", "About us")
                 .equals("menuTitle", "Who we are")
                 .equals("subtitle", "Since 1990")
-                .equals("abstract", "<p>In <em>short</em></p>")
+                .missing("abstract")
+                .equals("url", absolute("/en/about-us"))
                 .equals("description", "<p>Our <strong>story</strong></p>")
         });
 
@@ -451,6 +459,185 @@ async fn a_nul_in_the_encoded_address_is_no_page(app: Application) -> laravel::R
 #[laravel::test(app = only_italian)]
 async fn with_a_single_website_locale_a_nul_in_the_encoded_address_is_no_page(app: Application) -> laravel::Result<()> {
     app.get("/a%00b").await.assert_not_found();
+
+    Ok(())
+}
+
+/// A Gallery Media of the Article, with its English texts when `title` is given.
+async fn gallery_media(
+    record: u64,
+    collection: &str,
+    name: &str,
+    title: Option<&str>,
+    category: Option<u64>,
+    sort: i32,
+) -> laravel::Result<Media> {
+    let media = create!(Media {
+        collection_name: collection,
+        disk: "public",
+        file_name: format!("{collection}/articles/{name}"),
+        file_ext: name.rsplit('.').next().unwrap_or_default(),
+        size: 1_u64,
+        original_name: name,
+        owner_section: Article::SECTION,
+        owner_id: record,
+        media_category_id: category,
+        sort: sort,
+        is_active: true,
+    })
+    .await?;
+    if let Some(title) = title {
+        create!(MediaTranslation {
+            media_id: media.id,
+            locale: "en",
+            title: title,
+            alt: "Alt"
+        })
+        .await?;
+    }
+    if collection == IMAGES {
+        let mut jpeg = Cursor::new(Vec::new());
+        image::RgbImage::new(8, 8).write_to(&mut jpeg, image::ImageFormat::Jpeg)?;
+        storage::disk("public")?
+            .put(&media.file_name, jpeg.into_inner())
+            .await?;
+    }
+
+    Ok(media)
+}
+
+/// Makes the media an upload of a form field, outside the gallery.
+async fn detach(media: Media) -> laravel::Result<()> {
+    let id = media.id;
+    db::query!("UPDATE media SET owner_section = NULL, owner_id = NULL WHERE id = {id}")
+        .update()
+        .await?;
+
+    Ok(())
+}
+
+async fn category() -> laravel::Result<u64> {
+    Ok(
+        create!(Domain::factory() { domain: "imagetype", value: "media gallery", is_active: true })
+            .await?
+            .id,
+    )
+}
+
+#[laravel::test]
+async fn parts_without_content_are_not_sent(app: Application) -> laravel::Result<()> {
+    Article::compose(about_us()).await?;
+
+    app.get("/en/about-us")
+        .await
+        .assert_inertia()
+        .equals("article.url", absolute("/en/about-us"))
+        .missing("article.video")
+        .missing("article.carousel")
+        .missing("article.image")
+        .missing("article.document")
+        .missing("article.documents")
+        .missing("article.gallery");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_side_column_has_the_video_else_the_carousel_else_the_image(app: Application) -> laravel::Result<()> {
+    storage::fake("public")?;
+    let mut article = Article::compose(about_us()).await?;
+    let image = gallery_media(article.id, IMAGES, "own.jpg", None, None, 10).await?;
+    let id = article.id;
+    let image_id = image.id;
+    detach(image).await?;
+    update!(article {
+        image_media_id: image_id
+    })
+    .await?;
+
+    app.get("/en/about-us")
+        .await
+        .assert_inertia()
+        .has("article.image")
+        .missing("article.carousel");
+
+    gallery_media(id, IMAGES, "second.jpg", Some("Second"), None, 20).await?;
+    gallery_media(id, IMAGES, "first.jpg", None, None, 10).await?;
+    let mut hidden = gallery_media(id, IMAGES, "hidden.jpg", None, None, 30).await?;
+    update!(hidden { is_active: false }).await?;
+    let response = app.get("/en/about-us").await;
+    let page = response.assert_inertia();
+    page.missing("article.image")
+        .equals("article.carousel.0.alt", "")
+        .equals("article.carousel.1.alt", "Alt")
+        .missing("article.carousel.2")
+        .missing("article.gallery");
+
+    update!(article { video: "dQw4w9WgXcQ" }).await?;
+    app.get("/en/about-us")
+        .await
+        .assert_inertia()
+        .equals("article.video", "dQw4w9WgXcQ")
+        .missing("article.carousel")
+        .missing("article.image");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_grid_holds_the_active_images_of_the_media_gallery_category(app: Application) -> laravel::Result<()> {
+    storage::fake("public")?;
+    let id = Article::compose(about_us()).await?.id;
+    let category = category().await?;
+    gallery_media(id, IMAGES, "in.jpg", Some("In the grid"), Some(category), 10).await?;
+    gallery_media(id, IMAGES, "out.jpg", Some("Elsewhere"), None, 20).await?;
+    let mut hidden = gallery_media(id, IMAGES, "hidden.jpg", Some("Hidden"), Some(category), 30).await?;
+    update!(hidden { is_active: false }).await?;
+
+    app.get("/en/about-us")
+        .await
+        .assert_inertia()
+        .equals("article.gallery.0.title", "In the grid")
+        .missing("article.gallery.1")
+        .has("article.carousel.1");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_documents_of_the_article_can_be_downloaded(app: Application) -> laravel::Result<()> {
+    storage::fake("public")?;
+    let mut article = Article::compose(ArticleInput {
+        secondary: italian("Chi siamo", "chi-siamo"),
+        ..about_us()
+    })
+    .await?;
+    let id = article.id;
+    let single = gallery_media(id, DOCS, "single.pdf", None, None, 0).await?;
+    let single_id = single.id;
+    detach(single).await?;
+    update!(article {
+        doc_media_id: single_id
+    })
+    .await?;
+    gallery_media(id, DOCS, "brochure.pdf", Some("Brochure"), None, 10).await?;
+    let mut italian_only = gallery_media(id, DOCS, "listino.pdf", None, None, 20).await?;
+    update!(italian_only { lang: "it" }).await?;
+    let mut hidden = gallery_media(id, DOCS, "hidden.pdf", None, None, 30).await?;
+    update!(hidden { is_active: false }).await?;
+
+    let response = app.get("/en/about-us").await;
+    let page = response.assert_inertia();
+    page.has("article.document")
+        .equals("article.documents.0.title", "Brochure")
+        .equals("article.documents.0.extension", "pdf")
+        .missing("article.documents.1");
+
+    app.get("/it/chi-siamo")
+        .await
+        .assert_inertia()
+        .equals("article.documents.0.title", "brochure.pdf")
+        .equals("article.documents.1.title", "listino.pdf");
 
     Ok(())
 }
