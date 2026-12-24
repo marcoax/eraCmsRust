@@ -56,8 +56,8 @@ pub const IMAGES: UploadLimits = UploadLimits {
     max_dimension: Some(3000),
 };
 
-/// An image variant the admin shows, after a preset of eraCms PHP `config/eraCms/image.php`: always a JPEG on a white
-/// matte, never larger than the original.
+/// An image variant the admin or the website shows, after a preset of eraCms PHP `config/eraCms/image.php`: always a
+/// JPEG on a white matte, never larger than the original.
 #[derive(Debug, Clone, Copy)]
 pub struct ImagePreset {
     /// Names the cached file, as `<name>-<preset>.jpg`.
@@ -76,7 +76,7 @@ pub const ADMIN: ImagePreset = ImagePreset {
     quality: 50,
 };
 
-/// The image the preview dialog shows.
+/// The image the preview dialog shows, and the featured News card.
 pub const MEDIUM: ImagePreset = ImagePreset {
     name: "medium",
     width: 1024,
@@ -84,5 +84,29 @@ pub const MEDIUM: ImagePreset = ImagePreset {
     quality: 60,
 };
 
+/// The image of a News card, the `defaults` preset of eraCms PHP.
+pub const CARD: ImagePreset = ImagePreset {
+    name: "card",
+    width: 640,
+    height: Some(480),
+    quality: 70,
+};
+
+/// The thumbnail of the latest News beside a News.
+pub const SMALL: ImagePreset = ImagePreset {
+    name: "small",
+    width: 128,
+    height: Some(96),
+    quality: 60,
+};
+
+/// The image at the top of a News.
+pub const LARGE: ImagePreset = ImagePreset {
+    name: "large",
+    width: 1920,
+    height: None,
+    quality: 60,
+};
+
 /// Every preset an image may have a cached variant of, all deleted with it.
-pub const IMAGE_PRESETS: [ImagePreset; 2] = [ADMIN, MEDIUM];
+pub const IMAGE_PRESETS: [ImagePreset; 5] = [ADMIN, MEDIUM, CARD, SMALL, LARGE];

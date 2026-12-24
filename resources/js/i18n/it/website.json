@@ -39,5 +39,29 @@
         "tooManyRequests": "Troppe richieste",
         "serviceUnavailable": "Servizio non disponibile",
         "unexpected": "Si è verificato un errore"
+    },
+    "news": {
+        "label": "News",
+        "latest": "Ultime News",
+        "shareOn": "Condividi su",
+        "featured": "In evidenza",
+        "all": "Tutte",
+        "allNews": "Tutte le news",
+        "empty": "Nessuna notizia da mostrare.",
+        "readMore": "Continua",
+        "download": "SCARICA IL DOCUMENTO",
+        "tags": "Tag"
+    },
+    "share": {
+        "email": "Email",
+        "copyLink": "Copia link",
+        "linkCopied": "Link copiato",
+        "copyUnavailable": "Copia non disponibile in questo browser"
+    },
+    "paginator": {
+        "label": "Navigazione paginazione",
+        "previous": "Indietro",
+        "next": "Avanti",
+        "goTo": "Vai alla pagina {{page}}"
     }
 }
