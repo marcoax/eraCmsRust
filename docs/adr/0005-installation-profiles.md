@@ -16,7 +16,13 @@ Skeleton creates an unpublished Home Article so the First Administrator can edit
 
 Both profiles include all four roles from the PHP installation, preserving their names and levels. The [Pages section](../../src/config/admin_list.rs) already grants access to `user`, so even a site without sample content needs that role available for assignment. Skeleton creates `su` (10), `admin` (8), `user` (2) and `Guest` (1). Only `su` is assigned to the First Administrator.
 
-Include Settings and Domain Values in Skeleton only when a supported feature requires them. Use PHP’s `db/era_install.sql` as the reference for Dummy pages, Examples, Media, translations and their relationships. Port sample data only for features already available in Rust.
+Include Settings and Domain Values in Skeleton only when a supported feature requires them. Today these are the two `imagetype` categories of the Media tab. Add each Setting together with the page that reads it, so the admin never lists a Setting that does nothing.
+
+Skeleton also holds the 247 Countries of the PHP dump, although no feature requires them yet. They are neutral data, tedious to enter by hand, and the store will need them later.
+
+Seeding Skeleton again adds what is missing and never changes an existing record. A Country counts as present when its ISO code or its name matches. The gallery categories are created only while the site has none, because an operator can edit every field that would identify one.
+
+Use PHP’s `db/era_install.sql` as the reference for Dummy pages, Examples, Media, translations and their relationships. Port sample data only for features already available in Rust.
 
 For each new Admin Section, identify which records are essential to Skeleton and which demonstrate the feature in Dummy. Either set may be empty.
 

@@ -2,10 +2,15 @@ use laravel::db::seeder;
 use laravel::model::create;
 
 use crate::config::website_locales::WebsiteLocales;
-use crate::models::{Article, ArticleInput, ArticleTextInput, ArticleTranslation, HOME_SLUG, Role, sent};
+use crate::models::{
+    Article, ArticleInput, ArticleTextInput, ArticleTranslation, Domain, DomainTranslation, HOME_SLUG,
+    IMAGE_CATEGORY_DOMAIN, Role, Setting, sent,
+};
 
+mod countries;
 mod dummy;
 
+pub use countries::countries;
 pub use dummy::dummy;
 
 /// The default for development: the Skeleton profile. Accounts come from `eracms:create-dev-users`.
@@ -24,11 +29,15 @@ fn refuse_production() -> laravel::Result<()> {
     Ok(())
 }
 
-/// The Skeleton profile: the built-in roles and an unpublished Home Article to edit.
+/// The Skeleton profile: the built-in roles, the Countries, the gallery categories, the Settings the website reads and
+/// an unpublished Home Article to edit.
 #[seeder(without_events)]
 pub async fn skeleton() -> laravel::Result<()> {
     refuse_production()?;
     roles().await?;
+    countries().await?;
+    gallery_categories().await?;
+    settings().await?;
     home_article().await?;
 
     Ok(())
@@ -51,6 +60,73 @@ pub async fn roles() -> laravel::Result<()> {
                 display_name: display_name,
                 description: description,
                 level: level,
+            }),
+        )
+        .await?;
+    }
+
+    Ok(())
+}
+
+const MEDIA_GALLERY: &str = "media gallery";
+
+/// The `imagetype` Domain Values of the PHP dump that a gallery uses: value, title and sort.
+const GALLERY_CATEGORIES: [(&str, &str, i32); 2] = [
+    ("Header slider", "Header slider", 10),
+    (MEDIA_GALLERY, "Media gallery", 20),
+];
+
+/// Fills in the gallery categories only while there are none: an operator can rename every field of one, so nothing
+/// would tell a renamed category from a missing one. The Italian titles of the PHP dump are in English too, and one
+/// names another category, so the English titles serve every Website Locale.
+#[seeder]
+pub async fn gallery_categories() -> laravel::Result<()> {
+    refuse_production()?;
+    if Domain::query()
+        .filter(Domain::domain.eq(IMAGE_CATEGORY_DOMAIN))
+        .exists()
+        .await?
+    {
+        return Ok(());
+    }
+
+    let config = laravel::config();
+    for (value, title, sort) in GALLERY_CATEGORIES {
+        let category = create!(Domain {
+            domain: IMAGE_CATEGORY_DOMAIN,
+            value: value,
+            sort: sort,
+            is_active: true,
+        })
+        .await?;
+        for locale in &config.section::<WebsiteLocales>().locales {
+            create!(DomainTranslation {
+                domain_id: category.id,
+                locale: locale,
+                title: title,
+            })
+            .await?;
+        }
+    }
+
+    Ok(())
+}
+
+/// The Settings the website reads: domain, key, value and description. Add each one with the page that reads it, so
+/// that the admin never lists a Setting that does nothing.
+const SETTINGS: &[(&str, &str, &str, &str)] = &[];
+
+#[seeder]
+pub async fn settings() -> laravel::Result<()> {
+    refuse_production()?;
+    for &(domain, key, value, description) in SETTINGS {
+        Setting::first_or_create(
+            Setting::key.eq(key),
+            create!(Setting {
+                domain: domain,
+                key: key,
+                value: value,
+                description: description,
             }),
         )
         .await?;

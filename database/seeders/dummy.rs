@@ -1,6 +1,6 @@
 //! The Dummy profile: the pages, the Example, the Socials, the Metrics, the Tags, the Widgets, the FAQs, the News,
-//! the home slide, the Categories, the Projects, the Products and the `imagetype` Domain Values of eraCms PHP
-//! `db/era_install.sql`, limited to what this port offers. No Setting is here, because no feature reads one yet.
+//! the home slide, the Categories, the Projects and the Products of eraCms PHP `db/era_install.sql`, limited to what
+//! this port offers.
 
 use laravel::db::seeder;
 use laravel::model::create;
@@ -9,7 +9,7 @@ use laravel::validation::Sometimes::Present;
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::{HOME_TITLE, refuse_production, skeleton};
+use super::{GALLERY_CATEGORIES, HOME_TITLE, MEDIA_GALLERY, refuse_production, skeleton};
 use crate::admin_form::AdminSection;
 use crate::config::website_locales::WebsiteLocales;
 use crate::models::{
@@ -197,29 +197,12 @@ pub async fn dummy() -> laravel::Result<()> {
     sample_galleries(&about).await
 }
 
-/// The `imagetype` values of the PHP dump, and a gallery for one page and one project.
+/// A gallery for one page and one project.
 async fn sample_galleries(about: &Article) -> laravel::Result<()> {
-    let config = laravel::config();
-    let mut categories = Vec::new();
-    for (title, sort) in [("Header slider", 10), ("media gallery", 20)] {
-        let domain = create!(Domain {
-            domain: IMAGE_CATEGORY_DOMAIN,
-            value: "",
-            sort: sort,
-            is_active: true,
-        })
+    let media_gallery = Domain::query()
+        .filter(Domain::domain.eq(IMAGE_CATEGORY_DOMAIN) & Domain::value.eq(MEDIA_GALLERY))
+        .sole()
         .await?;
-        for locale in &config.section::<WebsiteLocales>().locales {
-            create!(DomainTranslation {
-                domain_id: domain.id,
-                locale: locale,
-                title: title,
-            })
-            .await?;
-        }
-        categories.push(domain.id);
-    }
-
     let project = Project::query().order_by(Project::id).first_or_fail().await?;
     let page = (Article::SECTION, "articles", about.id);
     let project = (Project::SECTION, "projects", project.id);
@@ -229,7 +212,7 @@ async fn sample_galleries(about: &Article) -> laravel::Result<()> {
             "sample-hills.jpg",
             include_bytes!("media/sample-hills.jpg"),
             "image/jpeg",
-            Some(categories[1]),
+            Some(media_gallery.id),
         ),
         (
             page,
@@ -291,7 +274,7 @@ async fn untouched_home() -> laravel::Result<Article> {
         && !Project::query().exists().await?
         && !Product::query().exists().await?
         && !Media::query().exists().await?
-        && !Domain::query().exists().await?;
+        && untouched_domains().await?;
     for text in &texts {
         untouched &= holds_only(text, json!({ "title": HOME_TITLE, "slug": HOME_SLUG }))?;
     }
@@ -303,6 +286,31 @@ async fn untouched_home() -> laravel::Result<Article> {
     }
 
     Ok(articles.remove(0))
+}
+
+/// Whether the only Domain Values are the gallery categories, as Skeleton makes them.
+async fn untouched_domains() -> laravel::Result<bool> {
+    let domains = Domain::query().order_by(Domain::sort).get().await?;
+    if domains.len() != GALLERY_CATEGORIES.len() {
+        return Ok(false);
+    }
+    let locales = laravel::config().section::<WebsiteLocales>().locales.len();
+    for (domain, (value, title, sort)) in domains.iter().zip(GALLERY_CATEGORIES) {
+        let titles = DomainTranslation::query()
+            .filter(DomainTranslation::domain_id.eq(domain.id))
+            .pluck(DomainTranslation::title)
+            .await?;
+        if domain.domain != IMAGE_CATEGORY_DOMAIN
+            || domain.value != value
+            || domain.sort != sort
+            || !domain.is_active
+            || titles != vec![title; locales]
+        {
+            return Ok(false);
+        }
+    }
+
+    Ok(true)
 }
 
 /// Whether `content` are the only values of `record`, every other field being null or `false`. Reading all its fields
