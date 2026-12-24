@@ -5,5 +5,11 @@ use std::process::ExitCode;
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 fn main() -> ExitCode {
-    app::configure().run()
+    // Read before `run` exports `.env` to the process.
+    let installation = app::Installation::current();
+    app::configure()
+        .with_services(|app| {
+            app.instance(installation);
+        })
+        .run()
 }

@@ -1,7 +1,15 @@
+mod database;
+mod environment;
+
 use laravel::console::{Console, command};
-use laravel::db::{self, AssertSqlSafe, Driver};
+use laravel::container::Inject;
+use laravel::db::{self, AssertSqlSafe, DatabaseManager, Driver};
+
+pub use self::environment::Installation;
 
 use super::create_admin::create_first_administrator;
+use crate::config::admin_path::{AdminPath, Prefix};
+use crate::config::capabilities::Capabilities;
 use crate::seeders;
 
 const SKELETON: &str = "Skeleton";
@@ -12,6 +20,23 @@ const POPULATED: &str = "The database is not empty, so nothing was changed. \
 const ADMINISTRATOR_MISSING: &str = "The installation is not finished: there is no First Administrator. \
      Run `laravel eracms:create-admin` to finish it.";
 
+/// What the operator chose besides the database, saved in `.env`.
+struct Choices {
+    newsletter: bool,
+    contact_form: bool,
+    admin_path: Prefix,
+}
+
+impl Choices {
+    fn variables(&self) -> [(&'static str, String); 3] {
+        [
+            ("ERACMS_NEWSLETTER", self.newsletter.to_string()),
+            ("ERACMS_CONTACT_FORM", self.contact_form.to_string()),
+            ("ERACMS_ADMIN_PATH", self.admin_path.to_string()),
+        ]
+    }
+}
+
 /// Install eraCms on an empty database. With --force, DELETE its tables, views and data first.
 #[command("eracms:install")]
 async fn install(
@@ -21,10 +46,30 @@ async fn install(
     #[arg(long)]
     force: bool,
     console: &mut Console,
+    installation: Inject<Installation>,
+    manager: Inject<DatabaseManager>,
 ) -> laravel::Result<u8> {
-    if laravel::config().app.env.is_production() {
+    let new_environment = !installation.has_environment_file();
+    // Without `.env` the framework assumes production, so only a declared one can refuse then.
+    if installation.declares_production()? || (!new_environment && laravel::config().app.env.is_production()) {
         console.error("eracms:install cannot run in production, not even with --force.");
         return Ok(1);
+    }
+
+    if new_environment {
+        installation.create_environment_file()?;
+        console.success("`.env` created from `.env.example`.");
+    }
+    let new_key = !new_environment && installation.fill_application_key()?;
+
+    let url = installation.variables()?.remove("DATABASE_URL").unwrap_or_default();
+    let new_database = new_environment || url.trim().is_empty();
+    if new_database && !database::configure(console, &installation, &manager).await? {
+        return Ok(1);
+    }
+    // The configuration is read once, at startup.
+    if new_environment || new_key || new_database {
+        return installation.restart();
     }
 
     if !force && !verify_empty(console).await {
@@ -35,13 +80,22 @@ async fn install(
         .choice("Which profile do you want to install?", [SKELETON, DUMMY])
         .default(SKELETON)
         .await?;
+    let choices = ask_choices(console, &installation).await?;
+    let answers = choices.variables();
+    let overriding = installation.overriding(&answers);
+    if !overriding.is_empty() {
+        database::report_overriding(console, &overriding);
+        return Ok(1);
+    }
 
+    // The prompts may have stayed open while something else filled the database...
+    if !force && !verify_empty(console).await {
+        return Ok(1);
+    }
+    installation.write(&answers)?;
     if force {
         console.step("Deleting the tables and views...");
         drop_tables_and_views().await?;
-    } else if !verify_empty(console).await {
-        // The prompt may have stayed open while something else filled the database...
-        return Ok(1);
     }
     console.step("Running the migrations...");
     db::migrate().await?;
@@ -63,7 +117,43 @@ async fn install(
     }
 
     console.success("eraCms installed.");
+    let url = installation
+        .variables()?
+        .remove("APP_URL")
+        .unwrap_or_else(|| laravel::config().app.url.clone());
+    let url = url.trim_end_matches('/');
+    console.info(format!("Website: {url}"));
+    console.info(format!("Admin: {url}/{}", choices.admin_path));
     Ok(0)
+}
+
+/// Proposes what the application would read now.
+async fn ask_choices(console: &mut Console, installation: &Installation) -> laravel::Result<Choices> {
+    let env = installation.env()?;
+    let capabilities = Capabilities::from_env(&env);
+    let newsletter = console
+        .confirm("Turn on the newsletter subscription?")
+        .default(capabilities.newsletter)
+        .await?;
+    let contact_form = console
+        .confirm("Turn on the contact form?")
+        .default(capabilities.contact_form)
+        .await?;
+
+    let current = AdminPath::from_env(&env).prefix;
+    loop {
+        let answer = console.ask("Admin Path").default(current.as_str()).await?;
+        match answer.trim().parse() {
+            Ok(admin_path) => {
+                return Ok(Choices {
+                    newsletter,
+                    contact_form,
+                    admin_path,
+                });
+            }
+            Err(reason) => console.error(format!("`{answer}` cannot be the Admin Path: {reason}.")),
+        }
+    }
 }
 
 /// Reports why the installation cannot go on when the database is not empty, or cannot be read.

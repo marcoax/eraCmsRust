@@ -13,6 +13,8 @@ name = "app"
 ammonia = "4"
 base64 = "0.23"
 cfb = "0.17"
+# The parser the framework reads `.env` with, which it does not re-export.
+dotenvy = "0.15"
 fast_image_resize = { version = "6", features = ["image"] }
 hex = "0.4"
 hmac = "0.13"

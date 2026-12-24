@@ -2,13 +2,22 @@
 
 ## Installing eraCms
 
-Create an empty database, set `DATABASE_URL` and `APP_ENV=local` in `.env`, then run:
+Clone the repository, then run the installer from its directory:
 
 ```shell
+git clone https://github.com/marcoax/eraCmsRust.git
+cd eraCmsRust
 laravel eracms:install
 ```
 
-The installer asks for a profile, runs the migrations, seeds the profile and asks for the details of the First Administrator.
+The installer:
+
+1. Creates `.env` from `.env.example` when it is missing, and fills a blank `APP_KEY`. An existing `.env` keeps its other lines.
+2. Asks for the database, when `.env` was missing or has a blank `DATABASE_URL`: SQLite (the file `storage/app/database.sqlite`) or PostgreSQL, whose missing database it offers to create. After three failed connections it stops.
+3. Asks for a profile, whether to turn on the newsletter subscription and the contact form, and for the Admin Path.
+4. Runs the migrations, seeds the profile, asks for the details of the First Administrator and prints the addresses of the website and of the admin.
+
+The choices take effect at the next start of the server. A variable set in the server's environment wins over `.env`, so the installer reports it and saves no answer it would override. To use a database that the questions do not cover, set `DATABASE_URL` in `.env` before running the installer.
 
 | Profile | Content |
 | --- | --- |

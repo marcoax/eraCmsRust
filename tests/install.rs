@@ -8,8 +8,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use app::models::{AdminUser, Article, ArticleTranslation, Role};
 use app::seeders;
 use app::testing::{on_empty_database, on_empty_database_for_pages};
-use common::authenticated;
+use common::{Installed, authenticated, database_name, environment_of, installable, on_server};
 use laravel::db::{self, Driver};
+use laravel::foundation::ApplicationBuilder;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestCommand, TestResponse};
@@ -19,34 +20,44 @@ const INSTALL: &str = "eracms:install";
 const LOGIN: &str = "/admin-era/login";
 const PASSWORD: &str = "Lovelace!2026";
 
+fn with_environment(builder: ApplicationBuilder, environment: &str) -> Application {
+    let file = environment_of(environment);
+    installable(builder, &[(".env", &file)], &[]).create()
+}
+
 fn local() -> Application {
-    on_empty_database_for_pages("local").create()
+    with_environment(on_empty_database_for_pages("local"), "local")
 }
 
 fn local_in_italian() -> Application {
-    on_empty_database_for_pages("local")
-        .with_envs([("WEBSITE_LOCALES", "it"), ("WEBSITE_PRIMARY_LOCALE", "it")])
-        .create()
+    let italian =
+        on_empty_database_for_pages("local").with_envs([("WEBSITE_LOCALES", "it"), ("WEBSITE_PRIMARY_LOCALE", "it")]);
+    with_environment(italian, "local")
 }
 
 fn production() -> Application {
-    on_empty_database("production").create()
+    with_environment(on_empty_database("production"), "production")
+}
+
+fn reinstallable() -> Application {
+    with_environment(app::testing::configure(), "testing")
 }
 
 fn unreachable() -> Application {
-    on_empty_database("local")
-        .with_envs([
-            ("DB_CONNECTION", "postgres"),
-            ("DATABASE_URL", "postgres://nobody@127.0.0.1:1/nowhere"),
-        ])
-        .create()
+    let builder = on_empty_database("local").with_envs([
+        ("DB_CONNECTION", "postgres"),
+        ("DATABASE_URL", "postgres://nobody@127.0.0.1:1/nowhere"),
+    ]);
+    with_environment(builder, "local")
 }
 
 fn answered(command: TestCommand, password: &str) -> TestCommand {
-    administrator_details(
-        command.expects_choice("Which profile do you want to install?", "Skeleton"),
-        password,
-    )
+    let command = command
+        .expects_choice("Which profile do you want to install?", "Skeleton")
+        .expects_confirmation("Turn on the newsletter subscription?", true)
+        .expects_confirmation("Turn on the contact form?", true)
+        .expects_question("Admin Path", "admin-era");
+    administrator_details(command, password)
 }
 
 fn administrator_details(command: TestCommand, password: &str) -> TestCommand {
@@ -269,7 +280,7 @@ async fn production_refuses_every_seeder_run_directly(app: Application) -> larav
     Ok(())
 }
 
-#[laravel::test]
+#[laravel::test(app = reinstallable)]
 async fn a_database_with_tables_is_refused_without_force(app: Application) -> laravel::Result<()> {
     create!(Role::factory() { name: "sentinel" }).await?;
 
@@ -284,7 +295,7 @@ async fn a_database_with_tables_is_refused_without_force(app: Application) -> la
     Ok(())
 }
 
-#[laravel::test]
+#[laravel::test(app = reinstallable)]
 async fn force_replaces_a_populated_database(app: Application) -> laravel::Result<()> {
     create!(Role::factory() { name: "sentinel" }).await?;
     create!(AdminUser::factory().su() { email: "old@example.org" }).await?;
@@ -329,7 +340,7 @@ async fn a_database_that_cannot_be_read_is_refused(app: Application) {
     assert!(result.questions().is_empty());
 }
 
-#[laravel::test]
+#[laravel::test(app = reinstallable)]
 async fn on_postgres_a_table_outside_the_search_path_counts_as_content(app: Application) -> laravel::Result<()> {
     if db::default_connection()?.driver() != Driver::Postgres {
         return Ok(());
@@ -351,7 +362,7 @@ async fn on_postgres_a_table_outside_the_search_path_counts_as_content(app: Appl
     assert_skeleton(&app).await
 }
 
-#[laravel::test]
+#[laravel::test(app = reinstallable)]
 async fn on_postgres_force_also_drops_the_views_of_other_schemas_that_depend_on_a_dropped_table(
     app: Application,
 ) -> laravel::Result<()> {
@@ -390,13 +401,13 @@ fn database_url(directory: &TempDir, file: &str) -> String {
 
 fn local_on_a_file() -> Application {
     let directory = tempfile::tempdir().expect("a temporary directory");
-    on_empty_database("local")
+    let builder = on_empty_database("local")
         .with_envs([("DATABASE_URL", database_url(&directory, EMPTY))])
         // The application owns the directory, which goes away with it...
         .with_services(|app| {
             app.instance(directory);
-        })
-        .create()
+        });
+    with_environment(builder, "local")
 }
 
 async fn populate(directory: &TempDir) -> laravel::Result<()> {
@@ -426,6 +437,9 @@ async fn a_database_populated_while_the_profile_prompt_is_open_is_refused(app: A
 
     app.command(INSTALL)
         .expects_choice("Which profile do you want to install?", "Skeleton")
+        .expects_confirmation("Turn on the newsletter subscription?", true)
+        .expects_confirmation("Turn on the contact form?", true)
+        .expects_question("Admin Path", "admin-era")
         .await
         .assert_failed()
         .assert_error_output_contains("not empty");
@@ -435,7 +449,7 @@ async fn a_database_populated_while_the_profile_prompt_is_open_is_refused(app: A
     Ok(())
 }
 
-#[laravel::test]
+#[laravel::test(app = reinstallable)]
 async fn the_seeded_user_role_opens_pages_and_guest_does_not(app: Application) -> laravel::Result<()> {
     app.seed(seeders::skeleton).await;
 
@@ -460,7 +474,7 @@ async fn the_seeded_user_role_opens_pages_and_guest_does_not(app: Application) -
     Ok(())
 }
 
-#[laravel::test]
+#[laravel::test(app = reinstallable)]
 async fn the_command_help_states_that_force_deletes_the_data(app: Application) {
     app.command("eracms:install --help")
         .await
@@ -468,4 +482,245 @@ async fn the_command_help_states_that_force_deletes_the_data(app: Application) {
         .assert_output_contains("DELETE every table")
         .assert_output_contains("search path")
         .assert_output_contains("extension");
+}
+
+type Pairs<'a> = &'a [(&'a str, &'a str)];
+
+const TEMPLATE: &str =
+    "# The template\nAPP_NAME=eraCms\nAPP_ENV=local\nAPP_KEY=\nDATABASE_URL=\nDB_CONNECTION=postgres\n";
+const DATABASE_QUESTION: &str = "Which database do you want to use?";
+
+/// An application started without `.env`, which the framework takes for production.
+fn fresh_clone_with(files: &[(&str, &str)], server: &[(&str, &str)]) -> Application {
+    installable(on_empty_database("production"), files, server).create()
+}
+
+fn fresh_clone() -> Application {
+    fresh_clone_with(&[(".env.example", TEMPLATE)], &[])
+}
+
+async fn installed_file(app: &Application) -> String {
+    app.resolve::<Installed>()
+        .await
+        .environment_file()
+        .expect("an `.env` file")
+}
+
+async fn restarts(app: &Application) -> usize {
+    app.resolve::<Installed>().await.restarts.load(Ordering::SeqCst)
+}
+
+#[laravel::test(app = fresh_clone)]
+async fn a_fresh_clone_gets_an_env_with_a_key_and_sqlite_then_starts_again(app: Application) {
+    app.command(INSTALL)
+        .expects_choice(DATABASE_QUESTION, "SQLite")
+        .await
+        .assert_successful();
+
+    let file = installed_file(&app).await;
+    assert!(file.starts_with("# The template\nAPP_NAME=eraCms\nAPP_ENV=local\nAPP_KEY=base64:"));
+    assert!(file.ends_with("DATABASE_URL=sqlite://storage/app/database.sqlite?mode=rwc\nDB_CONNECTION=sqlite\n"));
+    let installed = app.resolve::<Installed>().await;
+    assert!(installed.directory.path().join("storage/app/database.sqlite").exists());
+    assert_eq!(restarts(&app).await, 1);
+}
+
+#[laravel::test]
+async fn a_declared_production_or_an_unfit_template_leaves_no_env() {
+    let blank = TEMPLATE.replace("APP_ENV=local", "APP_ENV=");
+    let production = TEMPLATE.replace("APP_ENV=local", "APP_ENV=\"production\"");
+    let cases: [(Pairs, Pairs); 4] = [
+        (&[(".env.example", TEMPLATE)], &[("APP_ENV", "production")]),
+        (&[(".env.example", &blank)], &[]),
+        (&[(".env.example", &production)], &[]),
+        (&[], &[]),
+    ];
+    for (files, server) in cases {
+        let app = fresh_clone_with(files, server);
+        for command in [INSTALL, "eracms:install --force"] {
+            app.command(command).await.assert_failed();
+        }
+        assert_eq!(app.resolve::<Installed>().await.environment_file(), None);
+    }
+}
+
+const OWN: &str = "# Mine\nCUSTOM=\"two words\" # kept\nAPP_ENV=local\nAPP_KEY=base64:kept\nDATABASE_URL=sqlite::memory:\n\
+                   ERACMS_ADMIN_PATH=back-office\n";
+
+fn own_environment() -> Application {
+    installable(on_empty_database("local"), &[(".env", OWN)], &[]).create()
+}
+
+#[laravel::test(app = own_environment)]
+async fn the_answers_change_only_their_own_lines_of_an_existing_env(app: Application) {
+    let result = administrator_details(
+        app.command(INSTALL)
+            .expects_choice("Which profile do you want to install?", "Skeleton")
+            .expects_confirmation("Turn on the newsletter subscription?", false)
+            .expects_confirmation("Turn on the contact form?", true)
+            .expects_question("Admin Path", "admin")
+            .expects_question("Admin Path", "control-room"),
+        PASSWORD,
+    )
+    .await;
+
+    result
+        .assert_successful()
+        .assert_error_output_contains("reserved prefix")
+        .assert_error_output_contains("/control-room");
+    let expected = OWN.replace("back-office", "control-room") + "ERACMS_NEWSLETTER=false\nERACMS_CONTACT_FORM=true\n";
+    assert_eq!(installed_file(&app).await, expected);
+    assert_eq!(restarts(&app).await, 0);
+}
+
+fn blank_key() -> Application {
+    let file = "APP_ENV=local\nAPP_KEY=\nDATABASE_URL=sqlite::memory:\n";
+    installable(on_empty_database("local"), &[(".env", file)], &[]).create()
+}
+
+#[laravel::test(app = blank_key)]
+async fn a_blank_application_key_is_filled_without_asking_for_the_database(app: Application) {
+    let result = app.command(INSTALL).await;
+
+    result.assert_successful();
+    assert!(result.questions().is_empty());
+    assert!(installed_file(&app).await.contains("APP_KEY=base64:"));
+    assert_eq!(restarts(&app).await, 1);
+}
+
+#[laravel::test(app = fresh_clone)]
+async fn three_failed_connections_save_no_database_and_show_no_password(app: Application) {
+    let mut command = app.command(INSTALL);
+    for _ in 0..3 {
+        command = command
+            .expects_choice(DATABASE_QUESTION, "PostgreSQL")
+            .expects_question("Database host", "127.0.0.1")
+            .expects_question("Database port", "1")
+            .expects_question("Database name", "eracms")
+            .expects_question("Database user", "nobody")
+            .expects_password("Database password", "s3cr@t/#%");
+    }
+
+    command
+        .await
+        .assert_failed()
+        .assert_error_output_contains("nothing was installed")
+        .assert_error_output_missing("s3cr");
+    assert!(installed_file(&app).await.contains("DATABASE_URL=\n"));
+    assert_eq!(restarts(&app).await, 0);
+}
+
+fn database_set_by_the_server() -> Application {
+    fresh_clone_with(&[(".env.example", TEMPLATE)], &[("DATABASE_URL", "sqlite::memory:")])
+}
+
+#[laravel::test(app = database_set_by_the_server)]
+async fn a_database_answer_a_server_variable_would_override_is_not_saved(app: Application) {
+    app.command(INSTALL)
+        .expects_choice(DATABASE_QUESTION, "SQLite")
+        .await
+        .assert_failed()
+        .assert_error_output_contains("DATABASE_URL");
+
+    assert!(installed_file(&app).await.contains("DATABASE_URL=\n"));
+}
+
+fn newsletter_set_by_the_server() -> Application {
+    let file = environment_of("local");
+    installable(
+        on_empty_database("local"),
+        &[(".env", &file)],
+        &[("ERACMS_NEWSLETTER", "true")],
+    )
+    .create()
+}
+
+#[laravel::test(app = newsletter_set_by_the_server)]
+async fn a_function_answer_a_server_variable_would_override_installs_nothing(app: Application) -> laravel::Result<()> {
+    app.command(INSTALL)
+        .expects_choice("Which profile do you want to install?", "Skeleton")
+        .expects_confirmation("Turn on the newsletter subscription?", false)
+        .expects_confirmation("Turn on the contact form?", true)
+        .expects_question("Admin Path", "admin-era")
+        .await
+        .assert_failed()
+        .assert_error_output_contains("ERACMS_NEWSLETTER");
+
+    assert_eq!(installed_file(&app).await, environment_of("local"));
+    assert!(db::default_connection()?.schema().tables().await?.is_empty());
+    Ok(())
+}
+
+fn reinstallable_with_a_newsletter_set_by_the_server() -> Application {
+    let file = environment_of("testing");
+    installable(
+        app::testing::configure(),
+        &[(".env", &file)],
+        &[("ERACMS_NEWSLETTER", "true")],
+    )
+    .create()
+}
+
+/// The test console cannot interrupt a prompt, so this stops at the last check before the database is touched.
+#[laravel::test(app = reinstallable_with_a_newsletter_set_by_the_server)]
+async fn a_forced_reinstall_stopped_at_the_questions_leaves_the_database(app: Application) -> laravel::Result<()> {
+    create!(Role::factory() { name: "sentinel" }).await?;
+
+    app.command("eracms:install --force")
+        .expects_choice("Which profile do you want to install?", "Skeleton")
+        .expects_confirmation("Turn on the newsletter subscription?", false)
+        .expects_confirmation("Turn on the contact form?", true)
+        .expects_question("Admin Path", "admin-era")
+        .await
+        .assert_failed();
+
+    assert_eq!(Role::query().sole().await?.name, "sentinel");
+    Ok(())
+}
+
+fn server_of_the_tests() -> Application {
+    app::testing::on_committed_database("postgres").create()
+}
+
+/// Needs a PostgreSQL test database whose user may create roles; skipped on SQLite.
+#[laravel::test(app = server_of_the_tests)]
+async fn a_missing_postgres_database_is_created_for_a_password_full_of_url_characters(
+    _app: Application,
+) -> laravel::Result<()> {
+    const SECRET: &str = "s3cr@t/#%?: x";
+    if db::default_connection()?.driver() != Driver::Postgres {
+        return Ok(());
+    }
+    let port: i32 = db::query!("SELECT inet_server_port()")
+        .scalar()
+        .await?
+        .expect("the server is reached over TCP");
+    // The role and the database it creates share the name, unique to this run...
+    let name = database_name();
+    on_server(format!("CREATE ROLE {name} LOGIN CREATEDB PASSWORD '{SECRET}'")).await?;
+
+    let installer = fresh_clone();
+    let result = installer
+        .command(INSTALL)
+        .expects_choice(DATABASE_QUESTION, "PostgreSQL")
+        .expects_question("Database host", "127.0.0.1")
+        .expects_question("Database port", port.to_string())
+        .expects_question("Database name", &name)
+        .expects_question("Database user", &name)
+        .expects_password("Database password", SECRET)
+        .expects_confirmation(format!("The database `{name}` does not exist. Create it?"), true)
+        .await;
+    let file = installed_file(&installer).await;
+    on_server(format!("DROP DATABASE IF EXISTS {name} WITH (FORCE)")).await?;
+    on_server(format!("DROP ROLE {name}")).await?;
+
+    result.assert_successful().assert_error_output_missing("s3cr");
+    let url = format!(
+        "DATABASE_URL=postgres://{}:s3cr%40t%2F%23%25%3F%3A%20x@127.0.0.1:{port}/",
+        name.replace('_', "%5F")
+    );
+    assert!(file.contains(&url), "{file}");
+    assert!(file.contains("DB_CONNECTION=postgres\n"));
+    assert_eq!(restarts(&installer).await, 1);
+    Ok(())
 }

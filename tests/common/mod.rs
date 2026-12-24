@@ -6,11 +6,15 @@
 use std::future::poll_fn;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::pin::{Pin, pin};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::task::Poll;
 
+use app::Installation;
 use app::models::{AdminUser, ArticleInput};
 use app::testing::SERVER_CONNECTION;
 use laravel::Application;
+use laravel::foundation::ApplicationBuilder;
 use laravel::http::client::Attachment;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -189,4 +193,44 @@ pub async fn wait_for_locks(pattern: &str, expected: i64) -> laravel::Result<()>
         }
         task::sleep(10.milliseconds()).await;
     }
+}
+
+/// Where `eracms:install` installs in a test, and how often it asked to continue in a new process.
+pub struct Installed {
+    pub directory: tempfile::TempDir,
+    pub restarts: Arc<AtomicUsize>,
+}
+
+impl Installed {
+    pub fn environment_file(&self) -> Option<String> {
+        std::fs::read_to_string(self.directory.path().join(".env")).ok()
+    }
+}
+
+/// Gives the installer a directory of its own, so that no test writes the developer's `.env`. `files` are the ones
+/// the directory holds, and `server` the variables set outside them.
+pub fn installable(builder: ApplicationBuilder, files: &[(&str, &str)], server: &[(&str, &str)]) -> ApplicationBuilder {
+    let directory = tempfile::tempdir().expect("a temporary directory");
+    for (name, contents) in files {
+        std::fs::write(directory.path().join(name), contents).expect("the file is written");
+    }
+    let server = server
+        .iter()
+        .map(|(key, value)| (key.to_string(), value.to_string()))
+        .collect();
+    let restarts = Arc::new(AtomicUsize::new(0));
+    let counted = restarts.clone();
+    let installation = Installation::new(directory.path(), server, move || {
+        counted.fetch_add(1, Ordering::SeqCst);
+        Ok(0)
+    });
+    builder.with_services(move |app| {
+        app.instance(installation);
+        app.instance(Installed { directory, restarts });
+    })
+}
+
+/// The `.env` of a site whose database is already chosen.
+pub fn environment_of(environment: &str) -> String {
+    format!("APP_ENV={environment}\nAPP_KEY=base64:kept\nDATABASE_URL=sqlite::memory:\n")
 }
