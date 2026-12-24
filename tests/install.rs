@@ -90,7 +90,8 @@ async fn assert_skeleton(app: &Application) -> laravel::Result<()> {
 
     app.assert_database_count("countries", 247).await;
     app.assert_database_count("domains", 2).await;
-    for table in ["users", "examples", "media", "settings"] {
+    app.assert_database_count("settings", 2).await;
+    for table in ["users", "examples", "media"] {
         app.assert_database_empty(table).await;
     }
     Ok(())
