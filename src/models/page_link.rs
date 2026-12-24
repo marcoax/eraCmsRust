@@ -4,7 +4,7 @@
 use laravel::http::client::reqwest::Url;
 use laravel::validation::{Field, RuleError, ValidationRule};
 
-use super::Article;
+use super::{Article, ArticleTranslation};
 
 /// A full `http` or `https` URL, or the id of an existing Article.
 pub struct PageLink;
@@ -28,6 +28,25 @@ impl ValidationRule for PageLink {
         } else {
             Err(field.reject("form.invalidPageLink"))
         }
+    }
+}
+
+impl PageLink {
+    /// The address a stored link leads to in this Website Locale: a full URL as it is, an Article id as that Article's
+    /// page. `None` for anything else, and for an Article that is not Published or has no text in this locale.
+    pub(crate) async fn address(link: &str, locale: &str) -> laravel::Result<Option<String>> {
+        if is_full_url(link) {
+            return Ok(Some(link.to_owned()));
+        }
+        let Ok(id) = link.parse::<u64>() else {
+            return Ok(None);
+        };
+        let text = Article::published_texts(locale)
+            .filter(ArticleTranslation::article_id.eq(id))
+            .first()
+            .await?;
+
+        Ok(text.and_then(|text| text.page_path()))
     }
 }
 

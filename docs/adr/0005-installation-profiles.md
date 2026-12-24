@@ -16,7 +16,7 @@ Skeleton creates an unpublished Home Article so the First Administrator can edit
 
 Both profiles include all four roles from the PHP installation, preserving their names and levels. The [Pages section](../../src/config/admin_list.rs) already grants access to `user`, so even a site without sample content needs that role available for assignment. Skeleton creates `su` (10), `admin` (8), `user` (2) and `Guest` (1). Only `su` is assigned to the First Administrator.
 
-Include Settings and Domain Values in Skeleton only when a supported feature requires them. Today these are the two `imagetype` categories of the Media tab the Settings of the website footer, `credits_url` and `widgets:footer_contact`, and those of the Contacts page, `captcha_site`, `captcha_secret`, `LAT` and `LNG`. Add each Setting together with the page that reads it, so the admin never lists a Setting that does nothing.
+Include Settings and Domain Values in Skeleton only when a supported feature requires them. Today these are the two `imagetype` categories of the Media tab the Settings of the website footer, `credits_url` and `widgets:footer_contact`, those of the Contacts page, `captcha_site`, `captcha_secret`, `LAT` and `LNG`, and those of the Home slider, `HP_SLIDER_TYPE` and `home:hpslider.sort`. Add each Setting together with the page that reads it, so the admin never lists a Setting that does nothing.
 
 Skeleton also holds the 247 Countries of the PHP dump, although no feature requires them yet. They are neutral data, tedious to enter by hand, and the store will need them later.
 
