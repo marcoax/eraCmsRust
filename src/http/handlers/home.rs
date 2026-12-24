@@ -3,7 +3,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::Request;
 
 use crate::config::website_locales::WebsiteLocales;
-use crate::http::page_meta::article_page_meta;
+use crate::http::page_meta::content_page_meta;
 use crate::http::website_home;
 use crate::models::{Article, drop_blank};
 
@@ -23,7 +23,7 @@ pub async fn show(request: Request) -> laravel::Result<Page> {
     let news = website_home::latest_news(locale).await?;
     let banner = website_home::banner(locale).await?;
 
-    head::merge(article_page_meta(&text.title));
+    head::merge(content_page_meta(&request, (&text).into(), None));
 
     Ok(inertia::render(
         "Home",

@@ -16,7 +16,7 @@ use crate::config::website_locales::WebsiteLocales;
 use crate::config::website_routes::CONTACTS;
 use crate::http::captcha;
 use crate::http::middleware::language_links;
-use crate::http::page_meta::article_page_meta;
+use crate::http::page_meta::{content_page_meta, title_page_meta};
 use crate::mail::ContactRequestEmail;
 use crate::models::{Article, ArticleTranslation, Contact, ContactRequest, Setting, drop_blank};
 
@@ -68,7 +68,10 @@ pub async fn show(request: Request) -> laravel::Result<inertia::Page> {
     };
     let map = map().await?;
 
-    head::merge(article_page_meta(&title));
+    head::merge(match &article {
+        Some(text) => content_page_meta(&request, text.into(), None),
+        None => title_page_meta(&title),
+    });
 
     Ok(inertia::render(
         "Contacts",

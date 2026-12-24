@@ -8,7 +8,7 @@ use laravel::prelude::*;
 use crate::config::media::{CARD, LARGE, MEDIUM, SMALL};
 use crate::config::website_locales::WebsiteLocales;
 use crate::http::middleware::language_links;
-use crate::http::page_meta::article_page_meta;
+use crate::http::page_meta::{content_page_meta, title_page_meta};
 use crate::http::website_news::{self, TagLink};
 use crate::models::{Article, ArticleTranslation, Media, News, NewsTranslation, Tag, drop_blank};
 
@@ -71,10 +71,13 @@ pub(super) async fn list(request: Request, tag: Option<String>) -> laravel::Resu
 
     let article = list_article(locale).await?;
     let title = list_title(article.as_ref());
-    head::merge(article_page_meta(&match &tag {
-        Some(tag) => format!("{title} - {tag}"),
-        None => title.clone(),
-    }));
+    head::merge(match &article {
+        Some(text) => content_page_meta(&request, text.into(), tag.as_deref()),
+        None => title_page_meta(&match &tag {
+            Some(tag) => format!("{title} - {tag}"),
+            None => title.clone(),
+        }),
+    });
 
     Ok(inertia::render(
         "News/Index",
@@ -154,7 +157,7 @@ pub async fn show(request: Request) -> laravel::Result<inertia::Page> {
     let article = list_article(locale).await?;
     let title = list_title(article.as_ref());
 
-    head::merge(article_page_meta(&text.title));
+    head::merge(content_page_meta(&request, text.into(), None));
 
     Ok(inertia::render(
         "News/Show",

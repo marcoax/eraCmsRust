@@ -9,7 +9,7 @@ use crate::admin_form::AdminSection;
 use crate::config::media::MEDIUM;
 use crate::config::website_locales::WebsiteLocales;
 use crate::http::middleware::language_links;
-use crate::http::page_meta::article_page_meta;
+use crate::http::page_meta::content_page_meta;
 use crate::http::website_media::{Gallery, SideMedia};
 use crate::models::{Article, ArticleTranslation, HOME_SLUG, Media, drop_blank, is_reserved_slug};
 
@@ -59,7 +59,7 @@ pub async fn show(request: Request) -> laravel::Result<Page> {
     };
     let url = text.page_path().map(|path| format!("{}{path}", request.origin()));
 
-    head::merge(article_page_meta(&text.title));
+    head::merge(content_page_meta(&request, (&text).into(), None));
 
     Ok(inertia::render(
         "Article",
