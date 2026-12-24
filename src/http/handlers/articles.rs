@@ -48,7 +48,6 @@ pub async fn show(request: Request) -> laravel::Result<Page> {
     Ok(inertia::render(
         "Article",
         props! {
-            "homeUrl" => locales.address(locale, ""),
             if let Some(links) = website_locales {
                 "websiteLocales" => inertia::always(links),
             }

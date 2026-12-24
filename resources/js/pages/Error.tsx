@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AdminLocale } from '../i18n/admin';
 import AdminLayout from '../layouts/AdminLayout';
-import WebsiteLayout from '../layouts/WebsiteLayout';
+import { FullScreenWebsiteLayout } from '../layouts/WebsiteLayout';
 
 interface Props {
     error: { status: number };
@@ -46,6 +46,6 @@ export default function Error({ error, adminLocale }: Props) {
 
 Error.layout = function ErrorLayout({ children }: { children: ReactNode }) {
     const { adminLocale } = usePage<Pick<Props, 'adminLocale'>>().props;
-    const Layout = adminLocale ? AdminLayout : WebsiteLayout;
+    const Layout = adminLocale ? AdminLayout : FullScreenWebsiteLayout;
     return <Layout>{children}</Layout>;
 };

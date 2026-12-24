@@ -1,4 +1,4 @@
-use app::models::{Article, Country, Domain, DomainTranslation, Role};
+use app::models::{Article, Country, Domain, DomainTranslation, Role, Setting};
 use app::seeders;
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
@@ -165,6 +165,43 @@ async fn seeding_the_gallery_categories_again_keeps_what_an_operator_changed(_ap
 
     assert_eq!(categories().await?, edited);
     assert_eq!(edited.len(), 2);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_settings_of_the_footer_start_as_in_the_php_dump(app: Application) -> laravel::Result<()> {
+    seeders::settings().await?;
+
+    app.assert_database_count("settings", 2).await;
+    for (key, value) in [("credits_url", ""), ("widgets:footer_contact", "1")] {
+        let setting = Setting::query().filter(Setting::key.eq(key)).sole().await?;
+        assert_eq!(
+            (setting.domain.as_str(), setting.value.as_deref()),
+            ("website", Some(value))
+        );
+    }
+    app.get("/en/")
+        .await
+        .assert_inertia()
+        .equals("footer.hasContactBar", true)
+        .missing("footer.creditsUrl");
+    Ok(())
+}
+
+#[laravel::test]
+async fn seeding_the_settings_again_keeps_what_an_operator_changed(app: Application) -> laravel::Result<()> {
+    seeders::settings().await?;
+    let mut bar = Setting::query()
+        .filter(Setting::key.eq("widgets:footer_contact"))
+        .sole()
+        .await?;
+    update!(bar { value: "0" }).await?;
+    Setting::query().filter(Setting::key.eq("credits_url")).delete().await?;
+
+    seeders::settings().await?;
+
+    app.assert_database_count("settings", 2).await;
+    assert_eq!(Setting::find_or_fail(bar.id).await?.value.as_deref(), Some("0"));
     Ok(())
 }
 

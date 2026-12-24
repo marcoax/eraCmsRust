@@ -2,6 +2,18 @@
     "layout": {
         "languageSelector": "Website language"
     },
+    "footer": {
+        "copyright": "© {{year}} {{name}} - Ver. {{version}}",
+        "vat": "P.IVA {{number}}",
+        "phone": "Tel: {{number}}",
+        "fax": "Fax: {{number}}",
+        "followUs": "Follow us on",
+        "privacy": "Privacy Policy",
+        "cookie": "Cookie Policy",
+        "credits": "Credits",
+        "contactEmail": "Send an email",
+        "contactPhone": "Call us"
+    },
     "home": {
         "landmark": "Home"
     },

@@ -7,6 +7,7 @@ mod fields;
 mod form;
 mod input;
 mod list;
+mod presenter;
 
 pub use factory::SocialFactory;
 pub(crate) use fields::{ICON, LINK, TITLE};

@@ -114,7 +114,20 @@ pub async fn gallery_categories() -> laravel::Result<()> {
 
 /// The Settings the website reads: domain, key, value and description. Add each one with the page that reads it, so
 /// that the admin never lists a Setting that does nothing.
-const SETTINGS: &[(&str, &str, &str, &str)] = &[];
+const SETTINGS: &[(&str, &str, &str, &str)] = &[
+    (
+        "website",
+        "credits_url",
+        "",
+        "Address of the Credits link in the footer",
+    ),
+    (
+        "website",
+        "widgets:footer_contact",
+        "1",
+        "Email and phone bar at the bottom of the screen on phones (1 = on)",
+    ),
+];
 
 #[seeder]
 pub async fn settings() -> laravel::Result<()> {

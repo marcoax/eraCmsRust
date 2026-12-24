@@ -33,9 +33,9 @@ export default function Article({ homeUrl, parent, article }: Props) {
     const { t } = useTranslation('website');
 
     return (
-        <main className="mx-auto flex min-h-screen max-w-3xl flex-col gap-12 px-6 py-24 text-ink">
+        <main className="mx-auto mb-5 flex max-w-3xl flex-col gap-12 px-5 py-5 lg:px-0 lg:py-10">
             <header className="flex flex-col gap-6">
-                <nav aria-label={t('article.breadcrumb')} className="flex flex-wrap gap-2 text-sm text-ink-muted">
+                <nav aria-label={t('article.breadcrumb')} className="flex flex-wrap gap-2 text-sm text-ink-600">
                     <Link href={homeUrl} className="underline underline-offset-4">
                         {t('article.home')}
                     </Link>
@@ -48,20 +48,20 @@ export default function Article({ homeUrl, parent, article }: Props) {
                         </>
                     )}
                     <span aria-hidden="true">{CRUMB_SEPARATOR}</span>
-                    <span aria-current="page" className="text-ink">
+                    <span aria-current="page" className="text-primary">
                         {article.menuTitle ?? plainTitle(article.title)}
                     </span>
                 </nav>
                 <div className="flex flex-col gap-2">
                     {article.subtitle && (
-                        <p className="text-sm font-medium tracking-wide text-ink-muted uppercase">{article.subtitle}</p>
+                        <p className="text-sm font-medium tracking-wide text-ink-600 uppercase">{article.subtitle}</p>
                     )}
-                    <h1 className="font-serif text-5xl">{headingTitle(article.title)}</h1>
+                    <h1 className="font-display text-3xl font-bold md:text-4xl">{headingTitle(article.title)}</h1>
                 </div>
                 {article.abstract && (
                     // Sanitized like the description, by the ArticleTranslation model hooks.
                     <div
-                        className="article-body text-lg text-ink-muted"
+                        className="article-body text-lg text-ink-600"
                         dangerouslySetInnerHTML={{ __html: article.abstract }}
                     />
                 )}

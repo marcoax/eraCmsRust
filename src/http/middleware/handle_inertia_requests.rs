@@ -7,6 +7,7 @@ use crate::config::admin_path::AdminPath;
 use crate::config::website_locales::WebsiteLocales;
 use crate::http::guards::AdminSession;
 use crate::http::handlers::articles;
+use crate::http::website_footer::WebsiteFooter;
 
 pub struct HandleInertiaRequests;
 
@@ -44,6 +45,8 @@ impl inertia::Middleware for HandleInertiaRequests {
             None
         };
 
+        let footer_locale = (!is_admin).then(|| locale.to_owned());
+
         Ok(props! {
             name => config.app.name.clone(),
             if let Some(locale) = admin_locale {
@@ -53,6 +56,10 @@ impl inertia::Middleware for HandleInertiaRequests {
             "websitePrimaryLocale" => inertia::always(&locales.primary),
             if let Some(links) = website_locales {
                 "websiteLocales" => inertia::always(links),
+            }
+            if let Some(locale) = footer_locale {
+                "homeUrl" => locales.address(&locale, ""),
+                "footer" => inertia::lazy(async move || WebsiteFooter::in_locale(&locale).await),
             }
             status => request.session().ok().and_then(|session| session.get::<String>("status")),
         })
