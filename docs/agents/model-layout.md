@@ -46,7 +46,7 @@ The PHP presenters of the models that exist here, under `app/eraCms/Domain/` unl
 | Category | `Category/CategoryPresenter.php` | – | `getFullSlug`, `getPermalink`, `nav_title`, `nav_link` |
 | Contact | `Contact/ContactPresenter.php` | – | `fullName` (name and surname) |
 | Newsletter | `Newsletter/NewsletterPresenter.php` | – | `coupon_url` |
-| Social | `Social/SocialPresenter.php` | – | `linkHref` (`mailto:` for an email address), `opensInNewTab`, `hasStackedIcon` |
+| Social | `Social/SocialPresenter.php` | `link_href` (`mailto:` for an email address), `opens_in_new_tab` | `hasStackedIcon`: `WebsiteFooter.tsx` splits the icon |
 | Media | `Media/MediaPresenter.php`, `Media/ImagePresenter.php` | `url` and `variant_url` (`preview`, `previewThumb`), in `media/mod.rs` and `media/variant.rs` because they read the disk | `getFileSize` (readable size), `fileExtension`, `fileTypeIcon`, `category` |
 | Example | Uses `ArticlePresenter` | – | As Article |
 | Several | `app/eraCms/Tools/`: `TitlePresenter.php` (Article, News, Project, Example), `DatePresenter.php` (News, Example), `SharePresenter.php` (Article, News) | – | `headingTitle` (only `<br>` kept) and `plainTitle` (no tags), `isoDate`, `shareUrl` |

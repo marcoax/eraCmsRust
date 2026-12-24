@@ -14,13 +14,13 @@ export default function Home({ article }: Props) {
     return (
         <main
             aria-label={t('home.landmark')}
-            className="mx-auto flex min-h-screen max-w-3xl flex-col gap-6 px-6 py-24 text-ink"
+            className="mx-auto mb-5 flex max-w-3xl flex-col gap-6 px-5 py-5 lg:px-0 lg:py-10"
         >
             <header className="flex flex-col gap-2">
                 {article.subtitle && (
-                    <p className="text-sm font-medium tracking-wide text-ink-muted uppercase">{article.subtitle}</p>
+                    <p className="text-sm font-medium tracking-wide text-ink-600 uppercase">{article.subtitle}</p>
                 )}
-                <h1 className="font-serif text-5xl">{article.title}</h1>
+                <h1 className="font-display text-3xl font-bold md:text-4xl">{article.title}</h1>
             </header>
 
             {article.description && (

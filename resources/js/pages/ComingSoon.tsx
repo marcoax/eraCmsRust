@@ -1,5 +1,6 @@
 import { Head } from '@inertiajs/react';
 import { useTranslation } from 'react-i18next';
+import { FullScreenWebsiteLayout } from '../layouts/WebsiteLayout';
 
 interface Props {
     name: string;
@@ -11,7 +12,7 @@ export default function ComingSoon({ name, year }: Props) {
     const title = t('comingSoon.title');
 
     return (
-        <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-ink px-6 text-center text-white">
+        <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-surface-inverse px-6 text-center text-white">
             <Head title={title} />
             <img
                 src="/website/images/logo.png"
@@ -25,3 +26,5 @@ export default function ComingSoon({ name, year }: Props) {
         </main>
     );
 }
+
+ComingSoon.layout = FullScreenWebsiteLayout;

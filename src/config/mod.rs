@@ -1,6 +1,7 @@
 pub mod admin_list;
 pub mod admin_path;
 pub(crate) mod capabilities;
+pub(crate) mod company;
 mod cors;
 mod database;
 pub mod filesystems;
