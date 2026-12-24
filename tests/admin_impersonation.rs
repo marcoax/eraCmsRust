@@ -2,6 +2,8 @@
 
 mod common;
 
+use app::admin_list::{ActionAvailability, Actions, ListSection};
+use app::config::admin_list::ADMIN_USERS;
 use app::models::{AdminUser, Role, User};
 use common::{authenticated, ids};
 use laravel::auth::Auth;
@@ -139,6 +141,31 @@ async fn the_list_offers_the_action_exactly_where_the_start_accepts_it(app: Appl
         .assert_not_found();
     assert!(offered(&app, &session, target.id).await);
     start(&app, &session, &target).await;
+    Ok(())
+}
+
+fn with_impersonation_disabled() -> Application {
+    const DISABLED: ListSection = ListSection {
+        actions: Actions {
+            impersonate: ActionAvailability::Disabled,
+            ..ADMIN_USERS.actions
+        },
+        ..ADMIN_USERS
+    };
+    app::testing::with_sections(&[&DISABLED]).create()
+}
+
+#[laravel::test(app = with_impersonation_disabled)]
+async fn a_disabled_action_refuses_the_start_too(app: Application) -> laravel::Result<()> {
+    let operator = admin_user("su", "Ada").await?;
+    let target = admin_user("admin", "Grace").await?;
+    let session = log_in(&app, &operator, false).await;
+
+    assert!(!offered(&app, &session, target.id).await);
+    authenticated(app.post(start_url(target.id)), &session)
+        .await
+        .assert_forbidden();
+    assert_eq!(seen(&app, &session).await, ("Ada Test".into(), None));
     Ok(())
 }
 
@@ -309,6 +336,30 @@ async fn a_target_deactivated_or_given_a_new_password_ends_the_admin_session(app
         ended.assert_redirect_to(LOGIN);
         stop(&app, &ended).await.assert_redirect_to(LOGIN);
     }
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_interrupted_impersonation_returns_a_remembered_superuser_to_themselves(
+    app: Application,
+) -> laravel::Result<()> {
+    let operator = admin_user("su", "Ada").await?;
+    let mut target = admin_user("admin", "Grace").await?;
+    let other = admin_user("admin", "Alan").await?;
+    let session = log_in(&app, &operator, true).await;
+    let operator_cookie = session.cookie(COOKIE).unwrap();
+    let started = start(&app, &session, &target).await;
+    update!(target { is_active: false }).await?;
+
+    // What the page of the impersonated Admin User submits is not done as the superuser.
+    let submitted = authenticated(app.post(start_url(other.id)), &started)
+        .cookie(COOKIE, &operator_cookie)
+        .await;
+
+    submitted.assert_forbidden();
+    assert_eq!(seen(&app, &submitted).await, ("Ada Test".into(), None));
+    let own = app.get(DASHBOARD).with_cookies_from(&submitted).await;
+    stop(&app, &own).await.assert_forbidden();
     Ok(())
 }
 

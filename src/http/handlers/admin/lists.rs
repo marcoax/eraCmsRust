@@ -336,7 +336,7 @@ fn row<S: AdminList>(
     if config.actions.copy.allows(admin_user) && config.can_create(admin_user) {
         actions.push(Action::link("copy", "list.copy", "fa-copy", "POST", None));
     }
-    if config.actions.impersonate.allows(admin_user)
+    if config.can_impersonate(admin_user)
         && let Some(url) = record.impersonation_url(admin_user, impersonating)?
     {
         actions.push(Action::link(

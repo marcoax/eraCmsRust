@@ -112,10 +112,10 @@ impl AdminUser {
         AdminUser::query().with(AdminUser::roles)
     }
 
-    /// Whether `operator` may start to impersonate this Admin User: the one rule of the list's action and of the start
-    /// request. Read with the roles of both loaded, like `is_su`.
-    pub fn may_be_impersonated_by(&self, operator: &AdminUser, impersonating: bool) -> bool {
-        !impersonating && operator.is_su() && operator.id != self.id && self.is_active && !self.is_su()
+    /// Whether `impersonator` may start to impersonate this Admin User: asked by the list for each row and by the
+    /// start request, both after `ListSection::can_impersonate`. Read with the roles of both loaded, like `is_su`.
+    pub fn may_be_impersonated_by(&self, impersonator: &AdminUser, impersonating: bool) -> bool {
+        !impersonating && impersonator.is_su() && impersonator.id != self.id && self.is_active && !self.is_su()
     }
 
     /// Reads the loaded roles without querying, so it can be asked where no query is possible.

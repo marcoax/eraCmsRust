@@ -85,7 +85,7 @@ impl AdminSession {
             Some(admin_user) => open(request, &admin_user, None)?,
             None => close(request)?,
         }
-        tracing::info!(impersonator_id, impersonated_id, "Impersonation stopped");
+        log_stopped(impersonator_id, impersonated_id);
         Ok(())
     }
 
@@ -114,11 +114,16 @@ impl AdminSession {
     /// Forgets only the Admin User, so that a website User logged in on the same browser stays logged in.
     pub async fn log_out(request: &Request, admin_user: &AdminUser) -> laravel::Result<()> {
         let impersonator = logged_in(request)?.and_then(|login| login.impersonator);
-        new_token(impersonator.map_or(admin_user.id, |login| login.id)).await?;
+        let impersonator_id = impersonator.map(|login| login.id);
+        new_token(impersonator_id.unwrap_or(admin_user.id)).await?;
         if let Some(cookie) = RememberCookie::of(request) {
             cookie.forget();
         }
-        close(request)
+        close(request)?;
+        if let Some(impersonator_id) = impersonator_id {
+            log_stopped(impersonator_id, admin_user.id);
+        }
+        Ok(())
     }
 
     pub async fn admin_user(&self, request: &Request) -> laravel::Result<Option<AdminUser>> {
@@ -126,14 +131,20 @@ impl AdminSession {
             if let Some(admin_user) = find_logged_in(request, login.id, login.password_fingerprint).await? {
                 return Ok(Some(admin_user));
             }
-            // Nothing of an interrupted impersonation stays behind, not even the superuser's login.
-            if login.impersonator.is_some() {
+            // An interrupted impersonation leaves the session with the login it kept. Only the superuser's own remember
+            // cookie, if this browser has one, logs them in again below.
+            if let Some(impersonator) = login.impersonator {
                 close(request)?;
+                log_stopped(impersonator.id, login.id);
             }
         }
 
         recall(request).await
     }
+}
+
+fn log_stopped(impersonator_id: u64, impersonated_id: u64) {
+    tracing::info!(impersonator_id, impersonated_id, "Impersonation stopped");
 }
 
 fn logged_in(request: &Request) -> laravel::Result<Option<LoggedInAdmin>> {

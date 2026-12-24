@@ -3,15 +3,25 @@
 use laravel::auth::Authenticated;
 use laravel::prelude::*;
 
+use crate::admin_form::AdminSection;
+use crate::admin_list::Sections;
 use crate::http::guards::AdminSession;
 use crate::http::handlers::admin::dashboard;
 use crate::models::AdminUser;
 
 /// As PHP, who is not `su` goes back to the dashboard before the target is looked up.
-pub async fn store(Authenticated(operator): Authenticated<AdminUser>, request: Request) -> laravel::Result<Redirect> {
-    if !operator.is_su() {
+pub async fn store(
+    registry: Inject<Sections>,
+    Authenticated(impersonator): Authenticated<AdminUser>,
+    request: Request,
+) -> laravel::Result<Redirect> {
+    if !impersonator.is_su() {
         return Ok(redirect!(dashboard::show));
     }
+    let is_offered = registry
+        .find(AdminUser::SECTION)
+        .is_some_and(|section| section.can_impersonate(&impersonator));
+    laravel::abort_unless(is_offered, 403)?;
     let id: u64 = request
         .route("admin_user")
         .and_then(|id| id.parse().ok())
@@ -24,7 +34,7 @@ pub async fn store(Authenticated(operator): Authenticated<AdminUser>, request: R
         .await?
         .or_abort(404)?;
     let impersonating = AdminSession::is_impersonating(&request)?;
-    laravel::abort_unless(target.may_be_impersonated_by(&operator, impersonating), 403)?;
+    laravel::abort_unless(target.may_be_impersonated_by(&impersonator, impersonating), 403)?;
     AdminSession::start_impersonation(&request, &target)?;
 
     Ok(redirect!(dashboard::show))

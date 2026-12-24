@@ -671,7 +671,7 @@ export default function List({
                                                                         record: row.label,
                                                                     })}
                                                                     onDelete={() => remove([row.id], false)}
-                                                                    onImpersonate={(url) => router.post(url)}
+                                                                    onPost={(url) => router.post(url)}
                                                                 />
                                                             ))}
                                                         </div>
@@ -896,7 +896,7 @@ function RowAction(props: {
     search: string;
     label: string;
     onDelete: () => void;
-    onImpersonate: (url: string) => void;
+    onPost: (url: string) => void;
 }) {
     const { action } = props;
     const icon = <i className={`fa-solid ${action.icon}`} aria-hidden="true" />;
@@ -911,13 +911,13 @@ function RowAction(props: {
     }
 
     const { url } = action;
-    if (action.key === 'impersonate' && url) {
+    if (action.mode === 'link' && action.method === 'POST' && url) {
         return (
             <button
                 type="button"
                 className="btn btn-outline"
                 aria-label={props.label}
-                onClick={() => props.onImpersonate(url)}
+                onClick={() => props.onPost(url)}
             >
                 {icon}
             </button>

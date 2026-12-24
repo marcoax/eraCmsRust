@@ -100,6 +100,11 @@ impl ListSection {
         self.is_open_to(user) && self.actions.delete.allows(user)
     }
 
+    /// Whether the Admin User may impersonate from this section; `AdminList::impersonation_url` then decides each row.
+    pub fn can_impersonate(&self, user: &AdminUser) -> bool {
+        self.is_open_to(user) && self.actions.impersonate.allows(user)
+    }
+
     pub(crate) fn can_generate_placeholder_content(&self, user: &AdminUser) -> bool {
         laravel::config()
             .section::<crate::config::placeholder_content::PlaceholderContent>()

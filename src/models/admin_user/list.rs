@@ -70,8 +70,8 @@ impl AdminList for AdminUser {
         }
     }
 
-    fn impersonation_url(&self, operator: &AdminUser, impersonating: bool) -> laravel::Result<Option<String>> {
-        self.may_be_impersonated_by(operator, impersonating)
+    fn impersonation_url(&self, impersonator: &AdminUser, impersonating: bool) -> laravel::Result<Option<String>> {
+        self.may_be_impersonated_by(impersonator, impersonating)
             .then(|| route!(impersonations::store, self.id))
             .transpose()
     }

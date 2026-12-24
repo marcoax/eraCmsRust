@@ -58,9 +58,9 @@ pub trait AdminList: AdminSection + ListColumns {
     /// The value of the column `key` in the record's row.
     fn cell(&self, key: &str, page: &Self::Page) -> laravel::Result<Value>;
 
-    /// Where `operator` starts to impersonate the record; `None` leaves the action out of its row. Asked of a section
-    /// whose `Actions::impersonate` allows `operator`.
-    fn impersonation_url(&self, _operator: &AdminUser, _impersonating: bool) -> laravel::Result<Option<String>> {
+    /// Where `impersonator` starts to impersonate the record; `None` leaves the action out of its row. Asked of a section
+    /// whose `can_impersonate` allows `impersonator`.
+    fn impersonation_url(&self, _impersonator: &AdminUser, _impersonating: bool) -> laravel::Result<Option<String>> {
         Ok(None)
     }
 

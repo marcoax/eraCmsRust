@@ -30,6 +30,10 @@ _Avoid_: Account, personal data, my account
 The initial Admin User of a new installation, created explicitly by whoever installs it, with the `su` role and credentials chosen at that moment. It exists only while no other Admin User does.
 _Avoid_: Default administrator, seeded administrator
 
+**Impersonation**:
+A superuser's temporary use of the admin as another Admin User, with exactly that person's permissions, until they return to their own identity or the session ends. The superuser is the impersonator. Superusers and inactive Admin Users cannot be impersonated.
+_Avoid_: Login as, user switching
+
 **Password Policy**:
 The single criterion every password must satisfy, wherever it is set. An installation may raise its minimum length, never below ten characters.
 _Avoid_: Password regex, password rules
