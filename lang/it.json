@@ -244,5 +244,11 @@
     "Contacts": "Contatti",
     "New request info from": "Nuova richiesta informazioni da",
     "The reCAPTCHA verification failed. Please try again.": "La verifica reCAPTCHA non è riuscita. Riprova.",
-    "Too many requests. Please try again in a minute.": "Troppe richieste. Riprova tra un minuto."
+    "Too many requests. Please try again in a minute.": "Troppe richieste. Riprova tra un minuto.",
+    "Newsletter subscription": "Iscrizione alla Newsletter",
+    "Welcome to the eraCms community and thanks for signing up to receive our emails.": "Benvenuto nella community eraCms e grazie per esserti iscritto alla nostra newsletter.",
+    "The eraCms® team": "Il team eraCms®",
+    "Dear Admin,": "Gentile Amministratore,",
+    "New newsletter subscription from:": "Nuova Iscrizione alla newsletter da:",
+    "The email you entered is already in use": "L'email scelta è già presente"
 }

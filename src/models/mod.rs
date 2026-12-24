@@ -39,7 +39,7 @@ pub use faq::{Faq, FaqInput, FaqTextInput, FaqTranslation};
 pub use hp_slider::{HpSlider, HpSliderInput, HpSliderTextInput, HpSliderTranslation};
 pub use metric::{Metric, MetricFactory, MetricTranslation};
 pub use news::{News, NewsInput, NewsTextInput, NewsTranslation};
-pub use newsletter::{Newsletter, NewsletterFactory};
+pub use newsletter::{Newsletter, NewsletterFactory, NewsletterSubscription};
 pub use product::{Product, ProductInput, ProductTextInput, ProductTranslation};
 pub use project::{Project, ProjectInput, ProjectTextInput, ProjectTranslation};
 pub use setting::{Setting, SettingFactory};

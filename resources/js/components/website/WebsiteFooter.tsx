@@ -2,6 +2,7 @@ import { usePage } from '@inertiajs/react';
 import { Fragment, type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type MenuEntry, MenuEntryLink } from './MenuEntryLink';
+import NewsletterForm from './NewsletterForm';
 
 const ADDRESS_SEPARATOR = ' - ';
 const LEGAL_SEPARATOR = ' | ';
@@ -25,6 +26,7 @@ interface Footer {
         fax?: string;
         email?: string;
     };
+    newsletter?: { action: string; captchaKey?: string };
     socials: SocialLink[];
     supportLinks: MenuEntry[];
     privacyUrl?: string;
@@ -49,10 +51,10 @@ export default function WebsiteFooter() {
             <div
                 className={`mx-auto flex w-full max-w-[1320px] flex-col gap-6 px-5 py-8 md:gap-10 md:px-6 md:py-14 ${hasContactBar ? 'max-sm:pb-20' : ''}`}
             >
-                {/* The newsletter form (#386) goes before the socials. */}
-                {footer.socials.length > 0 && (
+                {(footer.newsletter || footer.socials.length > 0) && (
                     <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between md:gap-10">
-                        <Socials socials={footer.socials} />
+                        {footer.newsletter && <NewsletterForm {...footer.newsletter} privacyUrl={footer.privacyUrl} />}
+                        {footer.socials.length > 0 && <Socials socials={footer.socials} />}
                     </div>
                 )}
                 {columns.length > 0 && (
