@@ -68,6 +68,8 @@ Choose **SQLite** for a local trial. The application opens a database file at `s
 
 On an existing `.env`, the capability and Admin Path prompts propose the current values. Environment variables set by the shell or server take precedence over `.env`.
 
+To use a database that the questions do not cover, such as a PostgreSQL connection with extra parameters, copy `.env.example` to `.env` and set `DATABASE_URL` there before running the installer. It then skips the database questions.
+
 ## Configuration
 
 - `APP_URL` sets the site's base URL. To use a different local port, set it together with `SERVER_PORT`, for example `APP_URL=http://127.0.0.1:8010 SERVER_PORT=8010 cargo run`.
@@ -112,11 +114,12 @@ For a live site, set `APP_ENV=production`, `APP_DEBUG=false` and `APP_URL` to th
 
 ## Troubleshooting
 
-| Symptom | What to do |
+| Message shown | What to do |
 | --- | --- |
-| The shell cannot find `cargo` or `npm`. | Install the missing tool from the requirements above and reopen the terminal. |
-| The connection failed: check the host, the port and that PostgreSQL is running. | Start PostgreSQL and check the host and port with `pg_isready`. The installer stops after three failed attempts. |
-| The database is not empty, so nothing was changed. | Use a separate, empty database. If you already installed and only need the First Administrator, run `cargo run -- eracms:create-admin`. |
-| The password field must contain at least one number. | After the installer has seeded the database, run `cargo run -- eracms:create-admin` and choose a password that meets the policy above. |
-| The server cannot bind its port. | Stop the other process or start eraCms on a different port, as shown above. |
-| The page has no styles or the Vite manifest is missing. | Run `npm ci` and `npm run build` from the project root. If `public/hot` remains from a stopped Vite dev server, remove that stale file. |
+| `command not found: cargo` or `command not found: npm` | Install the missing tool from the requirements above and reopen the terminal. The exact wording depends on your shell. |
+| `The connection failed: check the host, the port and that PostgreSQL is running.` | Start PostgreSQL and check the host and port with `pg_isready`. The installer stops after three failed attempts. |
+| `The database is not empty, so nothing was changed.` | Use a separate, empty database. If you already installed and only need the First Administrator, run `cargo run -- eracms:create-admin`. |
+| `The password field must contain at least one number.` | After the installer has seeded the database, run `cargo run -- eracms:create-admin` and choose a password that meets the policy above. |
+| ``failed to serve on `127.0.0.1:8000`: Address already in use`` | Stop the other process or start eraCms on a different port, as shown under [Configuration](#configuration). |
+| The page is blank or has no styles, and the server log says ``unable to read the Vite manifest; run `npm run build` or `npm run dev` `` | Run `npm ci` and `npm run build` from the project root. |
+| The page is blank or has no styles, and the server log has no such message | If `public/hot` remains from a stopped Vite dev server, remove that stale file. |

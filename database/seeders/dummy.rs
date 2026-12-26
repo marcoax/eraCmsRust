@@ -180,7 +180,7 @@ const INSTALLATION_GUIDE: Page = Page {
         title: "Guida all’installazione",
         menu_title: "Guida all’installazione",
         subtitle: "",
-        description: "<p>Il manuale di installazione di eraCms è disponibile online: <a href=\"https://github.com/marcoax/eraCmsRust/blob/main/docs/installation.md\">leggila su GitHub</a>.</p>",
+        description: "<p>Il manuale di installazione di eraCms è disponibile online: <a href=\"https://github.com/marcoax/eraCmsRust/blob/main/docs/installation.md\">leggilo su GitHub</a>.</p>",
     },
 };
 
