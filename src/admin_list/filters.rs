@@ -2,10 +2,11 @@
 //! runs. A model declares its filters once with `list_filters!`.
 
 use std::any::Any;
+use std::marker::PhantomData;
 use std::pin::Pin;
 
-use laravel::db::Builder;
-use laravel::model::Column;
+use laravel::db::{self, Builder, Expr};
+use laravel::model::{Column, ComparableTo, Model};
 use laravel::time::civil::Date;
 use serde::Serialize;
 
@@ -217,20 +218,33 @@ impl<M: AdminList + HasActiveStatus> Filter<M, u8> {
 
 /// The two bounds of a date range on one column.
 pub(crate) struct DateFilter<M> {
-    column: Column<M, Option<Date>>,
+    column: &'static str,
     mode: DateMode,
+    model: PhantomData<fn() -> M>,
 }
 
-impl<M: AdminList> DateFilter<M> {
-    pub(crate) const fn new(column: Column<M, Option<Date>>, mode: DateMode) -> Self {
-        Self { column, mode }
+impl<M: Model> DateFilter<M> {
+    /// A calendar date column, required (`Date`) or nullable (`Option<Date>`).
+    pub(crate) const fn new<T>(column: Column<M, T>, mode: DateMode) -> Self
+    where
+        Date: ComparableTo<T>,
+    {
+        Self {
+            column: column.name(),
+            mode,
+            model: PhantomData,
+        }
+    }
+
+    fn column(&self) -> Expr {
+        db::col(format!("{}.{}", M::META.table, self.column))
     }
 
     /// Applies the `from` bound, which `SingleDay` matches exactly when `to` is empty.
     pub(crate) fn from(&self, query: Builder<M>, from: Option<Date>, to: Option<Date>) -> Builder<M> {
         match (from, to, self.mode) {
-            (Some(day), None, DateMode::SingleDay) => query.filter(self.column.eq(day)),
-            (Some(from), _, _) => query.filter(self.column.ge(from)),
+            (Some(day), None, DateMode::SingleDay) => query.filter(self.column().eq(day)),
+            (Some(from), _, _) => query.filter(self.column().ge(from)),
             (None, _, _) => query,
         }
     }
@@ -238,8 +252,8 @@ impl<M: AdminList> DateFilter<M> {
     /// As [`from`](Self::from) for the `to` bound.
     pub(crate) fn to(&self, query: Builder<M>, from: Option<Date>, to: Option<Date>) -> Builder<M> {
         match (from, to, self.mode) {
-            (None, Some(day), DateMode::SingleDay) => query.filter(self.column.eq(day)),
-            (_, Some(to), _) => query.filter(self.column.le(to)),
+            (None, Some(day), DateMode::SingleDay) => query.filter(self.column().eq(day)),
+            (_, Some(to), _) => query.filter(self.column().le(to)),
             (_, None, _) => query,
         }
     }
@@ -339,5 +353,78 @@ impl ListSection {
             .iter()
             .filter(|field| allows(field.roles, admin_user))
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use laravel::db;
+    use laravel::model::{create, model};
+    use laravel::testing::prelude::*;
+    use laravel::time::civil::{Date, date};
+
+    use super::{DateFilter, DateMode};
+
+    #[model]
+    pub struct Booking {
+        pub id: u64,
+        pub starts_on: Date,
+        pub ends_on: Option<Date>,
+    }
+
+    async fn found(filter: DateFilter<Booking>, from: Option<Date>, to: Option<Date>) -> laravel::Result<Vec<u64>> {
+        let query = filter.to(filter.from(Booking::query(), from, to), from, to);
+        query.order_by(Booking::id.asc()).pluck(Booking::id).await
+    }
+
+    #[laravel::test(app = crate::testing::create)]
+    async fn a_date_range_filters_a_required_and_a_nullable_column_alike(_app: Application) -> laravel::Result<()> {
+        db::query!("CREATE TABLE bookings (id BIGSERIAL PRIMARY KEY, starts_on DATE NOT NULL, ends_on DATE)")
+            .statement()
+            .await?;
+        let [first, second, third] = [date(2026, 5, 1), date(2026, 5, 2), date(2026, 5, 3)];
+        let mut ids = Vec::new();
+        for day in [first, second, third] {
+            ids.push(
+                create!(Booking {
+                    starts_on: day,
+                    ends_on: Some(day)
+                })
+                .await?
+                .id,
+            );
+        }
+        // Without an end, only the required column can match.
+        let open = create!(Booking {
+            starts_on: date(2020, 1, 1),
+            ends_on: None
+        })
+        .await?
+        .id;
+
+        let day = Some(second);
+        for (mode, from, to, expected) in [
+            (DateMode::OpenEnded, day, None, &ids[1..]),
+            (DateMode::OpenEnded, day, day, &ids[1..2]),
+            (DateMode::SingleDay, day, None, &ids[1..2]),
+            (DateMode::SingleDay, None, day, &ids[1..2]),
+            (DateMode::SingleDay, day, Some(third), &ids[1..]),
+        ] {
+            assert_eq!(
+                found(DateFilter::new(Booking::starts_on, mode), from, to).await?,
+                expected
+            );
+            assert_eq!(
+                found(DateFilter::new(Booking::ends_on, mode), from, to).await?,
+                expected
+            );
+        }
+
+        let until = |filter| found(filter, None, day);
+        let required = until(DateFilter::new(Booking::starts_on, DateMode::OpenEnded)).await?;
+        assert_eq!(required, [ids[0], ids[1], open]);
+        let nullable = until(DateFilter::new(Booking::ends_on, DateMode::OpenEnded)).await?;
+        assert_eq!(nullable, ids[..2]);
+        Ok(())
     }
 }

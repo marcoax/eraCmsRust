@@ -2,11 +2,13 @@
 //! and repeats no rule. An undeclared key, or one declared as another kind, panics.
 
 use laravel::numeric::Decimal;
+use laravel::time::civil::Date;
 use laravel::validation::{InvalidInput, Sometimes};
 use serde_json::Value;
 
 use super::{Definition, FieldSpec};
 use crate::models::AdminUser;
+use crate::models::date_fields::parse_date;
 
 impl FieldSpec {
     /// A required text with its declared transformation, refused with its message when missing.
@@ -51,6 +53,16 @@ impl FieldSpec {
                 ..
             }) => value.ok_or_else(|| InvalidInput::new().with(key, *message).into()),
             _ => self.not_declared("required relation", key),
+        }
+    }
+
+    /// The date of a `required_date`, refused with its message when missing.
+    pub fn submitted_date(&self, key: &str, value: Option<&str>) -> laravel::Result<Date> {
+        match self.find_field(key) {
+            Some(Definition::Date {
+                missing_message: Some(message),
+            }) => parse_date(value)?.ok_or_else(|| InvalidInput::new().with(key, *message).into()),
+            _ => self.not_declared("required date", key),
         }
     }
 

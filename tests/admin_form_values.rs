@@ -212,6 +212,30 @@ async fn a_save_outside_the_form_request_applies_the_declared_transform(_app: Ap
     Ok(())
 }
 
+#[laravel::test]
+async fn a_required_date_is_drawn_validated_and_read_from_one_declaration(_app: Application) -> laravel::Result<()> {
+    let spec = FieldSpec::new("badges").add(Field::required_date("issued_on", "list.titleRequired"));
+    assert!(spec.form_field("issued_on").required);
+
+    for (value, accepted) in [
+        (json!("26-12-2026"), true),
+        (Value::Null, false),
+        (json!(""), false),
+        (json!("2026-12-26"), false),
+        (json!("30-02-2026"), false),
+    ] {
+        let input = json!({ "issued_on": value }).as_object().unwrap().clone();
+        let result = spec.rules(Rules::new(), None).validate(&input).await;
+        assert_eq!(result.is_ok(), accepted, "{value}");
+    }
+
+    let date = spec.submitted_date("issued_on", Some("26-12-2026"))?;
+    assert_eq!(date.to_string(), "2026-12-26");
+    let missing = spec.submitted_date("issued_on", None).unwrap_err();
+    assert!(format!("{missing:?}").contains("list.titleRequired"), "{missing:?}");
+    Ok(())
+}
+
 /// The record `section` saves from `body` with `key` left out, `null`, empty or blank is refused and left as it was,
 /// by the form and, when `inline`, by the list.
 async fn refuses_a_missing_value(
