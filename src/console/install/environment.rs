@@ -121,11 +121,14 @@ impl Installation {
         let contents = with_values(&template, &[("APP_KEY", new_key())])?;
 
         let not_written = |error| laravel::Error::msg(format!("`.env` could not be written: {error}"));
-        let mut file = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(self.file())
-            .map_err(not_written)?;
+        let mut options = OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let mut file = options.open(self.file()).map_err(not_written)?;
         file.write_all(contents.as_bytes()).map_err(|error| {
             // A partial file would be taken for the operator's own at the next run...
             let _ = fs::remove_file(self.file());
@@ -145,14 +148,13 @@ impl Installation {
     /// Changes only the lines of these variables, adding the absent ones.
     pub(super) fn write(&self, values: &[(&str, String)]) -> laravel::Result<()> {
         let contents = with_values(&self.contents()?, values)?;
-        let temporary = self.directory.join(".env.installing");
-        let written = fs::copy(self.file(), &temporary) // keeps the permissions of the file
-            .and_then(|_| fs::write(&temporary, contents))
-            .and_then(|()| fs::rename(&temporary, self.file()));
-        written.map_err(|error| {
-            let _ = fs::remove_file(&temporary);
-            laravel::Error::msg(format!("`.env` could not be written: {error}"))
-        })
+        let not_written = |error| laravel::Error::msg(format!("`.env` could not be written: {error}"));
+        let mut temporary = tempfile::NamedTempFile::new_in(&self.directory).map_err(not_written)?;
+        temporary.write_all(contents.as_bytes()).map_err(not_written)?;
+        temporary
+            .persist(self.file())
+            .map_err(|error| not_written(error.error))?;
+        Ok(())
     }
 }
 
@@ -181,8 +183,22 @@ fn value_in<'a>(variables: &'a [(String, String)], key: &str) -> Option<&'a str>
         .find_map(|(name, value)| (name == key).then_some(value.as_str()))
 }
 
-fn assigns(line: &str, key: &str) -> bool {
-    matches!(parse(line).as_deref(), Ok([(name, _)]) if name == key)
+fn assignment(line: &str, key: &str) -> Option<String> {
+    let mut variables = parse(line).ok()?;
+    let (name, value) = variables.pop()?;
+    (variables.is_empty() && name == key).then_some(value)
+}
+
+fn inline_comment<'a>(line: &'a str, key: &str, value: &str) -> Option<&'a str> {
+    // Let dotenvy distinguish a comment from a hash inside a value.
+    line.match_indices('#').find_map(|(index, _)| {
+        let prefix = &line[..index];
+        let trimmed = prefix.trim_end_matches([' ', '\t']);
+        if trimmed.len() == prefix.len() && !trimmed.ends_with('=') {
+            return None;
+        }
+        (assignment(trimmed, key).as_deref() == Some(value)).then_some(&line[trimmed.len()..])
+    })
 }
 
 fn value_of(contents: &str, key: &str) -> laravel::Result<Option<String>> {
@@ -200,9 +216,11 @@ fn with_values(contents: &str, values: &[(&str, String)]) -> laravel::Result<Str
         }
         let mut found = false;
         for line in &mut lines {
-            if assigns(line, key) {
-                let end = if line.ends_with('\r') { "\r" } else { "" };
-                *line = format!("{key}={value}{end}");
+            if let Some(previous) = assignment(line, key) {
+                let (body, end) = line.strip_suffix('\r').map_or((line.as_str(), ""), |body| (body, "\r"));
+                let comment = inline_comment(body, key, &previous).unwrap_or_default();
+                let separator = if comment.starts_with('#') { " " } else { "" };
+                *line = format!("{key}={value}{separator}{comment}{end}");
                 found = true;
             }
         }
@@ -251,5 +269,21 @@ mod tests {
     #[test]
     fn a_change_that_would_cut_a_multiline_value_is_refused() {
         assert!(with_values("A=\"one\ntwo\"\n", &[("A", "9".into())]).is_err());
+    }
+
+    #[test]
+    fn comments_are_preserved_after_quoted_and_blank_values() {
+        let contents = "A=\"one # literal\"  # kept\r\nB=# also kept\nC=one#literal\nD='four' # kept\n";
+        let changed = with_values(
+            contents,
+            &[
+                ("A", "1".into()),
+                ("B", "2".into()),
+                ("C", "3".into()),
+                ("D", "4".into()),
+            ],
+        )
+        .unwrap();
+        assert_eq!(changed, "A=1  # kept\r\nB=2 # also kept\nC=3\nD=4 # kept\n");
     }
 }

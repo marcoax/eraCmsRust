@@ -85,6 +85,16 @@ pub(super) async fn configure(
             report_overriding(console, &overriding);
             return Ok(false);
         }
+        if installation
+            .env()?
+            .get::<String>("DB_WRITE_URL")
+            .is_some_and(|writer| writer != url)
+        {
+            console.error(
+                "DB_WRITE_URL sets a different database for writes. Clear it before running `eracms:install` again.",
+            );
+            return Ok(false);
+        }
 
         let connects = if driver == SQLITE {
             test_sqlite(console, installation.directory(), manager).await?

@@ -522,6 +522,18 @@ async fn a_fresh_clone_gets_an_env_with_a_key_and_sqlite_then_starts_again(app: 
     assert!(file.ends_with("DATABASE_URL=sqlite://storage/app/database.sqlite?mode=rwc\nDB_CONNECTION=sqlite\n"));
     let installed = app.resolve::<Installed>().await;
     assert!(installed.directory.path().join("storage/app/database.sqlite").exists());
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let permissions = installed
+            .directory
+            .path()
+            .join(".env")
+            .metadata()
+            .unwrap()
+            .permissions();
+        assert_eq!(permissions.mode() & 0o077, 0);
+    }
     assert_eq!(restarts(&app).await, 1);
 }
 
@@ -545,7 +557,7 @@ async fn a_declared_production_or_an_unfit_template_leaves_no_env() {
 }
 
 const OWN: &str = "# Mine\nCUSTOM=\"two words\" # kept\nAPP_ENV=local\nAPP_KEY=base64:kept\nDATABASE_URL=sqlite::memory:\n\
-                   ERACMS_ADMIN_PATH=back-office\n";
+                   ERACMS_ADMIN_PATH='back-office' # Admin URL\n";
 
 fn own_environment() -> Application {
     installable(on_empty_database("local"), &[(".env", OWN)], &[]).create()
@@ -568,7 +580,7 @@ async fn the_answers_change_only_their_own_lines_of_an_existing_env(app: Applica
         .assert_successful()
         .assert_error_output_contains("reserved prefix")
         .assert_error_output_contains("/control-room");
-    let expected = OWN.replace("back-office", "control-room") + "ERACMS_NEWSLETTER=false\nERACMS_CONTACT_FORM=true\n";
+    let expected = OWN.replace("'back-office'", "control-room") + "ERACMS_NEWSLETTER=false\nERACMS_CONTACT_FORM=true\n";
     assert_eq!(installed_file(&app).await, expected);
     assert_eq!(restarts(&app).await, 0);
 }
@@ -623,6 +635,26 @@ async fn a_database_answer_a_server_variable_would_override_is_not_saved(app: Ap
         .assert_error_output_contains("DATABASE_URL");
 
     assert!(installed_file(&app).await.contains("DATABASE_URL=\n"));
+}
+
+#[laravel::test]
+async fn choosing_a_database_with_a_different_writer_is_refused_before_restarting() {
+    let template = format!("{TEMPLATE}DB_WRITE_URL=sqlite::memory:\n");
+    for app in [
+        fresh_clone_with(&[(".env.example", TEMPLATE)], &[("DB_WRITE_URL", "sqlite::memory:")]),
+        fresh_clone_with(&[(".env.example", &template)], &[]),
+    ] {
+        app.command("eracms:install --force")
+            .expects_choice(DATABASE_QUESTION, "SQLite")
+            .await
+            .assert_failed()
+            .assert_error_output_contains("DB_WRITE_URL");
+
+        assert!(installed_file(&app).await.contains("DATABASE_URL=\n"));
+        assert_eq!(restarts(&app).await, 0);
+        let installed = app.resolve::<Installed>().await;
+        assert!(!installed.directory.path().join("storage/app/database.sqlite").exists());
+    }
 }
 
 fn newsletter_set_by_the_server() -> Application {
