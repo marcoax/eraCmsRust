@@ -2,6 +2,8 @@
 
 use std::collections::HashSet;
 
+mod common;
+
 use app::config::media::{ADMIN, MEDIUM};
 use app::models::{
     AdminUser, Article, ArticleTranslation, Category, CategoryTranslation, Domain, Example, ExampleTranslation, Faq,
@@ -10,6 +12,7 @@ use app::models::{
     WidgetTranslation,
 };
 use app::seeders;
+use common::{environment_of, installable};
 use laravel::db::{self, AssertSqlSafe};
 use laravel::model::create;
 use laravel::storage;
@@ -27,12 +30,21 @@ fn italian_only() -> Application {
 }
 
 fn local() -> Application {
-    app::testing::on_empty_database_for_pages("local").create()
+    let environment = environment_of("local");
+    installable(
+        app::testing::on_empty_database_for_pages("local"),
+        &[(".env", &environment)],
+        &[],
+    )
+    .create()
 }
 
 fn install(app: &Application, command: &str, profile: &'static str) -> TestCommand {
     app.command(command)
         .expects_choice("Which profile do you want to install?", profile)
+        .expects_confirmation("Turn on the newsletter subscription?", true)
+        .expects_confirmation("Turn on the contact form?", true)
+        .expects_question("Admin Path", "admin-era")
         .expects_question("First name", "Ada")
         .expects_question("Last name", "Lovelace")
         .expects_question("Email", "ada@example.org")
@@ -100,7 +112,12 @@ async fn the_installer_offers_dummy_and_keeps_one_home(app: Application) -> lara
     assert_every_page_opens(&app).await
 }
 
-#[laravel::test]
+fn reinstallable() -> Application {
+    let environment = environment_of("testing");
+    installable(app::testing::configure(), &[(".env", &environment)], &[]).create()
+}
+
+#[laravel::test(app = reinstallable)]
 async fn force_switches_between_the_profiles(app: Application) -> laravel::Result<()> {
     let _disk = storage::fake("media")?;
 

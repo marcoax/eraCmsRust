@@ -13,6 +13,8 @@ name = "app"
 ammonia = "4"
 base64 = "0.23"
 cfb = "0.17"
+# The parser the framework reads `.env` with, which it does not re-export.
+dotenvy = "0.15"
 fast_image_resize = { version = "6", features = ["image"] }
 hex = "0.4"
 hmac = "0.13"
@@ -24,12 +26,12 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"
 subtle = "2"
+tempfile = "3"
 thiserror = "2"
 tokio = { version = "1", features = ["fs", "io-util", "macros"] }
 tracing = "0.1"
 
 [dev-dependencies]
-tempfile = "3"
 tracing-subscriber = "0.3"
 tokio = { version = "1", features = ["sync"] }
 

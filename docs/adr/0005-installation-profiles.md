@@ -34,6 +34,8 @@ Without `--force`, stop if the configured database already contains any tables o
 
 Use the migrations as the single source of schema definitions and Rust seeders for profile data. Run the Skeleton seeders for every installation, then the Dummy seeders only when selected. This avoids maintaining separate SQL dumps that can drift from the migrations.
 
+The installer also prepares the configuration. It creates a missing `.env` from `.env.example`, fills a blank `APP_KEY`, and asks for a SQLite or PostgreSQL database when `.env` was missing or `DATABASE_URL` is blank. A new `.env` or `APP_KEY` restarts the command, so the application reads them. It then asks whether to turn on the newsletter subscription and the contact form, and for the Admin Path. These questions come before any change to the database, where PHP seeds first. It changes only the lines it answers, refuses a declared production environment before writing anything, and never saves an answer that a server variable would override.
+
 Both profiles prompt for the First Administrator’s credentials. The installer never creates development accounts because an existing Admin User blocks creation of the First Administrator.
 
 ## Local development accounts

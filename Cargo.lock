@@ -1391,6 +1391,7 @@ dependencies = [
  "ammonia",
  "base64",
  "cfb 0.17.0",
+ "dotenvy",
  "fast_image_resize",
  "hex",
  "hmac",
