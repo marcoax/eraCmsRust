@@ -1,5 +1,6 @@
 The MIT License (MIT)
 
+Copyright (c) 2022-2026 Marco Asperti
 Copyright (c) Laravel Holdings Inc.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy

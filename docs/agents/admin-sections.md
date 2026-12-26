@@ -211,7 +211,7 @@ For Domain Value, disabling `delete` also removes selection. For Example, restri
 - Check the POST create paths carefully. Role sets `store_requires_section_role`. Sections with the default policy retain the PHP store allowance for `su` outside the section roles. Both policies require the create action. Test the `create` action independently of `edit`.
 - Register GET `/list/{section}/suggest/{field}` once. A visible `FilterKind::Suggest` enables lookup without another flag. Test two sections with the same filter key and different results. Reject unknown sections and unknown, hidden or incompatible filters. Preserve section authorization before lookup.
 - Exercise Article placeholder generation with and without configuration and permission. Keep the existing shared upload route and explicit Article operation. Preserve `section.key` for [React templates #163](https://github.com/marcoax/eraCmsRust/issues/163).
-- Prove locality with a list-only fixture, then enable its form. Show the files changed for this second use. Compare against the [HTTP baseline](admin-http-baseline.md) and include both DELETE paths for Domain Value with unchanged records.
+- Prove locality with a list-only fixture, then enable its form. Show the files changed for this second use. Run the [Admin Sections HTTP tests](../../tests/admin_sections.rs) and the [Domain HTTP tests](../../tests/admin_domains.rs). Cover both DELETE paths for Domain Value and verify that records stay unchanged when a request is refused.
 
 ## Opting a section into the form flow
 

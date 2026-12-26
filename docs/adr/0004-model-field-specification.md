@@ -29,4 +29,4 @@ The model owns one synchronous, ordered, keyed field specification. A typed buil
 
 Move the factory convention in AGENTS.md and the skill references together with the first migrated model. Do not require empty files or rewrite every section before proving one capability. Existing callers, routes and persisted values are regression boundaries. The approved change to Example's translated title is a separate behaviour change.
 
-The adoption test is the diff for a second use. A supported field requires local declarations, necessary typed bindings, translations and tests. A new named branch in a shared handler fails that test. See the [draft work breakdown](../architecture/admin-fields-plan.md) for coverage and dependencies.
+The adoption test is the diff for a second use. A supported field requires local declarations, necessary typed bindings, translations and tests. A new named branch in a shared handler fails that test. See the [field dictionary](../architecture/admin-fields.md) for the available fields.

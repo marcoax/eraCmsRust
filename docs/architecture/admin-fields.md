@@ -2,7 +2,7 @@
 
 Analisi del codice di eraCms PHP `d14dcde` ed eraCmsRust `4de3df7`. La [mappa admin](admin.html) descrive il sistema attuale. La [proposta](#proposta) qui sotto è da verificare con test HTTP. Nessuna nuova API è richiesta per usare questa guida.
 
-La decisione è registrata in [ADR 0004](../adr/0004-model-field-specification.md). Il [piano di lavoro](admin-fields-plan.md) distingue le bozze dalle issue già aperte.
+La decisione è registrata in [ADR 0004](../adr/0004-model-field-specification.md).
 
 ## Come leggere un campo
 

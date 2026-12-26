@@ -33,7 +33,7 @@ cargo run -- eracms:install
 APP_ENV=local cargo run -- eracms:create-dev-users
 ```
 
-`eracms:install --force` **deletes every table and view, with all the data,** of the configured database first, without confirmation (README, "Installing eraCms", gives the exact scope on PostgreSQL): never run it on a database whose data matters. `eracms:create-dev-users` is safe to run again: it creates only the missing accounts.
+`eracms:install --force` **deletes every table and view, with all the data,** of the configured database first, without confirmation (`docs/installation.md`, "Configuration", gives the exact scope on PostgreSQL): never run it on a database whose data matters. `eracms:create-dev-users` is safe to run again: it creates only the missing accounts.
 
 For a **disposable database**, the same steps run without a terminal. Keep the two variables on every later command, the server included:
 
