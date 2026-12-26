@@ -1,0 +1,10 @@
+# Changelog
+
+## Unreleased
+
+## 0.1.0-beta.1
+
+- First public beta of eraCms for Laravel for Rust.
+- Guided installation with SQLite or PostgreSQL, a choice of Skeleton or Dummy content, and creation of the First Administrator.
+- Multilingual website with a homepage, content pages, news, contact form, newsletter subscription and page SEO metadata.
+- Admin for content, translations, media, settings, roles and administrator accounts.

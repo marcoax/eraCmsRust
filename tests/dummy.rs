@@ -624,7 +624,7 @@ const ENGLISH_MENU: Links = &[
     ("Page with a document", "/en/page-with-document"),
     ("News", "/en/news"),
     ("Contacts", "/en/contacts"),
-    ("Installation Guide", README),
+    ("Installation Guide", INSTALLATION_GUIDE_URL),
 ];
 const ITALIAN_MENU: Links = &[
     ("Home", "/it/"),
@@ -634,9 +634,9 @@ const ITALIAN_MENU: Links = &[
     ("Pagina con documento", "/it/pagina-con-documento"),
     ("News", "/it/news"),
     ("Contatti", "/it/contatti"),
-    ("Guida all’installazione", README),
+    ("Guida all’installazione", INSTALLATION_GUIDE_URL),
 ];
-const README: &str = "https://github.com/marcoax/eraCmsRust/blob/main/README.md";
+const INSTALLATION_GUIDE_URL: &str = "https://github.com/marcoax/eraCmsRust/blob/main/docs/installation.md";
 
 /// The menu, the policies of the footer and every part of the Home, the banner leading to Contacts.
 async fn assert_home_and_menus(app: &Application, home: &str, menu: Links, contacts: &str) {

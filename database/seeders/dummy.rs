@@ -21,7 +21,7 @@ use crate::models::{
 };
 use laravel::time::civil::date;
 
-const README_URL: &str = "https://github.com/marcoax/eraCmsRust/blob/main/README.md";
+const INSTALLATION_GUIDE_URL: &str = "https://github.com/marcoax/eraCmsRust/blob/main/docs/installation.md";
 /// The only sample image in the repository.
 const PLACEHOLDER: &[u8] = include_bytes!("../../public/website/images/placeholder.png");
 const PLACEHOLDER_NAME: &str = "placeholder.png";
@@ -46,14 +46,14 @@ const HOME: Page = Page {
         title: "Welcome to eraCms",
         menu_title: "Home",
         subtitle: "Multilingual websites, one admin panel",
-        description: "<p>Build multilingual websites and manage pages, news and media from one admin panel, with a contact form for your visitors.</p><p>This is the sample <strong>Home</strong>: edit it or unpublish it in the admin to see this page change.</p><p><a href=\"https://github.com/marcoax/eraCmsRust/blob/main/README.md\">Installation Guide →</a></p>",
+        description: "<p>Build multilingual websites and manage pages, news and media from one admin panel, with a contact form for your visitors.</p><p>This is the sample <strong>Home</strong>: edit it or unpublish it in the admin to see this page change.</p><p><a href=\"https://github.com/marcoax/eraCmsRust/blob/main/docs/installation.md\">Installation Guide →</a></p>",
     },
     it: Text {
         slug: HOME_SLUG,
         title: "Benvenuti in eraCms",
         menu_title: "Home",
         subtitle: "Siti multilingua, un unico pannello",
-        description: "<p>Crea siti multilingua e gestisci pagine, news e media da un unico pannello di amministrazione, con un modulo contatti per i visitatori.</p><p>Questa è la <strong>Home</strong> di esempio: modificala o ritira la pubblicazione nell’amministrazione per vedere cambiare la pagina.</p><p><a href=\"https://github.com/marcoax/eraCmsRust/blob/main/README.md\">Guida all’installazione →</a></p>",
+        description: "<p>Crea siti multilingua e gestisci pagine, news e media da un unico pannello di amministrazione, con un modulo contatti per i visitatori.</p><p>Questa è la <strong>Home</strong> di esempio: modificala o ritira la pubblicazione nell’amministrazione per vedere cambiare la pagina.</p><p><a href=\"https://github.com/marcoax/eraCmsRust/blob/main/docs/installation.md\">Guida all’installazione →</a></p>",
     },
 };
 
@@ -173,14 +173,14 @@ const INSTALLATION_GUIDE: Page = Page {
         title: "Installation Guide",
         menu_title: "Installation Guide",
         subtitle: "",
-        description: "<p>The installation guide is the README of the eraCmsRust repository: <a href=\"https://github.com/marcoax/eraCmsRust/blob/main/README.md\">read it on GitHub</a>.</p>",
+        description: "<p>The eraCms installation manual is available online: <a href=\"https://github.com/marcoax/eraCmsRust/blob/main/docs/installation.md\">read it on GitHub</a>.</p>",
     },
     it: Text {
         slug: "guida-installazione",
         title: "Guida all’installazione",
         menu_title: "Guida all’installazione",
         subtitle: "",
-        description: "<p>La guida all’installazione è il README del repository di eraCmsRust: <a href=\"https://github.com/marcoax/eraCmsRust/blob/main/README.md\">leggila su GitHub</a>.</p>",
+        description: "<p>Il manuale di installazione di eraCms è disponibile online: <a href=\"https://github.com/marcoax/eraCmsRust/blob/main/docs/installation.md\">leggila su GitHub</a>.</p>",
     },
 };
 
@@ -294,7 +294,7 @@ async fn sample_main_pages() -> laravel::Result<(Article, Article)> {
     let news = sample_page(&NEWS, 400, |_| {}).await?;
     let contacts = sample_page(&CONTACTS, 600, |_| {}).await?;
     let guide = sample_page(&INSTALLATION_GUIDE, 900, |input| {
-        input.link = Present(Some(README_URL.into()));
+        input.link = Present(Some(INSTALLATION_GUIDE_URL.into()));
     })
     .await?;
     let image = placeholder(Article::SECTION).await?;
@@ -702,11 +702,11 @@ async fn sample_faqs() -> laravel::Result<()> {
             20,
             (
                 "What do I need to install eraCms?",
-                "<p>You need Rust, Node.js and PostgreSQL. The <a href=\"https://github.com/marcoax/eraCmsRust/blob/main/README.md\">installation guide</a> explains the steps.</p>",
+                "<p>You need Rust and Node.js. Use SQLite for a local trial or connect to a PostgreSQL server. The <a href=\"https://github.com/marcoax/eraCmsRust/blob/main/docs/installation.md\">installation guide</a> explains the steps.</p>",
             ),
             (
                 "Quali sono i requisiti per installare eraCms?",
-                "<p>Servono Rust, Node.js e PostgreSQL. La <a href=\"https://github.com/marcoax/eraCmsRust/blob/main/README.md\">guida all’installazione</a> spiega i passaggi.</p>",
+                "<p>Servono Rust e Node.js. Per una prova in locale puoi usare SQLite oppure collegarti a un server PostgreSQL. La <a href=\"https://github.com/marcoax/eraCmsRust/blob/main/docs/installation.md\">guida all’installazione</a> spiega i passaggi.</p>",
             ),
         ),
     ];
