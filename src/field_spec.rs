@@ -40,7 +40,10 @@ enum Definition {
         /// Refuses a missing relation with this message. Without it the section checks the relation itself.
         missing_message: Option<&'static str>,
     },
-    Date,
+    Date {
+        /// Refuses a missing date with this message. Without it the date is optional.
+        missing_message: Option<&'static str>,
+    },
     Time,
     /// A cropped image, its stored crop read when the form is populated.
     ImageCrop,
@@ -260,7 +263,17 @@ impl Field {
 
     /// A date typed or picked as `DD-MM-YYYY`.
     pub fn date(key: &'static str) -> Self {
-        Self::new(key, Definition::Date)
+        Self::new(key, Definition::Date { missing_message: None })
+    }
+
+    /// A date the rules refuse when missing, with `message`.
+    pub fn required_date(key: &'static str, message: &'static str) -> Self {
+        Self::new(
+            key,
+            Definition::Date {
+                missing_message: Some(message),
+            },
+        )
     }
 
     /// Hours and minutes on the 24-hour clock.
@@ -314,7 +327,10 @@ impl Field {
             Definition::Coordinates { lng } => {
                 FormField::new(key, label, crate::admin_form::coordinates(lng)).width("col-span-12 sm:col-span-10")
             }
-            Definition::Date => FormField::new(key, label, FieldKind::Date),
+            Definition::Date { missing_message } => FormField {
+                required: missing_message.is_some(),
+                ..FormField::new(key, label, FieldKind::Date)
+            },
             Definition::Time => FormField::new(key, label, FieldKind::Time),
             Definition::Link => FormField::new(key, label, FieldKind::Link),
             Definition::Colour => FormField::new(key, label, FieldKind::Colour),
@@ -649,7 +665,12 @@ impl FieldSpec {
                     missing_message: Some(message),
                     ..
                 } => rules = rules.field(key, [Rule::required().message(*message)]),
-                Definition::Date => rules = rules.field(key, [Rule::custom(FormDate)]),
+                Definition::Date { missing_message } => {
+                    if let Some(message) = missing_message {
+                        rules = rules.field(key, [Rule::required().message(*message)]);
+                    }
+                    rules = rules.field(key, [Rule::custom(FormDate)]);
+                }
                 Definition::Time => rules = rules.field(key, [Rule::custom(ClockTime)]),
                 Definition::Link => rules = rules.field(key, [Rule::url(["http", "https"]), Rule::max_length(255)]),
                 Definition::Colour => rules = rules.field(key, [pattern(r"\A#[0-9a-fA-F]{6}\z")]),
