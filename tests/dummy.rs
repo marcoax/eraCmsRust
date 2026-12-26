@@ -45,6 +45,7 @@ fn install(app: &Application, command: &str, profile: &'static str) -> TestComma
         .expects_confirmation("Turn on the newsletter subscription?", true)
         .expects_confirmation("Turn on the contact form?", true)
         .expects_question("Admin Path", "admin-era")
+        .expects_question("Server port", "")
         .expects_question("First name", "Ada")
         .expects_question("Last name", "Lovelace")
         .expects_question("Email", "ada@example.org")

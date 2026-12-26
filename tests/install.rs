@@ -3,6 +3,7 @@
 mod common;
 
 use std::fs;
+use std::net::TcpListener;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use app::models::{AdminUser, Article, ArticleTranslation, Role};
@@ -56,7 +57,8 @@ fn answered(command: TestCommand, password: &str) -> TestCommand {
         .expects_choice("Which profile do you want to install?", "Skeleton")
         .expects_confirmation("Turn on the newsletter subscription?", true)
         .expects_confirmation("Turn on the contact form?", true)
-        .expects_question("Admin Path", "admin-era");
+        .expects_question("Admin Path", "admin-era")
+        .expects_question("Server port", "");
     administrator_details(command, password)
 }
 
@@ -440,6 +442,7 @@ async fn a_database_populated_while_the_profile_prompt_is_open_is_refused(app: A
         .expects_confirmation("Turn on the newsletter subscription?", true)
         .expects_confirmation("Turn on the contact form?", true)
         .expects_question("Admin Path", "admin-era")
+        .expects_question("Server port", "")
         .await
         .assert_failed()
         .assert_error_output_contains("not empty");
@@ -571,7 +574,8 @@ async fn the_answers_change_only_their_own_lines_of_an_existing_env(app: Applica
             .expects_confirmation("Turn on the newsletter subscription?", false)
             .expects_confirmation("Turn on the contact form?", true)
             .expects_question("Admin Path", "admin")
-            .expects_question("Admin Path", "control-room"),
+            .expects_question("Admin Path", "control-room")
+            .expects_question("Server port", ""),
         PASSWORD,
     )
     .await;
@@ -580,9 +584,105 @@ async fn the_answers_change_only_their_own_lines_of_an_existing_env(app: Applica
         .assert_successful()
         .assert_error_output_contains("reserved prefix")
         .assert_error_output_contains("/control-room");
-    let expected = OWN.replace("'back-office'", "control-room") + "ERACMS_NEWSLETTER=false\nERACMS_CONTACT_FORM=true\n";
+    let added = "ERACMS_NEWSLETTER=false\nERACMS_CONTACT_FORM=true\nSERVER_PORT=8000\nAPP_URL=http://localhost:8000\n";
+    let expected = OWN.replace("'back-office'", "control-room") + added;
     assert_eq!(installed_file(&app).await, expected);
     assert_eq!(restarts(&app).await, 0);
+}
+
+fn installed_with(variables: &str, server: &[(&str, &str)]) -> Application {
+    let file = environment_of("local") + variables;
+    installable(on_empty_database("local"), &[(".env", &file)], server).create()
+}
+
+fn answering_the_port(app: &Application, answers: &[&str]) -> TestCommand {
+    let mut command = app
+        .command(INSTALL)
+        .expects_choice("Which profile do you want to install?", "Skeleton")
+        .expects_confirmation("Turn on the newsletter subscription?", true)
+        .expects_confirmation("Turn on the contact form?", true)
+        .expects_question("Admin Path", "admin-era");
+    for answer in answers {
+        command = command.expects_question("Server port", *answer);
+    }
+    command
+}
+
+fn on_the_default_port() -> Application {
+    installed_with("APP_URL=http://localhost:8000\n", &[])
+}
+
+#[laravel::test(app = on_the_default_port)]
+async fn the_default_server_port_leaves_the_site_on_8000(app: Application) {
+    administrator_details(answering_the_port(&app, &[""]), PASSWORD)
+        .await
+        .assert_successful()
+        .assert_error_output_contains("Website: http://localhost:8000");
+
+    let file = installed_file(&app).await;
+    assert!(file.contains("APP_URL=http://localhost:8000\n"), "{file}");
+    assert!(file.contains("SERVER_PORT=8000\n"), "{file}");
+}
+
+#[laravel::test(app = on_the_default_port)]
+async fn an_invalid_port_is_asked_again_and_another_one_moves_the_local_address(app: Application) {
+    let command = answering_the_port(&app, &["0", "70000", "web", "8010"]);
+
+    administrator_details(command, PASSWORD)
+        .await
+        .assert_successful()
+        .assert_error_output_contains("from 1 to 65535")
+        .assert_error_output_contains("Website: http://localhost:8010")
+        .assert_error_output_contains("Admin: http://localhost:8010/admin-era");
+
+    let file = installed_file(&app).await;
+    assert!(file.contains("APP_URL=http://localhost:8010\n"), "{file}");
+    assert!(file.contains("SERVER_PORT=8010\n"), "{file}");
+}
+
+fn on_a_real_domain() -> Application {
+    installed_with("APP_URL=https://example.org\n", &[])
+}
+
+#[laravel::test(app = on_a_real_domain)]
+async fn a_real_domain_keeps_its_address(app: Application) {
+    administrator_details(answering_the_port(&app, &["8010"]), PASSWORD)
+        .await
+        .assert_successful();
+
+    let file = installed_file(&app).await;
+    assert!(file.contains("APP_URL=https://example.org\n"), "{file}");
+    assert!(file.contains("SERVER_PORT=8010\n"), "{file}");
+}
+
+#[laravel::test(app = on_the_default_port)]
+async fn a_busy_port_only_warns(app: Application) -> laravel::Result<()> {
+    let busy = TcpListener::bind("127.0.0.1:0")?;
+    let port = busy.local_addr()?.port().to_string();
+
+    administrator_details(answering_the_port(&app, &[&port]), PASSWORD)
+        .await
+        .assert_successful()
+        .assert_error_output_contains(&format!("Port {port} is already in use"));
+
+    assert!(installed_file(&app).await.contains(&format!("SERVER_PORT={port}\n")));
+    Ok(())
+}
+
+fn port_set_by_the_server() -> Application {
+    installed_with("", &[("SERVER_PORT", "9000")])
+}
+
+#[laravel::test(app = port_set_by_the_server)]
+async fn a_port_answer_a_server_variable_would_override_installs_nothing(app: Application) -> laravel::Result<()> {
+    answering_the_port(&app, &["8010"])
+        .await
+        .assert_failed()
+        .assert_error_output_contains("SERVER_PORT");
+
+    assert_eq!(installed_file(&app).await, environment_of("local"));
+    assert!(db::default_connection()?.schema().tables().await?.is_empty());
+    Ok(())
 }
 
 fn blank_key() -> Application {
@@ -674,6 +774,7 @@ async fn a_function_answer_a_server_variable_would_override_installs_nothing(app
         .expects_confirmation("Turn on the newsletter subscription?", false)
         .expects_confirmation("Turn on the contact form?", true)
         .expects_question("Admin Path", "admin-era")
+        .expects_question("Server port", "")
         .await
         .assert_failed()
         .assert_error_output_contains("ERACMS_NEWSLETTER");
@@ -703,6 +804,7 @@ async fn a_forced_reinstall_stopped_at_the_questions_leaves_the_database(app: Ap
         .expects_confirmation("Turn on the newsletter subscription?", false)
         .expects_confirmation("Turn on the contact form?", true)
         .expects_question("Admin Path", "admin-era")
+        .expects_question("Server port", "")
         .await
         .assert_failed();
 

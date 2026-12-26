@@ -1,6 +1,8 @@
 mod database;
 mod environment;
+mod server_port;
 
+use laravel::config::Env;
 use laravel::console::{Console, command};
 use laravel::container::Inject;
 use laravel::db::{self, AssertSqlSafe, DatabaseManager, Driver};
@@ -25,15 +27,21 @@ struct Choices {
     newsletter: bool,
     contact_form: bool,
     admin_path: Prefix,
+    server_port: u16,
+    /// Only when `APP_URL` has to follow the port.
+    app_url: Option<String>,
 }
 
 impl Choices {
-    fn variables(&self) -> [(&'static str, String); 3] {
-        [
+    fn variables(&self) -> Vec<(&'static str, String)> {
+        let mut variables = vec![
             ("ERACMS_NEWSLETTER", self.newsletter.to_string()),
             ("ERACMS_CONTACT_FORM", self.contact_form.to_string()),
             ("ERACMS_ADMIN_PATH", self.admin_path.to_string()),
-        ]
+            ("SERVER_PORT", self.server_port.to_string()),
+        ];
+        variables.extend(self.app_url.clone().map(|url| ("APP_URL", url)));
+        variables
     }
 }
 
@@ -140,19 +148,48 @@ async fn ask_choices(console: &mut Console, installation: &Installation) -> lara
         .default(capabilities.contact_form)
         .await?;
 
-    let current = AdminPath::from_env(&env).prefix;
+    let admin_path = ask_admin_path(console, &env).await?;
+    let server_port = ask_server_port(console, &env).await?;
+    let app_url = env
+        .get::<String>("APP_URL")
+        .filter(|url| !url.trim().is_empty())
+        .unwrap_or_else(|| "http://localhost".to_owned());
+
+    Ok(Choices {
+        newsletter,
+        contact_form,
+        admin_path,
+        server_port,
+        app_url: server_port::local_url_on(&app_url, server_port),
+    })
+}
+
+async fn ask_admin_path(console: &mut Console, env: &Env) -> laravel::Result<Prefix> {
+    let current = AdminPath::from_env(env).prefix;
     loop {
         let answer = console.ask("Admin Path").default(current.as_str()).await?;
         match answer.trim().parse() {
-            Ok(admin_path) => {
-                return Ok(Choices {
-                    newsletter,
-                    contact_form,
-                    admin_path,
-                });
-            }
+            Ok(admin_path) => return Ok(admin_path),
             Err(reason) => console.error(format!("`{answer}` cannot be the Admin Path: {reason}.")),
         }
+    }
+}
+
+async fn ask_server_port(console: &mut Console, env: &Env) -> laravel::Result<u16> {
+    let current = server_port::current(env).to_string();
+    loop {
+        let answer = console.ask("Server port").default(current.as_str()).await?;
+        let Some(port) = server_port::parse(&answer) else {
+            console.error(format!("`{answer}` is not a port: give a number from 1 to 65535."));
+            continue;
+        };
+        if server_port::is_in_use(env, port) {
+            console.warn(format!(
+                "Port {port} is already in use. Unless this site's own server holds it, stop that process or \
+                 change `SERVER_PORT` and `APP_URL` in `.env` before starting the server."
+            ));
+        }
+        return Ok(port);
     }
 }
 
