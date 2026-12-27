@@ -397,6 +397,44 @@ async fn without_a_trusted_proxy_a_forged_address_does_not_escape_the_lock(app: 
     Ok(())
 }
 
+fn behind_a_proxy_that_passes_the_host_along() -> Application {
+    app::testing::configure()
+        .with_env("ERACMS_TRUSTED_PROXIES", PROXY)
+        .with_env("ERACMS_TRUSTED_FORWARDED_HEADERS", "X-Forwarded-For, X-Forwarded-Proto")
+        .create()
+}
+
+#[laravel::test(app = behind_a_proxy_that_passes_the_host_along)]
+async fn a_forwarded_header_left_out_is_ignored_and_the_others_still_count(app: Application) -> laravel::Result<()> {
+    ada().await?;
+    app.freeze_second();
+
+    let host = laravel::config().app.url.split_once("://").unwrap().1.to_owned();
+    app.get("/en/")
+        .with_ip(PROXY.parse::<IpAddr>().unwrap())
+        .header("x-forwarded-proto", "https")
+        .header("x-forwarded-host", "forged.example")
+        .await
+        .assert_head()
+        .link("alternate", &format!("https://{host}/it/"));
+
+    for _ in 0..5 {
+        log_in_through(&app, PROXY, "203.0.113.7", "wrong").await;
+    }
+    log_in_through(&app, PROXY, "203.0.113.8", PASSWORD)
+        .await
+        .assert_redirect_to(DASHBOARD);
+    Ok(())
+}
+
+#[test]
+#[should_panic(expected = "ERACMS_TRUSTED_FORWARDED_HEADERS is invalid")]
+fn an_unknown_forwarded_header_stops_the_application() {
+    app::testing::configure()
+        .with_env("ERACMS_TRUSTED_FORWARDED_HEADERS", "X-Forwarded-For,X-Real-IP")
+        .create();
+}
+
 #[laravel::test]
 async fn a_stored_email_that_was_never_normalized_still_logs_in(app: Application) -> laravel::Result<()> {
     let ada = ada().await?;

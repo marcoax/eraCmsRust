@@ -49,16 +49,13 @@ impl Media {
         format!("{collection}/cache/{within}-{}-{}.jpg", self.id, preset.name)
     }
 
-    pub(super) async fn delete_variants(&self) -> laravel::Result<()> {
+    /// Where each cached variant of an image is, made or not; none for another file.
+    pub(super) fn variant_paths(&self) -> Vec<String> {
         if !self.is_image() {
-            return Ok(());
-        }
-        let disk = storage::disk(&self.disk)?;
-        for preset in IMAGE_PRESETS {
-            disk.delete(&self.variant_path(preset)).await?;
+            return Vec::new();
         }
 
-        Ok(())
+        IMAGE_PRESETS.iter().map(|preset| self.variant_path(*preset)).collect()
     }
 
     async fn render(&self, preset: ImagePreset) -> laravel::Result<Vec<u8>> {
