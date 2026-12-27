@@ -21,3 +21,6 @@
 /.claude/worktrees/
 storage/.DS_Store
 .DS_Store
+
+# Walkthrough video: source and exports stay local
+/docs/walkthroughs/video/
