@@ -115,13 +115,6 @@ impl AdminFormProcessor for Article {
         ArticleValues::new(record.is_none(), input).await
     }
 
-    fn media_claims(values: &ArticleValues) -> Vec<(&'static str, Option<u64>)> {
-        vec![
-            ("image_media_id", values.image_media_id),
-            ("doc_media_id", values.doc_media_id),
-        ]
-    }
-
     async fn insert(values: &ArticleValues) -> laravel::Result<Self> {
         reject_missing_parent(values.parent_id).await?;
         reject_unavailable_template(resolve_optional(values.template_id, None)).await?;

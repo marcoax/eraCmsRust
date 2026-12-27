@@ -22,7 +22,7 @@ pub use fields::{FieldKind, FormField, FormTab, RelationOption, SORT_CLASS, WHOL
 pub use gallery::{Galleries, GalleryTab, PUBLISHERS, delete_with_gallery, galleries, gallery_tab, upload_limits};
 pub use media::{Cropper, ImageCrop, MediaUpload, SQUARE_CROPPER, StoredFile, image_crop, media_upload, media_uploads};
 pub use parent_tree::{TreeNode, TreeOption, ancestors_from, parent_tree};
-pub use processor::{AdminFormProcessor, FormTexts, PreparedSave, TranslatedRecord};
+pub use processor::{AdminFormProcessor, FormTexts, PreparedSave, TranslatedRecord, submitted_media_claims};
 
 use crate::models::{AdminUser, Translated, translated};
 

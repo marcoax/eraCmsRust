@@ -29,10 +29,10 @@ pub trait AdminFormProcessor: AdminForm {
         actor: &AdminUser,
     ) -> impl Future<Output = laravel::Result<Self::Prepared>> + Send;
 
-    /// The media the save leaves each column of `ATTACHED_MEDIA` with: every column once, `None` for one without. A
-    /// section with no such column leaves this out.
-    fn media_claims(_values: &Self::Prepared) -> Vec<(&'static str, Option<u64>)> {
-        Vec::new()
+    /// The media the save claims for each column of `ATTACHED_MEDIA`, `None` for a column the input clears or omits. An
+    /// omitted column must not be written.
+    fn media_claims(input: &Self::Input) -> laravel::Result<Vec<(&'static str, Option<u64>)>> {
+        submitted_media_claims::<Self>(input)
     }
 
     fn insert(values: &Self::Prepared) -> impl Future<Output = laravel::Result<Self>> + Send;
@@ -67,19 +67,20 @@ pub trait AdminFormProcessor: AdminForm {
             )
         }
         async move {
+            let claims = Self::media_claims(&input)?;
             let texts = match Self::TEXTS {
                 Some(texts) => Some((texts.read)(&input).await?),
                 None => None,
             };
             let values = values(input).await?;
-            Ok(PreparedSave { values, texts })
+            Ok(PreparedSave { values, texts, claims })
         }
     }
 
     /// Writes a new record, its texts and its dependents in the caller's transaction.
     fn write_new(save: &PreparedSave<Self>) -> impl Future<Output = laravel::Result<Self>> + Send {
         async {
-            claim_media::<Self>(None, &Self::media_claims(&save.values)).await?;
+            claim_media::<Self>(None, &save.claims).await?;
             let record = Self::insert(&save.values).await?;
             if let Some(texts) = &save.texts {
                 texts.save(&record).await?;
@@ -92,7 +93,7 @@ pub trait AdminFormProcessor: AdminForm {
     /// Writes the changed record, its texts and its dependents in the caller's transaction.
     fn write_changes(&mut self, save: &PreparedSave<Self>) -> impl Future<Output = laravel::Result<()>> + Send {
         async {
-            claim_media::<Self>(Some(self.id()), &Self::media_claims(&save.values)).await?;
+            claim_media::<Self>(Some(self.id()), &save.claims).await?;
             self.change(&save.values).await?;
             if let Some(texts) = &save.texts {
                 texts.save(self).await?;
@@ -137,6 +138,21 @@ pub trait AdminFormProcessor: AdminForm {
 pub struct PreparedSave<S: AdminFormProcessor> {
     pub values: S::Prepared,
     texts: Option<Box<dyn TextsToSave<S>>>,
+    claims: Vec<(&'static str, Option<u64>)>,
+}
+
+/// The claims of the media the input submits, each under the column of the same name. A column the input has no field
+/// for gets no claim, which `claim_media` refuses.
+pub fn submitted_media_claims<S: AdminForm>(input: &S::Input) -> laravel::Result<Vec<(&'static str, Option<u64>)>> {
+    if S::ATTACHED_MEDIA.is_empty() {
+        return Ok(Vec::new());
+    }
+    let submitted = serde_json::to_value(input)?;
+
+    Ok(S::ATTACHED_MEDIA
+        .iter()
+        .filter_map(|column| Some((column.name(), submitted.get(column.name())?.as_u64())))
+        .collect())
 }
 
 /// A record with a translated text block, which `translated_fields!` implements.

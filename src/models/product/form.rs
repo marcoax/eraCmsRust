@@ -5,7 +5,6 @@ use serde_json::{Map, Value};
 
 use super::fields::has_quantities;
 use super::{Category, Product, ProductInput};
-use crate::admin_fields::resolve_optional;
 use crate::admin_form::{self, AdminForm, AdminFormProcessor, AdminSection, FieldKind, FormField, FormTexts};
 use crate::models::AdminUser;
 
@@ -38,8 +37,8 @@ pub struct ProductValues {
     ean13: Sometimes<Option<String>>,
     price: Sometimes<Option<Decimal>>,
     full_price: Sometimes<Option<Decimal>>,
-    image_media_id: Option<u64>,
-    doc_media_id: Option<u64>,
+    image_media_id: Sometimes<Option<u64>>,
+    doc_media_id: Sometimes<Option<u64>>,
     video: Sometimes<Option<String>>,
     /// Without the Store the quantities stay as stored, or start from the database defaults.
     quantity: Sometimes<i32>,
@@ -55,7 +54,7 @@ impl AdminFormProcessor for Product {
 
     const TEXTS: Option<FormTexts<Self>> = Some(FormTexts::FORM);
 
-    async fn prepare(record: Option<&Self>, input: ProductInput, _: &AdminUser) -> laravel::Result<ProductValues> {
+    async fn prepare(_: Option<&Self>, input: ProductInput, _: &AdminUser) -> laravel::Result<ProductValues> {
         let spec = Self::field_spec();
         let has_quantities = has_quantities();
         let quantity = |value: Option<i32>| match value {
@@ -70,8 +69,8 @@ impl AdminFormProcessor for Product {
             ean13: input.ean13,
             price: spec.submitted_optional_decimal("price", input.price)?,
             full_price: spec.submitted_optional_decimal("full_price", input.full_price)?,
-            image_media_id: resolve_optional(input.image_media_id, record.and_then(|product| product.image_media_id)),
-            doc_media_id: resolve_optional(input.doc_media_id, record.and_then(|product| product.doc_media_id)),
+            image_media_id: input.image_media_id,
+            doc_media_id: input.doc_media_id,
             video: input.video,
             quantity: quantity(input.quantity),
             quantity_step: quantity(input.quantity_step),
@@ -84,13 +83,6 @@ impl AdminFormProcessor for Product {
             sort: input.sort,
             is_active: input.is_active,
         })
-    }
-
-    fn media_claims(values: &ProductValues) -> Vec<(&'static str, Option<u64>)> {
-        vec![
-            ("image_media_id", values.image_media_id),
-            ("doc_media_id", values.doc_media_id),
-        ]
     }
 
     async fn insert(values: &ProductValues) -> laravel::Result<Self> {

@@ -1,4 +1,5 @@
 use laravel::model::{Fill, create, update};
+use laravel::validation::Sometimes;
 use serde_json::{Map, Value};
 
 use super::{HpSlider, HpSliderInput};
@@ -23,7 +24,7 @@ impl AdminForm for HpSlider {
 #[derive(Fill)]
 #[fills(HpSlider)]
 pub struct HpSliderValues {
-    image_media_id: Option<u64>,
+    image_media_id: Sometimes<Option<u64>>,
     sort: Option<i32>,
     is_active: bool,
 }
@@ -35,14 +36,10 @@ impl AdminFormProcessor for HpSlider {
 
     async fn prepare(record: Option<&Self>, input: HpSliderInput, _: &AdminUser) -> laravel::Result<HpSliderValues> {
         Ok(HpSliderValues {
-            image_media_id: resolve_optional(input.image_media_id, record.and_then(|slide| slide.image_media_id)),
+            image_media_id: input.image_media_id,
             sort: resolve_optional(input.sort, record.and_then(|slide| slide.sort)),
             is_active: input.is_active,
         })
-    }
-
-    fn media_claims(values: &HpSliderValues) -> Vec<(&'static str, Option<u64>)> {
-        vec![("image_media_id", values.image_media_id)]
     }
 
     async fn insert(values: &HpSliderValues) -> laravel::Result<Self> {

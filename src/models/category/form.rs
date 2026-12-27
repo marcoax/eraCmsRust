@@ -3,7 +3,6 @@ use laravel::validation::Sometimes;
 use serde_json::{Map, Value};
 
 use super::{Category, CategoryInput};
-use crate::admin_fields::resolve_optional;
 use crate::admin_form::{self, AdminForm, AdminFormProcessor, AdminSection, FieldKind, FormField, FormTexts};
 use crate::models::AdminUser;
 
@@ -31,7 +30,7 @@ impl AdminForm for Category {
 #[fills(Category)]
 pub struct CategoryValues {
     parent_id: Sometimes<Option<u64>>,
-    image_media_id: Option<u64>,
+    image_media_id: Sometimes<Option<u64>>,
     sort: Sometimes<Option<i32>>,
     is_active: bool,
 }
@@ -41,20 +40,13 @@ impl AdminFormProcessor for Category {
 
     const TEXTS: Option<FormTexts<Self>> = Some(FormTexts::FORM);
 
-    async fn prepare(record: Option<&Self>, input: CategoryInput, _: &AdminUser) -> laravel::Result<CategoryValues> {
+    async fn prepare(_: Option<&Self>, input: CategoryInput, _: &AdminUser) -> laravel::Result<CategoryValues> {
         Ok(CategoryValues {
             parent_id: input.parent_id,
-            image_media_id: resolve_optional(
-                input.image_media_id,
-                record.and_then(|category| category.image_media_id),
-            ),
+            image_media_id: input.image_media_id,
             sort: input.sort,
             is_active: input.is_active,
         })
-    }
-
-    fn media_claims(values: &CategoryValues) -> Vec<(&'static str, Option<u64>)> {
-        vec![("image_media_id", values.image_media_id)]
     }
 
     async fn insert(values: &CategoryValues) -> laravel::Result<Self> {

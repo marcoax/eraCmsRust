@@ -40,7 +40,7 @@ pub struct WidgetValues {
     date_start: Option<Date>,
     date_end: Option<Date>,
     icon: Option<String>,
-    image_media_id: Option<u64>,
+    image_media_id: Sometimes<Option<u64>>,
     is_one_time: bool,
     is_active: bool,
     sort: Option<i32>,
@@ -67,15 +67,11 @@ impl AdminFormProcessor for Widget {
             date_start: resolve_optional(parse_optional(&input.date_start, parse_date)?, stored_start),
             date_end: resolve_optional(parse_optional(&input.date_end, parse_date)?, stored_end),
             icon: resolve_text(input.icon, record.and_then(|widget| widget.icon.clone())),
-            image_media_id: resolve_optional(input.image_media_id, record.and_then(|widget| widget.image_media_id)),
+            image_media_id: input.image_media_id,
             is_one_time: input.is_one_time,
             is_active: input.is_active,
             sort: resolve_optional(input.sort, record.and_then(|widget| widget.sort)),
         })
-    }
-
-    fn media_claims(values: &WidgetValues) -> Vec<(&'static str, Option<u64>)> {
-        vec![("image_media_id", values.image_media_id)]
     }
 
     async fn insert(values: &WidgetValues) -> laravel::Result<Self> {

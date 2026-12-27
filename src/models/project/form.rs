@@ -3,7 +3,6 @@ use laravel::validation::Sometimes;
 use serde_json::{Map, Value, json};
 
 use super::{Category, Project, ProjectInput, Tag};
-use crate::admin_fields::resolve_optional;
 use crate::admin_form::{self, AdminForm, AdminFormProcessor, AdminSection, FieldKind, FormField, FormTexts};
 use crate::models::AdminUser;
 
@@ -40,8 +39,8 @@ impl AdminForm for Project {
 #[fills(Project)]
 pub struct ProjectValues {
     category_id: Sometimes<Option<u64>>,
-    image_media_id: Option<u64>,
-    doc_media_id: Option<u64>,
+    image_media_id: Sometimes<Option<u64>>,
+    doc_media_id: Sometimes<Option<u64>>,
     video: Sometimes<Option<String>>,
     sort: Sometimes<Option<i32>>,
     is_active: bool,
@@ -55,23 +54,16 @@ impl AdminFormProcessor for Project {
 
     const TEXTS: Option<FormTexts<Self>> = Some(FormTexts::FORM);
 
-    async fn prepare(record: Option<&Self>, input: ProjectInput, _: &AdminUser) -> laravel::Result<ProjectValues> {
+    async fn prepare(_: Option<&Self>, input: ProjectInput, _: &AdminUser) -> laravel::Result<ProjectValues> {
         Ok(ProjectValues {
             category_id: input.category_id,
-            image_media_id: resolve_optional(input.image_media_id, record.and_then(|project| project.image_media_id)),
-            doc_media_id: resolve_optional(input.doc_media_id, record.and_then(|project| project.doc_media_id)),
+            image_media_id: input.image_media_id,
+            doc_media_id: input.doc_media_id,
             video: input.video,
             sort: input.sort,
             is_active: input.is_active,
             tags: input.tags,
         })
-    }
-
-    fn media_claims(values: &ProjectValues) -> Vec<(&'static str, Option<u64>)> {
-        vec![
-            ("image_media_id", values.image_media_id),
-            ("doc_media_id", values.doc_media_id),
-        ]
     }
 
     async fn insert(values: &ProjectValues) -> laravel::Result<Self> {

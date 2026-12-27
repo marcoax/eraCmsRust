@@ -8,7 +8,7 @@ use app::admin_list::{
 };
 use app::config::admin_list::{ADMIN_CMS_GROUP, ARTICLES, EXAMPLES, ROLES, SOCIALS, WIDGETS};
 use app::field_spec::{Field, FieldSpec};
-use app::models::{AdminUser, Article, Example, ExampleInput, Media, Social, Widget};
+use app::models::{AdminUser, Article, Example, ExampleInput, Media, Social, SocialInput, Widget};
 use app::testing::on_committed_database_with_sections;
 use common::{PDF, authenticated, edit_article, login, on_created_database, upload_media};
 use laravel::db::{self, Builder};
@@ -118,10 +118,6 @@ impl AdminFormProcessor for Poster {
             name: input.name,
             image_media_id: input.image_media_id,
         })
-    }
-
-    fn media_claims(values: &PosterValues) -> Vec<(&'static str, Option<u64>)> {
-        vec![("image_media_id", values.image_media_id)]
     }
 
     async fn insert(values: &PosterValues) -> laravel::Result<Self> {
@@ -359,6 +355,36 @@ async fn records_that_already_share_an_image_keep_it_until_one_lets_go(app: Appl
     assert_eq!(Poster::find_or_fail(poster.id).await?.image_media_id, Some(shared));
     assert!(Media::find(shared).await?.is_some());
     disk.assert_exists("images/posters/shared.png").await;
+    Ok(())
+}
+
+#[laravel::test(app = with_posters)]
+async fn a_save_that_omits_the_image_keeps_the_one_stored_since_the_record_was_loaded(
+    _app: Application,
+) -> laravel::Result<()> {
+    let actor = AdminUser::factory().su().create().await?;
+    let (first, later) = (image_row("first").await?, image_row("later").await?);
+    let stale = create!(Social {
+        title: "Mastodon",
+        icon: Some("fa-mastodon"),
+        link: Some("https://example.com"),
+        image_media_id: Some(first)
+    })
+    .await?;
+    let id = stale.id;
+    let mut current = Social::find_or_fail(id).await?;
+    update!(current {
+        image_media_id: Some(later)
+    })
+    .await?;
+
+    let mut input = SocialInput::from(&stale);
+    input.title = Some("Renamed".into());
+    input.image_media_id = Default::default();
+    stale.update_record(input, &actor).await?;
+
+    let saved = Social::find_or_fail(id).await?;
+    assert_eq!((saved.title.as_str(), saved.image_media_id), ("Renamed", Some(later)));
     Ok(())
 }
 

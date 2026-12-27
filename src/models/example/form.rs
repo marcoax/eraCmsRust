@@ -11,6 +11,7 @@ use super::{Article, Example, ExampleInput};
 use crate::admin_fields::SORT;
 use crate::admin_form::{
     self, AdminForm, AdminFormProcessor, AdminSection, FieldKind, FormField, FormTexts, RelationOption,
+    submitted_media_claims,
 };
 use crate::models::article::lock_article_writes;
 use crate::models::coordinates::parse_coordinate;
@@ -243,14 +244,17 @@ impl AdminFormProcessor for Example {
         ExampleValues::new(input).await
     }
 
-    fn media_claims(values: &ExampleValues) -> Vec<(&'static str, Option<u64>)> {
+    fn media_claims(input: &ExampleInput) -> laravel::Result<Vec<(&'static str, Option<u64>)>> {
+        let mut claims = submitted_media_claims::<Self>(input)?;
         // A new crop is stored by this save and attached to nothing yet: only a kept one is claimed.
-        let kept_crop = values.image_crop_media_id.filter(|_| values.cropped.is_none());
-        vec![
-            ("image_media_id", values.image_media_id),
-            ("doc_media_id", values.doc_media_id),
-            ("image_crop_media_id", kept_crop),
-        ]
+        if input.image_crop.as_deref().and_then(CroppedImage::of_image).is_some() {
+            for (column, id) in &mut claims {
+                if *column == "image_crop_media_id" {
+                    *id = None;
+                }
+            }
+        }
+        Ok(claims)
     }
 
     async fn insert(values: &ExampleValues) -> laravel::Result<Self> {

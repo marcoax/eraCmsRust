@@ -4,7 +4,6 @@ use laravel::validation::Sometimes;
 use serde_json::{Map, Value, json};
 
 use super::{News, NewsInput, Tag};
-use crate::admin_fields::resolve_optional;
 use crate::admin_form::{self, AdminForm, AdminFormProcessor, AdminSection, FieldKind, FormField, FormTexts};
 use crate::admin_list::today;
 use crate::models::AdminUser;
@@ -54,8 +53,8 @@ pub struct NewsValues {
     published_at: Sometimes<Option<Date>>,
     link: Sometimes<Option<String>>,
     video: Sometimes<Option<String>>,
-    image_media_id: Option<u64>,
-    doc_media_id: Option<u64>,
+    image_media_id: Sometimes<Option<u64>>,
+    doc_media_id: Sometimes<Option<u64>>,
     sort: Sometimes<Option<i32>>,
     is_active: bool,
     /// Omitted keeps the stored tags, an empty list removes them.
@@ -68,24 +67,17 @@ impl AdminFormProcessor for News {
 
     const TEXTS: Option<FormTexts<Self>> = Some(FormTexts::FORM);
 
-    async fn prepare(record: Option<&Self>, input: NewsInput, _: &AdminUser) -> laravel::Result<NewsValues> {
+    async fn prepare(_: Option<&Self>, input: NewsInput, _: &AdminUser) -> laravel::Result<NewsValues> {
         Ok(NewsValues {
             published_at: parse_optional(&input.published_at, parse_date)?,
             link: input.link,
             video: input.video,
-            image_media_id: resolve_optional(input.image_media_id, record.and_then(|news| news.image_media_id)),
-            doc_media_id: resolve_optional(input.doc_media_id, record.and_then(|news| news.doc_media_id)),
+            image_media_id: input.image_media_id,
+            doc_media_id: input.doc_media_id,
             sort: input.sort,
             is_active: input.is_active,
             tags: input.tags,
         })
-    }
-
-    fn media_claims(values: &NewsValues) -> Vec<(&'static str, Option<u64>)> {
-        vec![
-            ("image_media_id", values.image_media_id),
-            ("doc_media_id", values.doc_media_id),
-        ]
     }
 
     async fn insert(values: &NewsValues) -> laravel::Result<Self> {
