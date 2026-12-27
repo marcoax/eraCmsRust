@@ -96,6 +96,10 @@ impl Installation {
         Ok(declared.iter().flatten().any(|value| is_production(value)))
     }
 
+    pub(super) fn is_set_by_process(&self, key: &str) -> bool {
+        self.server.contains_key(key)
+    }
+
     /// The names of the server variables that would make the application ignore these answers.
     pub(super) fn overriding(&self, answers: &[(&'static str, String)]) -> Vec<&'static str> {
         answers
@@ -205,30 +209,68 @@ fn value_of(contents: &str, key: &str) -> laravel::Result<Option<String>> {
     Ok(value_in(&parse(contents)?, key).map(str::to_owned))
 }
 
-/// `values` must need no quoting. The result is refused unless it reads back as intended.
+fn encode_value(value: &str) -> String {
+    if !value
+        .chars()
+        .any(|character| character.is_whitespace() || matches!(character, '"' | '\'' | '\\' | '$' | '#'))
+    {
+        return value.to_owned();
+    }
+
+    let escaped = value
+        .replace('\\', "\\\\")
+        .replace('"', "\\\"")
+        .replace('$', "\\$")
+        .replace('\n', "\\n");
+    format!("\"{escaped}\"")
+}
+
+fn unsafe_environment_edit() -> laravel::Error {
+    laravel::Error::msg(".env could not be changed safely: write each variable on one line of its own.")
+}
+
 fn with_values(contents: &str, values: &[(&str, String)]) -> laravel::Result<String> {
+    let (bom, contents) = contents
+        .strip_prefix('\u{feff}')
+        .map_or(("", contents), |body| ("\u{feff}", body));
     let before = parse(contents)?;
     let mut lines: Vec<String> = contents.split('\n').map(str::to_owned).collect();
+    let mut first = String::new();
     let mut absent = Vec::new();
     for (key, value) in values {
         if value_in(&before, key) == Some(value) {
             continue;
         }
-        let mut found = false;
-        for line in &mut lines {
+        let encoded = encode_value(value);
+        let offsets = std::iter::once(0).chain(contents.match_indices('\n').map(|(index, _)| index + 1));
+        let mut replaced = 0;
+        for (line, offset) in lines.iter_mut().zip(offsets) {
             if let Some(previous) = assignment(line, key) {
+                // A line inside a quoted multiline value may look like an assignment on its own.
+                if parse(&contents[..offset]).is_err() {
+                    return Err(unsafe_environment_edit());
+                }
                 let (body, end) = line.strip_suffix('\r').map_or((line.as_str(), ""), |body| (body, "\r"));
                 let comment = inline_comment(body, key, &previous).unwrap_or_default();
                 let separator = if comment.starts_with('#') { " " } else { "" };
-                *line = format!("{key}={value}{separator}{comment}{end}");
-                found = true;
+                *line = format!("{key}={encoded}{separator}{comment}{end}");
+                replaced += 1;
             }
         }
-        if !found {
-            absent.push(format!("{key}={value}\n"));
+        if replaced != before.iter().filter(|(name, _)| name == key).count() {
+            return Err(unsafe_environment_edit());
+        }
+        if replaced == 0 {
+            let line = format!("{key}={encoded}\n");
+            if *key == "APP_NAME" && value_in(&before, "MAIL_FROM_NAME").is_some() {
+                // Dotenv expands references using assignments it has already read.
+                first.push_str(&line);
+            } else {
+                absent.push(line);
+            }
         }
     }
-    let mut changed = lines.join("\n");
+    let mut changed = format!("{bom}{first}{}", lines.join("\n"));
     if !absent.is_empty() {
         if !changed.is_empty() && !changed.ends_with('\n') {
             changed.push('\n');
@@ -237,18 +279,8 @@ fn with_values(contents: &str, values: &[(&str, String)]) -> laravel::Result<Str
     }
 
     let after = parse(&changed)?;
-    let others = |variables: &[(String, String)]| {
-        variables
-            .iter()
-            .filter(|(name, _)| values.iter().all(|(key, _)| name != key))
-            .cloned()
-            .collect::<Vec<_>>()
-    };
-    let reads_back = values.iter().all(|(key, value)| value_in(&after, key) == Some(value));
-    if !reads_back || others(&before) != others(&after) {
-        return Err(laravel::Error::msg(
-            "`.env` could not be changed safely: write each variable on one line of its own.",
-        ));
+    if !values.iter().all(|(key, value)| value_in(&after, key) == Some(value)) {
+        return Err(unsafe_environment_edit());
     }
     Ok(changed)
 }
@@ -269,6 +301,23 @@ mod tests {
     #[test]
     fn a_change_that_would_cut_a_multiline_value_is_refused() {
         assert!(with_values("A=\"one\ntwo\"\n", &[("A", "9".into())]).is_err());
+    }
+
+    #[test]
+    fn an_absent_name_is_written_before_the_mail_reference() {
+        let contents = "\u{feff}# Kept\nMAIL_FROM_NAME=\"${APP_NAME}\"\n";
+        let name = "Caffè \"Roma\" \\ $5 #1";
+        let changed = with_values(contents, &[("APP_NAME", name.into())]).unwrap();
+
+        assert!(changed.starts_with("\u{feff}APP_NAME="));
+        assert!(changed.ends_with(&contents['\u{feff}'.len_utf8()..]));
+        assert_eq!(value_of(&changed, "APP_NAME").unwrap().as_deref(), Some(name));
+    }
+
+    #[test]
+    fn an_assignment_inside_another_value_is_never_rewritten() {
+        let contents = "OTHER=\"one\nAPP_NAME=inside\ntwo\"\nAPP_NAME=Old\n";
+        assert!(with_values(contents, &[("APP_NAME", "New".into())]).is_err());
     }
 
     #[test]
