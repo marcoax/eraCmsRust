@@ -196,7 +196,7 @@ async fn a_retried_operation_writes_the_values_prepared_once_without_nesting(app
             });
 
             let attempts = AtomicUsize::new(0);
-            let values = Album::prepare(None, album_input("Blue", "Carey"), &actor).await?;
+            let values = Album::prepare_save(None, album_input("Blue", "Carey"), &actor).await?;
             let album = db::transaction_with_attempts(3, async |_| {
                 let album = Album::write_new(&values).await?;
                 if attempts.fetch_add(1, Ordering::SeqCst) == 0 {
@@ -211,7 +211,7 @@ async fn a_retried_operation_writes_the_values_prepared_once_without_nesting(app
                 (vec!["Blue".to_owned()], vec![(album.id, "Carey".to_owned())])
             );
 
-            let values = Album::prepare(Some(&album), album_input("Court", "Help me"), &actor).await?;
+            let values = Album::prepare_save(Some(&album), album_input("Court", "Help me"), &actor).await?;
             db::transaction_with_attempts(3, async |_| {
                 let mut album = Album::query().lock_for_update().find_or_fail(album.id).await?;
                 album.write_changes(&values).await?;

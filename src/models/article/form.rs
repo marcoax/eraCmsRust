@@ -4,13 +4,13 @@ use laravel::validation::Sometimes;
 use serde_json::{Map, Value, json};
 
 use super::{
-    Article, ArticleInput, ArticleTextInput, lock_article_writes, reject_missing_parent, reject_parent_cycle,
+    Article, ArticleInput, lock_article_writes, reject_missing_parent, reject_parent_cycle,
     reject_unavailable_template, sort_after_children_of, templates,
 };
 use crate::admin_fields::resolve_optional;
-use crate::admin_form::{self, AdminForm, AdminFormProcessor, AdminSection, FieldKind, FormField, RelationOption};
-use crate::config::website_locales::WebsiteLocales;
-use crate::models::translated_text::Texts;
+use crate::admin_form::{
+    self, AdminForm, AdminFormProcessor, AdminSection, FieldKind, FormField, FormTexts, RelationOption,
+};
 use crate::models::{AdminUser, TranslationBuilder};
 
 impl AdminForm for Article {
@@ -75,15 +75,11 @@ pub struct ArticleValues {
     /// `None` keeps the stored position, and puts a new Article after the last of its siblings.
     #[fill(skip)]
     sort: Option<i32>,
-    #[fill(skip)]
-    texts: Texts<ArticleTextInput>,
 }
 
 impl ArticleValues {
     /// A checkbox left out keeps its stored value, and takes the default of the field spec in a new Article.
-    async fn new(is_new: bool, mut input: ArticleInput) -> laravel::Result<Self> {
-        let config = laravel::config();
-        let texts = input.take_validated_texts(config.section::<WebsiteLocales>()).await?;
+    async fn new(is_new: bool, input: ArticleInput) -> laravel::Result<Self> {
         let spec = Article::field_spec();
         let checkbox = |key, submitted: Option<bool>| match submitted {
             Some(value) => Sometimes::Present(value),
@@ -104,7 +100,6 @@ impl ArticleValues {
             footer_menu: checkbox("footer_menu", input.footer_menu),
             ignore_slug_translation: checkbox("ignore_slug_translation", input.ignore_slug_translation),
             sort: input.sort,
-            texts,
         })
     }
 }
@@ -113,6 +108,8 @@ impl ArticleValues {
 /// as they are until the save ends.
 impl AdminFormProcessor for Article {
     type Prepared = ArticleValues;
+
+    const TEXTS: Option<FormTexts<Self>> = Some(FormTexts::FORM);
 
     async fn prepare(record: Option<&Self>, input: ArticleInput, _: &AdminUser) -> laravel::Result<ArticleValues> {
         ArticleValues::new(record.is_none(), input).await
@@ -150,32 +147,29 @@ impl AdminFormProcessor for Article {
         .await
     }
 
-    async fn write_dependents(&self, values: &ArticleValues) -> laravel::Result<()> {
-        self.save_texts(&values.texts).await
-    }
-
     async fn create_record(input: ArticleInput, _: &AdminUser) -> laravel::Result<Self> {
         Article::save_form(None, input).await
     }
 
     async fn update_record(self, input: ArticleInput, _: &AdminUser) -> laravel::Result<()> {
-        Article::save_form(Some(self.id), input).await.map(drop)
+        Article::save_form(Some(&self), input).await.map(drop)
     }
 }
 
 impl Article {
-    /// Saves a new Article, or the one `id` names, retrying a transaction the database cancels. A saved one comes back
+    /// Saves a new Article, or `record`, retrying a transaction the database cancels. A saved one comes back
     /// with its Primary Locale text.
-    pub(super) async fn save_form(id: Option<u64>, input: ArticleInput) -> laravel::Result<Article> {
-        let values = ArticleValues::new(id.is_none(), input).await?;
+    pub(super) async fn save_form(record: Option<&Article>, input: ArticleInput) -> laravel::Result<Article> {
+        let id = record.map(|article| article.id);
+        let save = Self::prepare_save_with(input, |input| ArticleValues::new(id.is_none(), input)).await?;
         db::transaction_with_attempts(3, async |_| {
             lock_article_writes().await?;
             match id {
                 Some(id) => {
-                    Article::find_or_fail(id).await?.write_changes(&values).await?;
+                    Article::find_or_fail(id).await?.write_changes(&save).await?;
                     Article::with_translation().find_or_fail(id).await
                 }
-                None => Article::write_new(&values).await,
+                None => Article::write_new(&save).await,
             }
         })
         .await

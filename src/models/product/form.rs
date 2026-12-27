@@ -4,12 +4,10 @@ use laravel::validation::Sometimes;
 use serde_json::{Map, Value};
 
 use super::fields::has_quantities;
-use super::{Category, Product, ProductInput, ProductTextInput};
+use super::{Category, Product, ProductInput};
 use crate::admin_fields::resolve_optional;
-use crate::admin_form::{self, AdminForm, AdminFormProcessor, AdminSection, FieldKind, FormField};
-use crate::config::website_locales::WebsiteLocales;
+use crate::admin_form::{self, AdminForm, AdminFormProcessor, AdminSection, FieldKind, FormField, FormTexts};
 use crate::models::AdminUser;
-use crate::models::translated_text::Texts;
 
 impl AdminForm for Product {
     type Input = ProductInput;
@@ -50,16 +48,14 @@ pub struct ProductValues {
     max_quantity: Sometimes<Option<i32>>,
     sort: Sometimes<Option<i32>>,
     is_active: bool,
-    #[fill(skip)]
-    texts: Texts<ProductTextInput>,
 }
 
 impl AdminFormProcessor for Product {
     type Prepared = ProductValues;
 
-    async fn prepare(record: Option<&Self>, mut input: ProductInput, _: &AdminUser) -> laravel::Result<ProductValues> {
-        let config = laravel::config();
-        let texts = input.take_validated_texts(config.section::<WebsiteLocales>()).await?;
+    const TEXTS: Option<FormTexts<Self>> = Some(FormTexts::FORM);
+
+    async fn prepare(record: Option<&Self>, input: ProductInput, _: &AdminUser) -> laravel::Result<ProductValues> {
         let spec = Self::field_spec();
         let has_quantities = has_quantities();
         let quantity = |value: Option<i32>| match value {
@@ -87,7 +83,6 @@ impl AdminFormProcessor for Product {
             },
             sort: input.sort,
             is_active: input.is_active,
-            texts,
         })
     }
 
@@ -104,9 +99,5 @@ impl AdminFormProcessor for Product {
 
     async fn change(&mut self, values: &ProductValues) -> laravel::Result<()> {
         update!(self { ..values }).await
-    }
-
-    async fn write_dependents(&self, values: &ProductValues) -> laravel::Result<()> {
-        self.save_texts(&values.texts).await
     }
 }

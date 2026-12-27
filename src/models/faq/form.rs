@@ -1,12 +1,10 @@
 use laravel::model::{Fill, create, update};
 use serde_json::{Map, Value};
 
-use super::{Faq, FaqInput, FaqTextInput};
+use super::{Faq, FaqInput};
 use crate::admin_fields::resolve_optional;
-use crate::admin_form::{self, AdminForm, AdminFormProcessor, AdminSection, FormField};
-use crate::config::website_locales::WebsiteLocales;
+use crate::admin_form::{self, AdminForm, AdminFormProcessor, AdminSection, FormField, FormTexts};
 use crate::models::AdminUser;
-use crate::models::translated_text::Texts;
 
 impl AdminForm for Faq {
     type Input = FaqInput;
@@ -28,22 +26,18 @@ pub struct FaqValues {
     image_media_id: Option<u64>,
     sort: Option<i32>,
     is_active: bool,
-    #[fill(skip)]
-    texts: Texts<FaqTextInput>,
 }
 
 impl AdminFormProcessor for Faq {
     type Prepared = FaqValues;
 
-    async fn prepare(record: Option<&Self>, mut input: FaqInput, _: &AdminUser) -> laravel::Result<FaqValues> {
-        let config = laravel::config();
-        let texts = input.take_validated_texts(config.section::<WebsiteLocales>()).await?;
+    const TEXTS: Option<FormTexts<Self>> = Some(FormTexts::FORM);
 
+    async fn prepare(record: Option<&Self>, input: FaqInput, _: &AdminUser) -> laravel::Result<FaqValues> {
         Ok(FaqValues {
             image_media_id: resolve_optional(input.image_media_id, record.and_then(|faq| faq.image_media_id)),
             sort: resolve_optional(input.sort, record.and_then(|faq| faq.sort)),
             is_active: input.is_active,
-            texts,
         })
     }
 
@@ -57,9 +51,5 @@ impl AdminFormProcessor for Faq {
 
     async fn change(&mut self, values: &FaqValues) -> laravel::Result<()> {
         update!(self { ..values }).await
-    }
-
-    async fn write_dependents(&self, values: &FaqValues) -> laravel::Result<()> {
-        self.save_texts(&values.texts).await
     }
 }

@@ -2,11 +2,9 @@ use serde_json::{Map, Value};
 
 use laravel::model::{Fill, create, update};
 
-use super::{Domain, DomainInput, DomainTextInput};
-use crate::admin_form::{AdminForm, AdminFormProcessor, AdminSection, FormField};
-use crate::config::website_locales::WebsiteLocales;
+use super::{Domain, DomainInput};
+use crate::admin_form::{AdminForm, AdminFormProcessor, AdminSection, FormField, FormTexts};
 use crate::models::AdminUser;
-use crate::models::translated_text::Texts;
 
 impl AdminForm for Domain {
     type Input = DomainInput;
@@ -27,16 +25,14 @@ pub struct DomainValues {
     value: String,
     sort: i32,
     is_active: bool,
-    #[fill(skip)]
-    texts: Texts<DomainTextInput>,
 }
 
 impl AdminFormProcessor for Domain {
     type Prepared = DomainValues;
 
-    async fn prepare(record: Option<&Self>, mut input: DomainInput, _: &AdminUser) -> laravel::Result<DomainValues> {
-        let config = laravel::config();
-        let texts = input.take_validated_texts(config.section::<WebsiteLocales>()).await?;
+    const TEXTS: Option<FormTexts<Self>> = Some(FormTexts::FORM);
+
+    async fn prepare(record: Option<&Self>, input: DomainInput, _: &AdminUser) -> laravel::Result<DomainValues> {
         let spec = Self::field_spec();
 
         Ok(DomainValues {
@@ -44,7 +40,6 @@ impl AdminFormProcessor for Domain {
             value: spec.submitted_text("value", input.value)?,
             sort: input.sort.or(record.map(|domain| domain.sort)).unwrap_or_default(),
             is_active: input.is_active,
-            texts,
         })
     }
 
@@ -54,9 +49,5 @@ impl AdminFormProcessor for Domain {
 
     async fn change(&mut self, values: &DomainValues) -> laravel::Result<()> {
         update!(self { ..values }).await
-    }
-
-    async fn write_dependents(&self, values: &DomainValues) -> laravel::Result<()> {
-        self.save_texts(&values.texts).await
     }
 }

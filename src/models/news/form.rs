@@ -3,14 +3,12 @@ use laravel::time::civil::Date;
 use laravel::validation::Sometimes;
 use serde_json::{Map, Value, json};
 
-use super::{News, NewsInput, NewsTextInput, Tag};
+use super::{News, NewsInput, Tag};
 use crate::admin_fields::resolve_optional;
-use crate::admin_form::{self, AdminForm, AdminFormProcessor, AdminSection, FieldKind, FormField};
+use crate::admin_form::{self, AdminForm, AdminFormProcessor, AdminSection, FieldKind, FormField, FormTexts};
 use crate::admin_list::today;
-use crate::config::website_locales::WebsiteLocales;
 use crate::models::AdminUser;
 use crate::models::date_fields::{date_text, parse_date, parse_optional};
-use crate::models::translated_text::Texts;
 
 impl AdminForm for News {
     type Input = NewsInput;
@@ -63,17 +61,14 @@ pub struct NewsValues {
     /// Omitted keeps the stored tags, an empty list removes them.
     #[fill(skip)]
     tags: Sometimes<Vec<u64>>,
-    #[fill(skip)]
-    texts: Texts<NewsTextInput>,
 }
 
 impl AdminFormProcessor for News {
     type Prepared = NewsValues;
 
-    async fn prepare(record: Option<&Self>, mut input: NewsInput, _: &AdminUser) -> laravel::Result<NewsValues> {
-        let config = laravel::config();
-        let texts = input.take_validated_texts(config.section::<WebsiteLocales>()).await?;
+    const TEXTS: Option<FormTexts<Self>> = Some(FormTexts::FORM);
 
+    async fn prepare(record: Option<&Self>, input: NewsInput, _: &AdminUser) -> laravel::Result<NewsValues> {
         Ok(NewsValues {
             published_at: parse_optional(&input.published_at, parse_date)?,
             link: input.link,
@@ -83,7 +78,6 @@ impl AdminFormProcessor for News {
             sort: input.sort,
             is_active: input.is_active,
             tags: input.tags,
-            texts,
         })
     }
 
@@ -103,7 +97,6 @@ impl AdminFormProcessor for News {
     }
 
     async fn write_dependents(&self, values: &NewsValues) -> laravel::Result<()> {
-        self.save_texts(&values.texts).await?;
         self.save_tags(&values.tags).await
     }
 }

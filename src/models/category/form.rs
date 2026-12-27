@@ -2,12 +2,10 @@ use laravel::model::{Fill, create, update};
 use laravel::validation::Sometimes;
 use serde_json::{Map, Value};
 
-use super::{Category, CategoryInput, CategoryTextInput};
+use super::{Category, CategoryInput};
 use crate::admin_fields::resolve_optional;
-use crate::admin_form::{self, AdminForm, AdminFormProcessor, AdminSection, FieldKind, FormField};
-use crate::config::website_locales::WebsiteLocales;
+use crate::admin_form::{self, AdminForm, AdminFormProcessor, AdminSection, FieldKind, FormField, FormTexts};
 use crate::models::AdminUser;
-use crate::models::translated_text::Texts;
 
 impl AdminForm for Category {
     type Input = CategoryInput;
@@ -36,21 +34,14 @@ pub struct CategoryValues {
     image_media_id: Option<u64>,
     sort: Sometimes<Option<i32>>,
     is_active: bool,
-    #[fill(skip)]
-    texts: Texts<CategoryTextInput>,
 }
 
 impl AdminFormProcessor for Category {
     type Prepared = CategoryValues;
 
-    async fn prepare(
-        record: Option<&Self>,
-        mut input: CategoryInput,
-        _: &AdminUser,
-    ) -> laravel::Result<CategoryValues> {
-        let config = laravel::config();
-        let texts = input.take_validated_texts(config.section::<WebsiteLocales>()).await?;
+    const TEXTS: Option<FormTexts<Self>> = Some(FormTexts::FORM);
 
+    async fn prepare(record: Option<&Self>, input: CategoryInput, _: &AdminUser) -> laravel::Result<CategoryValues> {
         Ok(CategoryValues {
             parent_id: input.parent_id,
             image_media_id: resolve_optional(
@@ -59,7 +50,6 @@ impl AdminFormProcessor for Category {
             ),
             sort: input.sort,
             is_active: input.is_active,
-            texts,
         })
     }
 
@@ -76,9 +66,5 @@ impl AdminFormProcessor for Category {
             self.reject_parent_cycle(parent_id).await?;
         }
         update!(self { ..values }).await
-    }
-
-    async fn write_dependents(&self, values: &CategoryValues) -> laravel::Result<()> {
-        self.save_texts(&values.texts).await
     }
 }

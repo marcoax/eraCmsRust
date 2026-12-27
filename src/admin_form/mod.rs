@@ -22,7 +22,7 @@ pub use fields::{FieldKind, FormField, FormTab, RelationOption, SORT_CLASS, WHOL
 pub use gallery::{Galleries, GalleryTab, PUBLISHERS, delete_with_gallery, galleries, gallery_tab, upload_limits};
 pub use media::{Cropper, ImageCrop, MediaUpload, SQUARE_CROPPER, StoredFile, image_crop, media_upload, media_uploads};
 pub use parent_tree::{TreeNode, TreeOption, ancestors_from, parent_tree};
-pub use processor::AdminFormProcessor;
+pub use processor::{AdminFormProcessor, FormTexts, PreparedSave, TranslatedRecord};
 
 use crate::models::{AdminUser, Translated, translated};
 
@@ -96,7 +96,7 @@ pub trait AdminSection: Model<Key = u64> + RouteModel {
 /// The same input shows a new record (`Default`) and a saved one (`From<&Self>`), as eraCms PHP prepares the form from
 /// an empty model or a loaded one.
 pub trait AdminForm: AdminSection {
-    type Input: ValidatesRequest + DeserializeOwned + Send + Serialize + Default + for<'a> From<&'a Self>;
+    type Input: ValidatesRequest + DeserializeOwned + Send + Sync + Serialize + Default + for<'a> From<&'a Self>;
 
     /// The fields of a new record, or of the saved `record`.
     fn fields(record: Option<&Self>, actor: &AdminUser)

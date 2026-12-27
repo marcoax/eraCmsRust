@@ -4,12 +4,10 @@ use laravel::time::civil::Date;
 use laravel::validation::{InvalidInput, Sometimes};
 use serde_json::{Map, Value};
 
-use super::{Widget, WidgetInput, WidgetTextInput};
+use super::{Widget, WidgetInput};
 use crate::admin_fields::resolve_optional;
-use crate::admin_form::{self, AdminForm, AdminFormProcessor, AdminSection, FieldKind, FormField};
-use crate::config::website_locales::WebsiteLocales;
+use crate::admin_form::{self, AdminForm, AdminFormProcessor, AdminSection, FieldKind, FormField, FormTexts};
 use crate::models::date_fields::{parse_date, parse_optional};
-use crate::models::translated_text::Texts;
 use crate::models::{AdminUser, drop_blank};
 
 impl AdminForm for Widget {
@@ -46,21 +44,15 @@ pub struct WidgetValues {
     is_one_time: bool,
     is_active: bool,
     sort: Option<i32>,
-    #[fill(skip)]
-    texts: Texts<WidgetTextInput>,
 }
 
 impl AdminFormProcessor for Widget {
     type Prepared = WidgetValues;
 
+    const TEXTS: Option<FormTexts<Self>> = Some(FormTexts::FORM);
+
     /// Only `su` changes the `code` of a saved widget; any other save keeps the stored one.
-    async fn prepare(
-        record: Option<&Self>,
-        mut input: WidgetInput,
-        actor: &AdminUser,
-    ) -> laravel::Result<WidgetValues> {
-        let config = laravel::config();
-        let texts = input.take_validated_texts(config.section::<WebsiteLocales>()).await?;
+    async fn prepare(record: Option<&Self>, input: WidgetInput, actor: &AdminUser) -> laravel::Result<WidgetValues> {
         let stored_code = record.and_then(|widget| widget.code.clone());
         let code = if record.is_none() || actor.is_su() {
             resolve_text(input.code, stored_code)
@@ -79,7 +71,6 @@ impl AdminFormProcessor for Widget {
             is_one_time: input.is_one_time,
             is_active: input.is_active,
             sort: resolve_optional(input.sort, record.and_then(|widget| widget.sort)),
-            texts,
         })
     }
 
@@ -93,10 +84,6 @@ impl AdminFormProcessor for Widget {
 
     async fn change(&mut self, values: &WidgetValues) -> laravel::Result<()> {
         update!(self { ..values }).await.map_err(reject_taken_code)
-    }
-
-    async fn write_dependents(&self, values: &WidgetValues) -> laravel::Result<()> {
-        self.save_texts(&values.texts).await
     }
 }
 

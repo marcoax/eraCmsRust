@@ -7,15 +7,15 @@ use laravel::time::civil::{Date, Time};
 use laravel::validation::{InvalidInput, Sometimes};
 use serde_json::{Map, Value, json};
 
-use super::{Article, Example, ExampleInput, ExampleTextInput};
+use super::{Article, Example, ExampleInput};
 use crate::admin_fields::SORT;
-use crate::admin_form::{self, AdminForm, AdminFormProcessor, AdminSection, FieldKind, FormField, RelationOption};
-use crate::config::website_locales::WebsiteLocales;
+use crate::admin_form::{
+    self, AdminForm, AdminFormProcessor, AdminSection, FieldKind, FormField, FormTexts, RelationOption,
+};
 use crate::models::article::lock_article_writes;
 use crate::models::coordinates::parse_coordinate;
 use crate::models::date_fields::{parse_date, parse_optional, parse_time};
 use crate::models::media::{CroppedImage, Media};
-use crate::models::translated_text::Texts;
 
 /// The fields that show a Field Kind without a column to save it in.
 const UNSAVED: [&str; 6] = [
@@ -146,16 +146,12 @@ pub struct ExampleValues {
     cropped: Option<Media>,
     #[fill(skip)]
     articles: Vec<u64>,
-    #[fill(skip)]
-    texts: Texts<ExampleTextInput>,
 }
 
 impl ExampleValues {
     /// Stores a new crop, the last step that can fail: the save deletes it if it does not go through.
-    async fn new(mut input: ExampleInput) -> laravel::Result<Self> {
+    async fn new(input: ExampleInput) -> laravel::Result<Self> {
         SORT.validate("sort", input.sort).await?;
-        let config = laravel::config();
-        let texts = input.take_validated_texts(config.section::<WebsiteLocales>()).await?;
         let date = parse_optional(&input.date, parse_date)?;
         let date_start = parse_date(input.date_start.as_deref())?;
         let date_end = parse_date(input.date_end.as_deref())?;
@@ -187,7 +183,6 @@ impl ExampleValues {
             sort: input.sort,
             cropped,
             articles: input.example_articles,
-            texts,
         })
     }
 
@@ -238,6 +233,8 @@ impl ExampleValues {
 impl AdminFormProcessor for Example {
     type Prepared = ExampleValues;
 
+    const TEXTS: Option<FormTexts<Self>> = Some(FormTexts::FORM);
+
     async fn prepare(
         _: Option<&Self>,
         input: ExampleInput,
@@ -278,7 +275,6 @@ impl AdminFormProcessor for Example {
     }
 
     async fn write_dependents(&self, values: &ExampleValues) -> laravel::Result<()> {
-        self.save_texts(&values.texts).await?;
         self.articles().sync(&values.articles).await?;
         Ok(())
     }
@@ -295,17 +291,17 @@ impl AdminFormProcessor for Example {
 impl Example {
     /// Saves a new Example, or the one `id` names, retrying a transaction the database cancels.
     pub async fn save_form(id: Option<u64>, input: ExampleInput) -> laravel::Result<Example> {
-        let values = ExampleValues::new(input).await?;
+        let save = Self::prepare_save_with(input, ExampleValues::new).await?;
         let saved = db::transaction_with_attempts(3, async |_| {
             lock_article_writes().await?;
-            values.validate_articles().await?;
+            save.values.validate_articles().await?;
             match id {
                 Some(id) => {
                     let mut example = Example::find_or_fail(id).await?;
-                    example.write_changes(&values).await?;
+                    example.write_changes(&save).await?;
                     Ok(example)
                 }
-                None => Example::write_new(&values).await,
+                None => Example::write_new(&save).await,
             }
         })
         .await;
@@ -313,7 +309,7 @@ impl Example {
         if saved
             .as_ref()
             .is_err_and(|error| error.downcast_ref::<db::AfterCommitError>().is_none())
-            && let Some(media) = values.cropped
+            && let Some(media) = save.values.cropped
         {
             let id = media.id;
             if let Err(error) = media.delete().await {
