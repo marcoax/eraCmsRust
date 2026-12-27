@@ -537,9 +537,9 @@ flowchart TD
   P --> V["S::Input<br/>validazione"]
   FS -->|regole| V
   G["Article · SEO nella lingua primaria<br/>Example · regole dei campi dichiarati, incluso il titolo in ogni lingua"] -->|FieldSpec.rules| V
-  V -->|POST| C["create_record<br/>del modello, con l’Admin User che agisce"]
+  V -->|POST| C["create_record<br/>di AdminFormProcessor, con l’Admin User che agisce"]
   V -->|PUT| U["update_from_request<br/>di norma chiama update_record"]
-  C --> PR["AdminFormProcessor<br/>prepare una volta, prima della transazione"]
+  C --> PR["AdminFormProcessor<br/>media, testi e prepare, una volta, prima della transazione"]
   U --> PR
   PR --> T["Transazione:<br/>media, record, traduzioni, relazioni"]
   T --> TT["translated_fields!<br/>Domain Value, Metric, Tag, Article, Example, Widget, News, Faq, HpSlider, Project, Category, Product"]
@@ -573,7 +573,8 @@ flowchart TD
                     <li>
                         Le diciotto sezioni con un form passano dallo stesso flusso; Contact e Newsletter hanno solo la lista. <code>create!</code> e <code>update!</code> restano
                         nel modello, così il compilatore controlla le colonne. Tutte salvano con
-                        <code>AdminFormProcessor</code> (<code>src/admin_form/processor.rs</code>, #323, #328). Solo Admin
+                        <code>AdminFormProcessor</code> (<code>src/admin_form/processor.rs</code>, #323, #328), che ha anche
+                        <code>create_record</code> e <code>update_record</code> (#413). Solo Admin
                         User, Example e Article aprono la propria transazione. Ruoli di Admin User e Article collegati a Example si
                         sincronizzano in <code>write_dependents</code> (#327). Admin User blocca e controlla attore e
                         destinatario prima di <code>write_changes</code>; Example blocca le scritture sugli Article, ne
@@ -589,8 +590,9 @@ flowchart TD
                         <code>FieldSpec</code> usa queste chiavi per i pannelli e i permessi in entrambe le lingue.
                         <code>required()</code> vale nella lingua primaria del sito. Tag ed Example usano
                         <code>required_in_each_locale()</code>. Le sezioni
-                        tradotte validano i testi in <code>prepare</code> e li salvano in
-                        <code>write_dependents</code>, nella transazione del record (#326). Il middleware scarta il pannello non configurato
+                        tradotte dichiarano <code>TEXTS</code>: il processo valida i testi prima di <code>prepare</code> e li salva nella
+                        transazione del record, prima di <code>write_dependents</code> (#326, #413). Senza <code>TEXTS</code> una
+                        sezione con <code>TRANSLATION</code> non compila. Il middleware scarta il pannello non configurato
                         prima della validazione. Metric aggiorna il titolo primario anche dalla lista.
                     </li>
                     <li>
@@ -658,8 +660,9 @@ flowchart LR
                     <li>
                         <strong>Una nuova sezione con media</strong> dichiara le colonne in <code>ATTACHED_MEDIA</code>
                         e i campi nello spec; gli upload del form escono da <code>media_uploads</code> e
-                        i riferimenti da <code>media_claims</code>, che il processo
-                        passa a <code>claim_media</code> prima di scrivere (#325). Lo fanno tutte le sezioni con media
+                        il processo legge i riferimenti
+                        dall’input, colonna per colonna, e li passa a <code>claim_media</code> prima di scrivere (#325, #413).
+                        Solo Example ridefinisce <code>media_claims</code>, per il nuovo ritaglio. Lo fanno tutte le sezioni con media
                         (<a href="https://github.com/marcoax/eraCmsRust/issues/236">#236</a>). Regole, handler e altri modelli non cambiano:
                         <code>src/<wbr />models/<wbr />media/<wbr />attachment.rs</code>, provato da
                         <code>Poster</code> in <code>tests/<wbr />attached_media.rs</code>.
@@ -1599,7 +1602,7 @@ flowchart LR
                     <code>ISO_CODE</code> e <code>VAT</code> condivise con la modifica inline.
                 </p>
                 <h3 id="matrice" class="font-serif text-xl pt-4">Matrice delle capacità (#319)</h3>
-                <p>Una riga per voce di <code>SECTIONS</code> (<code>src/config/admin_list.rs</code>), compilata alla revisione <code>469a023</code> (<a href="https://github.com/marcoax/eraCmsRust/issues/329">#329</a>) e aggiornata quando una sezione acquista una capacità o un’eccezione. Dice cosa dichiara ogni sezione; lo stato della migrazione al layout resta in <a href="#adozione">Adozione per sezione</a>. Le colonne centrali dicono quale capacità comune la sezione dichiara; l’ultima elenca le eccezioni, che restano nei file del modello. Tutte le sezioni con form usano <code>AdminFormProcessor</code>: 11 con <code>process_create</code> e <code>process_update</code>, Article, Example e Admin User con una transazione propria.</p>
+                <p>Una riga per voce di <code>SECTIONS</code> (<code>src/config/admin_list.rs</code>), compilata alla revisione <code>469a023</code> (<a href="https://github.com/marcoax/eraCmsRust/issues/329">#329</a>) e aggiornata quando una sezione acquista una capacità o un’eccezione. Dice cosa dichiara ogni sezione; lo stato della migrazione al layout resta in <a href="#adozione">Adozione per sezione</a>. Le colonne centrali dicono quale capacità comune la sezione dichiara; l’ultima elenca le eccezioni, che restano nei file del modello. Tutte le sezioni con form usano <code>AdminFormProcessor</code>: 15 con <code>create_record</code> e <code>update_record</code> del processo, Article, Example e Admin User con una transazione propria.</p>
                 <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
                     <table class="w-full min-w-[980px] text-sm">
                         <thead class="bg-slate-100 text-slate-700">
@@ -1642,10 +1645,10 @@ flowchart LR
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Titolo, ricerca e lista tradotti</td><td class="px-3 py-2"><code>TRANSLATION = Some(Translated::RECORD)</code></td><td class="px-3 py-2">Attributi tradotti di Astrotomic, <code>list.php</code></td><td class="px-3 py-2">La traduzione dichiarata è letta in un’unica query</td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Miniature</td><td class="px-3 py-2"><code>type Page = Thumbnails</code>; <code>THUMBNAIL</code> se i media sono più di uno</td><td class="px-3 py-2"><code>AdminListCellProjection::imageContent</code></td><td class="px-3 py-2">PHP parte dal nome del file, Rust dall’id del media (ADR 0001)</td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Valori e regole dei campi</td><td class="px-3 py-2"><code>FieldSpec</code> e <code>submitted_*</code> in <code>prepare</code></td><td class="px-3 py-2"><code>AdminFieldCaster</code>, <code>BuildsFieldSpecRules</code></td><td class="px-3 py-2">Nessuna</td></tr>
-                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Media del record</td><td class="px-3 py-2"><code>media_uploads</code>, <code>media_claims</code>, <code>ATTACHED_MEDIA</code></td><td class="px-3 py-2"><code>AdminMediaProcessor</code></td><td class="px-3 py-2">PHP carica i file nel salvataggio. Rust riceve l’id di un upload separato e lo assegna nella transazione. Omesso: resta; <code>null</code>: scollega</td></tr>
-                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Traduzioni e slug</td><td class="px-3 py-2"><code>Texts</code>, <code>take_validated_texts</code>, <code>save_texts</code></td><td class="px-3 py-2"><code>AdminTranslationWriter</code>, <code>AdminSlugAssigner</code></td><td class="px-3 py-2">Stesso ordine: dopo il record, nella stessa transazione</td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Media del record</td><td class="px-3 py-2"><code>media_uploads</code>, <code>ATTACHED_MEDIA</code></td><td class="px-3 py-2"><code>AdminMediaProcessor</code></td><td class="px-3 py-2">PHP carica i file nel salvataggio. Rust riceve l’id di un upload separato e lo assegna nella transazione. Omesso: resta; <code>null</code>: scollega</td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Traduzioni e slug</td><td class="px-3 py-2"><code>TEXTS</code>, <code>validated_texts</code>, <code>save_texts</code></td><td class="px-3 py-2"><code>AdminTranslationWriter</code>, <code>AdminSlugAssigner</code></td><td class="px-3 py-2">Stesso ordine: dopo il record, nella stessa transazione</td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Relazioni</td><td class="px-3 py-2"><code>write_dependents</code></td><td class="px-3 py-2"><code>AdminRelationsSaver</code> (<code>saveX</code> dinamici)</td><td class="px-3 py-2">Binding tipizzati invece di nomi di metodo</td></tr>
-                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Transazione</td><td class="px-3 py-2"><code>process_create</code>, <code>process_update</code>; <code>write_new</code>, <code>write_changes</code> in una transazione propria</td><td class="px-3 py-2"><code>AdminFormFieldsProcessor</code></td><td class="px-3 py-2">Nessuna</td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Transazione</td><td class="px-3 py-2"><code>create_record</code>, <code>update_record</code>; <code>write_new</code>, <code>write_changes</code> in una transazione propria</td><td class="px-3 py-2"><code>AdminFormFieldsProcessor</code></td><td class="px-3 py-2">Nessuna</td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Autore della modifica</td><td class="px-3 py-2">non portato</td><td class="px-3 py-2"><code>AdminUserTracker</code></td><td class="px-3 py-2">Le tabelle Rust non hanno <code>created_by</code> e <code>updated_by</code></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Svuotamento cache</td><td class="px-3 py-2">non serve</td><td class="px-3 py-2"><code>clearCache</code></td><td class="px-3 py-2">L’admin Rust non ha quella cache (<a href="https://github.com/marcoax/eraCmsRust/issues/234">#234</a>)</td></tr>
                         </tbody>
