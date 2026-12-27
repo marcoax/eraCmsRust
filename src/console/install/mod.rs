@@ -28,6 +28,7 @@ struct Choices {
     contact_form: bool,
     admin_path: Prefix,
     server_port: u16,
+    app_name: Option<String>,
     /// Only when `APP_URL` has to follow the port.
     app_url: Option<String>,
 }
@@ -41,6 +42,7 @@ impl Choices {
             ("SERVER_PORT", self.server_port.to_string()),
         ];
         variables.extend(self.app_url.clone().map(|url| ("APP_URL", url)));
+        variables.extend(self.app_name.clone().map(|name| ("APP_NAME", name)));
         variables
     }
 }
@@ -150,6 +152,7 @@ async fn ask_choices(console: &mut Console, installation: &Installation) -> lara
 
     let admin_path = ask_admin_path(console, &env).await?;
     let server_port = ask_server_port(console, &env).await?;
+    let app_name = ask_app_name(console, installation, &env).await?;
     let app_url = env
         .get::<String>("APP_URL")
         .filter(|url| !url.trim().is_empty())
@@ -160,6 +163,7 @@ async fn ask_choices(console: &mut Console, installation: &Installation) -> lara
         contact_form,
         admin_path,
         server_port,
+        app_name,
         app_url: server_port::local_url_on(&app_url, server_port),
     })
 }
@@ -191,6 +195,28 @@ async fn ask_server_port(console: &mut Console, env: &Env) -> laravel::Result<u1
         }
         return Ok(port);
     }
+}
+
+async fn ask_app_name(
+    console: &mut Console,
+    installation: &Installation,
+    env: &Env,
+) -> laravel::Result<Option<String>> {
+    if installation.is_set_by_process("APP_NAME") {
+        let name = laravel::config::app::App::from_env(env).name;
+        console.info(format!(
+            "Application name: {name} (from APP_NAME in the process environment)"
+        ));
+        return Ok(None);
+    }
+
+    let configured = env.get::<String>("APP_NAME").filter(|name| !name.trim().is_empty());
+    let current = configured.as_deref().unwrap_or("eraCms");
+    let answer = console.ask("Application name").default(current).await?;
+    if answer == current || answer.trim().is_empty() {
+        return Ok(configured.is_none().then(|| current.to_owned()));
+    }
+    Ok(Some(answer.trim().to_owned()))
 }
 
 /// Reports why the installation cannot go on when the database is not empty, or cannot be read.

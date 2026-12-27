@@ -58,7 +58,8 @@ fn answered(command: TestCommand, password: &str) -> TestCommand {
         .expects_confirmation("Turn on the newsletter subscription?", true)
         .expects_confirmation("Turn on the contact form?", true)
         .expects_question("Admin Path", "admin-era")
-        .expects_question("Server port", "");
+        .expects_question("Server port", "")
+        .expects_question("Application name", "");
     administrator_details(command, password)
 }
 
@@ -443,6 +444,7 @@ async fn a_database_populated_while_the_profile_prompt_is_open_is_refused(app: A
         .expects_confirmation("Turn on the contact form?", true)
         .expects_question("Admin Path", "admin-era")
         .expects_question("Server port", "")
+        .expects_question("Application name", "")
         .await
         .assert_failed()
         .assert_error_output_contains("not empty");
@@ -560,7 +562,7 @@ async fn a_declared_production_or_an_unfit_template_leaves_no_env() {
 }
 
 const OWN: &str = "# Mine\nCUSTOM=\"two words\" # kept\nAPP_ENV=local\nAPP_KEY=base64:kept\nDATABASE_URL=sqlite::memory:\n\
-                   ERACMS_ADMIN_PATH='back-office' # Admin URL\n";
+                   ERACMS_ADMIN_PATH='back-office' # Admin URL\nAPP_NAME='Old Name' # Site name\nMAIL_FROM_NAME=\"${APP_NAME}\"\n";
 
 fn own_environment() -> Application {
     installable(on_empty_database("local"), &[(".env", OWN)], &[]).create()
@@ -575,7 +577,8 @@ async fn the_answers_change_only_their_own_lines_of_an_existing_env(app: Applica
             .expects_confirmation("Turn on the contact form?", true)
             .expects_question("Admin Path", "admin")
             .expects_question("Admin Path", "control-room")
-            .expects_question("Server port", ""),
+            .expects_question("Server port", "")
+            .expects_question("Application name", "  Il Caffè di Roma  "),
         PASSWORD,
     )
     .await;
@@ -585,8 +588,20 @@ async fn the_answers_change_only_their_own_lines_of_an_existing_env(app: Applica
         .assert_error_output_contains("reserved prefix")
         .assert_error_output_contains("/control-room");
     let added = "ERACMS_NEWSLETTER=false\nERACMS_CONTACT_FORM=true\nSERVER_PORT=8000\nAPP_URL=http://localhost:8000\n";
-    let expected = OWN.replace("'back-office'", "control-room") + added;
-    assert_eq!(installed_file(&app).await, expected);
+    let expected = OWN
+        .replace("'back-office'", "control-room")
+        .replace("'Old Name'", "\"Il Caffè di Roma\"")
+        + added;
+    let file = installed_file(&app).await;
+    assert_eq!(file, expected);
+    let name = "Il Caffè di Roma";
+    let variables: std::collections::HashMap<_, _> = dotenvy::from_read_iter(file.as_bytes())
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(variables["APP_NAME"], name);
+    if std::env::var_os("APP_NAME").is_none() {
+        assert_eq!(variables["MAIL_FROM_NAME"], name);
+    }
     assert_eq!(restarts(&app).await, 0);
 }
 
@@ -608,27 +623,63 @@ fn answering_the_port(app: &Application, answers: &[&str]) -> TestCommand {
     command
 }
 
+const CONFIGURED_NAME: &str = "APP_NAME='Caffè Roma' # Site name\n";
+
+fn with_an_application_name() -> Application {
+    installed_with(CONFIGURED_NAME, &[])
+}
+
+#[laravel::test(app = with_an_application_name)]
+async fn enter_keeps_the_configured_application_name(app: Application) {
+    administrator_details(
+        answering_the_port(&app, &[""]).expects_question("Application name", ""),
+        PASSWORD,
+    )
+    .await
+    .assert_successful();
+
+    assert!(installed_file(&app).await.contains(CONFIGURED_NAME));
+}
+
+fn name_set_by_the_process() -> Application {
+    installed_with(CONFIGURED_NAME, &[("APP_NAME", "Process name")])
+}
+
+#[laravel::test(app = name_set_by_the_process)]
+async fn a_process_name_skips_the_question_and_keeps_the_file_value(app: Application) {
+    administrator_details(answering_the_port(&app, &[""]), PASSWORD)
+        .await
+        .assert_successful()
+        .assert_error_output_contains("Application name: Process name");
+
+    assert!(installed_file(&app).await.contains(CONFIGURED_NAME));
+}
+
 fn on_the_default_port() -> Application {
     installed_with("APP_URL=http://localhost:8000\n", &[])
 }
 
 #[laravel::test(app = on_the_default_port)]
 async fn the_default_server_port_leaves_the_site_on_8000(app: Application) {
-    administrator_details(answering_the_port(&app, &[""]), PASSWORD)
-        .await
-        .assert_successful()
-        .assert_error_output_contains("Website: http://localhost:8000");
+    administrator_details(
+        answering_the_port(&app, &[""]).expects_question("Application name", ""),
+        PASSWORD,
+    )
+    .await
+    .assert_successful()
+    .assert_error_output_contains("Website: http://localhost:8000");
 
     let file = installed_file(&app).await;
     assert!(file.contains("APP_URL=http://localhost:8000\n"), "{file}");
     assert!(file.contains("SERVER_PORT=8000\n"), "{file}");
+    assert!(file.contains("APP_NAME=eraCms\n"), "{file}");
 }
 
 #[laravel::test(app = on_the_default_port)]
 async fn an_invalid_port_is_asked_again_and_another_one_moves_the_local_address(app: Application) {
     let command = answering_the_port(&app, &["0", "70000", "web", "8010"]);
 
-    administrator_details(command, PASSWORD)
+    administrator_details(command.expects_question("Application name", ""), PASSWORD)
         .await
         .assert_successful()
         .assert_error_output_contains("from 1 to 65535")
@@ -646,9 +697,12 @@ fn on_a_real_domain() -> Application {
 
 #[laravel::test(app = on_a_real_domain)]
 async fn a_real_domain_keeps_its_address(app: Application) {
-    administrator_details(answering_the_port(&app, &["8010"]), PASSWORD)
-        .await
-        .assert_successful();
+    administrator_details(
+        answering_the_port(&app, &["8010"]).expects_question("Application name", ""),
+        PASSWORD,
+    )
+    .await
+    .assert_successful();
 
     let file = installed_file(&app).await;
     assert!(file.contains("APP_URL=https://example.org\n"), "{file}");
@@ -660,10 +714,13 @@ async fn a_busy_port_only_warns(app: Application) -> laravel::Result<()> {
     let busy = TcpListener::bind("127.0.0.1:0")?;
     let port = busy.local_addr()?.port().to_string();
 
-    administrator_details(answering_the_port(&app, &[&port]), PASSWORD)
-        .await
-        .assert_successful()
-        .assert_error_output_contains(&format!("Port {port} is already in use"));
+    administrator_details(
+        answering_the_port(&app, &[&port]).expects_question("Application name", ""),
+        PASSWORD,
+    )
+    .await
+    .assert_successful()
+    .assert_error_output_contains(&format!("Port {port} is already in use"));
 
     assert!(installed_file(&app).await.contains(&format!("SERVER_PORT={port}\n")));
     Ok(())
@@ -676,6 +733,7 @@ fn port_set_by_the_server() -> Application {
 #[laravel::test(app = port_set_by_the_server)]
 async fn a_port_answer_a_server_variable_would_override_installs_nothing(app: Application) -> laravel::Result<()> {
     answering_the_port(&app, &["8010"])
+        .expects_question("Application name", "")
         .await
         .assert_failed()
         .assert_error_output_contains("SERVER_PORT");
@@ -775,6 +833,7 @@ async fn a_function_answer_a_server_variable_would_override_installs_nothing(app
         .expects_confirmation("Turn on the contact form?", true)
         .expects_question("Admin Path", "admin-era")
         .expects_question("Server port", "")
+        .expects_question("Application name", "")
         .await
         .assert_failed()
         .assert_error_output_contains("ERACMS_NEWSLETTER");
@@ -805,6 +864,7 @@ async fn a_forced_reinstall_stopped_at_the_questions_leaves_the_database(app: Ap
         .expects_confirmation("Turn on the contact form?", true)
         .expects_question("Admin Path", "admin-era")
         .expects_question("Server port", "")
+        .expects_question("Application name", "")
         .await
         .assert_failed();
 
