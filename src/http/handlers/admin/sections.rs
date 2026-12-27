@@ -1,5 +1,6 @@
 //! The shared Create and Edit flow for sections with a form, as in eraCms PHP `AdminPagesController`. Each supplies its
-//! form declaration and its rules through `AdminForm`, this flow prepares the pages and handles the save.
+//! form declaration and its rules through `AdminForm` and its save through `AdminFormProcessor`, this flow prepares the
+//! pages and handles the save.
 //!
 //! A page's own query string is the list's, carried along to come back to the same page, filters and order.
 
@@ -12,7 +13,7 @@ use laravel::routing::Bound;
 use laravel::validation::ValidRequest;
 
 use super::{Notice, admin_label, list_query, website_locales};
-use crate::admin_form::{self, AdminForm, delete_with_gallery, gallery_tab};
+use crate::admin_form::{self, AdminForm, AdminFormProcessor, delete_with_gallery, gallery_tab};
 use crate::admin_list::{AdminList, Sections};
 use crate::models::AdminUser;
 
@@ -20,7 +21,7 @@ pub async fn create<S: AdminForm>(request: Request) -> laravel::Result<Response>
     form_page::<S>(None, &request).await
 }
 
-pub async fn store<S: AdminForm>(
+pub async fn store<S: AdminFormProcessor>(
     registry: Inject<Sections>,
     Authenticated(user): Authenticated<AdminUser>,
     input: ValidRequest<S::Input>,
@@ -52,7 +53,7 @@ pub async fn edit<S: AdminForm>(
 }
 
 /// Saves and stays on the edit page, keeping the list's query string it carries.
-pub async fn update<S: AdminForm>(
+pub async fn update<S: AdminFormProcessor>(
     Authenticated(user): Authenticated<AdminUser>,
     Bound(record): Bound<S>,
     input: ValidRequest<S::Input>,

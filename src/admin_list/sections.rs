@@ -4,7 +4,7 @@
 use laravel::prelude::{Router, route};
 
 use super::{Actions, AdminList, Column, Direction, SearchField};
-use crate::admin_form::AdminForm;
+use crate::admin_form::AdminFormProcessor;
 use crate::field_spec::FieldSpec;
 use crate::http::handlers::admin::{lists, sections};
 use crate::models::AdminUser;
@@ -104,7 +104,7 @@ impl SectionRoutes {
         }
     }
 
-    pub const fn with_form<S: AdminList + AdminForm>() -> Self {
+    pub const fn with_form<S: AdminList + AdminFormProcessor>() -> Self {
         Self {
             form: Some(FormUrls {
                 create: || route!(sections::create::<S>),

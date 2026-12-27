@@ -11,7 +11,6 @@ mod processor;
 
 use crate::field_spec::FieldSpec;
 use laravel::db::Builder;
-use laravel::http::Request;
 use laravel::model::{Column, Model};
 use laravel::routing::RouteModel;
 use laravel::validation::ValidatesRequest;
@@ -23,7 +22,7 @@ pub use fields::{FieldKind, FormField, FormTab, RelationOption, SORT_CLASS, WHOL
 pub use gallery::{Galleries, GalleryTab, PUBLISHERS, delete_with_gallery, galleries, gallery_tab, upload_limits};
 pub use media::{Cropper, ImageCrop, MediaUpload, SQUARE_CROPPER, StoredFile, image_crop, media_upload, media_uploads};
 pub use parent_tree::{TreeNode, TreeOption, ancestors_from, parent_tree};
-pub use processor::AdminFormProcessor;
+pub use processor::{AdminFormProcessor, FormTexts, PreparedSave, TranslatedRecord, submitted_media_claims};
 
 use crate::models::{AdminUser, Translated, translated};
 
@@ -91,12 +90,13 @@ pub trait AdminSection: Model<Key = u64> + RouteModel {
 }
 
 /// What an Admin Section with a form supplies to the one Create and Edit flow of `handlers::admin::sections`, as an
-/// eraCms PHP model does to `AdminPagesController`: its form declaration, its typed input and how it saves one.
+/// eraCms PHP model does to `AdminPagesController`: its form declaration and its typed input; how it saves one is its
+/// `AdminFormProcessor`.
 ///
 /// The same input shows a new record (`Default`) and a saved one (`From<&Self>`), as eraCms PHP prepares the form from
 /// an empty model or a loaded one.
 pub trait AdminForm: AdminSection {
-    type Input: ValidatesRequest + DeserializeOwned + Send + Serialize + Default + for<'a> From<&'a Self>;
+    type Input: ValidatesRequest + DeserializeOwned + Send + Sync + Serialize + Default + for<'a> From<&'a Self>;
 
     /// The fields of a new record, or of the saved `record`.
     fn fields(record: Option<&Self>, actor: &AdminUser)
@@ -111,23 +111,6 @@ pub trait AdminForm: AdminSection {
     /// The record's page on the website, for the form's preview.
     fn page_url(&self) -> Option<String> {
         None
-    }
-
-    /// Saves a new record, its dependent writes in the same transaction.
-    fn create_record(input: Self::Input, actor: &AdminUser) -> impl Future<Output = laravel::Result<Self>> + Send;
-
-    /// Saves the record, its dependent writes in the same transaction.
-    fn update_record(self, input: Self::Input, actor: &AdminUser) -> impl Future<Output = laravel::Result<()>> + Send;
-
-    /// Saves the record from the edit form that `request` submitted. A section supplies its own only when the save also
-    /// changes the session of the Admin User who saves.
-    fn update_from_request(
-        self,
-        input: Self::Input,
-        actor: &AdminUser,
-        _request: &Request,
-    ) -> impl Future<Output = laravel::Result<()>> + Send {
-        self.update_record(input, actor)
     }
 }
 

@@ -43,7 +43,7 @@ pub use newsletter::{Newsletter, NewsletterFactory, NewsletterSubscription};
 pub use product::{Product, ProductInput, ProductTextInput, ProductTranslation};
 pub use project::{Project, ProjectInput, ProjectTextInput, ProjectTranslation};
 pub use setting::{Setting, SettingFactory};
-pub use social::{Social, SocialFactory};
+pub use social::{Social, SocialFactory, SocialInput};
 pub use state::{State, StateFactory};
 pub(crate) mod role;
 mod user;

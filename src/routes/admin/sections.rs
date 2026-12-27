@@ -2,7 +2,7 @@ use laravel::http::{Next, Response, middleware};
 use laravel::prelude::*;
 
 use super::write_routes;
-use crate::admin_form::AdminForm;
+use crate::admin_form::{AdminForm, AdminFormProcessor};
 use crate::admin_list::{AdminList, ListSection, SectionAccess};
 use crate::field_spec::FieldSpec;
 use crate::http::handlers::admin::{
@@ -33,7 +33,10 @@ pub(crate) fn register_list_routes<S: AdminList>(route: &mut Router, section: &'
     });
 }
 
-pub(crate) fn register_form_routes<S: AdminList + AdminForm>(route: &mut Router, section: &'static ListSection) {
+pub(crate) fn register_form_routes<S: AdminList + AdminFormProcessor>(
+    route: &mut Router,
+    section: &'static ListSection,
+) {
     register_list_routes::<S>(route, section);
     let create = format!("/create/{}", S::SECTION);
     let edit = format!("/edit/{}/{{{}}}", S::SECTION, S::PARAMETER);

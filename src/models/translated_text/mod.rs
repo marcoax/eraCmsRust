@@ -157,21 +157,35 @@ macro_rules! translated_fields {
         }
 
         impl $input {
-            async fn take_validated_texts(&mut self, locales: &WebsiteLocales)
+            async fn validated_texts(&self, locales: &WebsiteLocales)
                 -> laravel::Result<$crate::models::translated_text::Texts<$text_input>> {
                 self.validate().await?;
                 use laravel::validation::Sometimes::Present;
                 let primary = $text_input {
-                    title: Present(std::mem::take(&mut self.title).into()),
-                    $($field: std::mem::take(&mut self.$field),)*
+                    title: Present(self.title.clone().into()),
+                    $($field: self.$field.clone(),)*
                     $(
-                        $slug: std::mem::take(&mut self.$slug),
-                        seo_title: std::mem::take(&mut self.seo_title),
-                        seo_description: std::mem::take(&mut self.seo_description),
+                        $slug: self.$slug.clone(),
+                        seo_title: self.seo_title.clone(),
+                        seo_description: self.seo_description.clone(),
                         seo_no_index: self.seo_no_index,
                     )?
                 };
-                $crate::models::translated_text::texts(primary, self.secondary.take(), locales)
+                $crate::models::translated_text::texts(primary, self.secondary.clone(), locales)
+            }
+        }
+
+        impl $crate::admin_form::TranslatedRecord for $record {
+            type TextInput = $input;
+            type Texts = $crate::models::translated_text::Texts<$text_input>;
+
+            async fn read_texts(input: &$input) -> laravel::Result<Self::Texts> {
+                let config = laravel::config();
+                input.validated_texts(config.section::<WebsiteLocales>()).await
+            }
+
+            async fn write_texts(&self, texts: &Self::Texts) -> laravel::Result<()> {
+                self.save_texts(texts).await
             }
         }
 
@@ -373,7 +387,7 @@ pub(crate) trait LocaleText {
 }
 
 /// The texts an input writes, each with its locale.
-pub(crate) struct Texts<T> {
+pub struct Texts<T> {
     pub written: Vec<(String, T)>,
 }
 

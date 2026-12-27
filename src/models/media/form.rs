@@ -52,10 +52,10 @@ impl Media {
     }
 
     /// Saves the metadata with its texts, or nothing at all.
-    pub async fn update_metadata(mut self, mut input: MediaInput) -> laravel::Result<()> {
+    pub async fn update_metadata(mut self, input: MediaInput) -> laravel::Result<()> {
         let config = laravel::config();
         let locales = config.section::<WebsiteLocales>();
-        let texts = input.take_validated_texts(locales).await?;
+        let texts = input.validated_texts(locales).await?;
 
         let category = resolve_optional(input.media_category_id, self.media_category_id);
         if let Some(category) = category.filter(|_| category != self.media_category_id) {

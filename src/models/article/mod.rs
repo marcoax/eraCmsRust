@@ -159,7 +159,7 @@ impl Article {
     /// The slug never follows a changed title: only a blank one is generated again, from the current title.
     pub async fn revise(&mut self, input: ArticleInput) -> laravel::Result<()> {
         input.validate_own_fields(Some(self.id)).await?;
-        *self = Self::save_form(Some(self.id), input).await?;
+        *self = Self::save_form(Some(self), input).await?;
         Ok(())
     }
 }

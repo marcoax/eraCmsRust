@@ -42,37 +42,6 @@ impl AdminForm for AdminUser {
         }
         Ok(values)
     }
-
-    async fn create_record(input: AdminUserInput, actor: &AdminUser) -> laravel::Result<Self> {
-        let values = Self::prepare(None, input, actor).await?;
-        db::transaction(async |_| {
-            let (_, actor) = actor.lock_su_and_authorize(SectionAccess::Store, None).await?;
-            values.ensure_roles_given_by(&actor).await?;
-            Self::write_new(&values).await
-        })
-        .await
-        .map_err(reject_taken_email)
-    }
-
-    async fn update_record(self, input: AdminUserInput, actor: &AdminUser) -> laravel::Result<()> {
-        self.save_form(input, actor).await.map(drop)
-    }
-
-    /// A new password ends the sessions opened with the old one, so whoever changes their own is logged in again here.
-    async fn update_from_request(
-        self,
-        input: AdminUserInput,
-        actor: &AdminUser,
-        request: &Request,
-    ) -> laravel::Result<()> {
-        let changes_own_password = self.id == actor.id && input.password.is_some();
-        let saved = self.save_form(input, actor).await?;
-        if changes_own_password {
-            AdminSession::stay_logged_in(request, &saved)?;
-            AdminSession::stay_remembered(request, &saved).await?;
-        }
-        Ok(())
-    }
 }
 
 async fn role_options(actor: &AdminUser) -> laravel::Result<Vec<RelationOption<u64>>> {
@@ -166,26 +135,57 @@ impl AdminFormProcessor for AdminUser {
         }
         Ok(())
     }
+
+    async fn create_record(input: AdminUserInput, actor: &AdminUser) -> laravel::Result<Self> {
+        let save = Self::prepare_save(None, input, actor).await?;
+        db::transaction(async |_| {
+            let (_, actor) = actor.lock_su_and_authorize(SectionAccess::Store, None).await?;
+            save.values.ensure_roles_given_by(&actor).await?;
+            Self::write_new(&save).await
+        })
+        .await
+        .map_err(reject_taken_email)
+    }
+
+    async fn update_record(self, input: AdminUserInput, actor: &AdminUser) -> laravel::Result<()> {
+        self.save_form(input, actor).await.map(drop)
+    }
+
+    /// A new password ends the sessions opened with the old one, so whoever changes their own is logged in again here.
+    async fn update_from_request(
+        self,
+        input: AdminUserInput,
+        actor: &AdminUser,
+        request: &Request,
+    ) -> laravel::Result<()> {
+        let changes_own_password = self.id == actor.id && input.password.is_some();
+        let saved = self.save_form(input, actor).await?;
+        if changes_own_password {
+            AdminSession::stay_logged_in(request, &saved)?;
+            AdminSession::stay_remembered(request, &saved).await?;
+        }
+        Ok(())
+    }
 }
 
 impl AdminUser {
     /// Saves the edit form and returns the Admin User as stored, with the new password hash.
     async fn save_form(mut self, input: AdminUserInput, actor: &AdminUser) -> laravel::Result<Self> {
-        let mut values = Self::prepare(Some(&self), input, actor).await?;
+        let mut save = Self::prepare_save(Some(&self), input, actor).await?;
         db::transaction(async |_| {
             let (su, actor) = actor.lock_su_and_authorize(SectionAccess::Edit, Some(self.id)).await?;
             // Who lost the right to assign roles while waiting would otherwise give themselves back the submitted ones.
             if !Self::field_spec().can_write("role", &actor) {
-                values.roles = None;
+                save.values.roles = None;
             }
             // The order the request follows before the lock: the rules of the form, then the target.
-            values.ensure_roles_given_by(&actor).await?;
+            save.values.ensure_roles_given_by(&actor).await?;
             Self::authorize_targets(&actor, &[self.id]).await?;
-            let stays_su = values.roles.as_ref().is_some_and(|roles| roles.contains(&su.id));
-            if !values.is_active || !stays_su {
+            let stays_su = save.values.roles.as_ref().is_some_and(|roles| roles.contains(&su.id));
+            if !save.values.is_active || !stays_su {
                 self.ensure_other_su(su.id).await?;
             }
-            self.write_changes(&values).await
+            self.write_changes(&save).await
         })
         .await
         .map_err(reject_taken_email)?;

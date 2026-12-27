@@ -493,7 +493,7 @@ async fn enabling_a_form_preserves_the_list_and_uses_the_configured_admin_path(
 
 mod image_only {
     use super::*;
-    use app::admin_form::{AdminForm, AdminSection, FormField, media_upload};
+    use app::admin_form::{AdminForm, AdminFormProcessor, AdminSection, FormField, media_upload};
     use app::admin_list::{AdminList, Column, ColumnBinding, ListColumns, NoFilters};
     use app::field_spec::{Field, FieldSpec};
     use app::models::UploadField;
@@ -586,11 +586,18 @@ mod image_only {
             let image = media_upload(Self::SECTION, IMAGE_KEY, &spec, record.and_then(|r| r.image_media_id)).await?;
             Ok(vec![FormField::new(IMAGE_KEY, "field.image", image)])
         }
+    }
 
-        async fn create_record(_: BannerInput, _: &AdminUser) -> laravel::Result<Self> {
+    impl AdminFormProcessor for Banner {
+        type Prepared = ();
+
+        async fn prepare(_: Option<&Self>, _: BannerInput, _: &AdminUser) -> laravel::Result<()> {
             unreachable!()
         }
-        async fn update_record(self, _: BannerInput, _: &AdminUser) -> laravel::Result<()> {
+        async fn insert(_: &()) -> laravel::Result<Self> {
+            unreachable!()
+        }
+        async fn change(&mut self, _: &()) -> laravel::Result<()> {
             unreachable!()
         }
     }

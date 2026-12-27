@@ -7,15 +7,16 @@ use laravel::time::civil::{Date, Time};
 use laravel::validation::{InvalidInput, Sometimes};
 use serde_json::{Map, Value, json};
 
-use super::{Article, Example, ExampleInput, ExampleTextInput};
+use super::{Article, Example, ExampleInput};
 use crate::admin_fields::SORT;
-use crate::admin_form::{self, AdminForm, AdminFormProcessor, AdminSection, FieldKind, FormField, RelationOption};
-use crate::config::website_locales::WebsiteLocales;
+use crate::admin_form::{
+    self, AdminForm, AdminFormProcessor, AdminSection, FieldKind, FormField, FormTexts, RelationOption,
+    submitted_media_claims,
+};
 use crate::models::article::lock_article_writes;
 use crate::models::coordinates::parse_coordinate;
 use crate::models::date_fields::{parse_date, parse_optional, parse_time};
-use crate::models::media::{CroppedImage, Media};
-use crate::models::translated_text::Texts;
+use crate::models::media::Media;
 
 /// The fields that show a Field Kind without a column to save it in.
 const UNSAVED: [&str; 6] = [
@@ -118,14 +119,6 @@ impl AdminForm for Example {
 
         Ok(values)
     }
-
-    async fn create_record(input: ExampleInput, _: &crate::models::AdminUser) -> laravel::Result<Self> {
-        Example::save_form(None, input).await
-    }
-
-    async fn update_record(self, input: ExampleInput, _: &crate::models::AdminUser) -> laravel::Result<()> {
-        Example::save_form(Some(self.id), input).await.map(drop)
-    }
 }
 
 #[derive(Fill)]
@@ -154,23 +147,19 @@ pub struct ExampleValues {
     cropped: Option<Media>,
     #[fill(skip)]
     articles: Vec<u64>,
-    #[fill(skip)]
-    texts: Texts<ExampleTextInput>,
 }
 
 impl ExampleValues {
     /// Stores a new crop, the last step that can fail: the save deletes it if it does not go through.
-    async fn new(mut input: ExampleInput) -> laravel::Result<Self> {
+    async fn new(input: ExampleInput) -> laravel::Result<Self> {
         SORT.validate("sort", input.sort).await?;
-        let config = laravel::config();
-        let texts = input.take_validated_texts(config.section::<WebsiteLocales>()).await?;
         let date = parse_optional(&input.date, parse_date)?;
         let date_start = parse_date(input.date_start.as_deref())?;
         let date_end = parse_date(input.date_end.as_deref())?;
         let time = parse_optional(&input.time, parse_time)?;
         let lat = parse_coordinate(input.lat.as_deref())?;
         let lng = parse_coordinate(input.lng.as_deref())?;
-        let cropped = match input.image_crop.as_deref().and_then(CroppedImage::of_image) {
+        let cropped = match input.new_crop() {
             Some(image) => Some(Media::store_cropped(&image, Example::SECTION).await?),
             None => None,
         };
@@ -195,7 +184,6 @@ impl ExampleValues {
             sort: input.sort,
             cropped,
             articles: input.example_articles,
-            texts,
         })
     }
 
@@ -246,6 +234,8 @@ impl ExampleValues {
 impl AdminFormProcessor for Example {
     type Prepared = ExampleValues;
 
+    const TEXTS: Option<FormTexts<Self>> = Some(FormTexts::FORM);
+
     async fn prepare(
         _: Option<&Self>,
         input: ExampleInput,
@@ -254,14 +244,17 @@ impl AdminFormProcessor for Example {
         ExampleValues::new(input).await
     }
 
-    fn media_claims(values: &ExampleValues) -> Vec<(&'static str, Option<u64>)> {
+    fn media_claims(input: &ExampleInput) -> laravel::Result<Vec<(&'static str, Option<u64>)>> {
+        let mut claims = submitted_media_claims::<Self>(input)?;
         // A new crop is stored by this save and attached to nothing yet: only a kept one is claimed.
-        let kept_crop = values.image_crop_media_id.filter(|_| values.cropped.is_none());
-        vec![
-            ("image_media_id", values.image_media_id),
-            ("doc_media_id", values.doc_media_id),
-            ("image_crop_media_id", kept_crop),
-        ]
+        if input.new_crop().is_some() {
+            for (column, id) in &mut claims {
+                if *column == "image_crop_media_id" {
+                    *id = None;
+                }
+            }
+        }
+        Ok(claims)
     }
 
     async fn insert(values: &ExampleValues) -> laravel::Result<Self> {
@@ -286,26 +279,33 @@ impl AdminFormProcessor for Example {
     }
 
     async fn write_dependents(&self, values: &ExampleValues) -> laravel::Result<()> {
-        self.save_texts(&values.texts).await?;
         self.articles().sync(&values.articles).await?;
         Ok(())
+    }
+
+    async fn create_record(input: ExampleInput, _: &crate::models::AdminUser) -> laravel::Result<Self> {
+        Example::save_form(None, input).await
+    }
+
+    async fn update_record(self, input: ExampleInput, _: &crate::models::AdminUser) -> laravel::Result<()> {
+        Example::save_form(Some(self.id), input).await.map(drop)
     }
 }
 
 impl Example {
     /// Saves a new Example, or the one `id` names, retrying a transaction the database cancels.
     pub async fn save_form(id: Option<u64>, input: ExampleInput) -> laravel::Result<Example> {
-        let values = ExampleValues::new(input).await?;
+        let save = Self::prepare_save_with(input, ExampleValues::new).await?;
         let saved = db::transaction_with_attempts(3, async |_| {
             lock_article_writes().await?;
-            values.validate_articles().await?;
+            save.values.validate_articles().await?;
             match id {
                 Some(id) => {
                     let mut example = Example::find_or_fail(id).await?;
-                    example.write_changes(&values).await?;
+                    example.write_changes(&save).await?;
                     Ok(example)
                 }
-                None => Example::write_new(&values).await,
+                None => Example::write_new(&save).await,
             }
         })
         .await;
@@ -313,7 +313,7 @@ impl Example {
         if saved
             .as_ref()
             .is_err_and(|error| error.downcast_ref::<db::AfterCommitError>().is_none())
-            && let Some(media) = values.cropped
+            && let Some(media) = save.values.cropped
         {
             let id = media.id;
             if let Err(error) = media.delete().await {
