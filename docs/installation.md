@@ -46,7 +46,9 @@ Choose **SQLite** for a local trial. The application opens a database file at `s
    cargo run
    ```
 
-   Wait for `Server running at`. Open the [website](http://localhost:8000/) and the [default admin login](http://localhost:8000/admin-era/login), or use the addresses printed by the installer if you chose another Admin Path or server port. Sign in with the email and password you entered. The admin dashboard should open. Stop with Ctrl+C and restart from the same directory with `cargo run`.
+   With the [Laravel CLI](#local-development) installed you can run `laravel dev` instead, which also starts a queue worker and Vite, and reloads as you edit the code.
+
+   Wait for `Server running at`. Open the [website](http://localhost:8000/) and the [default admin login](http://localhost:8000/admin-era/login), or use the addresses printed by the installer if you chose another Admin Path or server port. Sign in with the email and password you entered. The admin dashboard should open. Stop with Ctrl+C and restart from the same directory with the same command.
 
 ## Installer questions
 
@@ -83,6 +85,35 @@ To use a database that the questions do not cover, such as a PostgreSQL connecti
 > `cargo run -- eracms:install --force` **deletes tables, views and their data without confirmation**. On PostgreSQL it removes the objects on the connection's search path and dependent objects in other schemas, while preserving objects owned by extensions. Uploaded files under `storage/app/media` stay on disk. Check the configured database first. The installer and seeders refuse to run in production.
 
 ## Local development
+
+`laravel dev` starts the server, a queue worker and the Vite asset server together. It rebuilds the application when the Rust code or `.env` changes and updates the browser when the frontend changes. The queue worker is what sends queued emails, which `cargo run` alone does not do.
+
+If you still need the Laravel CLI, run the installer for your platform. On macOS and Linux, use the following command.
+
+```shell
+curl -fsSL https://laravel.com/install.sh | sh
+```
+
+On Windows, run the installer in PowerShell.
+
+```powershell
+powershell -ExecutionPolicy Bypass -c "irm https://laravel.com/install.ps1 | iex"
+```
+
+Open a new terminal and run `laravel --version`. It should start with `Laravel CLI`. From the project directory, start development with the following command.
+
+```shell
+laravel dev
+```
+
+If the version check shows `Laravel Installer` or resolves to a Laravel Herd command, start the Rust CLI by its full path.
+
+- On macOS and Linux, run `~/.laravel/bin/laravel dev`.
+- In Windows PowerShell, run `& "$env:USERPROFILE\.laravel\bin\laravel.exe" dev`.
+
+To make the short `laravel` command use the Rust CLI, put `$HOME/.laravel/bin` before the Herd or Composer directories in your shell's `PATH`. On Windows, move `%USERPROFILE%\.laravel\bin` above those directories in your user `Path`. Open a new terminal and check `laravel --version` again.
+
+Without the CLI, `npm run dev` starts the same three processes. The CLI also runs the application's commands: `laravel eracms:install` is the same as `cargo run -- eracms:install`.
 
 After installing, with `APP_ENV=local`, create one login per role and a website user:
 

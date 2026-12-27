@@ -90,6 +90,8 @@ pub(super) fn field_spec() -> FieldSpec {
 }
 ```
 
+[Admin fields](../admin-fields.md) lists every field type.
+
 `list.rs` declares the filters and the columns, abridged here. Only `is_active` is writable:
 
 ```rust
