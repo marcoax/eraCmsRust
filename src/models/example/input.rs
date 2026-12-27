@@ -8,7 +8,7 @@ use crate::admin_form::AdminSection;
 use crate::models::{
     coordinates::coordinate_text,
     date_fields::{date_text, time_text},
-    media::ValidCrop,
+    media::{CroppedImage, ValidCrop},
 };
 #[laravel::input]
 #[derive(Debug, Default, Clone, Serialize)]
@@ -68,6 +68,11 @@ impl ExampleInput {
             title: Some(title.into()),
             ..Self::default()
         }
+    }
+
+    /// The new crop the save stores in place of the kept one.
+    pub(super) fn new_crop(&self) -> Option<CroppedImage> {
+        self.image_crop.as_deref().and_then(CroppedImage::of_image)
     }
 }
 

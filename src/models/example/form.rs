@@ -16,7 +16,7 @@ use crate::admin_form::{
 use crate::models::article::lock_article_writes;
 use crate::models::coordinates::parse_coordinate;
 use crate::models::date_fields::{parse_date, parse_optional, parse_time};
-use crate::models::media::{CroppedImage, Media};
+use crate::models::media::Media;
 
 /// The fields that show a Field Kind without a column to save it in.
 const UNSAVED: [&str; 6] = [
@@ -159,7 +159,7 @@ impl ExampleValues {
         let time = parse_optional(&input.time, parse_time)?;
         let lat = parse_coordinate(input.lat.as_deref())?;
         let lng = parse_coordinate(input.lng.as_deref())?;
-        let cropped = match input.image_crop.as_deref().and_then(CroppedImage::of_image) {
+        let cropped = match input.new_crop() {
             Some(image) => Some(Media::store_cropped(&image, Example::SECTION).await?),
             None => None,
         };
@@ -247,7 +247,7 @@ impl AdminFormProcessor for Example {
     fn media_claims(input: &ExampleInput) -> laravel::Result<Vec<(&'static str, Option<u64>)>> {
         let mut claims = submitted_media_claims::<Self>(input)?;
         // A new crop is stored by this save and attached to nothing yet: only a kept one is claimed.
-        if input.image_crop.as_deref().and_then(CroppedImage::of_image).is_some() {
+        if input.new_crop().is_some() {
             for (column, id) in &mut claims {
                 if *column == "image_crop_media_id" {
                     *id = None;

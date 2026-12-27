@@ -141,8 +141,8 @@ pub struct PreparedSave<S: AdminFormProcessor> {
     claims: Vec<(&'static str, Option<u64>)>,
 }
 
-/// The claims of the media the input submits, each under the column of the same name. A column the input has no field
-/// for gets no claim, which `claim_media` refuses.
+/// The claims of the media the input submits, each under the column of the same name. A column the input has no key
+/// for gets no claim, and `claim_media` panics on it.
 pub fn submitted_media_claims<S: AdminForm>(input: &S::Input) -> laravel::Result<Vec<(&'static str, Option<u64>)>> {
     if S::ATTACHED_MEDIA.is_empty() {
         return Ok(Vec::new());
