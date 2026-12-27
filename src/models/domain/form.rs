@@ -18,14 +18,6 @@ impl AdminForm for Domain {
     async fn extra_values(domain: Option<&Domain>) -> laravel::Result<Map<String, Value>> {
         Domain::text_form_values(domain).await
     }
-
-    async fn create_record(input: DomainInput, actor: &AdminUser) -> laravel::Result<Self> {
-        Self::process_create(input, actor).await
-    }
-
-    async fn update_record(self, input: DomainInput, actor: &AdminUser) -> laravel::Result<()> {
-        self.process_update(input, actor).await
-    }
 }
 
 #[derive(Fill)]

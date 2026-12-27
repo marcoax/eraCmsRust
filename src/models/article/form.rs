@@ -56,14 +56,6 @@ impl AdminForm for Article {
 
         Some(format!("{}{path}", laravel::config().app.url))
     }
-
-    async fn create_record(input: ArticleInput, _: &AdminUser) -> laravel::Result<Self> {
-        Article::save_form(None, input).await
-    }
-
-    async fn update_record(self, input: ArticleInput, _: &AdminUser) -> laravel::Result<()> {
-        Article::save_form(Some(self.id), input).await.map(drop)
-    }
 }
 
 #[derive(Fill)]
@@ -160,6 +152,14 @@ impl AdminFormProcessor for Article {
 
     async fn write_dependents(&self, values: &ArticleValues) -> laravel::Result<()> {
         self.save_texts(&values.texts).await
+    }
+
+    async fn create_record(input: ArticleInput, _: &AdminUser) -> laravel::Result<Self> {
+        Article::save_form(None, input).await
+    }
+
+    async fn update_record(self, input: ArticleInput, _: &AdminUser) -> laravel::Result<()> {
+        Article::save_form(Some(self.id), input).await.map(drop)
     }
 }
 

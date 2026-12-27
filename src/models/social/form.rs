@@ -14,14 +14,6 @@ impl AdminForm for Social {
 
         Ok(Self::field_spec().form_fields_with(uploads))
     }
-
-    async fn create_record(input: SocialInput, actor: &AdminUser) -> laravel::Result<Self> {
-        Self::process_create(input, actor).await
-    }
-
-    async fn update_record(self, input: SocialInput, actor: &AdminUser) -> laravel::Result<()> {
-        self.process_update(input, actor).await
-    }
 }
 
 #[derive(Fill)]

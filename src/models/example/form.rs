@@ -118,14 +118,6 @@ impl AdminForm for Example {
 
         Ok(values)
     }
-
-    async fn create_record(input: ExampleInput, _: &crate::models::AdminUser) -> laravel::Result<Self> {
-        Example::save_form(None, input).await
-    }
-
-    async fn update_record(self, input: ExampleInput, _: &crate::models::AdminUser) -> laravel::Result<()> {
-        Example::save_form(Some(self.id), input).await.map(drop)
-    }
 }
 
 #[derive(Fill)]
@@ -289,6 +281,14 @@ impl AdminFormProcessor for Example {
         self.save_texts(&values.texts).await?;
         self.articles().sync(&values.articles).await?;
         Ok(())
+    }
+
+    async fn create_record(input: ExampleInput, _: &crate::models::AdminUser) -> laravel::Result<Self> {
+        Example::save_form(None, input).await
+    }
+
+    async fn update_record(self, input: ExampleInput, _: &crate::models::AdminUser) -> laravel::Result<()> {
+        Example::save_form(Some(self.id), input).await.map(drop)
     }
 }
 

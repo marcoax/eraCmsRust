@@ -1,11 +1,12 @@
 use laravel::db;
+use laravel::http::Request;
 
 use super::AdminForm;
 use crate::models::{AdminUser, claim_media};
 
 /// The save shared by Create and Edit, as eraCms PHP `AdminFormFieldsProcessor`: prepare the values once, then claim
-/// the Attached Media and write the record and what depends on it in one transaction. The section supplies the typed steps and its `AdminForm` calls
-/// `process_create` and `process_update`.
+/// the Attached Media and write the record and what depends on it in one transaction. The section supplies the typed
+/// steps.
 ///
 /// An operation with its own transaction, such as one that takes a lock and retries, calls `prepare` before opening it
 /// and `write_new` or `write_changes` inside. Each attempt has to load the record it changes.
@@ -55,14 +56,16 @@ pub trait AdminFormProcessor: AdminForm {
         }
     }
 
-    fn process_create(input: Self::Input, actor: &AdminUser) -> impl Future<Output = laravel::Result<Self>> + Send {
+    /// Saves a new record, its dependent writes in the same transaction.
+    fn create_record(input: Self::Input, actor: &AdminUser) -> impl Future<Output = laravel::Result<Self>> + Send {
         async {
             let values = Self::prepare(None, input, actor).await?;
             db::transaction(async |_| Self::write_new(&values).await).await
         }
     }
 
-    fn process_update(
+    /// Saves the record, its dependent writes in the same transaction.
+    fn update_record(
         mut self,
         input: Self::Input,
         actor: &AdminUser,
@@ -71,5 +74,16 @@ pub trait AdminFormProcessor: AdminForm {
             let values = Self::prepare(Some(&self), input, actor).await?;
             db::transaction(async |_| self.write_changes(&values).await).await
         }
+    }
+
+    /// Saves the record from the edit form that `request` submitted. A section supplies its own only when the save also
+    /// changes the session of the Admin User who saves.
+    fn update_from_request(
+        self,
+        input: Self::Input,
+        actor: &AdminUser,
+        _request: &Request,
+    ) -> impl Future<Output = laravel::Result<()>> + Send {
+        self.update_record(input, actor)
     }
 }

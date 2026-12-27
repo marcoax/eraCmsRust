@@ -101,14 +101,6 @@ impl AdminForm for Poster {
     async fn fields(record: Option<&Self>, _: &AdminUser) -> laravel::Result<Vec<FormField>> {
         Ok(Self::field_spec().form_fields_with(media_uploads(record).await?))
     }
-
-    async fn create_record(input: PosterInput, actor: &AdminUser) -> laravel::Result<Self> {
-        Self::process_create(input, actor).await
-    }
-
-    async fn update_record(self, input: PosterInput, actor: &AdminUser) -> laravel::Result<()> {
-        self.process_update(input, actor).await
-    }
 }
 
 #[derive(Fill)]

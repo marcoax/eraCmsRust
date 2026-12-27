@@ -66,14 +66,6 @@ impl AdminForm for Album {
     async fn fields(_: Option<&Self>, _: &AdminUser) -> laravel::Result<Vec<FormField>> {
         unreachable!("the tests only save")
     }
-
-    async fn create_record(input: AlbumInput, actor: &AdminUser) -> laravel::Result<Self> {
-        Self::process_create(input, actor).await
-    }
-
-    async fn update_record(self, input: AlbumInput, actor: &AdminUser) -> laravel::Result<()> {
-        self.process_update(input, actor).await
-    }
 }
 
 #[derive(Fill)]

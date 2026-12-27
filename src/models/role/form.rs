@@ -11,14 +11,6 @@ impl AdminForm for Role {
     async fn fields(_record: Option<&Self>, _: &AdminUser) -> laravel::Result<Vec<FormField>> {
         Ok(Self::field_spec().form_fields())
     }
-
-    async fn create_record(input: RoleInput, actor: &AdminUser) -> laravel::Result<Self> {
-        Self::process_create(input, actor).await
-    }
-
-    async fn update_record(self, input: RoleInput, actor: &AdminUser) -> laravel::Result<()> {
-        self.process_update(input, actor).await
-    }
 }
 
 #[derive(Fill)]

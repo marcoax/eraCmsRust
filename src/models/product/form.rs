@@ -29,14 +29,6 @@ impl AdminForm for Product {
     async fn extra_values(product: Option<&Self>) -> laravel::Result<Map<String, Value>> {
         Self::text_form_values(product).await
     }
-
-    async fn create_record(input: ProductInput, actor: &AdminUser) -> laravel::Result<Self> {
-        Self::process_create(input, actor).await
-    }
-
-    async fn update_record(self, input: ProductInput, actor: &AdminUser) -> laravel::Result<()> {
-        self.process_update(input, actor).await
-    }
 }
 
 #[derive(Fill)]

@@ -20,14 +20,6 @@ impl AdminForm for State {
             .collect();
         Ok(Self::field_spec().form_fields_with([("country_id", FieldKind::Select { options })]))
     }
-
-    async fn create_record(input: StateInput, actor: &AdminUser) -> laravel::Result<Self> {
-        Self::process_create(input, actor).await
-    }
-
-    async fn update_record(self, input: StateInput, actor: &AdminUser) -> laravel::Result<()> {
-        self.process_update(input, actor).await
-    }
 }
 
 #[derive(Fill)]

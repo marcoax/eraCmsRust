@@ -48,14 +48,6 @@ impl AdminForm for News {
 
         Ok(values)
     }
-
-    async fn create_record(input: NewsInput, actor: &AdminUser) -> laravel::Result<Self> {
-        Self::process_create(input, actor).await
-    }
-
-    async fn update_record(self, input: NewsInput, actor: &AdminUser) -> laravel::Result<()> {
-        self.process_update(input, actor).await
-    }
 }
 
 #[derive(Fill)]

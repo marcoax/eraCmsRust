@@ -19,14 +19,6 @@ impl AdminForm for Tag {
     async fn extra_values(tag: Option<&Self>) -> laravel::Result<Map<String, Value>> {
         Tag::text_form_values(tag).await
     }
-
-    async fn create_record(input: TagInput, actor: &AdminUser) -> laravel::Result<Self> {
-        Self::process_create(input, actor).await
-    }
-
-    async fn update_record(self, input: TagInput, actor: &AdminUser) -> laravel::Result<()> {
-        self.process_update(input, actor).await
-    }
 }
 
 #[derive(Fill)]

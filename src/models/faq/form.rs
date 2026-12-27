@@ -20,14 +20,6 @@ impl AdminForm for Faq {
     async fn extra_values(faq: Option<&Faq>) -> laravel::Result<Map<String, Value>> {
         Faq::text_form_values(faq).await
     }
-
-    async fn create_record(input: FaqInput, actor: &AdminUser) -> laravel::Result<Self> {
-        Self::process_create(input, actor).await
-    }
-
-    async fn update_record(self, input: FaqInput, actor: &AdminUser) -> laravel::Result<()> {
-        self.process_update(input, actor).await
-    }
 }
 
 #[derive(Fill)]

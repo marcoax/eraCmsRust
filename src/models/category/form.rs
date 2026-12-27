@@ -27,14 +27,6 @@ impl AdminForm for Category {
     async fn extra_values(category: Option<&Self>) -> laravel::Result<Map<String, Value>> {
         Category::text_form_values(category).await
     }
-
-    async fn create_record(input: CategoryInput, actor: &AdminUser) -> laravel::Result<Self> {
-        Self::process_create(input, actor).await
-    }
-
-    async fn update_record(self, input: CategoryInput, actor: &AdminUser) -> laravel::Result<()> {
-        self.process_update(input, actor).await
-    }
 }
 
 #[derive(Fill)]

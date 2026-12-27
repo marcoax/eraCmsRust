@@ -19,14 +19,6 @@ impl AdminForm for Metric {
     async fn extra_values(metric: Option<&Metric>) -> laravel::Result<Map<String, Value>> {
         Metric::text_form_values(metric).await
     }
-
-    async fn create_record(input: MetricInput, actor: &AdminUser) -> laravel::Result<Self> {
-        Self::process_create(input, actor).await
-    }
-
-    async fn update_record(self, input: MetricInput, actor: &AdminUser) -> laravel::Result<()> {
-        self.process_update(input, actor).await
-    }
 }
 
 #[derive(Fill)]

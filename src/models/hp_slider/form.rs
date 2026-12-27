@@ -20,14 +20,6 @@ impl AdminForm for HpSlider {
     async fn extra_values(slide: Option<&HpSlider>) -> laravel::Result<Map<String, Value>> {
         HpSlider::text_form_values(slide).await
     }
-
-    async fn create_record(input: HpSliderInput, actor: &AdminUser) -> laravel::Result<Self> {
-        Self::process_create(input, actor).await
-    }
-
-    async fn update_record(self, input: HpSliderInput, actor: &AdminUser) -> laravel::Result<()> {
-        self.process_update(input, actor).await
-    }
 }
 
 #[derive(Fill)]
