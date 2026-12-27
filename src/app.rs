@@ -3,12 +3,13 @@ use laravel::head::Head;
 use laravel::http::redirect;
 use laravel::{Application, inertia, model};
 
+use crate::admin_list::AccessRefused;
 use crate::config::admin_path::AdminPath;
 use crate::config::password_policy::PasswordPolicy;
 use crate::config::trusted_proxies::TrustedProxies;
 use crate::config::website_locales::WebsiteLocales;
 use crate::http::guards::{AdminSessionEnded, attach_admin_remember_cookie, note_admin_remember_cookie};
-use crate::http::handlers::admin::sessions;
+use crate::http::handlers::admin::{dashboard, sessions};
 use crate::http::middleware::{HandleInertiaRequests, example_middleware};
 use crate::models::User;
 use crate::routes;
@@ -49,6 +50,9 @@ pub(crate) fn configure_sections(sections: crate::admin_list::Sections) -> Appli
         .with_errors(|errors, _| {
             errors.render(|_: &AdminSessionEnded, request, _| {
                 (!request.expects_json()).then(|| redirect!(sessions::create))
+            });
+            errors.render(|refused: &AccessRefused, _, _| {
+                matches!(refused, AccessRefused::SectionClosed).then(|| redirect!(dashboard::show))
             });
         })
         .with_middleware(|middleware, config| {

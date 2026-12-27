@@ -74,7 +74,7 @@ pub async fn destroy<S: AdminList>(
     let record = S::find_with_title(record.id()).await?;
     let title = record.title().to_owned();
 
-    match delete_with_gallery(record).await {
+    match delete_with_gallery(record, &user).await {
         Ok(()) => Notice::success("dialog.deletedItems").with("count", 1).flash()?,
         Err(error) => match S::refused_deletion(&error) {
             Some(label) => Notice::error(label).with("record", title).flash()?,

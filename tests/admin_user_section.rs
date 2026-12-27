@@ -320,6 +320,59 @@ async fn bulk_delete_of_every_active_superuser_leaves_one(app: Application) -> l
     Ok(())
 }
 
+/// The trigger takes `su` away between the two deletions, as another superuser could.
+#[laravel::test]
+async fn a_bulk_delete_stops_once_the_admin_user_may_no_longer_delete(app: Application) -> laravel::Result<()> {
+    let (actor, session) = login(&app, "su").await?;
+    let (first, second) = (
+        AdminUser::factory().create().await?,
+        AdminUser::factory().create().await?,
+    );
+    for statement in [
+        format!(
+            "CREATE FUNCTION demote() RETURNS trigger LANGUAGE plpgsql AS \
+             'BEGIN DELETE FROM admin_user_role WHERE admin_user_id = {}; RETURN NULL; END'",
+            actor.id
+        ),
+        "CREATE TRIGGER demote AFTER DELETE ON admin_users EXECUTE FUNCTION demote()".to_owned(),
+    ] {
+        laravel::db::default_connection()?
+            .query(laravel::db::AssertSqlSafe(statement))
+            .statement()
+            .await?;
+    }
+
+    authenticated(app.delete(LIST).from(LIST), &session)
+        .form([("ids[]", first.id), ("ids[]", second.id)])
+        .await
+        .assert_forbidden();
+
+    let left = AdminUser::query()
+        .filter(AdminUser::id.is_in([first.id, second.id]))
+        .count()
+        .await?;
+    assert_eq!(left, 1);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_bulk_delete_with_the_own_record_deletes_the_others_too(app: Application) -> laravel::Result<()> {
+    let (actor, session) = login(&app, "su").await?;
+    AdminUser::factory().su().create().await?;
+    let other = AdminUser::factory().create().await?;
+    authenticated(app.delete(LIST).from(LIST), &session)
+        .form([("ids[]", actor.id), ("ids[]", other.id)])
+        .await
+        .assert_redirect_to(LIST);
+    assert!(
+        !AdminUser::query()
+            .filter(AdminUser::id.is_in([actor.id, other.id]))
+            .exists()
+            .await?
+    );
+    Ok(())
+}
+
 const CREATE: &str = "/admin-era/create/adminusers";
 
 fn user_form(role: u64) -> Value {

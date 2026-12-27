@@ -1,5 +1,7 @@
 //! Section actions: which ones a section offers and which Admin Users may take them.
 
+use laravel::errors::Status;
+
 use super::ListSection;
 use crate::models::AdminUser;
 
@@ -74,7 +76,69 @@ impl ActionAvailability {
     }
 }
 
+/// Which eraCms PHP `AdminRole` middleware a route of an Admin Section follows.
+#[derive(Clone, Copy)]
+pub enum SectionAccess {
+    /// The list, as `AdminRole`.
+    List,
+    /// The new record form, as `AdminCreateRole`.
+    Create,
+    Store,
+    /// The edit form and the form saves, as `AdminEditRole` and `AdminStoreRole`.
+    Edit,
+    /// A save from the list, as `AdminJsonStoreRole`.
+    ListEdit,
+    /// A delete from the list, one row or the selection, as `AdminJsonDeleteRole`.
+    Delete,
+    DeleteSelection,
+}
+
+/// A request the roles of an Admin User do not allow.
+#[derive(Debug, thiserror::Error, Status)]
+pub enum AccessRefused {
+    #[error("Forbidden")]
+    #[status(403)]
+    Forbidden,
+    /// A page or a form of a section closed to them. `src/app.rs` sends them to the dashboard.
+    #[error("The section is closed to this Admin User.")]
+    #[status(403)]
+    SectionClosed,
+}
+
 impl ListSection {
+    /// Refuses an Admin User whose roles do not allow `access`, to the record `id` when the request names one. As PHP,
+    /// a refused page goes back to the dashboard and a refused list write answers 403.
+    pub fn authorize(&self, user: &AdminUser, access: SectionAccess, id: Option<u64>) -> Result<(), AccessRefused> {
+        let allowed = match access {
+            SectionAccess::List => self.is_open_to(user),
+            SectionAccess::Create => self.can_create(user),
+            SectionAccess::Store => {
+                self.actions.create.allows(user)
+                    && if self.actions.store_requires_section_role {
+                        self.is_open_to(user)
+                    } else {
+                        self.is_editable_by(user)
+                    }
+            }
+            SectionAccess::Edit => id.map_or_else(|| self.can_edit(user), |id| self.can_edit_record(user, id)),
+            SectionAccess::ListEdit => self.can_edit(user),
+            SectionAccess::Delete => self.can_delete(user),
+            SectionAccess::DeleteSelection => self.is_selectable_by(user),
+        };
+        if allowed {
+            return Ok(());
+        }
+        let is_list_write = matches!(
+            access,
+            SectionAccess::ListEdit | SectionAccess::Delete | SectionAccess::DeleteSelection
+        );
+        Err(if is_list_write || self.is_open_to(user) {
+            AccessRefused::Forbidden
+        } else {
+            AccessRefused::SectionClosed
+        })
+    }
+
     /// Whether the Admin User holds one of the section's roles, as PHP `AdminAcl::canViewSection`: the menu, the list,
     /// the new record form and deletion ask this.
     pub fn is_open_to(&self, admin_user: &AdminUser) -> bool {

@@ -7,7 +7,7 @@ use laravel::prelude::*;
 use serde::Serialize;
 
 use crate::admin_form::AdminSection;
-use crate::admin_list::{ListSection, Sections};
+use crate::admin_list::{ListSection, SectionAccess, Sections};
 use crate::http::guards::AdminSession;
 use crate::http::handlers::admin::{dashboard, impersonations, sessions};
 use crate::models::AdminUser;
@@ -134,23 +134,6 @@ pub async fn authenticate_admin(
     Ok(next.run(request).await)
 }
 
-/// Which eraCms PHP `AdminRole` middleware a route of an Admin Section follows.
-#[derive(Clone, Copy)]
-pub enum SectionAccess {
-    /// The list, as `AdminRole`.
-    List,
-    /// The new record form, as `AdminCreateRole`.
-    Create,
-    Store,
-    /// The edit form and the form saves, as `AdminEditRole` and `AdminStoreRole`.
-    Edit,
-    /// A save from the list, as `AdminJsonStoreRole`.
-    ListEdit,
-    /// A delete from the list, one row or the selection, as `AdminJsonDeleteRole`.
-    Delete,
-    DeleteSelection,
-}
-
 #[middleware]
 pub async fn require_list_access(
     registry: Inject<Sections>,
@@ -175,39 +158,9 @@ pub async fn require_section_role(
     section: &'static ListSection,
     access: SectionAccess,
 ) -> laravel::Result<Response> {
-    let allowed = match access {
-        SectionAccess::List => section.is_open_to(&admin_user),
-        SectionAccess::Create => section.can_create(&admin_user),
-        SectionAccess::Store => {
-            section.actions.create.allows(&admin_user)
-                && if section.actions.store_requires_section_role {
-                    section.is_open_to(&admin_user)
-                } else {
-                    section.is_editable_by(&admin_user)
-                }
-        }
-        SectionAccess::Edit => request
-            .route(section.routes.parameter)
-            .and_then(|id| id.parse().ok())
-            .map_or_else(
-                || section.can_edit(&admin_user),
-                |id| section.can_edit_record(&admin_user, id),
-            ),
-        SectionAccess::ListEdit => section.can_edit(&admin_user),
-        SectionAccess::Delete => section.can_delete(&admin_user),
-        SectionAccess::DeleteSelection => section.is_selectable_by(&admin_user),
-    };
-    if allowed {
-        return Ok(next.run(request).await);
-    }
-    if matches!(
-        access,
-        SectionAccess::ListEdit | SectionAccess::Delete | SectionAccess::DeleteSelection
-    ) || section.is_open_to(&admin_user)
-    {
-        laravel::abort!(403);
-    }
-    Ok(redirect!(dashboard::show).into_response())
+    let id = request.route(section.routes.parameter).and_then(|id| id.parse().ok());
+    section.authorize(&admin_user, access, id)?;
+    Ok(next.run(request).await)
 }
 
 #[middleware]

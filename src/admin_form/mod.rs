@@ -65,7 +65,8 @@ pub trait AdminSection: Model<Key = u64> + RouteModel {
         (const { translated(Self::TRANSLATION) }.title)(self)
     }
 
-    fn delete_record(self) -> impl Future<Output = laravel::Result<()>> + Send {
+    /// Deletes the record for `actor`, who may already do it: a section whose deletion waits for a lock checks again.
+    fn delete_record(self, _actor: &AdminUser) -> impl Future<Output = laravel::Result<()>> + Send {
         laravel::model::__delete(self)
     }
 
