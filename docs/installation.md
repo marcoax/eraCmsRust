@@ -88,17 +88,32 @@ To use a database that the questions do not cover, such as a PostgreSQL connecti
 
 `laravel dev` starts the server, a queue worker and the Vite asset server together. It rebuilds the application when the Rust code or `.env` changes and updates the browser when the frontend changes. The queue worker is what sends queued emails, which `cargo run` alone does not do.
 
-```shell
-laravel dev
-```
-
-It needs the Laravel CLI. On macOS and Linux, install it and open a new terminal:
+If you still need the Laravel CLI, run the installer for your platform. On macOS and Linux, use the following command.
 
 ```shell
 curl -fsSL https://laravel.com/install.sh | sh
 ```
 
-On Windows, run this in PowerShell: `powershell -ExecutionPolicy Bypass -c "irm https://laravel.com/install.ps1 | iex"`. `laravel --version` should start with `Laravel CLI`; if it does not, the PHP installer or Laravel Herd comes first in your `PATH`. Without the CLI, `npm run dev` starts the same three processes. The CLI also runs the application's commands: `laravel eracms:install` is the same as `cargo run -- eracms:install`.
+On Windows, run the installer in PowerShell.
+
+```powershell
+powershell -ExecutionPolicy Bypass -c "irm https://laravel.com/install.ps1 | iex"
+```
+
+Open a new terminal and run `laravel --version`. It should start with `Laravel CLI`. From the project directory, start development with the following command.
+
+```shell
+laravel dev
+```
+
+If the version check shows `Laravel Installer` or resolves to a Laravel Herd command, start the Rust CLI by its full path.
+
+- On macOS and Linux, run `~/.laravel/bin/laravel dev`.
+- In Windows PowerShell, run `& "$env:USERPROFILE\.laravel\bin\laravel.exe" dev`.
+
+To make the short `laravel` command use the Rust CLI, put `$HOME/.laravel/bin` before the Herd or Composer directories in your shell's `PATH`. On Windows, move `%USERPROFILE%\.laravel\bin` above those directories in your user `Path`. Open a new terminal and check `laravel --version` again.
+
+Without the CLI, `npm run dev` starts the same three processes. The CLI also runs the application's commands: `laravel eracms:install` is the same as `cargo run -- eracms:install`.
 
 After installing, with `APP_ENV=local`, create one login per role and a website user:
 

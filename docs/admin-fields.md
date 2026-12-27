@@ -77,7 +77,7 @@ fn field_spec() -> FieldSpec {
         .add(Field::control("password", || FieldKind::Password { min_length: Some(10) }).required())
         .add(Field::control("api_key", || FieldKind::PasswordGenerator))
         .add(Field::control("created_at", || FieldKind::ReadOnly).saved_record_only())
-        // Read and written by superusers only
+        // Restrict visibility and drop submissions from other Admin Users
         .add(
             Field::text("internal_note", TEXT)
                 .readable_by(AdminUser::is_su)
@@ -142,6 +142,11 @@ const PRICE: DecimalField = DecimalField {
 
 The first argument is the field key: the name of the input field and, for a saved field, of its column. Labels, messages and hints are Label keys: add new ones to both `resources/js/i18n/en/admin.json` and `resources/js/i18n/it/admin.json`. Without `.label(…)`, the Label key is `field.` followed by the key in camel case, such as `field.eventDate`.
 
+The example builds the form controls. Add the matching input and save logic when you use them in a section.
+
+- For the translated RichText field `description`, declare `rich_text: [description]` in the model's translation declaration. The translation hooks then sanitize the HTML on create and update. Follow the [Example model](../src/models/example/mod.rs), which registers `description_2`.
+- For the protected optional field `internal_note`, use `Sometimes<Option<String>>` in the input and keep the stored value when the field is omitted. An explicit empty value from an authorized user clears it. If omission would otherwise change stored data, guard the write with `spec.can_write("internal_note", actor)`. Use this pattern with optional fields. Required text, decimal, date and relation rules still reject a missing value after the request drops the key. See [Opting a section into the form flow](agents/admin-sections.md#opting-a-section-into-the-form-flow) for the typed input and validation rules.
+
 ## Field constructors
 
 | Constructor | Default control | Column in the migration | Checked on save |
@@ -183,7 +188,7 @@ A control is a `FieldKind`: what the user sees. The constructor picks one; `.kin
 | --- | --- | --- |
 | `Input` | One line of text | The text constructors |
 | `Textarea` | Several lines of text | `Field::textarea` |
-| `RichText` | CKEditor | `.kind(…)` on a `textarea`; the model sanitizes the HTML |
+| `RichText` | CKEditor | `.kind(…)` on a `textarea`. Configure HTML sanitization in the model's save path, as shown above for translated fields |
 | `CountedText` | Text with a counter and a recommended length, which warns without refusing | `.kind(…)`, or the SEO group |
 | `Email` | Email input | `.kind(…)`; add the email format rule in `input.rs` |
 | `CopyableInput` | Text with a copy button | `.kind(…)` |
@@ -227,7 +232,7 @@ A control is a `FieldKind`: what the user sees. The constructor picks one; `.kin
 | `.class(classes)` | CSS classes on the control itself |
 | `.saved_record_only()` | Hides the field on Create |
 | `.readable_by(check)` | Only these Admin Users receive the field and its value |
-| `.writable_by(check)` | Only these Admin Users can change it, direct requests included |
+| `.writable_by(check)` | Drops the field from unauthorized form requests before validation. Preserve the stored value on omission and check `can_write` where needed, as shown above |
 | `.formats(list)` | `image` and `document` only: accepted extensions |
 | `.max_size(kilobytes)` | `image` and `document` only: maximum file size |
 | `.max_dimension(pixels)` | `image` only: longest side |
@@ -297,7 +302,9 @@ async fn populated(
 }
 ```
 
-`options` holds one `RelationOption { value, label }` per record that can be chosen, and `tree` comes from `admin_form::parent_tree(nodes, record_id)`. When every upload column is in `ATTACHED_MEDIA`, `media_uploads(record)` builds the upload controls for you. [src/models/example/form.rs](../src/models/example/form.rs) is a complete form.
+`options` holds one `RelationOption { value, label }` per record that can be chosen, and `tree` comes from `admin_form::parent_tree(nodes, record_id)`. Use `admin_form::media_uploads(record)` to build all upload controls together, as in [Article](../src/models/article/form.rs). Populate the crop separately with `admin_form::image_crop`, as in [Example](../src/models/example/form.rs).
+
+Register every column that refers to media in `AdminSection::ATTACHED_MEDIA` in `list.rs`, including the column that stores the crop. Return a `media_claims` entry for every registered column from the form processor. These steps let the shared save check for attachments across sections and claim the media before writing the record. They apply whether you populate the controls with `media_uploads(record)` or build them individually. See [Attach media](agents/admin-sections.md#attach-media) for the full save contract.
 
 ## Coming from eraCms PHP
 

@@ -128,7 +128,7 @@ fn field_spec() -> FieldSpec {
         .add(Field::control("password", || FieldKind::Password { min_length: Some(10) }).required())
         .add(Field::control("api_key", || FieldKind::PasswordGenerator))
         .add(Field::control("created_at", || FieldKind::ReadOnly).saved_record_only())
-        // Read and written by superusers only
+        // Restrict visibility and drop submissions from other Admin Users
         .add(
             Field::text("internal_note", TEXT)
                 .readable_by(AdminUser::is_su)
@@ -197,28 +197,65 @@ async fn populated(
     ])
 }
 
-/// The names of the `pub fn`s in the `impl` block that starts with `header`, each with its first parameter.
-fn functions<'a>(source: &'a str, header: &str) -> Vec<(&'a str, &'a str)> {
-    let block = source
-        .split_once(&format!("\n{header} {{\n"))
-        .and_then(|(_, rest)| rest.split_once("\n}\n"))
-        .unwrap_or_else(|| panic!("missing {header}"))
-        .0;
-    block
-        .lines()
-        .filter_map(|line| line.strip_prefix("    pub fn ")?.split_once('('))
+fn field_api_rows(source: &str) -> Vec<String> {
+    let mut rows = Vec::new();
+    for item in syn::parse_file(source).expect("parse field definitions").items {
+        let syn::Item::Impl(block) = item else { continue };
+        let syn::Type::Path(target) = block.self_ty.as_ref() else {
+            continue;
+        };
+        if block.trait_.is_some()
+            || !target
+                .path
+                .get_ident()
+                .is_some_and(|name| name == "Field" || name == "ImageUpload" || name == "DocumentUpload")
+        {
+            continue;
+        }
+
+        for item in block.items {
+            let syn::ImplItem::Fn(method) = item else { continue };
+            if !matches!(method.vis, syn::Visibility::Public(_)) || method.sig.ident == "new" {
+                continue;
+            }
+
+            let name = &method.sig.ident;
+            let prefix = if method.sig.receiver().is_some() {
+                "."
+            } else {
+                "Field::"
+            };
+            rows.push(format!("`{prefix}{name}("));
+        }
+    }
+    rows
+}
+
+fn field_kinds() -> Vec<String> {
+    syn::parse_file(FIELD_KINDS)
+        .expect("parse form fields")
+        .items
+        .into_iter()
+        .find_map(|item| match item {
+            syn::Item::Enum(kind) if kind.ident == "FieldKind" => Some(kind.variants),
+            _ => None,
+        })
+        .expect("find FieldKind enum")
+        .into_iter()
+        .map(|variant| variant.ident.to_string())
         .collect()
 }
 
-fn field_kinds() -> Vec<&'static str> {
-    let (_, rest) = FIELD_KINDS.split_once("pub enum FieldKind {\n").unwrap();
-    let (variants, _) = rest.split_once("\n}\n").unwrap();
-    variants
-        .lines()
-        .filter_map(|line| line.strip_prefix("    "))
-        .filter(|line| line.starts_with(|first: char| first.is_ascii_uppercase()))
-        .map(|line| line.split([' ', ',', '(']).next().unwrap())
-        .collect()
+#[test]
+fn field_inventory_includes_const_constructors_and_methods_with_receivers() {
+    let source = "
+        impl Field {
+            pub const fn sample() -> Self { todo!() }
+            pub fn with_sample(&mut self) {}
+            pub(crate) fn internal() {}
+        }
+    ";
+    assert_eq!(field_api_rows(source), ["`Field::sample(", "`.with_sample("]);
 }
 
 #[test]
@@ -239,28 +276,13 @@ fn the_guide_shows_the_code_compiled_here() {
 
 #[test]
 fn the_guide_names_every_constructor_option_and_field_kind() {
-    let methods = [
-        functions(FIELD_SPEC, "impl Field"),
-        functions(UPLOADS, "impl Field"),
-        functions(UPLOADS, "impl ImageUpload"),
-        functions(UPLOADS, "impl DocumentUpload"),
-    ]
-    .concat();
-    let mut names: Vec<_> = methods
-        .into_iter()
-        .filter(|(name, _)| *name != "new")
-        .map(|(name, parameters)| {
-            if parameters.starts_with("mut self") {
-                format!("`.{name}(")
-            } else {
-                format!("`Field::{name}(")
-            }
-        })
-        .collect();
+    let mut names: Vec<_> = [FIELD_SPEC, UPLOADS].into_iter().flat_map(field_api_rows).collect();
     names.extend(field_kinds().into_iter().map(|kind| format!("`{kind}`")));
-    // Only the tables count: the example would hide a missing row.
-    let tables: String = GUIDE.lines().filter(|line| line.starts_with('|')).collect();
-    let missing: Vec<_> = names.iter().filter(|name| !tables.contains(*name)).collect();
+    let row_labels: Vec<_> = GUIDE.lines().filter_map(|line| line.strip_prefix("| ")).collect();
+    let missing: Vec<_> = names
+        .iter()
+        .filter(|name| !row_labels.iter().any(|label| label.starts_with(name.as_str())))
+        .collect();
     assert!(missing.is_empty(), "docs/admin-fields.md has no row for {missing:?}");
 }
 
@@ -271,14 +293,17 @@ async fn the_example_draws_every_field_kind(_app: Application) -> laravel::Resul
         label: "First".to_owned(),
     }];
     let populated = populated(None, options, admin_form::parent_tree(Vec::new(), None)).await?;
-    let drawn: Vec<_> = field_spec()
-        .form_fields_with(populated)
-        .iter()
-        .map(|field| format!("{:?}", field.kind))
-        .collect();
+    let fields = field_spec().form_fields_with(populated);
+    let form_props = serde_json::to_value(fields)?;
+    let fields = form_props.as_array().expect("form fields serialize as an array");
     let missing: Vec<_> = field_kinds()
         .into_iter()
-        .filter(|kind| !drawn.iter().any(|drawn| drawn.split([' ', '(']).next() == Some(*kind)))
+        .filter(|kind| {
+            let wire_kind = format!("{}{}", kind[..1].to_ascii_lowercase(), &kind[1..]);
+            !fields
+                .iter()
+                .any(|field| field["kind"].as_str() == Some(wire_kind.as_str()))
+        })
         .collect();
     assert!(missing.is_empty(), "the example draws no {missing:?}");
     Ok(())
