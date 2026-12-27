@@ -8,8 +8,8 @@ use super::{AdminUser, reject_taken_email};
 use crate::admin_fields::BooleanField;
 use crate::admin_form::AdminSection;
 use crate::admin_list::{
-    self, AdminList, CellSave, CellWriter, Column, ColumnKind, NoFilters, cell_writer, created_at_column, id_column,
-    is_active_column, list_columns, updated_at_column,
+    self, AccessRefused, AdminList, CellSave, CellWriter, Column, ColumnKind, NoFilters, SectionAccess, cell_writer,
+    created_at_column, id_column, is_active_column, list_columns, updated_at_column,
 };
 use crate::field_spec::FieldSpec;
 use crate::http::handlers::admin::impersonations;
@@ -31,13 +31,18 @@ impl AdminSection for AdminUser {
         &self.email
     }
 
-    async fn delete_record(self) -> laravel::Result<()> {
+    async fn delete_record(self, actor: &AdminUser) -> laravel::Result<()> {
         db::transaction(async |_| {
-            self.ensure_removable().await?;
+            let (su, actor) = actor
+                .lock_su_and_authorize(SectionAccess::Delete, Some(self.id))
+                .await?;
+            Self::authorize_targets(&actor, &[self.id]).await?;
+            self.ensure_other_su(su.id).await?;
             self.delete().await
         })
         .await
     }
+
     async fn authorize_targets(user: &AdminUser, ids: &[u64]) -> laravel::Result<()> {
         if !user.is_su()
             && Self::query()
@@ -46,7 +51,7 @@ impl AdminSection for AdminUser {
                 .exists()
                 .await?
         {
-            laravel::abort!(403);
+            return Err(AccessRefused::Forbidden.into());
         }
         Ok(())
     }
@@ -101,7 +106,10 @@ impl AdminUser {
     pub(crate) fn save_active(mut self, active: bool, actor: AdminUser) -> CellSave {
         Box::pin(async move {
             db::transaction(async |_| {
-                let su = actor.lock_su_while_logged_in().await?;
+                let (su, actor) = actor
+                    .lock_su_and_authorize(SectionAccess::ListEdit, Some(self.id))
+                    .await?;
+                Self::authorize_targets(&actor, &[self.id]).await?;
                 if !active {
                     self.ensure_other_su(su.id).await?;
                 }

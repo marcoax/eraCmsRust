@@ -7,6 +7,7 @@ use serde_json::{Map, Value, json};
 
 use super::{AdminUser, AdminUserInput, reject_taken_email};
 use crate::admin_form::{AdminForm, AdminFormProcessor, AdminSection, FieldKind, FormField, RelationOption};
+use crate::admin_list::SectionAccess;
 use crate::http::guards::AdminSession;
 use crate::models::{Role, RoleBuilder};
 
@@ -45,7 +46,8 @@ impl AdminForm for AdminUser {
     async fn create_record(input: AdminUserInput, actor: &AdminUser) -> laravel::Result<Self> {
         let values = Self::prepare(None, input, actor).await?;
         db::transaction(async |_| {
-            actor.lock_su_while_logged_in().await?;
+            let (_, actor) = actor.lock_su_and_authorize(SectionAccess::Store, None).await?;
+            values.ensure_roles_given_by(&actor).await?;
             Self::write_new(&values).await
         })
         .await
@@ -100,6 +102,18 @@ pub struct AdminUserValues {
     /// `None` keeps the stored roles.
     #[fill(skip)]
     roles: Option<Vec<u64>>,
+}
+
+impl AdminUserValues {
+    /// Applies the rule of the form again, for an actor whose roles changed since it ran.
+    async fn ensure_roles_given_by(&self, actor: &AdminUser) -> laravel::Result<()> {
+        if let Some(roles) = &self.roles
+            && !actor.may_give_roles(roles).await?
+        {
+            return Err(InvalidInput::new().with("role", "form.invalidRoles").into());
+        }
+        Ok(())
+    }
 }
 
 impl AdminFormProcessor for AdminUser {
@@ -157,11 +171,16 @@ impl AdminFormProcessor for AdminUser {
 impl AdminUser {
     /// Saves the edit form and returns the Admin User as stored, with the new password hash.
     async fn save_form(mut self, input: AdminUserInput, actor: &AdminUser) -> laravel::Result<Self> {
-        let values = Self::prepare(Some(&self), input, actor).await?;
+        let mut values = Self::prepare(Some(&self), input, actor).await?;
         db::transaction(async |_| {
-            // Recheck the target after acquiring the same lock as deactivation and deletion.
-            let su = actor.lock_su_while_logged_in().await?;
-            Self::authorize_targets(actor, &[self.id]).await?;
+            let (su, actor) = actor.lock_su_and_authorize(SectionAccess::Edit, Some(self.id)).await?;
+            // Who lost the right to assign roles while waiting would otherwise give themselves back the submitted ones.
+            if !Self::field_spec().can_write("role", &actor) {
+                values.roles = None;
+            }
+            // The order the request follows before the lock: the rules of the form, then the target.
+            values.ensure_roles_given_by(&actor).await?;
+            Self::authorize_targets(&actor, &[self.id]).await?;
             let stays_su = values.roles.as_ref().is_some_and(|roles| roles.contains(&su.id));
             if !values.is_active || !stays_su {
                 self.ensure_other_su(su.id).await?;

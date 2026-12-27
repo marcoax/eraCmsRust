@@ -7,7 +7,6 @@ use serde::Serialize;
 use super::AdminUser;
 use super::fields::{email_format, locale_rules};
 use crate::admin_form::AdminSection;
-use crate::models::{Role, RoleBuilder};
 
 /// The required texts are `Option` so that a blank one reaches `rules`: a field that cannot be read stops them, and the
 /// form would show only part of its errors.
@@ -106,15 +105,7 @@ struct AssignableRoles {
 
 impl ValidationRule for AssignableRoles {
     async fn validate(&self, field: &Field<'_>) -> Result<(), RuleError> {
-        let mut chosen = self.chosen.clone();
-        chosen.sort_unstable();
-        chosen.dedup();
-        let assignable = Role::query()
-            .filter(Role::id.is_in(&chosen))
-            .assignable_by(&self.actor)
-            .count()
-            .await?;
-        if assignable as usize == chosen.len() {
+        if self.actor.may_give_roles(&self.chosen).await? {
             Ok(())
         } else {
             Err(field.reject("form.invalidRoles"))

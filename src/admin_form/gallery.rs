@@ -176,10 +176,10 @@ async fn item(url: &str, categories: &HashMap<u64, String>, media: &Media) -> la
 
 /// Deletes the record under its section's rules and, in the same transaction, its Gallery Media: their files go only
 /// once it commits.
-pub async fn delete_with_gallery<S: AdminSection>(record: S) -> laravel::Result<()> {
+pub async fn delete_with_gallery<S: AdminSection>(record: S, actor: &AdminUser) -> laravel::Result<()> {
     let id = record.id();
     db::transaction(async move |_| {
-        record.delete_record().await?;
+        record.delete_record(actor).await?;
         for media in gallery_of(S::SECTION, id).get().await? {
             media.delete().await?;
         }

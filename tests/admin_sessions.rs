@@ -17,6 +17,7 @@ use tempfile::TempDir;
 use tokio::sync::Semaphore;
 
 const CREATE: &str = "/admin-era/create/adminusers";
+const ADMIN_USERS: &str = "/admin-era/list/adminusers";
 const CREATED_EMAIL: &str = "created@example.org";
 const DASHBOARD: &str = "/admin-era";
 const LOGIN: &str = "/admin-era/login";
@@ -184,6 +185,9 @@ async fn a_save_authenticated_before_a_password_change_is_refused(app: Applicati
     for late in [
         app.post(CREATE).json(creation_form().await?),
         app.patch(row_url(&accomplice)).json(json!({ "is_active": true })),
+        app.delete(row_url(&grace)).header("accept", "application/json"),
+        app.delete(ADMIN_USERS)
+            .json(json!({ "ids": [accomplice.id, grace.id] })),
     ] {
         with_token(late, &changed)
             .acting_as(&before_the_change)
@@ -193,6 +197,7 @@ async fn a_save_authenticated_before_a_password_change_is_refused(app: Applicati
     app.assert_database_missing("admin_users", json!({ "email": CREATED_EMAIL }))
         .await;
     assert!(!AdminUser::find_or_fail(accomplice.id).await?.is_active);
+    AdminUser::find_or_fail(grace.id).await?;
 
     Ok(())
 }
@@ -214,9 +219,16 @@ fn with_repeatable_read() -> Application {
 async fn a_write_waiting_for_the_lock_is_refused_once_the_password_change_commits(
     app: Application,
 ) -> laravel::Result<()> {
-    refuse_waiting_writes(&app, &READ_COMMITTED_DATABASE, "read committed", |response| {
-        response.assert_status(401);
-    })
+    on_isolated_database(
+        &READ_COMMITTED_DATABASE,
+        "read committed",
+        writes_overtaken_by_a_password_change(&app, &READ_COMMITTED_DATABASE, |response| {
+            // A deletion sends no JSON, so it gets the login instead.
+            if response.status() != 401 {
+                response.assert_redirect_to(LOGIN);
+            }
+        }),
+    )
     .await
 }
 
@@ -225,21 +237,26 @@ async fn a_write_waiting_for_the_lock_is_refused_once_the_password_change_commit
 async fn a_write_waiting_for_the_lock_under_repeatable_read_fails_once_the_password_change_commits(
     app: Application,
 ) -> laravel::Result<()> {
-    refuse_waiting_writes(&app, &REPEATABLE_READ_DATABASE, "repeatable read", |response| {
-        response
-            .assert_status(500)
-            .assert_error_where(|error: &DatabaseError| {
-                matches!(error, DatabaseError::Database(server) if server.code.as_deref() == Some("40001"))
-            });
-    })
+    on_isolated_database(
+        &REPEATABLE_READ_DATABASE,
+        "repeatable read",
+        writes_overtaken_by_a_password_change(&app, &REPEATABLE_READ_DATABASE, assert_serialization_failure),
+    )
     .await
 }
 
-async fn refuse_waiting_writes(
-    app: &Application,
+fn assert_serialization_failure(response: &TestResponse) {
+    response
+        .assert_status(500)
+        .assert_error_where(|error: &DatabaseError| {
+            matches!(error, DatabaseError::Database(server) if server.code.as_deref() == Some("40001"))
+        });
+}
+
+async fn on_isolated_database(
     name: &str,
     isolation: &str,
-    assert_refused: fn(&TestResponse),
+    test: impl Future<Output = laravel::Result<()>>,
 ) -> laravel::Result<()> {
     common::on_created_database(
         name,
@@ -248,7 +265,7 @@ async fn refuse_waiting_writes(
                 "ALTER DATABASE {name} SET default_transaction_isolation TO '{isolation}'"
             ))
             .await?;
-            writes_overtaken_by_a_password_change(app, name, assert_refused).await
+            test.await
         }),
     )
     .await
@@ -270,6 +287,7 @@ async fn writes_overtaken_by_a_password_change(
             .json(edit_form(&grace, Some(NEW_PASSWORD)).await?),
         app.post(CREATE).json(creation_form().await?),
         app.patch(row_url(&accomplice)).json(json!({ "is_active": true })),
+        app.delete(row_url(&grace)),
     ] {
         let mut ada = superuser().await?;
         let session = log_in(app, &ada).await;
@@ -290,6 +308,163 @@ async fn writes_overtaken_by_a_password_change(
 
     let grace = AdminUser::find_or_fail(grace.id).await?;
     assert!(hash::check(PASSWORD, &grace.password).await);
+    assert!(!AdminUser::find_or_fail(accomplice.id).await?.is_active);
+    app.assert_database_missing("admin_users", json!({ "email": CREATED_EMAIL }))
+        .await;
+
+    Ok(())
+}
+
+static ROLES_READ_COMMITTED_DATABASE: LazyLock<String> = LazyLock::new(common::database_name);
+static ROLES_REPEATABLE_READ_DATABASE: LazyLock<String> = LazyLock::new(common::database_name);
+
+fn with_roles_read_committed() -> Application {
+    on_committed_database(&ROLES_READ_COMMITTED_DATABASE).create()
+}
+
+fn with_roles_repeatable_read() -> Application {
+    on_committed_database(&ROLES_REPEATABLE_READ_DATABASE).create()
+}
+
+/// Each write has authenticated as a superuser and waits for the lock when the loss of `su` commits. Sent again, the
+/// same request gets the same answer.
+#[laravel::test(app = with_roles_read_committed)]
+async fn a_write_waiting_for_the_lock_follows_the_roles_left_once_the_role_change_commits(
+    app: Application,
+) -> laravel::Result<()> {
+    let name = &*ROLES_READ_COMMITTED_DATABASE;
+    on_isolated_database(
+        name,
+        "read committed",
+        writes_overtaken_by_a_role_change(&app, name, false),
+    )
+    .await
+}
+
+/// The waiting transaction still sees the role, so PostgreSQL has to refuse it instead, with SQLSTATE 40001.
+#[laravel::test(app = with_roles_repeatable_read)]
+async fn a_write_waiting_for_the_lock_under_repeatable_read_fails_once_the_role_change_commits(
+    app: Application,
+) -> laravel::Result<()> {
+    let name = &*ROLES_REPEATABLE_READ_DATABASE;
+    on_isolated_database(
+        name,
+        "repeatable read",
+        writes_overtaken_by_a_role_change(&app, name, true),
+    )
+    .await
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Answer {
+    Dashboard,
+    Forbidden,
+    InvalidRoles,
+    Saved,
+}
+
+impl Answer {
+    fn assert(self, response: &TestResponse, own_page: &str) {
+        match self {
+            Self::Dashboard => response.assert_redirect_to(DASHBOARD),
+            Self::Forbidden => response.assert_forbidden(),
+            Self::InvalidRoles => response.assert_unprocessable().assert_see("form.invalidRoles"),
+            Self::Saved => response.assert_redirect_to(own_page),
+        };
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+enum Write {
+    EditSuperuser,
+    EditOwnProfile,
+    Create,
+    Activate,
+    Delete,
+    DeleteSelection,
+}
+
+async fn writes_overtaken_by_a_role_change(
+    app: &Application,
+    name: &str,
+    repeatable_read: bool,
+) -> laravel::Result<()> {
+    let connected = db::query!("SELECT current_database()::text").scalar::<String>().await?;
+    assert_eq!(connected.as_deref(), Some(name));
+    app.command("migrate --force").await.assert_successful();
+
+    let grace = superuser().await?;
+    let accomplice = AdminUser::factory().su().inactive().create().await?;
+    let admin = create!(Role::factory() { name: Role::ADMIN }).await?;
+    let mut as_admin = edit_form(&grace, None).await?;
+    as_admin["role"] = json!([admin.id]);
+
+    for (write, stays_admin, answer) in [
+        (Write::EditSuperuser, true, Answer::Forbidden),
+        (Write::EditSuperuser, false, Answer::Dashboard),
+        (Write::EditOwnProfile, true, Answer::InvalidRoles),
+        (Write::EditOwnProfile, false, Answer::Saved),
+        (Write::Create, true, Answer::InvalidRoles),
+        (Write::Create, false, Answer::Dashboard),
+        (Write::Activate, true, Answer::Forbidden),
+        (Write::Activate, false, Answer::Forbidden),
+        (Write::Delete, true, Answer::Forbidden),
+        (Write::Delete, false, Answer::Forbidden),
+        (Write::DeleteSelection, true, Answer::Forbidden),
+        (Write::DeleteSelection, false, Answer::Forbidden),
+    ] {
+        println!("{write:?}, still admin: {stays_admin}");
+        let ada = superuser().await?;
+        let session = log_in(app, &ada).await;
+        let own_page = edit_url(&ada);
+        let (own_form, creation) = (edit_form(&ada, None).await?, creation_form().await?);
+        let request = || {
+            let request = match write {
+                Write::EditSuperuser => app.put(edit_url(&grace)).json(&as_admin),
+                Write::EditOwnProfile => app.put(&own_page).json(&own_form),
+                Write::Create => app.post(CREATE).json(&creation),
+                Write::Activate => app.patch(row_url(&accomplice)).json(json!({ "is_active": true })),
+                Write::Delete => app.delete(row_url(&grace)),
+                Write::DeleteSelection => app
+                    .delete(ADMIN_USERS)
+                    .json(json!({ "ids": [grace.id, accomplice.id] })),
+            };
+            with_token(request, &session)
+        };
+
+        let locked = Semaphore::new(0);
+        let left = if stays_admin { vec![admin.id] } else { Vec::new() };
+        let change = db::transaction(async |_| {
+            Role::su().lock_for_update().first_or_fail().await?;
+            ada.roles().sync(&left).await?;
+            locked.add_permits(1);
+            common::wait_for_locks(r#"%from "roles"%for update%"#, 1).await
+        });
+        let late = async {
+            locked.acquire().await?.forget();
+            Ok(request().await)
+        };
+        let ((), response) = tokio::try_join!(change, late)?;
+
+        // The selection deletes each record in its own transaction: the second one already sees the roles left.
+        if repeatable_read && !matches!(write, Write::DeleteSelection) {
+            assert_serialization_failure(&response);
+            assert_eq!(AdminUser::find_or_fail(ada.id).await?.first_name, ada.first_name);
+        } else {
+            answer.assert(&response, &own_page);
+            assert_eq!(
+                AdminUser::find_or_fail(ada.id).await?.first_name == "Renamed",
+                answer == Answer::Saved
+            );
+        }
+        assert_eq!(ada.roles().query().pluck(Role::id).await?, left);
+        answer.assert(&request().await, &own_page);
+        assert_logged_in(app, &session).await;
+    }
+
+    let kept = AdminUser::with_roles().find_or_fail(grace.id).await?;
+    assert!(kept.is_su());
+    assert_eq!(kept.first_name, grace.first_name);
     assert!(!AdminUser::find_or_fail(accomplice.id).await?.is_active);
     app.assert_database_missing("admin_users", json!({ "email": CREATED_EMAIL }))
         .await;

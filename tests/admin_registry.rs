@@ -533,7 +533,7 @@ mod image_only {
         async fn find_with_title(id: u64) -> laravel::Result<Self> {
             Self::find_or_fail(id).await
         }
-        async fn delete_record(self) -> laravel::Result<()> {
+        async fn delete_record(self, _: &AdminUser) -> laravel::Result<()> {
             unreachable!()
         }
     }

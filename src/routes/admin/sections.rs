@@ -3,12 +3,12 @@ use laravel::prelude::*;
 
 use super::write_routes;
 use crate::admin_form::AdminForm;
-use crate::admin_list::{AdminList, ListSection};
+use crate::admin_list::{AdminList, ListSection, SectionAccess};
 use crate::field_spec::FieldSpec;
 use crate::http::handlers::admin::{
     gallery_media, gallery_media_forms, gallery_orders, list_changes, list_selections, lists, sections,
 };
-use crate::http::middleware::{SectionAccess, require_section_role};
+use crate::http::middleware::require_section_role;
 use crate::models::{AdminUser, Media};
 use laravel::auth::Authenticated;
 
