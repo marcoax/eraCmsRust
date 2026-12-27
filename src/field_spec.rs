@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use crate::admin_fields::{
-    DecimalField, IntegerField, RequiredTextField, SORT, TextField, TextRules, TransformedText, UniqueText,
+    DecimalField, IntegerField, RequiredTextField, SORT, TEXT, TextField, TextRules, TransformedText, UniqueText,
 };
 use crate::admin_form::{FieldKind, FormField, SORT_CLASS, WHOLE_ROW};
 use crate::config::media::UploadLimits;
@@ -10,8 +10,11 @@ use crate::models::coordinates::{Latitude, Longitude};
 use crate::models::date_fields::{ClockTime, FormDate, OnOrAfterDate};
 use crate::models::media::AttachableMedia;
 use crate::models::{AdminUser, UploadField};
+use laravel::db::Value;
+use laravel::model::{Column, Model};
 use laravel::str::Str;
-use laravel::validation::{Rule, Rules};
+use laravel::validation::{DatabaseRules, Rule, Rules};
+use serde::de::DeserializeOwned;
 
 mod compound;
 pub use compound::{Coordinates, DateRange};
@@ -39,6 +42,8 @@ enum Definition {
         required: bool,
         /// Refuses a missing relation with this message. Without it the section checks the relation itself.
         missing_message: Option<&'static str>,
+        /// Refuses a chosen record that does not exist. Without it the section checks the choice itself.
+        exists: Option<Rule>,
     },
     Date {
         /// Refuses a missing date with this message. Without it the date is optional.
@@ -246,6 +251,7 @@ impl Field {
             Definition::Relation {
                 required,
                 missing_message: None,
+                exists: None,
             },
         )
     }
@@ -257,8 +263,22 @@ impl Field {
             Definition::Relation {
                 required: true,
                 missing_message: Some(message),
+                exists: None,
             },
         )
+    }
+
+    /// Refuses, with `message`, a chosen record whose `column` value is not stored. For a relation of one record.
+    pub fn exists<M, T>(mut self, column: Column<M, T>, message: &'static str) -> Self
+    where
+        M: Model,
+        T: DeserializeOwned + Into<Value<'static>>,
+    {
+        let Definition::Relation { exists, .. } = &mut self.field else {
+            panic!("{} is not a relation", self.key)
+        };
+        *exists = Some(Rule::exists(column).message(message).into());
+        self
     }
 
     /// A date typed or picked as `DD-MM-YYYY`.
@@ -377,7 +397,6 @@ pub struct Fields;
 
 impl Fields {
     pub fn seo(spec: FieldSpec) -> FieldSpec {
-        const TEXT: TextField = TextField { max_length: Some(255) };
         spec.add(
             Field::text("seo_title", TEXT)
                 .label("seo.title")
@@ -662,9 +681,17 @@ impl FieldSpec {
                         .field(*lng, [paired(key), Rule::custom(Longitude)]);
                 }
                 Definition::Relation {
-                    missing_message: Some(message),
+                    missing_message,
+                    exists,
                     ..
-                } => rules = rules.field(key, [Rule::required().message(*message)]),
+                } => {
+                    if let Some(message) = missing_message {
+                        rules = rules.field(key, [Rule::required().message(*message)]);
+                    }
+                    if let Some(exists) = exists {
+                        rules = rules.field(key, [exists.clone()]);
+                    }
+                }
                 Definition::Date { missing_message } => {
                     if let Some(message) = missing_message {
                         rules = rules.field(key, [Rule::required().message(*message)]);
@@ -682,10 +709,7 @@ impl FieldSpec {
                     };
                     rules = rules.field(key, [Rule::custom(attachable)]);
                 }
-                Definition::Checkbox(_)
-                | Definition::Relation { .. }
-                | Definition::ImageCrop
-                | Definition::Control(_) => {}
+                Definition::Checkbox(_) | Definition::ImageCrop | Definition::Control(_) => {}
             }
         }
         rules

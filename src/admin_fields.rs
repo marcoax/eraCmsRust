@@ -1,4 +1,3 @@
-use laravel::model::Column;
 use laravel::numeric::Decimal;
 use laravel::validation::{Field as ValidationField, InvalidInput, Rule, RuleError, Rules, Sometimes, ValidationRule};
 use serde::{Serialize, Serializer};
@@ -44,6 +43,12 @@ impl Field for BooleanField {
 pub struct TextField {
     pub max_length: Option<usize>,
 }
+
+/// A one-line text as long as its column allows.
+pub const TEXT: TextField = TextField { max_length: Some(255) };
+
+/// A long text with no limit of its own.
+pub const RICH_TEXT: TextField = TextField { max_length: None };
 
 pub struct RequiredTextField {
     pub max_length: Option<usize>,
@@ -110,12 +115,6 @@ impl RequiredTextField {
 
         rules
     }
-}
-
-pub struct RequiredRelationField<M, T> {
-    pub name: &'static str,
-    pub column: Column<M, T>,
-    pub invalid_message: &'static str,
 }
 
 pub(crate) fn text_value(field: &str, value: Value) -> laravel::Result<Option<String>> {

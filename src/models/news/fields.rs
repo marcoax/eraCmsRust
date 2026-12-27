@@ -1,11 +1,9 @@
 use super::News;
-use crate::admin_fields::TextField;
+use crate::admin_fields::{RICH_TEXT, TEXT};
 use crate::admin_form::{AdminSection, FieldKind};
 use crate::field_spec::{Field, FieldSpec, Fields};
 use crate::models::UploadField;
 use crate::models::translated_text::TITLE;
-
-const TEXT: TextField = TextField { max_length: Some(255) };
 
 /// eraCms PHP `News::getFieldSpec()`: fields in the same order and rows. As there, the tags only look required.
 pub(super) fn field_spec() -> FieldSpec {
@@ -16,7 +14,7 @@ pub(super) fn field_spec() -> FieldSpec {
             Field::text("subtitle", TEXT).span(6),
         ])
         .add(Field::slug("slug"))
-        .add(Field::textarea("description", TextField { max_length: None }).kind(|| FieldKind::RichText))
+        .add(Field::textarea("description", RICH_TEXT).kind(|| FieldKind::RichText))
         .add(Field::relation("tags", true))
         .add(
             Field::text("link", TEXT)

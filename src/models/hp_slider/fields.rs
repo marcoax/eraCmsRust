@@ -1,5 +1,5 @@
 use super::HpSlider;
-use crate::admin_fields::TextField;
+use crate::admin_fields::{RICH_TEXT, TextField};
 use crate::admin_form::{AdminSection, FieldKind};
 use crate::field_spec::{Field, FieldSpec};
 use crate::models::translated_text::TITLE;
@@ -11,7 +11,7 @@ const BTN_TITLE: TextField = TextField { max_length: Some(255) };
 pub(super) fn field_spec() -> FieldSpec {
     FieldSpec::translated(HpSlider::SECTION, HpSlider::TRANSLATED_ATTRIBUTES)
         .add(Field::required_text("title", TITLE))
-        .add(Field::textarea("description", TextField { max_length: None }).kind(|| FieldKind::RichText))
+        .add(Field::textarea("description", RICH_TEXT).kind(|| FieldKind::RichText))
         .add(
             Field::text("link", LINK)
                 .width("col-span-12 md:col-span-4")

@@ -1,8 +1,8 @@
 use laravel::prelude::Request;
-use laravel::validation::{DatabaseRules, Rule, Rules, ValidatesRequest};
+use laravel::validation::{Rules, ValidatesRequest};
 use serde::Serialize;
 
-use super::{COUNTRY, State};
+use super::State;
 use crate::admin_fields::RequiredTextField;
 use crate::admin_form::AdminSection;
 
@@ -32,10 +32,7 @@ impl ValidatesRequest for StateInput {
     }
 
     async fn rules(&self, _: &Request, rules: Rules) -> laravel::Result<Rules> {
-        let country_exists: Rule = Rule::exists(COUNTRY.column).message(COUNTRY.invalid_message).into();
-        Ok(State::field_spec()
-            .rules(rules, None)
-            .field(COUNTRY.name, [country_exists]))
+        Ok(State::field_spec().rules(rules, None))
     }
 }
 

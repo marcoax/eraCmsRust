@@ -1,8 +1,8 @@
 use laravel::http::Request;
-use laravel::validation::{DatabaseRules, Rule, Rules, Sometimes, ValidatesRequest};
+use laravel::validation::{Rules, Sometimes, ValidatesRequest};
 use serde::Serialize;
 
-use super::{Category, Project, ProjectTextInput, Tag};
+use super::{Project, ProjectTextInput, Tag};
 use crate::admin_fields::{RequiredTextField, serialize_optional};
 use crate::admin_form::AdminSection;
 
@@ -95,13 +95,10 @@ impl ValidatesRequest for ProjectInput {
         Ok(true)
     }
 
-    /// The spec has no existence rule for the chosen category and tags: the input appends them.
+    /// The spec has no existence rule for a list of tags: the input appends it.
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
         let current_id = request.route("project").and_then(|id| id.parse().ok());
-        let category_exists: Rule = Rule::exists(Category::id).message("form.invalidCategory").into();
-        let rules = Project::field_spec()
-            .rules(rules, current_id)
-            .field("category_id", [category_exists]);
+        let rules = Project::field_spec().rules(rules, current_id);
 
         Ok(Tag::existing_tags(rules, &self.tags))
     }

@@ -1,12 +1,9 @@
 use super::Article;
-use crate::admin_fields::TextField;
+use crate::admin_fields::{RICH_TEXT, TEXT};
 use crate::admin_form::{AdminSection, FieldKind};
 use crate::field_spec::{Field, FieldSpec, Fields};
 use crate::models::UploadField;
 use crate::models::translated_text::TITLE;
-
-const TEXT: TextField = TextField { max_length: Some(255) };
-const RICH_TEXT: TextField = TextField { max_length: None };
 
 /// eraCms PHP `Article::getFieldSpec()`: fields in the same order and rows.
 pub(super) fn field_spec() -> FieldSpec {

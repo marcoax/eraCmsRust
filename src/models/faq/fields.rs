@@ -1,5 +1,5 @@
 use super::Faq;
-use crate::admin_fields::TextField;
+use crate::admin_fields::RICH_TEXT;
 use crate::admin_form::{AdminSection, FieldKind};
 use crate::field_spec::{Field, FieldSpec, Fields};
 use crate::models::translated_text::TITLE;
@@ -9,7 +9,7 @@ pub(super) fn field_spec() -> FieldSpec {
     FieldSpec::translated(Faq::SECTION, Faq::TRANSLATED_ATTRIBUTES)
         .add(Field::required_text("title", TITLE))
         .add(
-            Field::textarea("description", TextField { max_length: None })
+            Field::textarea("description", RICH_TEXT)
                 .kind(|| FieldKind::RichText)
                 .required(),
         )

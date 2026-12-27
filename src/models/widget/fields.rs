@@ -1,12 +1,11 @@
 use laravel::validation::{DatabaseRules, Rule};
 
 use super::Widget;
-use crate::admin_fields::{TextField, UniqueText};
+use crate::admin_fields::{RICH_TEXT, TEXT, UniqueText};
 use crate::admin_form::{AdminSection, FieldKind};
 use crate::field_spec::{Field, FieldSpec};
 use crate::models::translated_text::TITLE;
 
-const TEXT: TextField = TextField { max_length: Some(255) };
 const CODE: UniqueText = TEXT.unique(|current_id| {
     Rule::unique(Widget::code)
         .ignore(current_id)
@@ -22,7 +21,7 @@ pub(super) fn field_spec() -> FieldSpec {
         .add(Field::required_text("title", TITLE))
         .add(Field::text("subtitle", TEXT))
         .add(Field::text("btn_title", TEXT))
-        .add(Field::textarea("description", TextField { max_length: None }).kind(|| FieldKind::RichText))
+        .add(Field::textarea("description", RICH_TEXT).kind(|| FieldKind::RichText))
         .add(Field::text("icon", TEXT))
         .add(Field::image("image_media_id").label("field.image"))
         .add(Field::text("link", TEXT).extra_msg("form.linkOrArticleHelp"))

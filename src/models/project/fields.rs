@@ -1,18 +1,19 @@
 use super::Project;
-use crate::admin_fields::TextField;
+use crate::admin_fields::{RICH_TEXT, TEXT};
 use crate::admin_form::{AdminSection, FieldKind};
 use crate::field_spec::{Field, FieldSpec, Fields};
-use crate::models::UploadField;
 use crate::models::translated_text::TITLE;
-
-const TEXT: TextField = TextField { max_length: Some(255) };
-const RICH_TEXT: TextField = TextField { max_length: None };
+use crate::models::{Category, UploadField};
 
 /// eraCms PHP `Project::getFieldSpec()`: fields in the same order and rows. As there, the tags only look required.
 pub(super) fn field_spec() -> FieldSpec {
     FieldSpec::translated(Project::SECTION, Project::TRANSLATED_ATTRIBUTES)
         .add(Field::relation("tags", true))
-        .add(Field::relation("category_id", false).label("field.category"))
+        .add(
+            Field::relation("category_id", false)
+                .label("field.category")
+                .exists(Category::id, "form.invalidCategory"),
+        )
         .add(Field::required_text("title", TITLE))
         .add(Field::slug("slug"))
         .add(Field::text("subtitle", TEXT))

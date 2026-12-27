@@ -809,6 +809,14 @@ async fn invalid_values_are_refused_and_change_nothing(app: Application) -> lara
         .await
         .assert_invalid(&[field]);
     }
+    authenticated(
+        app.post(CREATE)
+            .from(CREATE)
+            .json(payload_with(sites, json!({ "category_id": 999_999 }))),
+        &session,
+    )
+    .await
+    .assert_invalid_messages(&[("category_id", "form.invalidCategory")]);
 
     assert_eq!(Product::query().count().await?, 1);
     assert_eq!(stored(id).await?, before);

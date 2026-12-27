@@ -10,7 +10,6 @@ mod input;
 mod list;
 
 pub use factory::StateFactory;
-use fields::COUNTRY;
 pub(crate) use fields::TITLE;
 pub use input::StateInput;
 

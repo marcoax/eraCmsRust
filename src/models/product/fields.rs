@@ -1,15 +1,12 @@
 use laravel::validation::{DatabaseRules, Rule};
 
 use super::Product;
-use crate::admin_fields::{DecimalField, IntegerField, TextField, UniqueText};
+use crate::admin_fields::{DecimalField, IntegerField, RICH_TEXT, TEXT, TextField, UniqueText};
 use crate::admin_form::{AdminSection, FieldKind};
 use crate::config::capabilities::Capabilities;
 use crate::field_spec::{Field, FieldSpec, Fields};
-use crate::models::UploadField;
 use crate::models::translated_text::TITLE;
-
-const TEXT: TextField = TextField { max_length: Some(255) };
-const RICH_TEXT: TextField = TextField { max_length: None };
+use crate::models::{Category, UploadField};
 
 pub(super) const CODE: UniqueText = TEXT.unique(|current_id| {
     Rule::unique(Product::code)
@@ -51,7 +48,11 @@ pub(super) fn has_quantities() -> bool {
 pub(super) fn field_spec() -> FieldSpec {
     FieldSpec::translated(Product::SECTION, Product::TRANSLATED_ATTRIBUTES)
         .add(Field::checkbox("on_sale", false))
-        .add(Field::required_relation("category_id", "form.categoryRequired").label("field.category"))
+        .add(
+            Field::required_relation("category_id", "form.categoryRequired")
+                .label("field.category")
+                .exists(Category::id, "form.invalidCategory"),
+        )
         .row([
             Field::unique_text("code", CODE).label("field.sku").span(6),
             Field::unique_text("ean13", EAN13).span(6),
