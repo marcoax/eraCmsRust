@@ -10,6 +10,12 @@ eraCms is a content management system for multilingual websites, built on [Larav
 
 Manage pages, news, FAQs, media and translated SEO fields from the admin. The website includes configurable contact and newsletter forms. The installer offers two profiles: Skeleton, the minimal starting point, and Dummy, which adds connected bilingual sample content.
 
+## Documentation
+
+- **[Installation manual](docs/installation.md)**: requirements, installer choices, local development and deployment.
+- **[Admin fields](docs/admin-fields.md)**: every field type for the admin forms, with a complete example to copy.
+- **[Add an Admin Section](docs/walkthroughs/add-an-admin-section.md)**: a real run, from the request to the finished section.
+
 ## Quick start
 
 Install Git, Rust and Cargo 1.99 or later, a [supported Node.js version](docs/installation.md#requirements) and npm 11.6.2. SQLite runs locally without a separate database server.
@@ -27,6 +33,8 @@ Choose **SQLite** and **Dummy** to try eraCms with sample content and a publishe
 ```sh
 cargo run
 ```
+
+To work on the code, start it with `laravel dev` instead: it rebuilds and reloads as you edit. See [Local development](docs/installation.md#local-development).
 
 Open the [website](http://localhost:8000/) and sign in at the [admin login](http://localhost:8000/admin-era/login) with the account you created.
 
