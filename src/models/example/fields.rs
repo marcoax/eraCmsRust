@@ -1,5 +1,5 @@
 use super::Example;
-use crate::admin_fields::TextField;
+use crate::admin_fields::RICH_TEXT;
 use crate::admin_form::{AdminSection, FieldKind, RelationOption};
 use crate::config::password_policy::PasswordPolicy;
 use crate::field_spec::{Coordinates, DateRange, Field, FieldSpec, Fields};
@@ -25,7 +25,7 @@ pub(super) fn field_spec() -> FieldSpec {
         .add(Field::control("password", || FieldKind::PasswordGenerator).required())
         .add(Field::control("email", || FieldKind::Email).label("column.email"))
         .add(Field::control("typed_password", typed_password))
-        .add(Field::textarea("description", TextField { max_length: None }))
+        .add(Field::textarea("description", RICH_TEXT))
         .add(Field::control("description_2", || FieldKind::RichText).label("field.description2"))
         .add(
             Field::image("image_media_id")

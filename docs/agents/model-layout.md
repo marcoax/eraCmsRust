@@ -78,7 +78,7 @@ Media ids follow [Attach media](admin-sections.md#attach-media).
 
 ### Cases a model brings
 
-- **A rule the spec cannot express** stays next to the spec's rules in `input.rs`, appended to the same field: `Rules::field` adds to the rules a field already has. State appends the `exists` of its Country to `Field::required_relation`. Name the missing capability in the PR.
+- **A rule the spec cannot express** stays next to the spec's rules in `input.rs`, appended to the same field: `Rules::field` adds to the rules a field already has. Product requires two quantities that show no asterisk. Name the missing capability in the PR.
 - **Checkbox defaults** come from the spec: the input's `Default` reads `Model::field_spec().checkbox_default(key)`, as `CountryInput` does, so the default lives only in `fields.rs`.
 - **A shared item whose last caller was this model** is removed in the same PR, after a search shows no caller left, as #289 did with `RequiredRelationField::rules`.
 

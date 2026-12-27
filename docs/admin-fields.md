@@ -169,7 +169,8 @@ The example builds the form controls. Add the matching input and save logic when
 | `Field::date_range(DateRange)` | `DateRange` | Two `date` columns, nullable | Both dates or neither, end not before start |
 | `Field::coordinates(Coordinates)` | `Coordinates` | Two `decimal(10, 7)` columns, nullable | Both values or neither, valid latitude and longitude |
 | `Field::relation(key, required)` | Chosen in `form.rs` | `foreign_id`, nullable, or a pivot table | Nothing: `required` only draws the asterisk |
-| `Field::required_relation(key, message)` | Chosen in `form.rs` | `foreign_id` | Present; add the `exists` rule in `input.rs` |
+| `Field::required_relation(key, message)` | Chosen in `form.rs` | `foreign_id` | Present |
+| `.exists(column, message)`, on a relation of one record | Unchanged | Unchanged | Also: the chosen record is stored |
 | `Field::image(key)` | `ImageUpload` | `foreign_id` to `media`, nullable, unique | Existing image within the limits, not attached elsewhere |
 | `Field::document(key)` | `DocumentUpload` | `foreign_id` to `media`, nullable, unique | Existing document within the limits, not attached elsewhere |
 | `Field::upload(key, UploadField::image)` | `ImageUpload`, or `DocumentUpload` with `UploadField::document` | As `image` and `document` | As `image` and `document`, with the default limits |

@@ -1,5 +1,5 @@
 use laravel::http::Request;
-use laravel::validation::{DatabaseRules, Rule, Rules, Sometimes, ValidatesRequest};
+use laravel::validation::{Rules, Sometimes, ValidatesRequest};
 use serde::Serialize;
 
 use super::{Category, CategoryTextInput};
@@ -74,13 +74,10 @@ impl ValidatesRequest for CategoryInput {
         Ok(true)
     }
 
-    /// The spec has no existence rule for the chosen parent: the input appends it. The save refuses a cycle.
+    /// The save refuses a cycle.
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
         let current_id = request.route("category").and_then(|id| id.parse().ok());
-        let parent_exists: Rule = Rule::exists(Category::id).message("form.invalidCategory").into();
 
-        Ok(Category::field_spec()
-            .rules(rules, current_id)
-            .field("parent_id", [parent_exists]))
+        Ok(Category::field_spec().rules(rules, current_id))
     }
 }

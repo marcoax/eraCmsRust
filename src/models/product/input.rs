@@ -1,10 +1,10 @@
 use laravel::http::Request;
-use laravel::validation::{DatabaseRules, Rule, Rules, Sometimes, ValidatesRequest};
+use laravel::validation::{Rule, Rules, Sometimes, ValidatesRequest};
 use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::fields::has_quantities;
-use super::{Category, Product, ProductTextInput};
+use super::{Product, ProductTextInput};
 use crate::admin_fields::{RequiredTextField, serialize_optional};
 use crate::admin_form::AdminSection;
 
@@ -122,14 +122,10 @@ impl ValidatesRequest for ProductInput {
         Ok(true)
     }
 
-    /// The input appends what the spec cannot express: the category exists, and two quantities are required without
-    /// an asterisk.
+    /// The input appends what the spec cannot express: two quantities are required without an asterisk.
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
         let current_id = request.route("product").and_then(|id| id.parse().ok());
-        let category_exists: Rule = Rule::exists(Category::id).message("form.invalidCategory").into();
-        let rules = Product::field_spec()
-            .rules(rules, current_id)
-            .field("category_id", [category_exists]);
+        let rules = Product::field_spec().rules(rules, current_id);
         if !has_quantities() {
             return Ok(rules);
         }
