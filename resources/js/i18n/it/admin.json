@@ -51,7 +51,7 @@
         "seeWebsite": "See website"
     },
     "sidebar": {
-        "footer": "eraCms · Rust"
+        "footer": "eraCms {{cms}} · Rust {{rust}}"
     },
     "section": {
         "adminusers": "Admin",

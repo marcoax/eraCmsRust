@@ -34,7 +34,12 @@ const settings: AdminNavigationSection = {
 
 const page = {
     component: 'Admin/List',
-    props: { adminDashboardUrl: '/admin-era', section: { key: '' }, sections: [newsletters, settings] },
+    props: {
+        adminDashboardUrl: '/admin-era',
+        adminVersions: { cms: '1.2.3', rust: '1.99.0' },
+        section: { key: '' },
+        sections: [newsletters, settings],
+    },
 };
 
 vi.mock('@inertiajs/react', () => ({
@@ -116,4 +121,9 @@ it('closes again on a reload', () => {
     toggle();
     reload('newsletters');
     expect(isOpen()).toBe(false);
+});
+
+it('shows the versions of eraCms and Rust in the footer', () => {
+    visit('newsletters');
+    expect(container.textContent).toContain('eraCms 1.2.3 · Rust 1.99.0');
 });

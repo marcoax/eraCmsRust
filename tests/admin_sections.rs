@@ -253,3 +253,23 @@ async fn a_rejected_save_keeps_the_stored_record_and_reports_the_locale_panel_of
 
     Ok(())
 }
+
+#[laravel::test]
+async fn admin_pages_carry_the_versions_of_era_cms_and_rust(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+
+    app.get("/admin-era")
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals(
+            "adminVersions",
+            json!({ "cms": env!("CARGO_PKG_VERSION"), "rust": env!("RUSTC_VERSION") }),
+        );
+    app.get("/admin-era/login")
+        .await
+        .assert_inertia()
+        .missing("adminVersions");
+
+    Ok(())
+}

@@ -126,6 +126,14 @@ pub async fn authenticate_admin(
     };
     inertia::share("adminProfileUrl", profile_url)?;
     inertia::share("adminLogoutUrl", route!(sessions::destroy)?)?;
+    // The version of eraCms, where the PHP sidebar shows the one of Laravel.
+    inertia::share(
+        "adminVersions",
+        props! {
+            cms => env!("CARGO_PKG_VERSION"),
+            rust => env!("RUSTC_VERSION"),
+        },
+    )?;
     inertia::share(
         "sections",
         inertia::lazy(async move || section_navigation(&registry, &admin_user)),
