@@ -33,7 +33,11 @@ export default function AdminSidebar() {
 function SidebarContent() {
     const { t } = useTranslation('admin');
     const { component, props } = usePage<
-        AdminNavigationProps & { adminDashboardUrl: string; section?: string | { key: string } }
+        AdminNavigationProps & {
+            adminDashboardUrl: string;
+            adminVersions: { cms: string; rust: string };
+            section?: string | { key: string };
+        }
     >();
     const currentSection = typeof props.section === 'string' ? props.section : props.section?.key;
     const menuItems = new Map<string, AdminNavigationSection[]>();
@@ -96,7 +100,7 @@ function SidebarContent() {
                 </ul>
             </nav>
             <div className="mt-auto shrink-0 px-[10px] pt-[20px] text-[12px] whitespace-nowrap text-muted-foreground group-data-[collapsed]/sidebar:hidden">
-                {t('sidebar.footer')}
+                {t('sidebar.footer', props.adminVersions)}
             </div>
         </>
     );
