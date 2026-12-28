@@ -94,6 +94,9 @@ async fn the_installer_offers_dummy_and_keeps_one_home(app: Application) -> lara
 
     install(&app, "eracms:install", "Dummy").await.assert_successful();
 
+    assert_eq!(Setting::filled("LAT").await?.as_deref(), Some("45.612310"));
+    assert_eq!(Setting::filled("LNG").await?.as_deref(), Some("9.694187"));
+
     let roles = Role::query().order_by(Role::level.desc()).get().await?;
     assert_eq!(
         roles.iter().map(|role| role.name.as_str()).collect::<Vec<_>>(),
