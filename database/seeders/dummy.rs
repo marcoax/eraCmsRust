@@ -3,7 +3,7 @@
 //! limited to what this port offers.
 
 use laravel::db::seeder;
-use laravel::model::create;
+use laravel::model::{create, update};
 use laravel::numeric::Decimal;
 use laravel::validation::Sometimes::Present;
 use serde::Serialize;
@@ -16,8 +16,8 @@ use crate::models::{
     Article, ArticleInput, ArticleTextInput, ArticleTranslation, Category, CategoryTranslation, Domain,
     DomainTranslation, Example, ExampleInput, ExampleTextInput, Faq, FaqTranslation, GalleryUpload, HOME_SLUG,
     HpSlider, HpSliderTranslation, IMAGE_CATEGORY_DOMAIN, MEDIA_GALLERY_CATEGORY, Media, Metric, MetricTranslation,
-    News, NewsTranslation, Product, ProductTranslation, Project, ProjectTranslation, Social, Tag, TagTranslation,
-    UploadField, Widget, WidgetTranslation, sent, value_or_none,
+    News, NewsTranslation, Product, ProductTranslation, Project, ProjectTranslation, Setting, Social, Tag,
+    TagTranslation, UploadField, Widget, WidgetTranslation, sent, value_or_none,
 };
 use laravel::time::civil::date;
 
@@ -275,6 +275,7 @@ pub async fn dummy() -> laravel::Result<()> {
     let (news, guide) = sample_main_pages().await?;
 
     sample_example(&about, &getting_started, &[&with_image, &with_document]).await?;
+    sample_map_position().await?;
     sample_socials().await?;
     sample_metrics().await?;
     sample_tags().await?;
@@ -577,6 +578,17 @@ async fn sample_socials() -> laravel::Result<()> {
         .await?;
     }
 
+    Ok(())
+}
+
+/// The marker of the Contacts map, at the sample coordinates of eraCms PHP.
+async fn sample_map_position() -> laravel::Result<()> {
+    for (key, sample) in [("LAT", "45.612310"), ("LNG", "9.694187")] {
+        if Setting::filled(key).await?.is_none() {
+            let mut setting = Setting::query().filter(Setting::key.eq(key)).sole().await?;
+            update!(setting { value: sample }).await?;
+        }
+    }
     Ok(())
 }
 

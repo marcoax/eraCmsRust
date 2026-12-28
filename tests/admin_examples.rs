@@ -1,11 +1,13 @@
 mod common;
 
-use app::models::{Article, ArticleInput, ArticleTextInput, Example, ExampleInput, ExampleTextInput, Media, sent};
+use app::models::{
+    Article, ArticleInput, ArticleTextInput, Example, ExampleInput, ExampleTextInput, Media, Setting, sent,
+};
 use common::{PDF, authenticated, italian_superuser as logged_in, single_website_locale, upload_media};
 use laravel::db;
 use laravel::event::Event;
 use laravel::http::client::Attachment;
-use laravel::model::{Updated, update};
+use laravel::model::{Updated, create, update};
 use laravel::storage;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -1000,13 +1002,32 @@ fn position(example: &Example) -> (Option<String>, Option<String>) {
     )
 }
 
-fn with_maps_key() -> Application {
-    app::testing::configure()
-        .with_env("GOOGLE_MAPS_BROWSER_KEY", "test-browser-key")
-        .create()
+#[laravel::test]
+async fn the_coordinates_map_gets_the_key_of_the_settings(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let article = Article::factory().create().await?;
+    let example = saved("Placed", &article).await?;
+    let urls = [CREATE.to_owned(), edit(example.id)];
+    let assert_key = async |expected: Value| {
+        for url in &urls {
+            let page = app.get(url).with_cookies_from(&login).await.assert_inertia();
+            let fields = page.prop("fields").and_then(Value::as_array).unwrap();
+            let map = fields.iter().find(|field| field["key"] == "lat").unwrap();
+            assert_eq!(map["mapsKey"], expected, "{url}");
+        }
+    };
+
+    assert_key(Value::Null).await;
+    let mut key = create!(Setting::factory() { key: "GMAPS_KEY", value: "  " }).await?;
+    assert_key(Value::Null).await;
+    for value in ["first-key", "second-key"] {
+        update!(key { value: value }).await?;
+        assert_key(json!(value)).await;
+    }
+    Ok(())
 }
 
-#[laravel::test(app = with_maps_key)]
+#[laravel::test]
 async fn the_example_form_saves_shows_and_clears_its_coordinates(app: Application) -> laravel::Result<()> {
     let login = logged_in(&app).await?;
     let article = Article::factory().create().await?;
@@ -1024,7 +1045,6 @@ async fn the_example_form_saves_shows_and_clears_its_coordinates(app: Applicatio
         .clone();
     assert_eq!(map["kind"], "coordinates");
     assert_eq!(map["lng"], "lng");
-    assert_eq!(map["mapsKey"], "test-browser-key");
     assert_eq!(map["label"], "field.position");
     assert_eq!(map["width"], "col-span-12 sm:col-span-10");
 

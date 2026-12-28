@@ -23,6 +23,11 @@ pub struct Setting {
 }
 
 impl Setting {
+    /// The Google Maps browser key of the admin picker and the Contacts map, as eraCms PHP `GMAPS_KEY`.
+    pub async fn google_maps_key() -> laravel::Result<Option<String>> {
+        Ok(Self::filled("GMAPS_KEY").await?.map(|key| key.trim().to_owned()))
+    }
+
     /// The value of the Setting `key`, when it exists and is not blank.
     pub async fn filled(key: &str) -> laravel::Result<Option<String>> {
         let setting = Self::query().filter(Self::key.eq(key)).first().await?;

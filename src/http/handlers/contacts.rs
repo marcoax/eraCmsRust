@@ -11,7 +11,6 @@ use serde::Serialize;
 
 use crate::config::capabilities::Capabilities;
 use crate::config::company::Company;
-use crate::config::services::GoogleMaps;
 use crate::config::website_locales::WebsiteLocales;
 use crate::config::website_routes::CONTACTS;
 use crate::http::captcha;
@@ -142,12 +141,7 @@ pub async fn store(request: Request) -> laravel::Result<Response> {
 
 /// The company's marker, when there is a key to draw the map with and the Settings hold a position.
 async fn map() -> laravel::Result<Option<Map>> {
-    let Some(key) = laravel::config()
-        .section::<GoogleMaps>()
-        .browser_key
-        .clone()
-        .filter(|key| !key.is_empty())
-    else {
+    let Some(key) = Setting::google_maps_key().await? else {
         return Ok(None);
     };
     let lat = coordinate("LAT", 90.0).await?;
