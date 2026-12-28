@@ -14,7 +14,7 @@ To build a whole section, follow [Extending Admin Sections](agents/admin-section
 
 ## Complete example
 
-This imaginary `Showcase` model uses every constructor and every control. Copy the lines you need. The code is compiled and checked by [tests/admin_fields_guide.rs](../tests/admin_fields_guide.rs), which also has the imports.
+This imaginary `Showcase` model uses every constructor and every control. Copy the lines you need. The code is compiled and checked by [tests/admin/fields_guide.rs](../tests/admin/fields_guide.rs), which also has the imports.
 
 ```rust
 fn field_spec() -> FieldSpec {

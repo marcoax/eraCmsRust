@@ -4,6 +4,7 @@ This is a full-stack Laravel for Rust application with an Inertia + React + Type
 
 ## Commands
 
+- Run Rust tests with `cargo test` or just integration tests with `cargo test --test integration`. Filter by area (`admin::`) or resource (`auth::login::`) after `integration`. See [test selection](CONTRIBUTING.md#rust-integration-tests) for prerequisites and exact names.
 - Run app commands: `laravel <command>` (e.g. `laravel route:list`, `laravel list`, `laravel migrate`), or `cargo run -- <command>` if the `laravel` CLI is not installed
 - Test frontend: `npm test` (Vitest via `vp test`, files `resources/js/**/*.test.{ts,tsx}` and `scripts/**/*.test.mjs`)
 - Install the pre-commit hook once per clone: `npx vp hooks enable` (runs `.vite-hooks/pre-commit`: Rust format and clippy, `vp check`, the lockfile check `scripts/check-lockfile-bundles.mjs` and the migration check `scripts/check-migrations.mjs`)
@@ -11,6 +12,7 @@ This is a full-stack Laravel for Rust application with an Inertia + React + Type
 
 ## Conventions
 
+- Keep `tests/integration.rs` as the only integration target. Extend the existing resource module first. Register a new responsibility in `tests/<area>/mod.rs` and a new area in `tests/integration.rs`. Import shared helpers from `crate::common`. This placement rule applies to the framework testing skill's examples too.
 - Before any work on an Admin Section, admin route, form, list, field or save operation, read [Extending Admin Sections](docs/agents/admin-sections.md): the second use of a capability must stay local.
 - Consult the [Admin architecture map](docs/architecture/admin.html) and check `docs/architecture-reviews/` for relevant local reviews when available.
 - This is a port of eraCms PHP: `docs/agents/php-parity.md` gives the PHP checkout, the parity rules, and where each area lives there.

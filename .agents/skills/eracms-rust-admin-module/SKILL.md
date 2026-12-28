@@ -73,9 +73,9 @@ Lay out the model as [Model layout](../../../docs/agents/model-layout.md) requir
 
 | Need | Follow |
 | --- | --- |
-| Base: text, decimal, unique, booleans, inline edits, filters | `src/models/country/` (columns in `list.rs`, input in `input.rs`, factory in `factory.rs`), `COUNTRIES` in `src/config/admin_list.rs`, `tests/countries.rs` |
-| List only, no form | `src/models/newsletter/`, `NEWSLETTERS` in `src/config/admin_list.rs`, `tests/newsletters.rs` |
-| Optional one-line text, unique key with its own messages | `src/models/setting/`, `SETTINGS` in `src/config/admin_list.rs`, `tests/admin_settings.rs` |
+| Base: text, decimal, unique, booleans, inline edits, filters | `src/models/country/` (columns in `list.rs`, input in `input.rs`, factory in `factory.rs`), `COUNTRIES` in `src/config/admin_list.rs`, `tests/admin/countries.rs` |
+| List only, no form | `src/models/newsletter/`, `NEWSLETTERS` in `src/config/admin_list.rs`, `tests/admin/newsletters.rs` |
+| Optional one-line text, unique key with its own messages | `src/models/setting/`, `SETTINGS` in `src/config/admin_list.rs`, `tests/admin/settings.rs` |
 | Translated text (`TRANSLATION`, `translated_fields!`), sort | `src/models/domain/`; `src/models/tag/` when the Secondary title is required; `src/models/hp_slider/` for rich text without slug and SEO |
 | One image in the form | `src/models/social/`; `src/models/faq/` with translated text and a thumbnail column |
 | Two media, translated text, many-to-many relation | `src/models/news/`; build the upload controls with `media_uploads`, as `src/models/faq/` does, not column by column as News does |
@@ -83,7 +83,7 @@ Lay out the model as [Model layout](../../../docs/agents/model-layout.md) requir
 
 Use `database-and-models`, `validation-and-input` and `testing-laravel-rust-apps` for framework APIs. Each rule has one definition, used by the form and the inline writer. Every label and validation message key goes in both the Italian and the English `admin.json`.
 
-Registering the section changes the navigation that `tests/admin_lists.rs` and `tests/admin_roles.rs` assert (`sections`, `sectionCounts`, the submenus): update them in the same change.
+Registering the section changes the navigation that `tests/admin/lists.rs` and `tests/admin/roles.rs` assert (`sections`, `sectionCounts`, the submenus): update them in the same change.
 
 When a shared capability turns out to be missing here, stop and return to the plan with it. Extending shared code or working around it locally is a separate ticket, opened only when authorized.
 

@@ -73,7 +73,7 @@ The new files are the migration, the tests and one folder for the model, split a
 database/migrations/2026_12_26_210820_create_events_table.rs
 src/models/event/
     mod.rs  builder.rs  factory.rs  fields.rs  form.rs  input.rs  list.rs
-tests/events.rs
+tests/admin/events.rs (registered in tests/admin/mod.rs)
 ```
 
 `fields.rs` declares each form field and its rules once:

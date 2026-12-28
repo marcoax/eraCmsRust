@@ -1,8 +1,5 @@
 //! What the test files share: applications in another Website Locale, logged-in sessions and requests, list rows and Article fixtures.
 
-// Every file in `tests/` compiles this module on its own and uses only some of it.
-#![allow(dead_code)]
-
 use std::future::poll_fn;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::pin::{Pin, pin};

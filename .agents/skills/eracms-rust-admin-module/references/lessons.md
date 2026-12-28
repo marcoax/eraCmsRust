@@ -17,7 +17,7 @@ Codex was out of quota, so the reviewer that rebuilt the list from PHP also comp
 | --- | --- | --- | --- | --- |
 | 1 | The Export button was not drawn, though the plan asked for it drawn and disabled; the list test asserted its absence | Reviewer | Instruction present but not followed: the plan was not compared with the diff item by item | `PRODUCTS.actions.export` enabled, test corrected |
 | 2 | Seven functions had no row: no filters, pagination, record count, mobile sort chips, copy and view off, session JSON writes, edit page buttons | Reviewer | Same; recurs from Category (#206) row 1 | Rows added |
-| 3 | Rows 7, 42, 43, 55, 56, 57, 60 and 79 cited tests that did not assert the whole row | Reviewer | Same; recurs from Category (#206) row 2 | `tests/products.rs` asserts steps, spans, hints, defaults and the `id` tie-breaker |
+| 3 | Rows 7, 42, 43, 55, 56, 57, 60 and 79 cited tests that did not assert the whole row | Reviewer | Same; recurs from Category (#206) row 2 | `tests/admin/products.rs` asserts steps, spans, hints, defaults and the `id` tie-breaker |
 | 4 | Rows 32, 46, 68 and 69 rely on shared departures that no approval names | Reviewer | Same; recurs from Category (#206) row 4 | Listed in the PR for the maintainer |
 | 5 | The reviewer took `cssClassElement` (4 columns) for the width of the whole field and the first correction followed it; it is the control alone, and the label takes 2 more | Browser and `container.blade.php` | Specific to this section | Half a row restored: `.span(6)` |
 
@@ -35,7 +35,7 @@ An extension of the section #204 registered. The errors are in the table and its
 | # | Error | Found by | Cause | Action |
 | --- | --- | --- | --- | --- |
 | 1 | Seven functions had no row: list total, dashboard filters, absence of filters, sort controls, cache, storage limits, sample defaults | Reviewer | Instruction present but not followed: four are in `shared-rows.md` or shared code | Rows added |
-| 2 | Rows 10, 18, 19, 24 and 30 cited tests that did not assert the whole row | Reviewer | Same; recurs from Project (#204) row 2 | Two tests and stricter slug assertions added to `tests/categories.rs` |
+| 2 | Rows 10, 18, 19, 24 and 30 cited tests that did not assert the whole row | Reviewer | Same; recurs from Project (#204) row 2 | Two tests and stricter slug assertions added to `tests/admin/categories.rs` |
 | 3 | The parity note said that every slug collision takes a suffix; a taken slug typed by hand is refused | Reviewer | Same: the row described the generated slug only | Note, row and test corrected |
 | 4 | Rows 19, 25, 28, 29, 30, 35 and 39 rely on shared departures that no approval names | Reviewer | Same; recurs from Project (#204) row 3 | Listed in the PR for the maintainer |
 | 5 | The test on the owners of sample media failed when Categories gained images | Test suite | Specific to this section | Test extended |
@@ -72,7 +72,7 @@ The reviewer found one code defect, the label of the status filter.
 | # | Error | Found by | Cause | Action |
 | --- | --- | --- | --- | --- |
 | 1 | The status filter was labelled Active, copied from Widget, where PHP says Status | Reviewer | Instruction present but not followed: each PHP label is compared, not taken from the sibling section | Label corrected |
-| 2 | Rows 10, 11, 34, 42 and 47 (sort limit, page sizes, upload limits, timestamps, factory) cited tests that did not assert the whole row | Reviewer | Instruction present but not followed: recurs from Faq (#203) row 1 | Assertions added to `tests/hp_sliders.rs` |
+| 2 | Rows 10, 11, 34, 42 and 47 (sort limit, page sizes, upload limits, timestamps, factory) cited tests that did not assert the whole row | Reviewer | Instruction present but not followed: recurs from Faq (#203) row 1 | Assertions added to `tests/admin/hp_sliders.rs` |
 | 3 | Rows 3, 15 and 23 (dashboard filters, loading, selection) relied on shared code | Reviewer | Same; recurs from Faq (#203) row 2 | Checked in the browser |
 | 4 | The two slides of PHP `DemoSeeder` and the factory image were not in the plan | Reviewer | Skill instruction missing: `php-port.md` names the dump, not `DemoSeeder`, as a source of records | Questions for the maintainer; `DemoSeeder` added to `php-port.md` |
 | 5 | A slide could not be saved again with its own image: the input passed no current id to the rules | Implementer's test | Specific to this section | Fixed before the commit |
@@ -92,8 +92,8 @@ The first ported section with a many-to-many relation in its list, filter and fo
 | # | Error | Found by | Cause | Action |
 | --- | --- | --- | --- | --- |
 | 1 | The issue, the plan and row 31 said create and edit wait for the modal of #59. PHP enables no `create-modal` or `edit-modal` for News: it opens pages, as Rust does | Reviewer | Instruction present but not followed: a shared row is copied only when it applies to the section | Row and `php-parity.md` corrected |
-| 2 | The list of changed files left out `tests/admin_registry.rs`, which names every filter of every section | Full test suite | Gap in `docs/agents/admin-sections.md`: registering a section with filters changes that inventory | Test updated; guide change to propose |
-| 3 | The mobile roles and the factory had no assertion | Implementer, checking this file before the review | Instruction present but not followed: recurs from Faq (#203) rows 1 and 2 | Assertions added to `tests/news.rs` |
+| 2 | The list of changed files left out `tests/admin/registry.rs`, which names every filter of every section | Full test suite | Gap in `docs/agents/admin-sections.md`: registering a section with filters changes that inventory | Test updated; guide change to propose |
+| 3 | The mobile roles and the factory had no assertion | Implementer, checking this file before the review | Instruction present but not followed: recurs from Faq (#203) rows 1 and 2 | Assertions added to `tests/admin/news.rs` |
 
 ## 2026-12-22: Faq (#203)
 
@@ -108,7 +108,7 @@ The first section open to every role, and the first with a required rich text. T
 
 | # | Error | Found by | Cause | Action |
 | --- | --- | --- | --- | --- |
-| 1 | Rows 1, 16, 25, 41, 52 and 56 (count, page-size fallback, edit 404, image limits, atomic save and notice, factory title) cited tests that did not assert the whole row | Reviewer | Instruction present but not followed: a Ported row needs the actual assertion; recurs from Contact (#221) row 6 | Assertions added to `tests/faqs.rs`; rows rechecked |
+| 1 | Rows 1, 16, 25, 41, 52 and 56 (count, page-size fallback, edit 404, image limits, atomic save and notice, factory title) cited tests that did not assert the whole row | Reviewer | Instruction present but not followed: a Ported row needs the actual assertion; recurs from Contact (#221) row 6 | Assertions added to `tests/admin/faqs.rs`; rows rechecked |
 | 2 | Rows 3, 20 and 22 (dashboard filters, loading indicator, mobile card) relied on reading shared code | Reviewer | Same | Checked in the browser; mobile roles asserted |
 | 3 | Row 50, the SEO status of each language, was marked Not supported, but the approved deferral names the search preview only | Reviewer | Instruction present but not followed: a departure needs its own approval; recurs from Contact (#221) row 2 | Deferral approved by the maintainer |
 | 4 | The Retry action and the outcomes of the selection (deletable rows, partial failure) were not named | Reviewer | Instruction present but not followed: every shared row carries its rules | Rows 21, 27 and 32 completed |
@@ -134,7 +134,7 @@ The second list-only section, and the first whose only write is an inline switch
 | 3 | No row for the form save in one transaction | Reviewer | Instruction present but not followed: every shared row that applies is copied; recurs from Metric (#202) row 2 | Row added |
 | 4 | The page-size row left out the fallback for an unsupported size, and the delete row the absent confirmation | Reviewer | Same as 3 | Rows corrected |
 | 5 | Three shared differences (mobile page size, `page` in the URL of an empty list, no `#id` label) were marked approved with "Shared row" as the only evidence; `shared-rows.md` says that they differ, not that they were approved | Code review | Instruction present but not followed: same as row 2 | Maintainer approved the three differences for every list; recorded in `php-parity.md`. Rewording approved and applied to `php-port.md` |
-| 6 | The factory row cited T6, which does not use the factory, and no test covered the inline notice | Code review | Instruction present but not followed: a Ported row needs the actual assertion; recurs from Widget (#205) row 6 | Row corrected; notice asserted in `tests/contacts.rs` |
+| 6 | The factory row cited T6, which does not use the factory, and no test covered the inline notice | Code review | Instruction present but not followed: a Ported row needs the actual assertion; recurs from Widget (#205) row 6 | Row corrected; notice asserted in `tests/admin/contacts.rs` |
 | 7 | `mod.rs` re-exported `ContactFactory`, which no code outside the model names | Code review | Instruction present but not followed: `docs/agents/model-layout.md`, `factory.rs` row, whose own example `NewsletterFactory` has the same problem | Re-export removed |
 
 ## 2026-12-19: Widget (#205)
@@ -154,7 +154,7 @@ The first port of a section with five translated fields (shared `translated_text
 | 2 | Row 26 marked factory defaults Ported although `WidgetFactory` omitted PHP's subtitle, description, random active and sort. | Second dispatch | Specific to this section | Factory matched PHP; row rechecked |
 | 3 | Rows 27/40 had no #171 locale departure: the list title cell and title filter use the Primary Locale, while PHP uses the admin locale with fallback and searches every locale. | Second dispatch | Instruction present but not followed: a departure needs the issue or ADR recorded in the row | Row and `php-parity.md` updated |
 | 4 | Row 35 said the link help matched PHP; the shared Link hint omits the Article id. Row 34 hid the shared no-server-sanitizer departure. Row 11 misdescribed the mobile roles. | Second dispatch | Same | Rows corrected |
-| 5 | Rows 15 and 49 cited tests that do not assert the missing-ID 404 or the empty widget tables. | Second dispatch | Same | Tests added (`tests/widgets.rs`, `tests/migrations.rs`) |
+| 5 | Rows 15 and 49 cited tests that do not assert the missing-ID 404 or the empty widget tables. | Second dispatch | Same | Tests added (`tests/admin/widgets.rs`, `tests/database/migrations.rs`) |
 | 6 | Row 53 cited a delete test for the translation cascade, but the test only checked the widget row. | Third dispatch | Instruction present but not followed: a Ported row needs the actual assertion | Cascade assertion added; row rechecked |
 | 7 | The first parity table predated the reviewer's updated code/table during the async comparison; rows 26/27/40 were fixed before the first comparison returned. | Workflow | Specific to this run: edit the table only after the PHP list is final, or freeze it before launching the comparison | Record |
 
@@ -267,5 +267,5 @@ The implementer was also the author of the skill, and the plan was approved for 
 | 2 | No row for the hidden primary key | Reviewer | Skill instruction ambiguous: what does not count as a function | Change approved and applied to `php-port.md` |
 | 3 | No row for the absence of casts, mutators and translations | Reviewer | Same as 2 | Same as 2 |
 | 4 | No row for the `Mediable` relations, which neither form nor list uses | Reviewer | Same as 2 | Same as 2 |
-| 5 | Two suites failed after the build: a section on the home dashboard also changes the `sectionCounts` that `admin_lists` and `admin_roles` assert | Test suite | Instruction present (other suites count sections), run after the build as asked | Record |
+| 5 | Two suites failed after the build: a section on the home dashboard also changes the `sectionCounts` that `admin::lists` and `admin::roles` assert | Test suite | Instruction present (other suites count sections), run after the build as asked | Record |
 | 6 | The corrected table gave the unused `Mediable` relations #158 as evidence, which covers only the image field. The reviewer also asked for rows on the absence of filters, label texts and upload limits | Reviewer, second comparison | Same as 2: the size of a row is not defined | Same as 2 |

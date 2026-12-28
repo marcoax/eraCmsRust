@@ -1,0 +1,12 @@
+mod articles;
+mod contact_page;
+mod home;
+mod home_parts;
+mod label_catalogs;
+mod news;
+mod newsletter_subscription;
+mod page_meta;
+mod site_icons;
+mod website_footer;
+mod website_locales;
+mod website_menu;

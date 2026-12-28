@@ -20,6 +20,33 @@ node scripts/check-lockfile-bundles.mjs
 
 Follow the [Code of Conduct](CODE_OF_CONDUCT.md) and report vulnerabilities privately as described in the [security policy](SECURITY.md).
 
+## Rust integration tests
+
+Use the PostgreSQL setup above. Each former `cargo test --test <file>` selection now uses a module path under the single `integration` target. The module keeps the former name without its `admin_` prefix, and `ls tests/*/<module>.rs` shows its area: `admin_login` is now `auth::login::` and `countries` is `admin::countries::`. These names changed, or exist in more than one area:
+
+| Former target | Filter |
+| --- | --- |
+| `admin_articles` | `admin::articles::` |
+| `articles` | `models::articles::` |
+| `article_page` | `public::articles::` |
+| `admin_domains` | `admin::domains::` |
+| `domains` | `models::domains::` |
+| `news` | `admin::news::` |
+| `news_pages` | `public::news::` |
+| `admin_users` | `models::admin_users::` |
+| `create_admin` | `commands::create_admin_user::` |
+
+```sh
+cargo test --test integration
+cargo test --test integration admin::
+cargo test --test integration auth::login::
+cargo test --test integration admin::articles::
+cargo test --test integration public::articles::
+cargo test --test integration auth::login::a_guest_opening_the_dashboard_is_sent_to_the_admin_login -- --exact
+```
+
+Filters match substrings. Keep both trailing colons and append `-- --list` to check the selected names. To add coverage, extend the resource file or register a new resource in the area's `mod.rs`. Only `tests/integration.rs` declares `mod common;`.
+
 ## Adding an Admin Section
 
 Read [Extending Admin Sections](docs/agents/admin-sections.md) first: it owns the rules, by hand or with an agent.

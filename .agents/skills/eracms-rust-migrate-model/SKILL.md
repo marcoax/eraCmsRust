@@ -41,7 +41,7 @@ Present the plan: status per box condition, changes by file with their reason, e
 
 Work on a dedicated branch from updated `main` unless told otherwise. When `git status` shows changes that are not yours, work in a new `git worktree`, so the tests cover only this change: copy `.env` across without printing it and symlink `node_modules`.
 
-**Pin the baseline first.** Before touching `src/`, write the test that asserts the form's whole `fields` JSON, on create and edit, and the messages of its rejected writes; `the_tag_form_draws_the_php_field_spec_and_keeps_its_slug_rule` in `tests/tags.rs` is the pattern. It must be green on the unmodified code. A list-only section pins its columns and cells instead.
+**Pin the baseline first.** Before touching `src/`, write the test that asserts the form's whole `fields` JSON, on create and edit, and the messages of its rejected writes; `the_tag_form_draws_the_php_field_spec_and_keeps_its_slug_rule` in `tests/admin/tags.rs` is the pattern. It must be green on the unmodified code. A list-only section pins its columns and cells instead.
 
 Then follow "Moving a model to this layout" in Model layout; it holds the per-file rules, including the cases a model brings with it (creating `field_spec()`, a rule the spec cannot express, checkbox defaults, factory re-exports).
 
@@ -49,7 +49,7 @@ The baseline stays green, unedited, through the migration: that is the proof tha
 
 Cover with tests the create, reopen, update, rejected writes, omitted versus cleared values, inline authorization and unchanged siblings that the section supports. When rows change, compare the form rendered through `running-the-app` with PHP: side by side when the maintainer has given a PHP login, otherwise against the PHP source, saying so in the PR.
 
-Use `cargo test --test <file>` while working. On the final tree run the checks of `.vite-hooks/pre-commit`, then the full suite once, reading counts and failures from its log: `cargo test --no-fail-fast > /tmp/<model>-test.log 2>&1`. CI skips `cargo test` on pull requests, so this run is the only Rust test evidence: put its counts and revision in the PR.
+Use `cargo test --test integration admin::<resource>::` while working. On the final tree run the checks of `.vite-hooks/pre-commit`, then the full suite once, reading counts and failures from its log: `cargo test --no-fail-fast > /tmp/<model>-test.log 2>&1`. CI skips `cargo test` on pull requests, so this run is the only Rust test evidence: put its counts and revision in the PR.
 
 Done when the baseline, the full suite and the checks pass on a named revision and every planned change is either made or reported as skipped with its reason.
 
