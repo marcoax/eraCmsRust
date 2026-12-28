@@ -5,7 +5,7 @@ use serde::Serialize;
 use super::media::{ImageCrop, MediaUpload};
 use super::parent_tree::TreeOption;
 use crate::admin_fields::{DecimalField, IntegerField, TextRules};
-use crate::config::services::GoogleMaps;
+use crate::models::Setting;
 
 /// eraCms PHP `config/eraCms/admin/option.php` `sort.form-class`.
 const SORT_WIDTH: &str = "col-span-4 sm:col-span-2 lg:col-span-1";
@@ -138,7 +138,7 @@ pub enum FieldKind {
     #[serde(rename_all = "camelCase")]
     Coordinates {
         lng: &'static str,
-        /// The picker also tries to load the map without a browser key and warns the user.
+        /// Set by [`load_maps_key`]. The picker also tries to load the map without a browser key and warns the user.
         maps_key: Option<String>,
     },
     /// Hours and minutes typed or picked as `HH:mm` on the 24-hour clock, as eraCms PHP `TimePickerObject`.
@@ -263,10 +263,17 @@ pub fn shown(fields: Vec<FormField>, is_saved: bool) -> Vec<FormField> {
         .collect()
 }
 
-/// The Coordinates field whose longitude is posted as `lng`, its map loaded with the configured browser key.
+/// The Coordinates field whose longitude is posted as `lng`, its map still without a browser key.
 pub fn coordinates(lng: &'static str) -> FieldKind {
-    FieldKind::Coordinates {
-        lng,
-        maps_key: laravel::config().section::<GoogleMaps>().browser_key.clone(),
+    FieldKind::Coordinates { lng, maps_key: None }
+}
+
+/// Gives the map of every Coordinates field the browser key of the Settings.
+pub async fn load_maps_key(fields: &mut [FormField]) -> laravel::Result<()> {
+    for field in fields {
+        if let FieldKind::Coordinates { maps_key, .. } = &mut field.kind {
+            *maps_key = Setting::google_maps_key().await?;
+        }
     }
+    Ok(())
 }

@@ -8,13 +8,13 @@ use app::config::media::{ADMIN, MEDIUM};
 use app::models::{
     AdminUser, Article, ArticleTranslation, Category, CategoryTranslation, Domain, Example, ExampleTranslation, Faq,
     FaqTranslation, HasTranslations, HpSlider, HpSliderTranslation, Media, Metric, MetricTranslation, News,
-    NewsTranslation, Product, Project, ProjectTranslation, Role, Social, Tag, TagTranslation, Widget,
+    NewsTranslation, Product, Project, ProjectTranslation, Role, Setting, Social, Tag, TagTranslation, Widget,
     WidgetTranslation,
 };
 use app::seeders;
 use common::{environment_of, installable};
 use laravel::db::{self, AssertSqlSafe};
-use laravel::model::create;
+use laravel::model::{create, update};
 use laravel::storage;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestCommand, TestResponse};
@@ -93,6 +93,9 @@ async fn the_installer_offers_dummy_and_keeps_one_home(app: Application) -> lara
     let _disk = storage::fake("media")?;
 
     install(&app, "eracms:install", "Dummy").await.assert_successful();
+
+    assert_eq!(Setting::filled("LAT").await?.as_deref(), Some("45.612310"));
+    assert_eq!(Setting::filled("LNG").await?.as_deref(), Some("9.694187"));
 
     let roles = Role::query().order_by(Role::level.desc()).get().await?;
     assert_eq!(
@@ -953,5 +956,24 @@ async fn run_by_name_a_refused_dummy_writes_no_skeleton_record(app: Application)
     }
     assert_eq!(Article::query().sole().await?.id, page.id);
     app.assert_database_count("article_translations", 1).await;
+    Ok(())
+}
+
+#[laravel::test]
+async fn dummy_fills_only_the_blank_map_coordinates_and_no_key(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("media")?;
+    seeders::settings().await?;
+    let value = async |key: &str| {
+        let setting = Setting::query().filter(Setting::key.eq(key)).sole().await?;
+        laravel::Result::<Option<String>>::Ok(setting.value)
+    };
+    let mut latitude = Setting::query().filter(Setting::key.eq("LAT")).sole().await?;
+    update!(latitude { value: "1.5" }).await?;
+
+    app.seed(seeders::dummy).await;
+
+    assert_eq!(value("LAT").await?.as_deref(), Some("1.5"));
+    assert_eq!(value("LNG").await?.as_deref(), Some("9.694187"));
+    assert_eq!(value("GMAPS_KEY").await?.as_deref(), Some(""));
     Ok(())
 }

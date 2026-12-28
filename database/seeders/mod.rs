@@ -149,6 +149,12 @@ const SETTINGS: &[(&str, &str, &str, &str)] = &[
         "",
         "Google reCAPTCHA v3 secret key of the website forms",
     ),
+    (
+        "GMAPS",
+        "GMAPS_KEY",
+        "",
+        "Google Maps browser key. Restrict it to the website and admin referrers; enable Maps JavaScript API and Geocoding API",
+    ),
     ("GMAPS", "LAT", "", "Latitude of the marker on the Contacts map"),
     ("GMAPS", "LNG", "", "Longitude of the marker on the Contacts map"),
 ];

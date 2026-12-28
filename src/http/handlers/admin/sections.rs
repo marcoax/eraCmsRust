@@ -107,6 +107,7 @@ async fn form_page<S: AdminForm>(record: Option<&S>, request: &Request) -> larav
     let spec = (section.routes.field_spec)();
     spec.apply_locales(&mut fields);
     spec.omit_unreadable(&user, &mut fields, &mut values);
+    admin_form::load_maps_key(&mut fields).await?;
     let gallery = match record {
         Some(record) => gallery_tab(section, record.id(), &user).await?,
         None => None,

@@ -31,18 +31,6 @@ fn without_form() -> Application {
         .create()
 }
 
-fn with_map_key() -> Application {
-    app::testing::configure()
-        .with_env("GOOGLE_MAPS_BROWSER_KEY", "maps-key")
-        .create()
-}
-
-fn without_map_key() -> Application {
-    app::testing::configure()
-        .with_env("GOOGLE_MAPS_BROWSER_KEY", "")
-        .create()
-}
-
 fn request() -> Value {
     json!({
         "name": "Ada",
@@ -336,9 +324,12 @@ async fn with_the_capability_off_the_page_keeps_its_text_and_the_route_refuses(
     Ok(())
 }
 
-#[laravel::test(app = with_map_key)]
+#[laravel::test]
 async fn the_map_needs_valid_coordinates(app: Application) -> laravel::Result<()> {
+    setting("GMAPS_KEY", "maps-key").await?;
+    app.get(PAGE).await.assert_inertia().missing("map");
     setting("LAT", "45.6").await?;
+    app.get(PAGE).await.assert_inertia().missing("map");
     setting("LNG", "200").await?;
     app.get(PAGE).await.assert_inertia().missing("map");
 
@@ -353,10 +344,21 @@ async fn the_map_needs_valid_coordinates(app: Application) -> laravel::Result<()
     Ok(())
 }
 
-#[laravel::test(app = without_map_key)]
-async fn the_map_needs_a_key(app: Application) -> laravel::Result<()> {
+#[laravel::test]
+async fn the_map_follows_the_key_setting(app: Application) -> laravel::Result<()> {
     setting("LAT", "45.6").await?;
     setting("LNG", "9.7").await?;
+    app.get(PAGE).await.assert_inertia().missing("map");
+
+    setting("GMAPS_KEY", "  ").await?;
+    app.get(PAGE).await.assert_inertia().missing("map");
+
+    let mut key = Setting::query().filter(Setting::key.eq("GMAPS_KEY")).sole().await?;
+    for value in ["first-key", "second-key"] {
+        update!(key { value: value }).await?;
+        app.get(PAGE).await.assert_inertia().equals("map.key", value);
+    }
+    update!(key { value: "" }).await?;
     app.get(PAGE).await.assert_inertia().missing("map");
     Ok(())
 }
