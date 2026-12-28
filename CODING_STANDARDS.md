@@ -29,6 +29,12 @@ Admin look and layout copy eraCms PHP, and PHP decides behaviour in doubt, as `d
 
 Why: parity gaps (Article layout, editor toolbar, unsaved-changes warning) were found only at review, after the work was done.
 
+## Integration tests share one executable
+
+Review new cases in their resource module. For a new module, check its registration and confirm that `cargo test --test integration <area>::<resource>:: -- --list` lists the intended names. Check for extra Cargo targets, duplicate helper declarations and process-wide state that can interfere with parallel tests. When moving tests, compare names and ignored status before and after.
+
+Why: each top-level Rust file under `tests/` adds a link after a shared application change (#424).
+
 ## Migrations define the schema only
 
 A migration creates or changes tables, columns, indexes, defaults and foreign key actions. Built-in roles, initial settings and backfills are data and belong in `database/seeders/`, even when a statement would match no rows.

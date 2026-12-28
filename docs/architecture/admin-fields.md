@@ -61,7 +61,7 @@ In Rust [Article](../../src/models/article/fields.rs) ed [Example](../../src/mod
 
 1. Il form prepara URL, limiti e file esistente leggendo la `FieldSpec` della sezione. React usa `MediaUploadField` per entrambi i tipi.
 2. Su `POST /media/{section}/{field}` il [gestore](../../src/http/handlers/admin/media.rs) consulta `Sections::find` per autorizzare, rifiuta con 404 una sezione senza form e risolve il campo dalla `field_spec` del registro, senza rami sui modelli.
-3. Una terza sezione registrata dichiara la propria `FieldSpec` in locale e riusa lo stesso gestore: è verificato in `tests/admin_registry.rs` e `tests/admin_article_media.rs` per la [#158](https://github.com/marcoax/eraCmsRust/issues/158).
+3. Una terza sezione registrata dichiara la propria `FieldSpec` in locale e riusa lo stesso gestore: è verificato in `tests/admin/registry.rs` e `tests/admin/article_media.rs` per la [#158](https://github.com/marcoax/eraCmsRust/issues/158).
 
 ## Proposta
 
@@ -211,7 +211,7 @@ In PHP `Example::getFieldSpec()` applica a `title` sia `required` sia `field_loc
 
 **Decisione per Example.** Allineare il form a PHP. In creazione e modifica `title` usa `required_in_each_locale()`. Ogni lingua configurata deve avere un titolo nella richiesta, anche se la traduzione esiste già. In un sito monolingua basta il titolo principale. La scelta riguarda Example e lascia invariate le regole delle altre sezioni.
 
-**Criteri di accettazione per la futura implementazione** in [tests/admin_examples.rs](../../tests/admin_examples.rs)
+**Criteri di accettazione per la futura implementazione** in [tests/admin/examples.rs](../../tests/admin/examples.rs)
 
 - Aggiornare le aspettative dei test sul pannello secondario omesso e su quello completamente vuoto. Oggi in modifica il primo conserva la traduzione e il secondo la elimina. Entrambe le richieste dovranno essere respinte con errore su `secondary.title`, lasciando invariati record e traduzioni.
 - In creazione, verificare che un titolo mancante o vuoto in una lingua impedisca la creazione del record e delle traduzioni. Mantenere il rifiuto del pannello compilato solo in parte e privo di titolo.
@@ -246,8 +246,8 @@ Verificare due campi da sei colonne affiancati su desktop e impilati su mobile. 
 
 | Prova | Risultato atteso |
 | --- | --- |
-| Terza sezione di prova in [admin_registry.rs](../../tests/admin_registry.rs), solo immagine, utente autorizzato, CSRF e file validi | Prima dimostrare il 404 nella ricerca del campo. Poi verificare upload riuscito, cartella e collezione della sezione, documento ancora rifiutato. |
-| Article ed Example, apertura e richiesta diretta, partendo da [admin_article_media.rs](../../tests/admin_article_media.rs) | Stessi limiti nel form e sul server. Immagini JPEG, PNG, GIF e WebP, documenti PDF, ZIP e DOC. Verificare 2048 KiB e un byte oltre, lato maggiore di 3000 e 3001 pixel per le immagini. |
+| Terza sezione di prova in [registry.rs](../../tests/admin/registry.rs), solo immagine, utente autorizzato, CSRF e file validi | Prima dimostrare il 404 nella ricerca del campo. Poi verificare upload riuscito, cartella e collezione della sezione, documento ancora rifiutato. |
+| Article ed Example, apertura e richiesta diretta, partendo da [article_media.rs](../../tests/admin/article_media.rs) | Stessi limiti nel form e sul server. Immagini JPEG, PNG, GIF e WebP, documenti PDF, ZIP e DOC. Verificare 2048 KiB e un byte oltre, lato maggiore di 3000 e 3001 pixel per le immagini. |
 | Contenuto incompatibile, permessi insufficienti, CSRF mancante, sezione o campo ignoto, campo di altro tipo | Verificare il rifiuto specifico e che nel disco e nella tabella media non ci siano aggiunte. Controllare che parametri client non cambino la destinazione. |
 | Secondo uso dello stesso tipo | Mostrare il diff della sola aggiunta. Sono attesi dichiarazione e registrazione locali, eventuali binding, traduzioni e test. Nessuna nuova diramazione per nome di modello. |
 
