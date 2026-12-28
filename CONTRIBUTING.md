@@ -22,7 +22,19 @@ Follow the [Code of Conduct](CODE_OF_CONDUCT.md) and report vulnerabilities priv
 
 ## Rust integration tests
 
-Use the PostgreSQL setup above. Each former `cargo test --test <file>` selection now uses a module path under the single `integration` target. For example, `admin_login` is now `auth::login::`, `admin_articles` is `admin::articles::`, `article_page` is `public::articles::` and `articles` is `models::articles::`.
+Use the PostgreSQL setup above. Each former `cargo test --test <file>` selection now uses a module path under the single `integration` target. The module keeps the former name without its `admin_` prefix, and `ls tests/*/<module>.rs` shows its area: `admin_login` is now `auth::login::` and `countries` is `admin::countries::`. These names changed, or exist in more than one area:
+
+| Former target | Filter |
+| --- | --- |
+| `admin_articles` | `admin::articles::` |
+| `articles` | `models::articles::` |
+| `article_page` | `public::articles::` |
+| `admin_domains` | `admin::domains::` |
+| `domains` | `models::domains::` |
+| `news` | `admin::news::` |
+| `news_pages` | `public::news::` |
+| `admin_users` | `models::admin_users::` |
+| `create_admin` | `commands::create_admin_user::` |
 
 ```sh
 cargo test --test integration

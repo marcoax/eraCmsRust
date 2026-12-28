@@ -267,5 +267,5 @@ The implementer was also the author of the skill, and the plan was approved for 
 | 2 | No row for the hidden primary key | Reviewer | Skill instruction ambiguous: what does not count as a function | Change approved and applied to `php-port.md` |
 | 3 | No row for the absence of casts, mutators and translations | Reviewer | Same as 2 | Same as 2 |
 | 4 | No row for the `Mediable` relations, which neither form nor list uses | Reviewer | Same as 2 | Same as 2 |
-| 5 | Two suites failed after the build: a section on the home dashboard also changes the `sectionCounts` that `admin_lists` and `admin_roles` assert | Test suite | Instruction present (other suites count sections), run after the build as asked | Record |
+| 5 | Two suites failed after the build: a section on the home dashboard also changes the `sectionCounts` that `admin::lists` and `admin::roles` assert | Test suite | Instruction present (other suites count sections), run after the build as asked | Record |
 | 6 | The corrected table gave the unused `Mediable` relations #158 as evidence, which covers only the image field. The reviewer also asked for rows on the absence of filters, label texts and upload limits | Reviewer, second comparison | Same as 2: the size of a row is not defined | Same as 2 |
