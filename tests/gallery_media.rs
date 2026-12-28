@@ -1,6 +1,6 @@
 mod common;
 
-use app::config::media::ADMIN;
+use app::config::media::{ADMIN, MEDIUM};
 use app::models::{Article, Domain, DomainTranslation, Media, MediaTranslation, News, NewsTranslation, Role, Social};
 use common::{PDF, absolute, article, authenticated, edit_article, login, send, upload_media};
 use laravel::http::client::Attachment;
@@ -641,5 +641,27 @@ async fn refused_media_metadata_changes_nothing(app: Application) -> laravel::Re
         .await
         .assert_ok();
     assert_eq!(texts(image, "en").await?.0, "Pier");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_variant_that_cannot_be_deleted_keeps_no_other_file(app: Application) -> laravel::Result<()> {
+    storage::fake("media")?;
+    let session = login(&app, Role::SU).await?;
+    let record = new_article("Lakes").await?;
+    let id = added(&app, &session, &gallery("articles", record), jpg("lake.jpg"), "images").await;
+    let media = Media::find_or_fail(id).await?;
+    media.variant_url(MEDIUM).await;
+    let disk = storage::disk("media")?;
+    // A directory where the first variant deleted should be: the disk refuses to delete it as a file.
+    let stuck = media.variant_path(ADMIN);
+    disk.delete(&stuck).await?;
+    disk.make_directory(&stuck).await?;
+
+    let error = media.delete_file().await.expect_err("one path stays");
+
+    assert!(format!("{error:#}").contains(&stuck), "{error:#}");
+    assert!(!disk.exists(&media.file_name).await?);
+    assert!(!disk.exists(&media.variant_path(MEDIUM)).await?);
     Ok(())
 }

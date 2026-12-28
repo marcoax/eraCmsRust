@@ -333,8 +333,9 @@ impl Media {
     /// Removes the file and its cached variants from the disk: the listener of `Deleted<Media>` calls it once the row
     /// is gone.
     pub async fn delete_file(&self) -> laravel::Result<()> {
-        self.delete_variants().await?;
-        storage::disk(&self.disk)?.delete(&self.file_name).await
+        let mut paths = self.variant_paths();
+        paths.push(self.file_name.clone());
+        storage::disk(&self.disk)?.delete_many(&paths).await
     }
 }
 
