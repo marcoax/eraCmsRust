@@ -1,5 +1,7 @@
 use crate::common::login;
-use app::models::{Article, ArticleInput, ArticleTextInput, sent};
+use app::models::{Article, ArticleInput, ArticleTextInput, Setting, sent};
+use app::seeders;
+use laravel::model::update;
 use laravel::testing::prelude::*;
 
 /// A Published Article of the main menu, with a text in both Website Locales.
@@ -174,7 +176,33 @@ async fn admin_pages_do_not_receive_the_menu(app: Application) -> laravel::Resul
         .await
         .assert_inertia()
         .component("Admin/Dashboard")
-        .missing("mainMenu");
+        .missing("mainMenu")
+        .missing("menuType");
 
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_website_uses_the_configured_menu_or_the_default_menu(app: Application) -> laravel::Result<()> {
+    Article::compose(page("home")).await?;
+    app.get("/en/").await.assert_inertia().equals("menuType", "default");
+
+    seeders::settings().await?;
+    let mut setting = Setting::query().filter(Setting::key.eq("MENU_TYPE")).sole().await?;
+    assert_eq!(
+        (setting.domain.as_str(), setting.value.as_deref()),
+        ("website", Some("fullscreen"))
+    );
+    app.get("/en/").await.assert_inertia().equals("menuType", "fullscreen");
+
+    for (value, expected) in [
+        ("slide", "slide"),
+        ("default", "default"),
+        ("invalid", "default"),
+        ("", "default"),
+    ] {
+        update!(setting { value: value }).await?;
+        app.get("/en/").await.assert_inertia().equals("menuType", expected);
+    }
     Ok(())
 }

@@ -127,6 +127,12 @@ const SETTINGS: &[(&str, &str, &str, &str)] = &[
     ),
     (
         "website",
+        "MENU_TYPE",
+        "fullscreen",
+        "Website menu (default, slide or fullscreen)",
+    ),
+    (
+        "website",
         "HP_SLIDER_TYPE",
         "ken-burns",
         "Home slider type (swiper or ken-burns)",

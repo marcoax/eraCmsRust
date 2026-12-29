@@ -4,18 +4,19 @@ import { I18nextProvider } from 'react-i18next';
 import { replaceBrokenImages } from '../components/website/brokenImages';
 import LanguageSelector from '../components/website/LanguageSelector';
 import WebsiteFooter from '../components/website/WebsiteFooter';
-import WebsiteHeader from '../components/website/WebsiteHeader';
+import WebsiteHeader, { type MenuType } from '../components/website/WebsiteHeader';
 import { createWebsiteI18n, type WebsiteLocale } from '../i18n/website';
 
 /** The header and footer of eraCms PHP `website/app.blade.php` around a page. */
 export default function WebsiteLayout({ children }: { children: ReactNode }) {
-    // The Home slider lies under the bar, which is transparent over it.
-    const hasSlider = Boolean(usePage().props.slider);
+    const { menuType, slider } = usePage<{ menuType: MenuType; slider?: unknown }>().props;
+    const overSlider = Boolean(slider) && menuType !== 'default';
+    const spacing = menuType === 'default' ? 'pt-16 md:pt-20' : 'pt-(--navbar-height-mobile) lg:pt-(--navbar-height)';
 
     return (
         <WebsiteDocument>
-            <div className={hasSlider ? undefined : 'pt-(--navbar-height-mobile) lg:pt-(--navbar-height)'}>
-                <WebsiteHeader overSlider={hasSlider} />
+            <div className={overSlider ? undefined : spacing}>
+                <WebsiteHeader menuType={menuType} overSlider={overSlider} />
                 {children}
                 <WebsiteFooter />
             </div>

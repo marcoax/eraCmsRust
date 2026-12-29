@@ -20,6 +20,12 @@ const LOOKS = {
         current: `${JOINED_ITEM} text-surface-inverse-foreground`,
         other: `${JOINED_ITEM} text-ink-400 hover:text-accent`,
     },
+    lightPills: {
+        nav: 'gap-1 text-xs md:text-[13px]',
+        current:
+            'inline-flex min-h-11 min-w-11 items-center justify-center rounded-pill bg-surface-inverse px-3 text-surface-inverse-foreground',
+        other: 'inline-flex min-h-11 min-w-11 items-center justify-center rounded-pill px-3 hover:text-accent',
+    },
     darkPills: {
         nav: 'gap-1 text-xs md:text-[13px]',
         current:

@@ -48,7 +48,12 @@ const mainMenu = [
     entry(8, null, 'New<br>docs', 'https://example.test/docs'),
 ];
 
-function visit(url: string, currentArticle?: { id: number; parentId?: number }, supportLinks: object[] = []) {
+function visit(
+    url: string,
+    currentArticle?: { id: number; parentId?: number },
+    supportLinks: object[] = [],
+    menuType = 'fullscreen',
+) {
     inertia.url = url;
     inertia.props = {
         name: 'My site',
@@ -60,6 +65,7 @@ function visit(url: string, currentArticle?: { id: number; parentId?: number }, 
             { locale: 'it', href: '/it/' },
         ],
         mainMenu,
+        menuType,
         currentArticle,
         footer: { year: 2026, version: '1', company: {}, socials: [], supportLinks, hasContactBar: false },
     };
@@ -133,4 +139,79 @@ it('draws the footer columns that have entries', () => {
 
     visit('/en/', undefined, [entry(9, null, 'Help')]);
     expect(columns()[1]).toBe('SupportHelp');
+});
+
+const escape = () =>
+    flushSync(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true })));
+
+it.each(['default', 'slide'])('opens one section at a time in %s and restores focus on Escape', (menuType) => {
+    visit('/en/team', { id: 3, parentId: 2 }, [], menuType);
+    const menu = container.querySelector<HTMLButtonElement>('header button[aria-label="Menu"]')!;
+    flushSync(() => menu.click());
+    const [about, work] = container.querySelectorAll<HTMLButtonElement>('header nav button');
+    const panel = document.getElementById(about.getAttribute('aria-controls')!)!;
+    expect(panel.hidden).toBe(true);
+    flushSync(() => about.click());
+    expect(panel.hidden).toBe(false);
+    expect(panel.querySelector('[aria-current="page"]')?.getAttribute('href')).toBe('/en/team');
+    expect(panel.querySelector('a[href="/en/about"]')?.textContent).toBe('View All →');
+    flushSync(() => work.click());
+    expect(panel.hidden).toBe(true);
+    expect(work.getAttribute('aria-expanded')).toBe('true');
+    escape();
+    expect(document.activeElement).toBe(work);
+    expect(work.getAttribute('aria-expanded')).toBe('false');
+    expect(menu.getAttribute('aria-expanded')).toBe('true');
+});
+
+it('closes the default phone list on Escape and returns to its button', () => {
+    visit('/en/', undefined, [], 'default');
+    expect(dialog()).toBeNull();
+    click('header button');
+    escape();
+    const button = container.querySelector('header button')!;
+    expect(document.activeElement).toBe(button);
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+});
+
+it('closes the default submenu on a link to the current page', () => {
+    visit('/en/team', { id: 3, parentId: 2 }, [], 'default');
+    click('header nav button');
+    expect(container.querySelector('header nav button')!.getAttribute('aria-expanded')).toBe('true');
+    click('header nav [href="/en/team"]');
+    expect(container.querySelector('header nav button')!.getAttribute('aria-expanded')).toBe('false');
+});
+
+it('keeps the slide entries while the drawer closes, with the submenus collapsed', () => {
+    visit('/en/', undefined, [], 'slide');
+    openMenu();
+    click('nav button', dialog());
+    // The browser can close the dialog without a key or a click, as with the Back gesture on Android.
+    dialog().close();
+    flushSync(() => dialog().dispatchEvent(new Event('close')));
+    expect(dialog().querySelector('nav [href="/en/about"]')).not.toBeNull();
+    expect(dialog().querySelector('nav button')!.getAttribute('aria-expanded')).toBe('false');
+});
+
+it('keeps slide entries inside the drawer and resets the submenu on a same-page link', () => {
+    visit('/en/', undefined, [], 'slide');
+    openMenu();
+    expect(dialog().open).toBe(true);
+    click('nav button', dialog());
+    click('[href="/en/"]', dialog());
+    expect(dialog().open).toBe(false);
+    openMenu();
+    expect(expanded()).toEqual([]);
+});
+
+it('wraps Tab in both directions inside the slide drawer', () => {
+    visit('/en/', undefined, [], 'slide');
+    openMenu();
+    const close = dialog().querySelector<HTMLButtonElement>('button[aria-label="Close"]')!;
+    const language = dialog().querySelector<HTMLAnchorElement>('a[lang="it"]')!;
+    close.focus();
+    close.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true }));
+    expect(document.activeElement).toBe(language);
+    language.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+    expect(document.activeElement).toBe(close);
 });
