@@ -14,7 +14,7 @@ Manage pages, news, FAQs, media and translated SEO fields from the admin. The we
 
 - **[Installation manual](docs/installation.md)**: requirements, installer choices, local development and deployment.
 - **[Admin fields](docs/admin-fields.md)**: every field type for the admin forms, with a complete example to copy.
-- **[Add an Admin Section](docs/walkthroughs/add-an-admin-section.md)**: a real run, from the request to the finished section.
+- **[Add an Admin Section](docs/walkthroughs/add-an-admin-section.md)**: a real run, from the request to the finished section. There is also a [video of the run](https://www.youtube.com/watch?v=Abw3Ey-X9hI) (1:40, no audio).
 
 ## Quick start
 

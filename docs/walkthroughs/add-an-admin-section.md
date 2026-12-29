@@ -2,6 +2,8 @@
 
 This page follows a real run of the `eracms-rust-admin-module` skill in Claude Code, from the request to the finished section. The example is an **Events** section, an entity that eraCms PHP does not have.
 
+**[Watch the video](https://www.youtube.com/watch?v=Abw3Ey-X9hI)** (1:40, no audio): the same example, with the code and the plan abridged and the waiting times cut.
+
 It is a snapshot of December 26, 2026, built on commit [`05d7d30`](https://github.com/marcoax/eraCmsRust/commit/05d7d30777ae8685195368aa78ae31e5cff457e4), and is not kept in sync with the code. The Events code is not part of this repository. For the current rules, read [Extending Admin Sections](../agents/admin-sections.md).
 
 ## 1. The request
