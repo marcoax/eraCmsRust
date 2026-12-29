@@ -91,7 +91,8 @@
     },
     "form": {
         "privacy": "I accept terms and conditions of use and read the privacy note.",
-        "send": "Send"
+        "send": "Send",
+        "close": "Close"
     },
     "newsletter": {
         "label": "Email address for the newsletter",

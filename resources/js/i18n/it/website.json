@@ -91,7 +91,8 @@
     },
     "form": {
         "privacy": "Acconsento al trattamento dei dati",
-        "send": "Invia"
+        "send": "Invia",
+        "close": "Chiudi"
     },
     "newsletter": {
         "label": "Indirizzo email per la newsletter",
