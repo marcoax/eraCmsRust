@@ -1,4 +1,4 @@
-/** What eraCms PHP `ImageGenerator` serves for a missing image. */
+/** What is shown for a missing image. */
 export const PLACEHOLDER_IMAGE = '/website/images/placeholder.png';
 
 /** Shows the placeholder for every image that cannot load, the ones inside the HTML of a text too. */

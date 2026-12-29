@@ -47,8 +47,8 @@ impl AdminList for Metric {
 }
 
 impl Metric {
-    /// The list edits the Primary Locale title, where eraCms PHP edits the admin's own language: the admin keeps
-    /// content in the Primary Locale (#171). The other translations stay as they are.
+    /// The list edits the Primary Locale title, not the one in the admin's own language: the admin keeps content in the
+    /// Primary Locale (#171). The other translations stay as they are.
     pub fn save_primary_title(self, title: String, _: AdminUser) -> CellSave {
         Box::pin(async move {
             let primary = laravel::config().section::<WebsiteLocales>().primary.clone();

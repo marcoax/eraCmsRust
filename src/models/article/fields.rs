@@ -5,7 +5,6 @@ use crate::field_spec::{Field, FieldSpec, Fields};
 use crate::models::UploadField;
 use crate::models::translated_text::TITLE;
 
-/// eraCms PHP `Article::getFieldSpec()`: fields in the same order and rows.
 pub(super) fn field_spec() -> FieldSpec {
     FieldSpec::translated(Article::SECTION, Article::TRANSLATED_ATTRIBUTES)
         .add(Field::relation("parent_id", false).label("field.parent"))

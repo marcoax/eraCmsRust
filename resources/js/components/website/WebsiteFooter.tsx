@@ -35,7 +35,7 @@ interface Footer {
     hasContactBar: boolean;
 }
 
-/** eraCms PHP `partials/footer.blade.php`: a part without content is not drawn. */
+/** A part without content is not drawn. */
 export default function WebsiteFooter() {
     const { name, footer, mainMenu } = usePage<{ name: string; footer: Footer; mainMenu: MenuEntry[] }>().props;
     const { t } = useTranslation('website');
@@ -192,7 +192,7 @@ function SeparatedLine({ parts, separator, className }: { parts: ReactNode[]; se
     );
 }
 
-/** On phones only, fixed to the bottom of the screen, as eraCms PHP `widgets/footer_contact.blade.php`. */
+/** On phones only, fixed to the bottom of the screen. */
 function ContactBar({ email, phone }: { email?: string; phone?: string }) {
     const { t } = useTranslation('website');
     const tab = 'flex items-center justify-center';

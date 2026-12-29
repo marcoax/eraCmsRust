@@ -1,5 +1,3 @@
-// Port of eraCmsPhp resources/views/admin/home.blade.php, resources/js/components/admin/Dashboard/*.vue
-// and repository/DashboardRepository.js, with the cards of app/eraCms/Admin/DashBoardComponent.php.
 import { Link, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';

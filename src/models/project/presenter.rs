@@ -1,4 +1,4 @@
-//! How a Project is shown, as eraCms PHP `ProjectPresenter`.
+//! How a Project is shown.
 
 use super::Project;
 use crate::config::website_routes;

@@ -1,4 +1,4 @@
-// The frame eraCmsPhp resources/views/admin/auth/{email,reset}.blade.php share: logo, card, "Back to login" and footer.
+// The frame the forgotten password and reset pages share: logo, card, "Back to login" and footer.
 import { Link } from '@inertiajs/react';
 import { type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';

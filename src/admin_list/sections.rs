@@ -11,20 +11,20 @@ use crate::models::AdminUser;
 use crate::models::media::AttachedMediaColumns;
 use crate::routes::admin::sections::{register_form_routes, register_list_routes};
 
-/// A section's entry in the central list configuration, as one `section.*` of eraCms PHP `config/eraCms/admin/list.php`.
+/// A section's entry in the central list configuration.
 pub struct ListSection {
     pub routes: SectionRoutes,
     pub menu: SectionMenu,
     pub columns: &'static [Column],
-    /// PHP `field_searchable`, in the order the search bar shows them.
+    /// The filters, in the order the search bar shows them.
     pub search: &'static [SearchField],
     pub actions: Actions,
-    /// The order when the Admin User chose none, as PHP `orderBy`; `id` always follows as the tie breaker.
+    /// The order when the Admin User chose none; `id` always follows as the tie breaker.
     pub default_order: &'static [(&'static str, Direction)],
     /// The page sizes the list offers: any other asks for the default.
     pub page_sizes: &'static [u64],
     pub default_page_size: u64,
-    /// The roles that may open the section, as PHP `roles`.
+    /// The roles that may open the section.
     pub roles: &'static [&'static str],
 }
 
@@ -35,12 +35,11 @@ pub struct SectionMenu {
     pub group: DashboardGroup,
     pub home: bool,
     pub top_bar: TopBar,
-    /// The section's place in the Tool Menu, as PHP `menu.tool.order`; `None` keeps it out.
+    /// The section's place in the Tool Menu; `None` keeps it out.
     pub tool: Option<u32>,
 }
 
-/// A Dashboard Group, declared once for all its sections, as an entry of `groups` in eraCms PHP
-/// `config/eraCms/admin/list.php`.
+/// A Dashboard Group, declared once for all its sections.
 #[derive(Clone, Copy)]
 pub struct DashboardGroup {
     /// The translation key of the label.

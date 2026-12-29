@@ -1,4 +1,4 @@
-/* eraCmsPhp resources/css/admin/dropdown.css; reka-ui's available-height variable has no counterpart in the React menu. */
+/* The admin's dropdown menus. */
 @layer components {
     .dropdown-toggle::after {
         content: '';

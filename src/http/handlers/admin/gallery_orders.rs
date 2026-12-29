@@ -1,4 +1,4 @@
-//! The order of one list of a record's Media tab, as eraCms PHP `AjaxMediaListController::updateMediaSortList`.
+//! The order of one list of a record's Media tab.
 
 use laravel::auth::Authenticated;
 use laravel::db;

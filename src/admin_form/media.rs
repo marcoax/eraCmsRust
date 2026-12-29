@@ -21,7 +21,7 @@ pub struct ImageCrop {
     pub stored: Option<StoredFile>,
 }
 
-/// The crop box and the image it gives, as eraCms PHP `DataCropper::clientConfig`.
+/// The crop box and the image it gives.
 #[derive(Debug, Clone, Copy, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Cropper {
@@ -32,7 +32,7 @@ pub struct Cropper {
     pub fill_color: &'static str,
 }
 
-/// eraCms PHP `DataCropper`'s defaults: a white 400 px square.
+/// The default crop: a white 400 px square.
 pub const SQUARE_CROPPER: Cropper = Cropper {
     aspect_ratio: 1.0,
     width: 400,
@@ -55,7 +55,7 @@ pub struct MediaUpload {
     pub stored: Option<StoredFile>,
 }
 
-/// A file a record holds, as eraCms PHP `saved-file.blade.php` shows it.
+/// A file a record holds, as the form shows it.
 #[derive(Debug, Clone, Serialize)]
 pub struct StoredFile {
     pub name: String,

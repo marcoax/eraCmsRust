@@ -1,4 +1,4 @@
-// The open state and keyboard behaviour of the admin navbar's dropdown menus, as the dropdown-menu of eraCms PHP.
+// The open state and keyboard behaviour of the admin navbar's dropdown menus.
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
 export function useDropdownMenu() {

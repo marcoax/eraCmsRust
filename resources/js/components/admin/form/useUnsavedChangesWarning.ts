@@ -1,6 +1,6 @@
-// Port of eraCmsPhp admin/unsaved-changes.ts `protectEditForm`: an Admin User with unsaved edits is asked before leaving the
-// page, through a link of the admin, any other Inertia visit, or closing and reloading the tab. The form's own save is not,
-// nor is the reload of a page whose admin session has ended.
+// An Admin User with unsaved edits is asked before leaving the page, through a link of the admin, any other Inertia
+// visit, or closing and reloading the tab. The form's own save is not, nor is the reload of a page whose admin session
+// has ended.
 import { router } from '@inertiajs/react';
 import { useEffect, useRef } from 'react';
 import { adminSessionHasEnded } from '../leaveIfSessionEnded';
@@ -8,7 +8,7 @@ import type { AdminFormValues } from './AdminForm';
 
 type Value = AdminFormValues[string] | undefined;
 
-/** An empty value and a missing one post the same nothing, as `sameValues` in PHP. */
+/** An empty value and a missing one post the same nothing. */
 function sameValue(first: Value, second: Value): boolean {
     const nested = (value: Value) => (value !== null && typeof value === 'object' ? value : null);
     const [a, b] = [nested(first), nested(second)];

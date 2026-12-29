@@ -1,7 +1,6 @@
 //! The fields an Admin Section's form shows, declared next to its model and drawn by the generic `Admin/Edit` page.
 //!
-//! In the spirit of eraCms PHP `getFieldSpec` and `DataTypeFactory`: a field declares how it is shown, never how it is
-//! validated (the typed input of the model does that).
+//! A field declares how it is shown, never how it is validated (the typed input of the model does that).
 
 mod fields;
 mod gallery;
@@ -91,12 +90,10 @@ pub trait AdminSection: Model<Key = u64> + RouteModel {
     }
 }
 
-/// What an Admin Section with a form supplies to the one Create and Edit flow of `handlers::admin::sections`, as an
-/// eraCms PHP model does to `AdminPagesController`: its form declaration and its typed input; how it saves one is its
-/// `AdminFormProcessor`.
+/// What an Admin Section with a form supplies to the one Create and Edit flow of `handlers::admin::sections`: its form
+/// declaration and its typed input; how it saves one is its `AdminFormProcessor`.
 ///
-/// The same input shows a new record (`Default`) and a saved one (`From<&Self>`), as eraCms PHP prepares the form from
-/// an empty model or a loaded one.
+/// The same input shows a new record (`Default`) and a saved one (`From<&Self>`).
 pub trait AdminForm: AdminSection {
     type Input: ValidatesRequest + DeserializeOwned + Send + Sync + Serialize + Default + for<'a> From<&'a Self>;
 

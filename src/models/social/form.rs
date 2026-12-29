@@ -6,7 +6,7 @@ use crate::admin_form::{self, AdminForm, AdminFormProcessor, AdminSection, FormF
 use crate::models::AdminUser;
 use laravel::validation::Sometimes;
 
-/// eraCms PHP `Social::getFieldSpec()`. `description` is never drawn in the form.
+/// `description` is never drawn in the form.
 impl AdminForm for Social {
     type Input = SocialInput;
 

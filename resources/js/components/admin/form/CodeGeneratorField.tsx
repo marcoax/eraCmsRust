@@ -13,7 +13,7 @@ function generateCode() {
     return code;
 }
 
-/** Port of eraCmsPhp GeneratorInputComponent.vue: the input, the cogs button named `buttonLabel` and the clear button. */
+/** The input, the cogs button named `buttonLabel` and the clear button. */
 export function GeneratorField({
     buttonLabel,
     generate,

@@ -205,7 +205,7 @@ async fn widgets_filter_exactly_by_active_code_title_and_start_date(app: Applica
     Ok(())
 }
 
-/// eraCms PHP orders on MySQL, where a missing date sorts below every date.
+/// A missing date sorts below every date.
 #[laravel::test]
 async fn widgets_without_dates_sort_first_ascending_and_last_descending(app: Application) -> laravel::Result<()> {
     let session = login(&app, "su").await?;
@@ -1039,7 +1039,7 @@ async fn a_protected_translated_key_is_neither_written_nor_cleared_in_either_pan
     assert_eq!(en.btn_title.as_deref(), Some("Discover"));
     assert_eq!(it.btn_title.as_deref(), Some("Scopri"));
 
-    // The user emptied the panel: the Secondary Locale text goes, protected value included, as in eraCms PHP.
+    // The user emptied the panel: the Secondary Locale text goes, protected value included.
     let mut blanked = payload();
     blanked["secondary"] = json!({ "title": "", "subtitle": "", "description": "", "link": "" });
     authenticated(app.put(&url), &session)

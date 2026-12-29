@@ -1,7 +1,7 @@
 use laravel::config::filesystems::{Filesystems, LocalDisk};
 use laravel::config::{self, Env};
 
-/// The disk every Attached Media is written to, served publicly under `/media` as in eraCms PHP.
+/// The disk every Attached Media is written to, served publicly under `/media`.
 pub const MEDIA_DISK: &str = "media";
 
 #[config::section]

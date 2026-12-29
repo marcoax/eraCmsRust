@@ -1,4 +1,3 @@
-// Port of eraCmsPhp resources/views/admin/auth/reset.blade.php.
 import { useForm, usePage } from '@inertiajs/react';
 import { type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';

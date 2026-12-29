@@ -5,9 +5,10 @@ use laravel::errors::Status;
 use super::ListSection;
 use crate::models::AdminUser;
 
-/// PHP `actions`. `export` (#54), `copy` (#60) and `view` are drawn as configured but stay disabled until they exist.
+/// The row and list actions of a section. `export` (#54), `copy` (#60) and `view` are drawn as configured but stay
+/// disabled until they exist.
 pub struct Actions {
-    /// PHP store checks edit access, except where creation requires a section role even for su.
+    /// Storing asks for edit access, unless creation requires a section role even for `su`.
     pub store_requires_section_role: bool,
     pub edit: ActionAvailability,
     pub create: ActionAvailability,
@@ -18,7 +19,7 @@ pub struct Actions {
     pub export: ActionAvailability,
     pub copy: ActionAvailability,
     pub view: ActionAvailability,
-    /// PHP `showMedia*`: the galleries of the edit form's Media tab.
+    /// The galleries of the edit form's Media tab.
     pub media_tab: MediaTab,
 }
 
@@ -66,7 +67,7 @@ pub enum ActionAvailability {
 }
 
 impl ActionAvailability {
-    /// As PHP `AdminAcl::action`: `su` may do any configured action.
+    /// `su` may do any configured action.
     pub fn allows(&self, admin_user: &AdminUser) -> bool {
         match self {
             Self::Disabled => false,
@@ -76,19 +77,18 @@ impl ActionAvailability {
     }
 }
 
-/// Which eraCms PHP `AdminRole` middleware a route of an Admin Section follows.
+/// The access a route of an Admin Section asks for.
 #[derive(Clone, Copy)]
 pub enum SectionAccess {
-    /// The list, as `AdminRole`.
     List,
-    /// The new record form, as `AdminCreateRole`.
+    /// Open the new record form.
     Create,
+    /// Save a new record.
     Store,
-    /// The edit form and the form saves, as `AdminEditRole` and `AdminStoreRole`.
+    /// Open the edit form or save changes to an existing record.
     Edit,
-    /// A save from the list, as `AdminJsonStoreRole`.
+    /// Save an inline edit from the list.
     ListEdit,
-    /// A delete from the list, one row or the selection, as `AdminJsonDeleteRole`.
     Delete,
     DeleteSelection,
 }
@@ -106,8 +106,8 @@ pub enum AccessRefused {
 }
 
 impl ListSection {
-    /// Refuses an Admin User whose roles do not allow `access`, to the record `id` when the request names one. As PHP,
-    /// a refused page goes back to the dashboard and a refused list write answers 403.
+    /// Refuses an Admin User whose roles do not allow `access`, to the record `id` when the request names one. A
+    /// refused page goes back to the dashboard and a refused list write answers 403.
     pub fn authorize(&self, user: &AdminUser, access: SectionAccess, id: Option<u64>) -> Result<(), AccessRefused> {
         let allowed = match access {
             SectionAccess::List => self.is_open_to(user),
@@ -139,15 +139,15 @@ impl ListSection {
         })
     }
 
-    /// Whether the Admin User holds one of the section's roles, as PHP `AdminAcl::canViewSection`: the menu, the list,
-    /// the new record form and deletion ask this.
+    /// Whether the Admin User holds one of the section's roles: the menu, the list, the new record form and deletion
+    /// ask this.
     pub fn is_open_to(&self, admin_user: &AdminUser) -> bool {
         allows(self.roles, admin_user)
     }
     pub fn is_visible_to(&self, user: &AdminUser) -> bool {
         self.menu.visible && self.is_open_to(user)
     }
-    /// As PHP `AdminEditRole`: saving and editing a record are also open to `su`.
+    /// `su` passes the section role check for editing. The action must still be allowed.
     pub fn is_editable_by(&self, admin_user: &AdminUser) -> bool {
         admin_user.is_su() || self.is_open_to(admin_user)
     }
@@ -201,13 +201,13 @@ impl ListSection {
             && self.actions.placeholder_content.allows(user)
     }
 
-    /// As PHP `AdminList::isSelectable`: selection only feeds the bulk delete.
+    /// Selection only feeds the bulk delete.
     pub fn is_selectable_by(&self, admin_user: &AdminUser) -> bool {
         self.can_delete(admin_user) && self.actions.selectable.allows(admin_user)
     }
 }
 
-/// PHP `cmsUserValidateRoles`: no roles is open to every Admin User, and `su` gets no exception.
+/// No roles is open to every Admin User, and `su` gets no exception.
 pub(super) fn allows(roles: &[&str], admin_user: &AdminUser) -> bool {
     roles.is_empty() || admin_user.has_role(roles)
 }

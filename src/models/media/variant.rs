@@ -1,5 +1,4 @@
-//! The cached variants of a stored image the admin shows, after eraCms PHP `era_image_url` with the presets of
-//! `config/eraCms/image.php`.
+//! The cached variants of a stored image the admin shows, made from the presets of `config::media`.
 
 use std::io::Cursor;
 
@@ -91,7 +90,7 @@ pub fn render_variant(original: &[u8], preset: ImagePreset) -> laravel::Result<V
     Ok(jpeg)
 }
 
-/// Flattens transparency onto white, as the `matte` of eraCms PHP: a JPEG has no alpha and would turn it black.
+/// Flattens transparency onto white: a JPEG has no alpha and would turn it black.
 fn on_white(image: DynamicImage) -> RgbImage {
     let image = image.into_rgba8();
 

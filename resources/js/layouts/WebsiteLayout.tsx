@@ -7,7 +7,7 @@ import WebsiteFooter from '../components/website/WebsiteFooter';
 import WebsiteHeader, { type MenuType } from '../components/website/WebsiteHeader';
 import { createWebsiteI18n, type WebsiteLocale } from '../i18n/website';
 
-/** The header and footer of eraCms PHP `website/app.blade.php` around a page. */
+/** The header and footer around a page. */
 export default function WebsiteLayout({ children }: { children: ReactNode }) {
     const { menuType, slider } = usePage<{ menuType: MenuType; slider?: unknown }>().props;
     const overSlider = Boolean(slider) && menuType !== 'default';
@@ -24,7 +24,7 @@ export default function WebsiteLayout({ children }: { children: ReactNode }) {
     );
 }
 
-/** Coming soon and the error pages fill the screen without header and footer, as in eraCms PHP. */
+/** Coming soon and the error pages fill the screen without header and footer. */
 export function FullScreenWebsiteLayout({ children }: { children: ReactNode }) {
     return (
         <WebsiteDocument>

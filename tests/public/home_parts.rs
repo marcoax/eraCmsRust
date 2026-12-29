@@ -96,7 +96,7 @@ async fn a_skeleton_home_once_published_shows_only_the_introduction(app: Applica
 }
 
 #[laravel::test]
-async fn skeleton_seeds_the_slider_settings_of_php(_app: Application) -> laravel::Result<()> {
+async fn skeleton_defaults_to_ken_burns_and_manual_slide_order(_app: Application) -> laravel::Result<()> {
     seeders::settings().await?;
 
     for (key, value) in [("HP_SLIDER_TYPE", "ken-burns"), ("home:hpslider.sort", "sort")] {

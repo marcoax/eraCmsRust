@@ -5,7 +5,7 @@ use crate::field_spec::{Field, FieldSpec, Fields};
 use crate::models::UploadField;
 use crate::models::translated_text::TITLE;
 
-/// eraCms PHP `News::getFieldSpec()`: fields in the same order and rows. As there, the tags only look required.
+/// The tags only look required.
 pub(super) fn field_spec() -> FieldSpec {
     FieldSpec::translated(News::SECTION, News::TRANSLATED_ATTRIBUTES)
         .add(Field::date("published_at"))

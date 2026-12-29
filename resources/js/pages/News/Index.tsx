@@ -1,4 +1,3 @@
-// eraCms PHP `website/news/index.blade.php`.
 import { Link } from '@inertiajs/react';
 import { useTranslation } from 'react-i18next';
 import { FeaturedCard, GridCard, type NewsCard } from '../../components/website/NewsCards';

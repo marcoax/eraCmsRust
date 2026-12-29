@@ -1,4 +1,4 @@
-// eraCms PHP `components/website/widgets/metrics.blade.php`.
+// The Metrics of the Home.
 import { useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from './useReducedMotion';
 
@@ -34,7 +34,7 @@ export default function HomeMetrics({ metrics }: { metrics: Metric[] }) {
     );
 }
 
-/** Counts up each time it comes into view from below, as eraCms PHP does after scrolling back above it. */
+/** Counts up each time it comes into view from below. */
 function Counter({ value, unit }: { value: number; unit: string }) {
     const reducedMotion = useReducedMotion();
     const element = useRef<HTMLDivElement>(null);

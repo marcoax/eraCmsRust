@@ -1,6 +1,5 @@
-// Port of the "Strumenti" menu in eraCmsPhp resources/views/admin/common/navbar.blade.php and navbar-tools.blade.php:
-// the sections whose list.php entry has `menu.tool.show`, in `menu.tool.order`. Below lg they move into the Admin User
-// menu, as in PHP.
+// The Tool Menu: the sections with a `tool` place in the central list configuration, in that order. Below lg they move
+// into the Admin User menu.
 import { Link } from '@inertiajs/react';
 import { useTranslation } from 'react-i18next';
 import type { AdminNavigationSection } from './adminNavigation';

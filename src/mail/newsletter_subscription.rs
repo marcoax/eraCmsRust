@@ -2,7 +2,7 @@ use laravel::lang;
 use laravel::mail::{Mailable, Message};
 use laravel::view::{data, view};
 
-/// The welcome to a new subscriber, as eraCms PHP `NewsletterSubscribeUserNotification`, without the coupon (#214).
+/// The welcome to a new subscriber, without the coupon (#214).
 pub struct NewsletterWelcomeEmail;
 
 impl Mailable for NewsletterWelcomeEmail {
@@ -13,7 +13,7 @@ impl Mailable for NewsletterWelcomeEmail {
     }
 }
 
-/// The notice of a new subscription to the company, as eraCms PHP `NewsletterSubscriberAdminNotification`.
+/// The notice of a new subscription to the company.
 pub struct NewsletterSubscriberEmail {
     pub email: String,
 }

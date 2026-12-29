@@ -6,9 +6,8 @@ use laravel::http::Request;
 use super::AdminForm;
 use crate::models::{AdminUser, claim_media};
 
-/// The save shared by Create and Edit, as eraCms PHP `AdminFormFieldsProcessor`: prepare the submission once, then
-/// claim the Attached Media and write the record, its texts and what depends on it in one transaction. The section
-/// supplies the typed steps.
+/// The save shared by Create and Edit: prepare the submission once, then claim the Attached Media and write the record,
+/// its texts and what depends on it in one transaction. The section supplies the typed steps.
 ///
 /// An operation with its own transaction, such as one that takes a lock and retries, calls `prepare_save` before
 /// opening it and `write_new` or `write_changes` inside. Each attempt has to load the record it changes.

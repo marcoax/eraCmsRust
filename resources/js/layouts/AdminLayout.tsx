@@ -1,5 +1,4 @@
-// Port of eraCmsPhp resources/views/admin/master.blade.php: an Admin User gets the sidebar and the navbar around the page,
-// a guest (the login page) only the page.
+// An Admin User gets the sidebar and the navbar around the page, a guest (the login page) only the page.
 import { usePage } from '@inertiajs/react';
 import { useEffect, useMemo, type ReactNode } from 'react';
 import { I18nextProvider } from 'react-i18next';

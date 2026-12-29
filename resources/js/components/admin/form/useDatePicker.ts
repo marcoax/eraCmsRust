@@ -1,4 +1,4 @@
-// Port of eraCmsPhp resources/js/admin/date-fields.ts: flatpickr on a text input, which keeps the text the Admin User types.
+// Flatpickr on a text input, which keeps the text the Admin User types.
 import flatpickr from 'flatpickr';
 import type { Options } from 'flatpickr/dist/types/options';
 import 'flatpickr/dist/flatpickr.css';

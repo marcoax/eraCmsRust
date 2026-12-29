@@ -79,7 +79,7 @@ impl DocumentUpload {
     }
 }
 
-/// Refuses no format or an unsupported one, as eraCms PHP `MediaUploadConstraints`.
+/// Refuses no format or an unsupported one.
 fn formats(key: &str, extensions: &'static [&'static str]) -> &'static [&'static str] {
     assert!(!extensions.is_empty(), "{key} takes no format");
     extensions.iter().for_each(|extension| {

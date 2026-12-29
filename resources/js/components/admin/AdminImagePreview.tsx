@@ -1,7 +1,6 @@
-// Port of eraCmsPhp resources/js/components/admin/AdminImagePreview.vue with ui/dialog/DialogContent.vue: an image
-// previewed in a dialog without leaving the edit page, opened from its thumbnail or from the eye. The native <dialog>
-// keeps the focus inside, closes on Escape and gives the focus back; a click on its backdrop closes it too. It lives
-// in <body>, out of reach of the styles of the field that opens it.
+// An image previewed in a dialog without leaving the edit page, opened from its thumbnail or from the eye. The native
+// <dialog> keeps the focus inside, closes on Escape and gives the focus back; a click on its backdrop closes it too. It
+// lives in <body>, out of reach of the styles of the field that opens it.
 import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 

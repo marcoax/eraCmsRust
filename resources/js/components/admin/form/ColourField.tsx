@@ -1,12 +1,14 @@
-// Port of eraCmsPhp resources/js/components/BaseComponent/BaseInputColor.vue, as admin/color-fields.ts mounts it in the form:
-// a hex text input, its preview, the native picker and the clear button.
+// A hex text input, its preview, the native picker and the clear button.
 import { useState, type ChangeEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { controlAttributes, controlClass, text, type FieldProps } from './types';
 
 const isHexColor = (color: string) => /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(color);
 
-/** The `#rrggbb` form of a hex colour, the only one the Article keeps: `#abc` is typed as in PHP, then saved as `#aabbcc`. */
+/**
+ * The `#rrggbb` form of a hex colour, the only one the Article keeps: `#abc` can be typed, then is saved as
+ * `#aabbcc`.
+ */
 function sixDigits(color: string): string {
     const digits = color.slice(1).toLowerCase();
     return digits.length === 3 ? `#${digits.replace(/./g, '$&$&')}` : `#${digits}`;

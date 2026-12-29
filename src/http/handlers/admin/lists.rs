@@ -1,5 +1,5 @@
-//! The one list page of every Admin Section, as eraCms PHP `AdminList` with the props of `AdminListData::toArray`:
-//! the server filters, orders and pages from the section's configuration entry, and `Admin/List` draws the result.
+//! The one list page of every Admin Section: the server filters, orders and pages from the section's configuration
+//! entry, and `Admin/List` draws the result.
 
 use laravel::auth::Authenticated;
 use laravel::db::Builder;
@@ -297,7 +297,7 @@ fn page_actions(config: &ListSection, admin_user: &AdminUser) -> laravel::Result
     Ok(page)
 }
 
-/// The row's cells and actions, the actions in the button order of PHP `ListRowAction`.
+/// The row's cells and actions, the actions in button order.
 fn row<S: AdminList>(
     record: &S,
     page: &S::Page,

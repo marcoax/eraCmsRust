@@ -1,5 +1,5 @@
-// Port of eraCmsPhp components/admin/form/saved-file.blade.php, the file an upload field's record holds, and of the drop
-// text of AdminFileUpload.vue: shared by the upload and the image crop fields.
+// The file an upload field's record holds, and the drop text of the dropzones: shared by the upload and the image crop
+// fields.
 import { useTranslation } from 'react-i18next';
 import AdminImagePreview from '../AdminImagePreview';
 import type { StoredFile } from './types';
@@ -17,8 +17,10 @@ export function fileSize(kilobytes: number): string {
     return kilobytes % KILOBYTES_PER_MEGABYTE === 0 ? `${kilobytes / KILOBYTES_PER_MEGABYTE} MB` : `${kilobytes} KB`;
 }
 
-/** FilePond's idle label: the `icon` (a Font Awesome name), the drop text, the accepted types and, when given, the
- * size limit. eraCms PHP shows the types only. */
+/**
+ * FilePond's idle label: the `icon` (a Font Awesome name), the drop text, the accepted types and, when given, the
+ * size limit.
+ */
 export function dropzoneLabel(
     drop: string,
     browse: string,

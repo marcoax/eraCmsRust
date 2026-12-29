@@ -21,8 +21,7 @@ pub(crate) const LINK: RequiredTextField = RequiredTextField {
     unique: None,
 };
 
-/// An icon name, or two comma separated for a stacked icon, as eraCms PHP `Social::ICON_PATTERN`: the public widget
-/// draws it as an icon class.
+/// An icon name, or two comma separated for a stacked icon: the public widget draws it as an icon class.
 static ICON_PATTERN: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^[a-z0-9]+(?:[-_][a-z0-9]+)*(?:,[a-z0-9]+(?:[-_][a-z0-9]+)*)?$").expect("the icon pattern compiles")
 });

@@ -1,7 +1,6 @@
-//! The one list every Admin Section is drawn with, as eraCms PHP `AdminList` and `AdminListData`: the section's entry
-//! in the central list configuration (`config::admin_list`) decides its filters and actions, the model declares its
-//! columns with `list_columns!` and its filters with `list_filters!`, and the section supplies its typed queries through
-//! `AdminList`.
+//! The one list every Admin Section is drawn with: the section's entry in the central list configuration
+//! (`config::admin_list`) decides its filters and actions, the model declares its columns with `list_columns!` and its
+//! filters with `list_filters!`, and the section supplies its typed queries through `AdminList`.
 //!
 //! Requested sort and filter keys select only mappings declared by the section configuration.
 

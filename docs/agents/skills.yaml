@@ -3,14 +3,9 @@ skills:
         path: .agents/skills/eracms-rust-admin-module/SKILL.md
         categories: [implementation]
         use_when:
-            - Adding a new eraCmsRust Admin Section, for a new entity, an entity ported from eraCms PHP, or an existing model without a section
-    project/eracms-rust-implement-spec:
-        path: .agents/skills/eracms-rust-implement-spec/SKILL.md
-        categories: [implementation]
-        use_when:
-            - Implementing an eraCmsRust ticket or bounded specification with evidence for each acceptance criterion
+            - Adding a new eraCmsRust Admin Section, for a new entity or an existing model without a section
     project/running-the-app:
         path: .agents/skills/running-the-app/SKILL.md
         categories: [testing]
         use_when:
-            - Starting eraCmsRust locally, logging in to its admin, or comparing it with eraCms PHP in the browser
+            - Starting eraCmsRust locally, logging in to its admin, or checking a change in the browser

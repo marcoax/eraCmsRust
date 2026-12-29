@@ -1,4 +1,3 @@
-// Port of eraCmsPhp resources/js/components/admin/partial/ClearInputBtnComponent.vue.
 import { useTranslation } from 'react-i18next';
 import { useAdminTooltip } from '../AdminTooltip';
 

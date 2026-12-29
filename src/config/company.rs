@@ -1,8 +1,7 @@
 use laravel::config::Section;
 use serde::Serialize;
 
-/// The company data the website shows, as eraCms PHP `app` in `config/eraCms/website/option.php`. What is unset is not
-/// shown.
+/// The company data the website shows. What is unset is not shown.
 #[derive(Clone, Section, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Company {

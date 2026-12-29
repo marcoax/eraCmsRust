@@ -44,7 +44,6 @@ pub(super) fn has_quantities() -> bool {
     laravel::config().section::<Capabilities>().store
 }
 
-/// eraCms PHP `Product::getFieldSpec()`: fields in the same order and rows.
 pub(super) fn field_spec() -> FieldSpec {
     FieldSpec::translated(Product::SECTION, Product::TRANSLATED_ATTRIBUTES)
         .add(Field::checkbox("on_sale", false))
@@ -74,7 +73,7 @@ pub(super) fn field_spec() -> FieldSpec {
         .group(Fields::seo)
 }
 
-/// The step and the minimum are required without an asterisk, as in eraCms PHP: `ProductInput` appends their rule.
+/// The step and the minimum are required without an asterisk: `ProductInput` appends their rule.
 fn quantities(spec: FieldSpec) -> FieldSpec {
     if !has_quantities() {
         return spec;

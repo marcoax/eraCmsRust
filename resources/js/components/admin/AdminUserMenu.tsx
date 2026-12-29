@@ -1,5 +1,4 @@
-// Port of the Admin User menu in eraCmsPhp resources/views/admin/common/navbar.blade.php.
-// "Profile" opens the edit page of the own record; PHP opens it in a modal, which waits for #59.
+// "Profile" opens the edit page of the own record, until the modal of #59.
 import { Form, Link } from '@inertiajs/react';
 import { useTranslation } from 'react-i18next';
 import type { AdminUser } from '../../layouts/AdminLayout';

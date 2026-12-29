@@ -1,4 +1,4 @@
-// Port of eraCmsPhp resources/views/admin/inputs/switch.blade.php: a boolean field as a row with a switch, its label beside it.
+// A boolean field as a row with a switch, its label beside it.
 import { controlClass, type FieldProps } from './types';
 
 export default function SwitchField(props: FieldProps) {

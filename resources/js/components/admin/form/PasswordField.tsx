@@ -1,5 +1,4 @@
-// Port of eraCmsPhp admin/inputs/password.blade.php with BasePassword.vue: a password the eye shows, the Password Policy
-// under it.
+// A password the eye shows, the Password Policy under it.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { controlAttributes, controlClass, text, type FieldProps } from './types';

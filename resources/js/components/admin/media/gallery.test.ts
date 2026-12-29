@@ -10,7 +10,7 @@ describe('the gallery order', () => {
         expect(inOrder([{ id: 3 }, { id: 1 }, { id: 2 }], [1, 2]).map((item) => item.id)).toEqual([1, 2, 3]);
     });
 
-    it('writes sizes as PHP does', () => {
+    it('writes sizes in the largest unit that fits', () => {
         expect([humanSize(900), humanSize(1536)]).toEqual(['900 B', '1.5 KB']);
     });
 });

@@ -46,7 +46,7 @@
                 <h1 class="font-serif text-4xl">eraCmsRust · Architettura dell’admin</h1>
                 <p class="text-sm text-slate-600">
                     16 dicembre 2026 · Rust <code>d1b5800</code> più le correzioni della review della PR
-                    <a href="https://github.com/marcoax/eraCmsRust/pull/170">#170</a> · PHP <code>d14dcde</code> ·
+                    <a href="https://github.com/marcoax/eraCmsRust/pull/170">#170</a>  ·
                     <code>cargo test</code>: 424 superati · <code>npm test</code>: 85 superati. Profile aggiunto il 17
                     dicembre 2026 (<a href="https://github.com/marcoax/eraCmsRust/issues/194">#194</a>).
                 </p>
@@ -56,7 +56,7 @@
                     I risultati dei test sopra si riferiscono alla revisione indicata.
                 </p>
                 <p>
-                    Aggiornamento del 23 dicembre 2026 su <code>469a023</code> · PHP <code>77d2ddc</code> · chiusura della
+                    Aggiornamento del 23 dicembre 2026 su <code>469a023</code> · chiusura della
                     <a href="https://github.com/marcoax/eraCmsRust/issues/319">#319</a>: <a href="#matrice">matrice delle capacità</a>, <a href="#secondo-uso">secondo uso</a>,
                     <a href="#verifica-319">verifica e limiti</a>.
                 </p>
@@ -368,8 +368,7 @@ flowchart LR
                     </li>
                     <li>
                         Aprire una lista richiede uno dei ruoli della sezione, senza eccezione per <code>su</code>.
-                        Modificare ammette <code>su</code> sempre. È la stessa asimmetria di
-                        <code>Domain/<wbr />Admin/<wbr />AdminAcl.php</code> in PHP.
+                        Modificare ammette <code>su</code> sempre.
                     </li>
                     <li>
                         Colonne, filtri e chiavi di ordinamento nascosti al ruolo non arrivano né alla pagina né alla
@@ -378,8 +377,7 @@ flowchart LR
                 </ul>
                 <div class="rounded-lg border border-emerald-300 bg-emerald-50 p-4 text-sm">
                     <strong>Record vietati anche nel form.</strong> Un <code>admin</code> non apre né aggiorna un
-                    <code>su</code> nemmeno conoscendone l’ID, come in PHP
-                    <code>AdminRole::<wbr />canReachTarget</code>. Il salvataggio di Admin User ripete il controllo
+                    <code>su</code> nemmeno conoscendone l’ID. Il salvataggio di Admin User ripete il controllo
                     nella transazione, dopo il blocco della riga del ruolo <code>su</code>. Chi non è
                     <code>su</code> né <code>admin</code> salva solo il proprio record, senza il campo ruolo: un ruolo
                     inviato comunque è ignorato (<a href="https://github.com/marcoax/eraCmsRust/issues/194">#194</a>).
@@ -625,7 +623,7 @@ flowchart TD
                     </li>
                     <li>
                         In Admin User tutte le regole stanno in <code>ValidatesRequest::rules</code>: un salvataggio
-                        rifiutato mostra insieme gli errori di ogni campo, come <code>AdminFormRequest</code> in PHP. I
+                        rifiutato mostra insieme gli errori di ogni campo. I
                         testi obbligatori sono <code>Option</code>: un valore vuoto in un <code>String</code> fermerebbe
                         le regole.
                     </li>
@@ -687,8 +685,7 @@ flowchart LR
             <section id="stato" class="space-y-5">
                 <h2 class="font-serif text-3xl"><span class="text-emerald-700">2.</span> Stato per area</h2>
                 <p>
-                    Stato letto nel codice. PHP: <code>../<wbr />eraCmsPhp</code> a <code>d14dcde</code>, percorsi
-                    relativi ad <code>app/<wbr />eraCms/<wbr /></code> salvo indicazione.
+                    Stato letto nel codice.
                 </p>
                 <h3 class="font-serif text-xl pt-4">Infrastruttura</h3>
                 <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
@@ -698,7 +695,6 @@ flowchart LR
                                 <th class="px-3 py-2 text-left font-semibold" style="width: 15%">Area</th>
                                 <th class="px-3 py-2 text-left font-semibold" style="width: 10%">Stato</th>
                                 <th class="px-3 py-2 text-left font-semibold" style="width: 23%">Rust</th>
-                                <th class="px-3 py-2 text-left font-semibold" style="width: 25%">PHP</th>
                                 <th class="px-3 py-2 text-left font-semibold" style="width: 27%">Issue e cosa manca</th>
                             </tr>
                         </thead>
@@ -716,10 +712,6 @@ flowchart LR
                                     <code>routes/<wbr />admin/<wbr />sections.rs</code>
                                 </td>
                                 <td class="px-3 py-2">
-                                    <code>config/<wbr />eraCms/<wbr />admin/<wbr />list.php</code>,
-                                    <code>routes/<wbr />admin/<wbr />index.php</code>
-                                </td>
-                                <td class="px-3 py-2">
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/140">#140</a>
                                 </td>
                             </tr>
@@ -734,9 +726,6 @@ flowchart LR
                                 <td class="px-3 py-2">
                                     <code>handlers/<wbr />admin/<wbr />sessions.rs</code>,
                                     <code>http/<wbr />guards.rs</code>
-                                </td>
-                                <td class="px-3 py-2">
-                                    <code>Admin/<wbr />Controllers/<wbr />Auth/<wbr /></code>
                                 </td>
                                 <td class="px-3 py-2">
                                     Mancano reset password e remember me. Esclusi da
@@ -756,10 +745,6 @@ flowchart LR
                                     <code>middleware/<wbr />admin.rs</code>, <code>admin_list/<wbr />actions.rs</code>
                                 </td>
                                 <td class="px-3 py-2">
-                                    <code>Domain/<wbr />Admin/<wbr />AdminAcl.php</code>,
-                                    <code>Admin/<wbr />Middleware/<wbr /></code>
-                                </td>
-                                <td class="px-3 py-2">
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/110">#110</a>,
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/134">#134</a>.
                                     <code>read_only</code> rinviato in
@@ -777,10 +762,6 @@ flowchart LR
                                 <td class="px-3 py-2">
                                     <code>AdminSection::<wbr />authorize_targets</code>
                                 </td>
-                                <td class="px-3 py-2">
-                                    <code>Admin/<wbr />Middleware/<wbr />AdminRole.php</code>,
-                                    <code>AdminEditRole.php</code>
-                                </td>
                                 <td class="px-3 py-2">Lista e form.</td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
@@ -793,9 +774,6 @@ flowchart LR
                                 </td>
                                 <td class="px-3 py-2">
                                     <code>handlers/<wbr />admin/<wbr />lists.rs</code>, <code>List.tsx</code>
-                                </td>
-                                <td class="px-3 py-2">
-                                    <code>Admin/<wbr />AdminList.php</code>, <code>Admin/<wbr />AdminListData.php</code>
                                 </td>
                                 <td class="px-3 py-2">
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/101">#101</a>,
@@ -814,10 +792,6 @@ flowchart LR
                                 </td>
                                 <td class="px-3 py-2"><code>ColumnKind</code>, <code>FilterKind</code></td>
                                 <td class="px-3 py-2">
-                                    <code>Admin/<wbr />Dictionary/<wbr />ListFieldType.php</code>,
-                                    <code>Admin/<wbr />Dictionary/<wbr />SearchFieldType.php</code>
-                                </td>
-                                <td class="px-3 py-2">
                                     Row Group, upload, locale, relation_image, integer, string; filtri
                                     <code>date</code>, <code>integer</code>, <code>null_check</code>. Nessuna issue
                                     trovata.
@@ -835,13 +809,9 @@ flowchart LR
                                     <code>handlers/<wbr />admin/<wbr />list_changes.rs</code>
                                 </td>
                                 <td class="px-3 py-2">
-                                    <code>Admin/<wbr />Controllers/<wbr />AjaxController.php</code>,
-                                    <code>Admin/<wbr />Requests/<wbr />AdminListFieldRequest.php</code>
-                                </td>
-                                <td class="px-3 py-2">
                                     Funziona in tutte le sezioni.
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/146">#146</a>: chiusa, estensione
-                                    locale e regole obbligatorie. La relazione editabile in cella di PHP non ha ancora un uso.
+                                    locale e regole obbligatorie.  Una relazione editabile in cella non ha ancora un uso.
                                 </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
@@ -853,10 +823,6 @@ flowchart LR
                                     >
                                 </td>
                                 <td class="px-3 py-2"><code>sections.rs</code>, <code>list_selections.rs</code></td>
-                                <td class="px-3 py-2">
-                                    <code>Admin/<wbr />Middleware/<wbr />AdminJsonDeleteRole.php</code>,
-                                    <code>routes/<wbr />admin/<wbr />api.php</code>
-                                </td>
                                 <td class="px-3 py-2">
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/140">#140</a>
                                 </td>
@@ -872,10 +838,6 @@ flowchart LR
                                 <td class="px-3 py-2">
                                     <code>handlers/<wbr />admin/<wbr />sections.rs</code>,
                                     <code>admin_form/<wbr />mod.rs</code>
-                                </td>
-                                <td class="px-3 py-2">
-                                    <code>Admin/<wbr />AdminFormFieldsProcessor.php</code>,
-                                    <code>Admin/<wbr />AdminForm.php</code>
                                 </td>
                                 <td class="px-3 py-2">
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/152">#152</a>,
@@ -895,9 +857,6 @@ flowchart LR
                                     solo <code>modal_width</code> in <code>admin_form/<wbr />fields.rs</code>
                                 </td>
                                 <td class="px-3 py-2">
-                                    <code>Admin/<wbr />Controllers/<wbr />Api/<wbr />AdminCrudController.php</code>
-                                </td>
-                                <td class="px-3 py-2">
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/59">#59</a>
                                 </td>
                             </tr>
@@ -910,9 +869,6 @@ flowchart LR
                                     >
                                 </td>
                                 <td class="px-3 py-2"><code>admin_fields.rs</code></td>
-                                <td class="px-3 py-2">
-                                    <code>Admin/<wbr />Requests/<wbr />Concerns/<wbr />BuildsFieldSpecRules.php</code>
-                                </td>
                                 <td class="px-3 py-2">
                                     Per il nome del ruolo, form e lista usano <code>role::NAME</code>.
                                     <code>RequiredTextField::rules_for</code> esclude dalla verifica di unicità
@@ -931,15 +887,11 @@ flowchart LR
                                     <code>FieldKind</code> in <code>admin_form/<wbr />fields.rs</code>
                                 </td>
                                 <td class="px-3 py-2">
-                                    <code>Tools/<wbr />ValueObject/<wbr />Form/<wbr /></code>,
-                                    <code>Admin/<wbr />Decorators/<wbr />DataTypeFactory.php</code>
-                                </td>
-                                <td class="px-3 py-2">
                                     Il tipo <code>Decimal</code> usa <code>DecimalField</code> per i vincoli e
                                     <code>FormField::decimal</code> per il passo del controllo numerico in
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/143">#143</a>. File manager in <a href="https://github.com/marcoax/eraCmsRust/issues/224">#224</a>.
                                     Verificare separatamente JSON e campi nascosti.
-                                    <a href="../admin-fields.md#coming-from-eracms-php">Campi admin e confronto PHP/Rust</a>.
+                                    <a href="../admin-fields.md">Campi admin</a>.
                                 </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
@@ -955,9 +907,6 @@ flowchart LR
                                     <code>models/<wbr />media/<wbr />mod.rs</code>
                                 </td>
                                 <td class="px-3 py-2">
-                                    <code>Admin/<wbr />FormProcessing/<wbr />AdminMediaProcessor.php</code>
-                                </td>
-                                <td class="px-3 py-2">
                                     Completo per ogni sezione con media (<a href="https://github.com/marcoax/eraCmsRust/issues/158">#158</a>, <a href="https://github.com/marcoax/eraCmsRust/issues/236">#236</a>, chiuse). File manager e gallerie in <a href="https://github.com/marcoax/eraCmsRust/issues/224">#224</a>.
                                 </td>
                             </tr>
@@ -970,9 +919,6 @@ flowchart LR
                                     >
                                 </td>
                                 <td class="px-3 py-2">azione dichiarata, nessun endpoint</td>
-                                <td class="px-3 py-2">
-                                    <code>AdminPagesController::<wbr />duplicate</code>
-                                </td>
                                 <td class="px-3 py-2">
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/60">#60</a>, solo Article
                                 </td>
@@ -987,9 +933,6 @@ flowchart LR
                                 </td>
                                 <td class="px-3 py-2">azione dichiarata, nessun endpoint</td>
                                 <td class="px-3 py-2">
-                                    <code>Admin/<wbr />Exports/<wbr />AdminListExporter.php</code>
-                                </td>
-                                <td class="px-3 py-2">
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/54">#54</a>, solo Article
                                 </td>
                             </tr>
@@ -1002,9 +945,6 @@ flowchart LR
                                     >
                                 </td>
                                 <td class="px-3 py-2">azione dichiarata, nessun endpoint</td>
-                                <td class="px-3 py-2">
-                                    <code>Domain/<wbr />Admin/<wbr />AdminSectionViewModel.php</code>
-                                </td>
                                 <td class="px-3 py-2">nessuna issue trovata</td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
@@ -1016,9 +956,6 @@ flowchart LR
                                     >
                                 </td>
                                 <td class="px-3 py-2">nessun file</td>
-                                <td class="px-3 py-2">
-                                    <code>Admin/<wbr />Decorators/<wbr />AdminListExtraHeader.php</code>
-                                </td>
                                 <td class="px-3 py-2">
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/163">#163</a>
                                 </td>
@@ -1032,11 +969,6 @@ flowchart LR
                                     >
                                 </td>
                                 <td class="px-3 py-2">nessun file</td>
-                                <td class="px-3 py-2">
-                                    <code
-                                        >resources/<wbr />js/<wbr />components/<wbr />admin/<wbr />Filemanager/<wbr /></code
-                                    >, <code>resources/<wbr />views/<wbr />admin/<wbr />helper/<wbr /></code>
-                                </td>
                                 <td class="px-3 py-2">nessuna issue trovata</td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
@@ -1048,10 +980,6 @@ flowchart LR
                                     >
                                 </td>
                                 <td class="px-3 py-2">solo campi SEO e contenuti Dummy</td>
-                                <td class="px-3 py-2">
-                                    <code>Domain/<wbr />Admin/<wbr />SeoSuggestion/<wbr /></code>,
-                                    <code>Domain/<wbr />Admin/<wbr />TextRevision/<wbr /></code>
-                                </td>
                                 <td class="px-3 py-2">nessuna issue trovata</td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
@@ -1064,9 +992,6 @@ flowchart LR
                                 </td>
                                 <td class="px-3 py-2">
                                     <code>i18n/<wbr />admin.ts</code>, cataloghi <code>en</code> e <code>it</code>
-                                </td>
-                                <td class="px-3 py-2">
-                                    <code>Admin/<wbr />Middleware/<wbr />SetLocaleAdmin.php</code>
                                 </td>
                                 <td class="px-3 py-2">
                                     Il middleware Inertia legge <code>AdminUser.locale</code> anche per le pagine di
@@ -1089,9 +1014,6 @@ flowchart LR
                                 </td>
                                 <td class="px-3 py-2">nessuna colonna</td>
                                 <td class="px-3 py-2">
-                                    <code>Admin/<wbr />FormProcessing/<wbr />AdminUserTracker.php</code>
-                                </td>
-                                <td class="px-3 py-2">
                                     Scartato per Domain e Setting (<a
                                         href="https://github.com/marcoax/eraCmsRust/issues/142"
                                         >#142</a
@@ -1108,10 +1030,6 @@ flowchart LR
                                 </td>
                                 <td class="px-3 py-2">nessun file</td>
                                 <td class="px-3 py-2">
-                                    <code>Domain/<wbr />Admin/<wbr />Service/<wbr />Impersonator.php</code>,
-                                    <code>Domain/<wbr />Admin/<wbr />AdminApiTokens.php</code>
-                                </td>
-                                <td class="px-3 py-2">
                                     Esclusi da <a href="https://github.com/marcoax/eraCmsRust/issues/133">#133</a>
                                 </td>
                             </tr>
@@ -1126,7 +1044,6 @@ flowchart LR
                                 <th class="px-3 py-2 text-left font-semibold" style="width: 15%">Sezione</th>
                                 <th class="px-3 py-2 text-left font-semibold" style="width: 10%">Stato</th>
                                 <th class="px-3 py-2 text-left font-semibold" style="width: 23%">Rust</th>
-                                <th class="px-3 py-2 text-left font-semibold" style="width: 25%">PHP</th>
                                 <th class="px-3 py-2 text-left font-semibold" style="width: 27%">Issue e cosa manca</th>
                             </tr>
                         </thead>
@@ -1141,9 +1058,6 @@ flowchart LR
                                 </td>
                                 <td class="px-3 py-2">
                                     <code>models/<wbr />article/<wbr /></code>
-                                </td>
-                                <td class="px-3 py-2">
-                                    <code>app/<wbr />Models/<wbr />Article.php</code>
                                 </td>
                                 <td class="px-3 py-2">
                                     Copia
@@ -1166,9 +1080,6 @@ flowchart LR
                                     <code>models/<wbr />example/<wbr /></code>
                                 </td>
                                 <td class="px-3 py-2">
-                                    <code>app/<wbr />Models/<wbr />Example.php</code>
-                                </td>
-                                <td class="px-3 py-2">
                                     Mancano <code>image_media_id</code> via file manager, vista, copia, export.
                                 </td>
                             </tr>
@@ -1182,9 +1093,6 @@ flowchart LR
                                 </td>
                                 <td class="px-3 py-2">
                                     <code>models/<wbr />domain/<wbr /></code>
-                                </td>
-                                <td class="px-3 py-2">
-                                    <code>app/<wbr />Models/<wbr />Domain.php</code>
                                 </td>
                                 <td class="px-3 py-2">
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/130">#130</a>,
@@ -1205,9 +1113,6 @@ flowchart LR
                                     <code>models/<wbr />setting/<wbr /></code>
                                 </td>
                                 <td class="px-3 py-2">
-                                    <code>app/<wbr />Models/<wbr />Setting.php</code>
-                                </td>
-                                <td class="px-3 py-2">
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/142">#142</a>. Modale e copia
                                     come sopra.
                                 </td>
@@ -1222,9 +1127,6 @@ flowchart LR
                                 </td>
                                 <td class="px-3 py-2">
                                     <code>models/<wbr />role/<wbr /></code>
-                                </td>
-                                <td class="px-3 py-2">
-                                    <code>app/<wbr />Models/<wbr />Role.php</code>
                                 </td>
                                 <td class="px-3 py-2">
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/144">#144</a>
@@ -1242,9 +1144,6 @@ flowchart LR
                                     <code>models/<wbr />admin_user/<wbr />{fields,input,form,list}.rs</code>
                                 </td>
                                 <td class="px-3 py-2">
-                                    <code>app/<wbr />Models/<wbr />AdminUser.php</code>
-                                </td>
-                                <td class="px-3 py-2">
                                     Lista e form fatti (<a href="https://github.com/marcoax/eraCmsRust/issues/133"
                                         >#133</a
                                     >). Mancano impersonazione e token.
@@ -1260,9 +1159,6 @@ flowchart LR
                                 </td>
                                 <td class="px-3 py-2"><code>src/<wbr />models/<wbr />country/</code></td>
                                 <td class="px-3 py-2">
-                                    <code>app/<wbr />Models/<wbr />Country.php</code>
-                                </td>
-                                <td class="px-3 py-2">
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/143">#143</a>. Lista con filtri e modifiche inline, e form, solo per <code>su</code>. Il form deriva dalla specifica ordinata dei campi. Form e writer inline condividono la conversione ISO prima del controllo di unicità. Dati iniziali in <a href="https://github.com/marcoax/eraCmsRust/issues/197">#197</a>.
                                 </td>
                             </tr>
@@ -1270,7 +1166,6 @@ flowchart LR
                                 <td class="px-3 py-2">State (<code>states</code>)</td>
                                 <td class="px-3 py-2">parziale</td>
                                 <td class="px-3 py-2"><code>src/<wbr />models/<wbr />state/</code></td>
-                                <td class="px-3 py-2"><code>app/<wbr />Models/<wbr />State.php</code></td>
                                 <td class="px-3 py-2">
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/225">#225</a>. Lista, form e cancellazione per <code>su</code>. Paese obbligatorio. Il vincolo sulle province dipende da #226.
                                 </td>
@@ -1279,16 +1174,14 @@ flowchart LR
                                 <td class="px-3 py-2">Social (<code>socials</code>)</td>
                                 <td class="px-3 py-2">parziale</td>
                                 <td class="px-3 py-2"><code>src/<wbr />models/<wbr />social/</code></td>
-                                <td class="px-3 py-2"><code>app/<wbr />Models/<wbr />Social.php</code></td>
                                 <td class="px-3 py-2">
-                                    <a href="https://github.com/marcoax/eraCmsRust/issues/201">#201</a>. Lista con modifiche inline, form a pagina e cancellazione per <code>su</code>, <code>admin</code> e <code>user</code>; icona validata come in PHP. La colonna <code>image_media_id</code> esiste, protetta dal riuso in altre sezioni (#236), e il form ne offre l’upload (#262). La modale aspetta #59. Socials è nel gruppo Cms (#227).
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/201">#201</a>. Lista con modifiche inline, form a pagina e cancellazione per <code>su</code>, <code>admin</code> e <code>user</code>; icona validata. La colonna <code>image_media_id</code> esiste, protetta dal riuso in altre sezioni (#236), e il form ne offre l’upload (#262). La modale aspetta #59. Socials è nel gruppo Cms (#227).
                                 </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
                                 <td class="px-3 py-2">Metric (<code>metrics</code>)</td>
                                 <td class="px-3 py-2">parziale</td>
                                 <td class="px-3 py-2"><code>src/<wbr />models/<wbr />metric/</code></td>
-                                <td class="px-3 py-2"><code>app/<wbr />Models/<wbr />Metric.php</code></td>
                                 <td class="px-3 py-2">
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/202">#202</a>. Titolo tradotto, valore intero e unità; lista con modifiche inline (titolo nella Primary Locale), form a pagina e cancellazione per <code>su</code>, <code>admin</code> e <code>user</code>. Modale e copia aspettano #59. Metrics è nel gruppo Cms (#227).
                                 </td>
@@ -1297,7 +1190,6 @@ flowchart LR
                                 <td class="px-3 py-2">Contact (<code>contacts</code>)</td>
                                 <td class="px-3 py-2">parziale</td>
                                 <td class="px-3 py-2"><code>src/<wbr />models/<wbr />contact/</code></td>
-                                <td class="px-3 py-2"><code>app/<wbr />Models/<wbr />Contact.php</code></td>
                                 <td class="px-3 py-2">
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/221">#221</a>. Sola lista per <code>su</code>, <code>admin</code> e <code>user</code>, con lo stato di lettura modificabile inline e nessuna cancellazione. La colonna del prodotto richiesto è di #207.
                                 </td>
@@ -1306,7 +1198,6 @@ flowchart LR
                                 <td class="px-3 py-2">Newsletter (<code>newsletters</code>)</td>
                                 <td class="px-3 py-2">parziale</td>
                                 <td class="px-3 py-2"><code>src/<wbr />models/<wbr />newsletter/</code></td>
-                                <td class="px-3 py-2"><code>app/<wbr />Models/<wbr />Newsletter.php</code></td>
                                 <td class="px-3 py-2">
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/222">#222</a>. Sola lista con cancellazione singola e multipla per <code>su</code> e <code>admin</code>; la lingua è mostrata come codice. Il gruppo Comunicazioni parte chiuso (#238). La relazione con Discount aspetta #214.
                                 </td>
@@ -1315,7 +1206,6 @@ flowchart LR
                                 <td class="px-3 py-2">Tag (<code>tags</code>)</td>
                                 <td class="px-3 py-2">parziale</td>
                                 <td class="px-3 py-2"><code>src/<wbr />models/<wbr />tag/</code></td>
-                                <td class="px-3 py-2"><code>app/<wbr />Models/<wbr />Tag.php</code></td>
                                 <td class="px-3 py-2">
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/199">#199</a>.
                                     Voce sotto Pagine, lista di sola lettura, form a pagina intera e cancellazione singola e multipla
@@ -1328,7 +1218,6 @@ flowchart LR
                                 <td class="px-3 py-2">News (<code>news</code>)</td>
                                 <td class="px-3 py-2">parziale</td>
                                 <td class="px-3 py-2"><code>src/<wbr />models/<wbr />news/</code></td>
-                                <td class="px-3 py-2"><code>app/<wbr />Models/<wbr />News.php</code></td>
                                 <td class="px-3 py-2">
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/198">#198</a>. Lista dalla più
                                     recente, con filtri per date, titolo e tag, <code>is_active</code> e <code>sort</code>
@@ -1341,19 +1230,17 @@ flowchart LR
                                 <td class="px-3 py-2">Faq (<code>faqs</code>)</td>
                                 <td class="px-3 py-2">parziale</td>
                                 <td class="px-3 py-2"><code>src/<wbr />models/<wbr />faq/</code></td>
-                                <td class="px-3 py-2"><code>app/<wbr />Models/<wbr />Faq.php</code></td>
                                 <td class="px-3 py-2">
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/203">#203</a>. Aperta a ogni
-                                    Admin User, come in PHP: lista con <code>is_active</code> e <code>sort</code>
+                                    Admin User: lista con <code>is_active</code> e <code>sort</code>
                                     inline, form a pagina con testo tradotto, immagine e SEO, cancellazione singola e
-                                    multipla. La modale aspetta #59; manca l’anteprima SEO di PHP.
+                                    multipla. La modale aspetta #59; manca l’anteprima SEO.
                                 </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
                                 <td class="px-3 py-2">Widget (<code>widgets</code>)</td>
                                 <td class="px-3 py-2">parziale</td>
                                 <td class="px-3 py-2"><code>src/<wbr />models/<wbr />widget/</code></td>
-                                <td class="px-3 py-2"><code>app/<wbr />Models/<wbr />Widget.php</code></td>
                                 <td class="px-3 py-2">
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/205">#205</a>. Lista con
                                     <code>is_active</code> e <code>sort</code> inline, form a pagina con testo tradotto e
@@ -1365,20 +1252,18 @@ flowchart LR
                                 <td class="px-3 py-2">HpSlider (<code>hpsliders</code>)</td>
                                 <td class="px-3 py-2">parziale</td>
                                 <td class="px-3 py-2"><code>src/<wbr />models/<wbr />hp_slider/</code></td>
-                                <td class="px-3 py-2"><code>app/<wbr />Models/<wbr />HpSlider.php</code></td>
                                 <td class="px-3 py-2">
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/200">#200</a>. Lista con filtro
                                     su <code>is_active</code>, <code>is_active</code> e <code>sort</code> inline; form a
                                     pagina con testo tradotto, link e immagine; cancellazione singola e multipla per
                                     <code>su</code>, <code>admin</code> e <code>user</code>. La modale aspetta #59, la
-                                    copia #60. Niente AVIF, che PHP accetta.
+                                    copia #60. Niente AVIF.
                                 </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
                                 <td class="px-3 py-2">Project (<code>projects</code>)</td>
                                 <td class="px-3 py-2">parziale</td>
                                 <td class="px-3 py-2"><code>src/<wbr />models/<wbr />project/</code></td>
-                                <td class="px-3 py-2"><code>app/<wbr />Models/<wbr />Project.php</code></td>
                                 <td class="px-3 py-2">
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/204">#204</a>. Lista con Category, Tag e
                                     miniatura, <code>is_active</code> e <code>sort</code> inline; form a pagina con testi e slug per
@@ -1391,7 +1276,6 @@ flowchart LR
                                 <td class="px-3 py-2">Category (<code>categories</code>)</td>
                                 <td class="px-3 py-2">parziale</td>
                                 <td class="px-3 py-2"><code>src/<wbr />models/<wbr />category/</code></td>
-                                <td class="px-3 py-2"><code>app/<wbr />Models/<wbr />Category.php</code></td>
                                 <td class="px-3 py-2">
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/206">#206</a>. Voce nel gruppo
                                     Projects/Portfolio; lista con miniatura e slug, <code>is_active</code> e <code>sort</code> inline;
@@ -1404,7 +1288,6 @@ flowchart LR
                                 <td class="px-3 py-2">Product (<code>products</code>)</td>
                                 <td class="px-3 py-2">parziale</td>
                                 <td class="px-3 py-2"><code>src/<wbr />models/<wbr />product/</code></td>
-                                <td class="px-3 py-2"><code>app/<wbr />Models/<wbr />Product.php</code></td>
                                 <td class="px-3 py-2">
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/207">#207</a>. Lista con Category,
                                     miniatura e prezzi, <code>code</code>, <code>is_active</code>, <code>on_sale</code> e
@@ -1424,9 +1307,6 @@ flowchart LR
                                     >
                                 </td>
                                 <td class="px-3 py-2">nessun file</td>
-                                <td class="px-3 py-2">
-                                    <code>config/<wbr />eraCms/<wbr />admin/<wbr />list.php</code>
-                                </td>
                                 <td class="px-3 py-2">
                                     Per News, prodotti, ordini e contatti consultare le singole issue di migrazione.
                                 </td>
@@ -1480,8 +1360,7 @@ flowchart LR
                     applicano le stesse regole. Entrambi i percorsi ricontrollano gli allegati nella transazione
                     con <code>claim_media</code>. <code>ArticleInput</code> aggiunge a <code>link</code> la regola
                     <code>PageLink</code>. Il modello controlla nel database la pagina superiore e il template, che deve
-                    essere un valore attivo del Domain <code>template</code> o quello già salvato. Cambiamenti voluti, come
-                    in PHP: <code>link</code> accetta anche l’id di un Article, <code>video</code> è un testo libero fino a
+                    essere un valore attivo del Domain <code>template</code> o quello già salvato. Cambiamenti voluti: <code>link</code> accetta anche l’id di un Article, <code>video</code> è un testo libero fino a
                     255 caratteri, si aggiungono <code>template_id</code> (relazione con Domain),
                     <code>footer_menu</code> e <code>ignore_slug_translation</code>. Un titolo mancante riporta
                     <code>list.titleRequired</code> insieme agli altri errori. Le righe usano <code>row</code> e
@@ -1516,7 +1395,7 @@ flowchart LR
                     <code>src/models/setting/</code>.
                     Il form e <code>SettingInput</code> usano la stessa specifica. I writer inline riusano
                     <code>DOMAIN</code>, <code>VALUE</code> e <code>DESCRIPTION</code>. La chiave resta in
-                    sola lettura in lista. A differenza di PHP, <code>value</code> resta facoltativo.
+                    sola lettura in lista. <code>value</code> resta facoltativo.
                     In modifica, ometterlo conserva il valore e svuotarlo salva <code>NULL</code>.
                 </p>
                 <p>
@@ -1539,7 +1418,7 @@ flowchart LR
                     <code>value</code> riusa <code>VALUE</code>. Nessuna modifica condivisa. Due cambiamenti voluti:
                     <code>domain</code> esce da <code>#[validate]</code>, quindi un dominio mancante riporta
                     <code>list.domainRequired</code> insieme agli altri errori; <code>sort</code> e
-                    <code>is_active</code> tornano su righe separate come in PHP <code>Domain.php</code>, annullando la
+                    <code>is_active</code> tornano su righe separate, annullando la
                     riga comune scelta in #141.
                 </p>
                 <p>
@@ -1550,8 +1429,7 @@ flowchart LR
                     <code>form_fields()</code> e <code>TagInput</code> non dichiara più a parte le regole dello slug.
                     Campi, etichette e messaggi restano identici. Nessuna modifica condivisa. Eccezione:
                     <code>Field::slug</code> non si usa perché la sua regola <code>[a-z0-9-]+</code> rifiuterebbe uno
-                    slug come <code>My_Custom</code>, che Tag mette in minuscolo e accetta. Il campo
-                    <code>description</code> di PHP <code>Tag.php</code> non ha colonna nel database e resta fuori.
+                    slug come <code>My_Custom</code>, che Tag mette in minuscolo e accetta.
                 </p>
                 <p>
                     Secondo uso di Metric: cambiano solo <code>src/models/metric/</code> e il registro, da cui escono il
@@ -1569,7 +1447,7 @@ flowchart LR
                     lo spec non ha una regex per un testo obbligatorio, quindi l’icona si dichiara con
                     <code>Field::required_text</code> (obbligatoria, massimo 64) e <code>SocialInput</code> aggiunge
                     <code>bail</code> e <code>ICON_PATTERN</code>, le stesse regole della modifica inline. Il form
-                    offre l’upload di <code>image_media_id</code> dopo <code>link</code>, come in PHP; il salvataggio
+                    offre l’upload di <code>image_media_id</code> dopo <code>link</code>; il salvataggio
                     avviene in una transazione con <code>claim_media</code>. Ometterlo conserva l’immagine,
                     <code>null</code> la scollega. Nessuna modifica condivisa.
                 </p>
@@ -1585,7 +1463,7 @@ flowchart LR
                     <code>link</code>, che lo spec non esprime. Un cambiamento voluto: <code>link</code> accetta solo un
                     URL <code>http</code>/<code>https</code> completo o l’id di un Article esistente, con la regola
                     <code>PageLink</code> in <code>src/models/page_link.rs</code>. L’upload di
-                    <code>image_media_id</code> sta tra <code>icon</code> e <code>link</code>, come in PHP, e il
+                    <code>image_media_id</code> sta tra <code>icon</code> e <code>link</code>, e il
                     salvataggio chiama <code>claim_media</code>. Ometterlo conserva l’immagine, <code>null</code> la
                     scollega.
                 </p>
@@ -1641,23 +1519,23 @@ flowchart LR
                 </div>
                 <p>La tab Media e i suoi Gallery Media si attivano per sezione con <code>actions.media_tab</code> in <code>admin_list.rs</code>; caricamento, ordine, pubblicazione ed eliminazione sono condivisi (<a href="https://github.com/marcoax/eraCmsRust/issues/375">#375</a>). I metadati di un media si modificano in una modale (<a href="https://github.com/marcoax/eraCmsRust/issues/376">#376</a>): il guscio <code>ModalForm.tsx</code> è generico e disegna qualsiasi risposta <code>ModalForm</code>.</p>
                 <p>Nessun modulo condiviso dell’admin sceglie per nome di modello. <code>placeholder_content.rs</code> è un’operazione esplicita di Article, con route propria.</p>
-                <h3 id="confronto-php" class="font-serif text-xl pt-4">Capacità e corrispondenza PHP</h3>
-                <p>Confronto con PHP <code>77d2ddc</code>, <code>app/eraCms/Admin/</code>. Le dichiarazioni Rust fanno fede nella <a href="../agents/admin-sections.md">guida</a>; qui servono solo al confronto.</p>
+                <h3 id="dichiarazioni" class="font-serif text-xl pt-4">Capacità e dichiarazioni</h3>
+                <p>Le dichiarazioni fanno fede nella <a href="../agents/admin-sections.md">guida</a>; qui c’è il riepilogo.</p>
                 <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
                     <table class="w-full min-w-[980px] text-sm">
                         <thead class="bg-slate-100 text-slate-700">
-                            <tr><th class="px-3 py-2 text-left font-semibold">Capacità</th><th class="px-3 py-2 text-left font-semibold">Dichiarazione Rust</th><th class="px-3 py-2 text-left font-semibold">PHP</th><th class="px-3 py-2 text-left font-semibold">Differenza</th></tr>
+                            <tr><th class="px-3 py-2 text-left font-semibold">Capacità</th><th class="px-3 py-2 text-left font-semibold">Dichiarazione</th><th class="px-3 py-2 text-left font-semibold">Nota</th></tr>
                         </thead>
                         <tbody>
-                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Titolo, ricerca e lista tradotti</td><td class="px-3 py-2"><code>TRANSLATION = Some(Translated::RECORD)</code></td><td class="px-3 py-2">Attributi tradotti di Astrotomic, <code>list.php</code></td><td class="px-3 py-2">La traduzione dichiarata è letta in un’unica query</td></tr>
-                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Miniature</td><td class="px-3 py-2"><code>type Page = Thumbnails</code>; <code>THUMBNAIL</code> se i media sono più di uno</td><td class="px-3 py-2"><code>AdminListCellProjection::imageContent</code></td><td class="px-3 py-2">PHP parte dal nome del file, Rust dall’id del media (ADR 0001)</td></tr>
-                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Valori e regole dei campi</td><td class="px-3 py-2"><code>FieldSpec</code> e <code>submitted_*</code> in <code>prepare</code></td><td class="px-3 py-2"><code>AdminFieldCaster</code>, <code>BuildsFieldSpecRules</code></td><td class="px-3 py-2">Nessuna</td></tr>
-                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Media del record</td><td class="px-3 py-2"><code>media_uploads</code>, <code>ATTACHED_MEDIA</code></td><td class="px-3 py-2"><code>AdminMediaProcessor</code></td><td class="px-3 py-2">PHP carica i file nel salvataggio. Rust riceve l’id di un upload separato e lo assegna nella transazione. Omesso: resta; <code>null</code>: scollega</td></tr>
-                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Traduzioni e slug</td><td class="px-3 py-2"><code>TEXTS</code>, <code>validated_texts</code>, <code>save_texts</code></td><td class="px-3 py-2"><code>AdminTranslationWriter</code>, <code>AdminSlugAssigner</code></td><td class="px-3 py-2">Stesso ordine: dopo il record, nella stessa transazione</td></tr>
-                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Relazioni</td><td class="px-3 py-2"><code>write_dependents</code></td><td class="px-3 py-2"><code>AdminRelationsSaver</code> (<code>saveX</code> dinamici)</td><td class="px-3 py-2">Binding tipizzati invece di nomi di metodo</td></tr>
-                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Transazione</td><td class="px-3 py-2"><code>create_record</code>, <code>update_record</code>; <code>write_new</code>, <code>write_changes</code> in una transazione propria</td><td class="px-3 py-2"><code>AdminFormFieldsProcessor</code></td><td class="px-3 py-2">Nessuna</td></tr>
-                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Autore della modifica</td><td class="px-3 py-2">non portato</td><td class="px-3 py-2"><code>AdminUserTracker</code></td><td class="px-3 py-2">Le tabelle Rust non hanno <code>created_by</code> e <code>updated_by</code></td></tr>
-                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Svuotamento cache</td><td class="px-3 py-2">non serve</td><td class="px-3 py-2"><code>clearCache</code></td><td class="px-3 py-2">L’admin Rust non ha quella cache (<a href="https://github.com/marcoax/eraCmsRust/issues/234">#234</a>)</td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Titolo, ricerca e lista tradotti</td><td class="px-3 py-2"><code>TRANSLATION = Some(Translated::RECORD)</code></td><td class="px-3 py-2">La traduzione dichiarata è letta in un’unica query</td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Miniature</td><td class="px-3 py-2"><code>type Page = Thumbnails</code>; <code>THUMBNAIL</code> se i media sono più di uno</td><td class="px-3 py-2">Si parte dall’id del media (ADR 0001)</td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Valori e regole dei campi</td><td class="px-3 py-2"><code>FieldSpec</code> e <code>submitted_*</code> in <code>prepare</code></td><td class="px-3 py-2">Nessuna</td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Media del record</td><td class="px-3 py-2"><code>media_uploads</code>, <code>ATTACHED_MEDIA</code></td><td class="px-3 py-2">Il salvataggio riceve l’id di un upload separato e lo assegna nella transazione. Omesso: resta; <code>null</code>: scollega</td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Traduzioni e slug</td><td class="px-3 py-2"><code>TEXTS</code>, <code>validated_texts</code>, <code>save_texts</code></td><td class="px-3 py-2">Dopo il record, nella stessa transazione</td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Relazioni</td><td class="px-3 py-2"><code>write_dependents</code></td><td class="px-3 py-2">Binding tipizzati invece di nomi di metodo</td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Transazione</td><td class="px-3 py-2"><code>create_record</code>, <code>update_record</code>; <code>write_new</code>, <code>write_changes</code> in una transazione propria</td><td class="px-3 py-2">Nessuna</td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Autore della modifica</td><td class="px-3 py-2">non registrato</td><td class="px-3 py-2">Le tabelle non hanno <code>created_by</code> e <code>updated_by</code></td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Svuotamento cache</td><td class="px-3 py-2">non serve</td><td class="px-3 py-2">L’admin non ha una cache da svuotare (<a href="https://github.com/marcoax/eraCmsRust/issues/234">#234</a>)</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -1728,7 +1606,7 @@ flowchart LR
                     <li>I nove commit della #319 non tolgono righe con <code>assert</code> o <code>expect(</code> da <code>tests</code>, <code>resources</code> e <code>scripts</code>.</li>
                     <li>Browser: le 16 liste e i 14 form di creazione a 1280 e 390 px, senza scorrimento orizzontale né immagini rotte. Faq: rifiuto, creazione, riapertura, sostituzione e distacco dell’immagine, svuotamento della traduzione, eliminazione. News: media, rimozione di un Tag, modifica inline valida e rifiutata. Salvataggi di Article, Example, Admin User, Country e State; titolo inline di Metric. Eseguito su SQLite, con larghezza simulata in un iframe ed eventi inviati dal DOM.</li>
                     <li>Domain, Setting, Role, Social, Tag, Widget e Metric: creazione a 390 px, modifica a 1280 px e riapertura con il valore salvato, senza scorrimento orizzontale. Social e Widget senza immagine.</li>
-                    <li>Non provati nel browser: ritaglio di Example, cambio di ruolo e password di Admin User, eliminazione multipla, PHP in esecuzione (confronto sul sorgente). I primi tre sono coperti da <code>cargo test</code>.</li>
+                    <li>Non provati nel browser: ritaglio di Example, cambio di ruolo e password di Admin User, eliminazione multipla. Sono coperti da <code>cargo test</code>.</li>
                     <li>Differenze locali rimaste: News, Widget ed Example costruiscono i campi upload colonna per colonna, dove Article, Faq e Social usano <code>media_uploads</code>.</li>
                     <li>Differenza risolta dopo la verifica: le colonne <code>id</code>, <code>is_active</code> e le date, prima ripetute in ogni lista, sono dichiarate una volta in <code>src/admin_list/columns.rs</code> (<a href="https://github.com/marcoax/eraCmsRust/issues/335">#335</a>).</li>
                 </ul>
@@ -1749,8 +1627,7 @@ flowchart LR
                     <dl class="grid gap-x-5 gap-y-2 md:grid-cols-[8rem_1fr]">
                         <dt class="text-xs uppercase tracking-wider text-slate-500 pt-1">Contesto</dt>
                         <dd>
-                            In PHP <code>articles.image</code> e <code>articles.doc</code> contengono un nome di file;
-                            la Cover Image più recente usa già un id.
+                            Un contenuto può salvare il nome del file o l’id di un record condiviso.
                         </dd>
                         <dt class="text-xs uppercase tracking-wider text-slate-500 pt-1">Scelta</dt>
                         <dd>
@@ -1759,7 +1636,7 @@ flowchart LR
                         </dd>
                         <dt class="text-xs uppercase tracking-wider text-slate-500 pt-1">Alternative</dt>
                         <dd>
-                            L’ADR cita solo il nome di file nudo, come in PHP. Altre alternative non sono documentate.
+                            L’ADR cita solo il nome di file nudo. Altre alternative non sono documentate.
                         </dd>
                         <dt class="text-xs uppercase tracking-wider text-slate-500 pt-1">Conseguenze</dt>
                         <dd>
@@ -1787,7 +1664,7 @@ flowchart LR
                         </dd>
                         <dt class="text-xs uppercase tracking-wider text-slate-500 pt-1">Alternative</dt>
                         <dd>
-                            Risolvere il modello da <code>{section}</code> a ogni richiesta, come PHP. La scelta
+                            Risolvere il modello da <code>{section}</code> a ogni richiesta. La scelta
                             tipizzata conserva binding, validazione e URL senza un secondo elenco.
                         </dd>
                         <dt class="text-xs uppercase tracking-wider text-slate-500 pt-1">Conseguenze</dt>
@@ -1880,8 +1757,7 @@ flowchart LR
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/191">#191</a>
                                 </td>
                                 <td class="px-3 py-2">
-                                    Divergenza voluta: in PHP nessuna rotta usa <code>auth.session</code> e le sessioni
-                                    restano valide. Il form lo dichiara in <code>AdminUser::update_from_request</code>.
+                                    Una password cambiata non deve lasciare sessioni aperte con quella vecchia. Il form lo dichiara in <code>AdminUser::update_from_request</code>.
                                     Creare, salvare, attivare o disattivare un Admin User con una richiesta autenticata
                                     prima del cambio e arrivata dopo è rifiutato: il browser va al login, una richiesta
                                     JSON riceve 401.
@@ -1900,16 +1776,8 @@ flowchart LR
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/107">#107</a>
                                 </td>
                                 <td class="px-3 py-2">
-                                    In PHP <code>readonly</code> e <code>custom</code> sono punti di estensione Blade;
                                     <strong>Motivo non documentato.</strong>
                                 </td>
-                            </tr>
-                            <tr class="border-t border-slate-200 align-top">
-                                <td class="px-3 py-2">Replica visiva di PHP e parità come regola</td>
-                                <td class="px-3 py-2">
-                                    <code>docs/<wbr />agents/<wbr />php-parity.md</code>
-                                </td>
-                                <td class="px-3 py-2">È la regola del progetto: PHP è la fonte del comportamento.</td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
                                 <td class="px-3 py-2">Example come vetrina di ogni Field Kind</td>
@@ -1925,13 +1793,12 @@ flowchart LR
             </section>
             <section id="differenze" class="space-y-5">
                 <h2 class="font-serif text-3xl"><span class="text-emerald-700">4.</span> Differenze volute e lacune</h2>
-                <h3 class="font-serif text-xl pt-4">Differenze volute da PHP</h3>
+                <h3 class="font-serif text-xl pt-4">Scelte con una fonte</h3>
                 <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
                     <table class="w-full min-w-[760px] text-sm">
                         <thead class="bg-slate-100 text-slate-700">
                             <tr>
-                                <th class="px-3 py-2 text-left font-semibold" style="width: 30%">Differenza</th>
-                                <th class="px-3 py-2 text-left font-semibold" style="width: 20%">PHP</th>
+                                <th class="px-3 py-2 text-left font-semibold" style="width: 30%">Scelta</th>
                                 <th class="px-3 py-2 text-left font-semibold" style="width: 32%">Motivo</th>
                                 <th class="px-3 py-2 text-left font-semibold" style="width: 18%">Fonte</th>
                             </tr>
@@ -1939,7 +1806,6 @@ flowchart LR
                         <tbody>
                             <tr class="border-t border-slate-200 align-top">
                                 <td class="px-3 py-2">Id media al posto del nome file</td>
-                                <td class="px-3 py-2">Nome nel campo</td>
                                 <td class="px-3 py-2">Riuso dei record senza migrazione dati</td>
                                 <td class="px-3 py-2">ADR 0001</td>
                             </tr>
@@ -1948,7 +1814,6 @@ flowchart LR
                                     Azioni applicate anche alle richieste dirette; <code>Disabled</code> nega a
                                     <code>su</code>
                                 </td>
-                                <td class="px-3 py-2">Le route create non controllano <code>actions.create</code></td>
                                 <td class="px-3 py-2">Una sola decisione per comando e richiesta</td>
                                 <td class="px-3 py-2">
                                     ADR 0002, <a href="https://github.com/marcoax/eraCmsRust/issues/140">#140</a>
@@ -1956,7 +1821,6 @@ flowchart LR
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
                                 <td class="px-3 py-2">Inline solo su colonne editabili e visibili</td>
-                                <td class="px-3 py-2">Anche ogni chiave del field spec</td>
                                 <td class="px-3 py-2">Mostrare un campo nel form non concede l’accesso inline</td>
                                 <td class="px-3 py-2">
                                     <code>admin-sections.md</code>,
@@ -1965,7 +1829,6 @@ flowchart LR
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
                                 <td class="px-3 py-2">File vecchio eliminato al salvataggio o con il record</td>
-                                <td class="px-3 py-2">Il file resta</td>
                                 <td class="px-3 py-2">
                                     <strong>Motivo non documentato.</strong> La regola è in
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/77">#77</a>.
@@ -1976,7 +1839,6 @@ flowchart LR
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
                                 <td class="px-3 py-2">HTML sanificato sul server</td>
-                                <td class="px-3 py-2">Nessuna sanificazione</td>
                                 <td class="px-3 py-2">
                                     Da <a href="https://github.com/marcoax/eraCmsRust/issues/14">#14</a>
                                 </td>
@@ -1990,7 +1852,6 @@ flowchart LR
                                     L’ultimo <code>su</code> attivo non si disattiva, non perde il ruolo e non si
                                     elimina
                                 </td>
-                                <td class="px-3 py-2">Nessun controllo</td>
                                 <td class="px-3 py-2">Richiesto dalla mappa</td>
                                 <td class="px-3 py-2">
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/1">#1</a>,
@@ -1999,7 +1860,6 @@ flowchart LR
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
                                 <td class="px-3 py-2">Il ruolo <code>su</code> non si rinomina né si elimina</td>
-                                <td class="px-3 py-2">Permesso</td>
                                 <td class="px-3 py-2">Toglierebbe tutti i superuser insieme</td>
                                 <td class="px-3 py-2">
                                     commento in <code>role/<wbr />mod.rs:67</code>
@@ -2007,7 +1867,6 @@ flowchart LR
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
                                 <td class="px-3 py-2">Livello del ruolo almeno 1</td>
-                                <td class="px-3 py-2">Basta un numero</td>
                                 <td class="px-3 py-2">
                                     Zero e negativi non sono livelli validi, scelta del maintainer
                                 </td>
@@ -2017,7 +1876,6 @@ flowchart LR
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
                                 <td class="px-3 py-2">Domain <code>domain</code> obbligatorio</td>
-                                <td class="px-3 py-2">Opzionale</td>
                                 <td class="px-3 py-2">La colonna è NOT NULL: meglio un errore di campo</td>
                                 <td class="px-3 py-2">
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/131">#131</a>
@@ -2027,9 +1885,8 @@ flowchart LR
                                 <td class="px-3 py-2">
                                     Example: foreign key reali, intervalli e coordinate validati dal server
                                 </td>
-                                <td class="px-3 py-2">Interi liberi</td>
                                 <td class="px-3 py-2">
-                                    Elencate come differenze. <strong>Motivo non documentato.</strong>
+                                    <strong>Motivo non documentato.</strong>
                                 </td>
                                 <td class="px-3 py-2">
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/9">#9</a>
@@ -2037,7 +1894,6 @@ flowchart LR
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
                                 <td class="px-3 py-2">Bulk delete in una richiesta, una transazione per record</td>
-                                <td class="px-3 py-2">La rotta elimina un record per volta</td>
                                 <td class="px-3 py-2">Un errore lascia eliminati gli altri record e viene contato</td>
                                 <td class="px-3 py-2">
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/234">#234</a>
@@ -2047,19 +1903,18 @@ flowchart LR
                     </table>
                 </div>
                 <div class="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm">
-                    L’id nascosto nel form non è una differenza: PHP non lo disegna (<a
+                    Il form non disegna l’id (<a
                         href="https://github.com/marcoax/eraCmsRust/issues/145"
                         >#145</a
-                    >). Anche il redirect alla dashboard per una pagina vietata segue PHP.
+                    >). Una pagina vietata rimanda alla dashboard.
                 </div>
-                <h3 class="font-serif text-xl pt-4">Differenze senza motivo documentato</h3>
+                <h3 class="font-serif text-xl pt-4">Scelte senza motivo documentato</h3>
                 <p>Presenti nel codice. Non le classifico come volute.</p>
                 <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
                     <table class="w-full min-w-[760px] text-sm">
                         <thead class="bg-slate-100 text-slate-700">
                             <tr>
-                                <th class="px-3 py-2 text-left font-semibold" style="width: 46%">Comportamento Rust</th>
-                                <th class="px-3 py-2 text-left font-semibold" style="width: 32%">PHP</th>
+                                <th class="px-3 py-2 text-left font-semibold" style="width: 46%">Comportamento</th>
                                 <th class="px-3 py-2 text-left font-semibold" style="width: 22%">Dove</th>
                             </tr>
                         </thead>
@@ -2068,23 +1923,20 @@ flowchart LR
                                 <td class="px-3 py-2">
                                     Filtro data con un solo estremo: intervallo aperto.
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/108">#108</a> lo prescrive,
-                                    senza spiegare la differenza.
+                                    senza spiegare il motivo.
                                 </td>
-                                <td class="px-3 py-2">Un solo estremo significa quel giorno esatto (ADR PHP 0009)</td>
                                 <td class="px-3 py-2">
                                     <code>models/<wbr />example/<wbr />list.rs</code>
                                 </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
                                 <td class="px-3 py-2">Solo Role richiede il ruolo di sezione anche in POST create</td>
-                                <td class="px-3 py-2"><code>AdminStoreRole</code> ammette <code>su</code> ovunque</td>
                                 <td class="px-3 py-2"><code>store_requires_section_role</code></td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
                                 <td class="px-3 py-2">
                                     Interfaccia e titoli nel locale dell’Admin User, inglese se manca
                                 </td>
-                                <td class="px-3 py-2">Lingua dell’Admin User, <code>it</code> se manca</td>
                                 <td class="px-3 py-2">
                                     <code>i18n/<wbr />admin.ts</code>
                                 </td>
@@ -2158,7 +2010,7 @@ flowchart LR
                             <li>Template React per sezione</li>
                             <li>Media Library, galleria, Blocks</li>
                             <li>Admin Locale attivo, reset password</li>
-                            <li>Le sezioni PHP non ancora portate</li>
+                            <li>Le sezioni non ancora presenti</li>
                         </ul>
                     </div>
                 </div>
@@ -2281,7 +2133,7 @@ flowchart LR
                             <tr class="border-t border-slate-200 align-top">
                                 <td class="px-3 py-2">Da definire</td>
                                 <td class="px-3 py-2">
-                                    Media Library, galleria, Blocks, Admin Locale, reset password, altre sezioni PHP.
+                                    Media Library, galleria, Blocks, Admin Locale, reset password, altre sezioni.
                                 </td>
                                 <td class="px-3 py-2">Mancano perimetro e ticket.</td>
                             </tr>
@@ -2304,8 +2156,7 @@ flowchart LR
                         <tbody>
                             <tr class="border-t border-slate-200 align-top">
                                 <td class="px-3 py-2">
-                                    Con quale seeder si caricano le righe Country di
-                                    <code>db/<wbr />era_install.sql</code>? Le migration definiscono solo lo schema (<a
+                                    Con quale seeder si caricano le righe Country? Le migration definiscono solo lo schema (<a
                                         href="https://github.com/marcoax/eraCmsRust/issues/169"
                                         >#169</a
                                     >).
@@ -2332,12 +2183,12 @@ flowchart LR
                                 <td class="px-3 py-2">Copia</td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
-                                <td class="px-3 py-2">Il filtro data con un solo estremo deve seguire PHP?</td>
+                                <td class="px-3 py-2">Il filtro data con un solo estremo deve valere come giorno esatto?</td>
                                 <td class="px-3 py-2">
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/108">#108</a> dice intervallo
                                     aperto
                                 </td>
-                                <td class="px-3 py-2">Parità dei filtri</td>
+                                <td class="px-3 py-2">Comportamento dei filtri</td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
                                 <td class="px-3 py-2">Quando l’Admin Locale ha effetto, e su cosa oltre alle Label?</td>
@@ -2381,11 +2232,11 @@ flowchart LR
                                     Media Library, galleria, Blocks, testi alternativi: quali e in che forma?
                                 </td>
                                 <td class="px-3 py-2">Media Library e gallerie in <a href="https://github.com/marcoax/eraCmsRust/issues/224">#224</a>. Vedi anche ADR 0001.</td>
-                                <td class="px-3 py-2">Parità Article</td>
+                                <td class="px-3 py-2">Completamento di Article</td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
                                 <td class="px-3 py-2">
-                                    Quali delle altre sezioni PHP, funzioni AI e Admin API si portano?
+                                    Quali altre sezioni, funzioni AI e Admin API si aggiungono?
                                 </td>
                                 <td class="px-3 py-2">
                                     <a href="https://github.com/marcoax/eraCmsRust/issues/1">#1</a> copre Article,

@@ -1,6 +1,6 @@
 # eraCms (Rust)
 
-The Rust port of eraCms. Terms are adopted from the PHP eraCms glossary as they enter scope.
+The vocabulary of eraCms. A term is added when it enters scope.
 
 ## Installation
 

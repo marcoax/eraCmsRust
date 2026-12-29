@@ -5,7 +5,7 @@ use laravel::numeric::Decimal;
 use super::refuse_production;
 use crate::models::Country;
 
-/// The Countries of the eraCms PHP `db/era_install.sql`: ISO code, name and whether it is in the European Union.
+/// The Countries: ISO code, name and whether it is in the European Union.
 const COUNTRIES: [(&str, &str, bool); 247] = [
     ("AD", "Andorra", false),
     ("AE", "United Arab Emirates", false),
@@ -270,7 +270,7 @@ pub async fn countries() -> laravel::Result<()> {
                 .any(|country| country.iso_code == *iso_code || country.name == *name)
         })
         .map(|(iso_code, name, eu)| {
-            // The PHP dump gives every member of the Union the same rate...
+            // Every member of the Union gets the same rate...
             let vat = Decimal::from(if eu { 23 } else { 0 });
             row!(Country {
                 iso_code,

@@ -1,6 +1,5 @@
-// Port of eraCmsPhp components/admin/AdminMapField.vue (GeoMap): an address search over a Google map with a draggable
-// marker, the picked latitude and longitude posted under the field's key and its `lng` key. The clear action, which PHP
-// lacks, removes both together.
+// An address search over a Google map with a draggable marker, the picked latitude and longitude posted under the
+// field's key and its `lng` key. The clear action removes both together.
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -13,7 +12,7 @@ import {
 import { loadGoogleMaps } from '../../loadGoogleMaps';
 import { controlClass, text, type FieldProps } from './types';
 
-/** Between the latitude and the longitude under the map, as AdminMapField.vue shows them. */
+/** Between the latitude and the longitude under the map. */
 const PAIR_SEPARATOR = ', ';
 
 export default function CoordinatesField(props: FieldProps) {

@@ -29,7 +29,7 @@ export type Gallery = {
     lists: Galleries;
 };
 
-/** `all` with the visible id at `from` moved to `to`; hidden ids keep their places, as PHP `replaceVisibleOrder`. */
+/** `all` with the visible id at `from` moved to `to`; hidden ids keep their places. */
 export function moveVisible(all: number[], visible: number[], from: number, to: number): number[] {
     const moved = [...visible];
     moved.splice(to, 0, ...moved.splice(from, 1));
@@ -46,7 +46,7 @@ export function inOrder<Item extends { id: number }>(items: Item[], ids: number[
 
 const UNITS = ['B', 'KB', 'MB', 'GB'];
 
-/** A size as PHP `StringHelper::humanReadableFileSize` writes it. */
+/** A size in the largest unit that fits. */
 export function humanSize(bytes: number): string {
     let size = bytes;
     let unit = 0;

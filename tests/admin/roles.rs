@@ -1,5 +1,5 @@
-//! The `roles` of the central list configuration, as eraCms PHP applies them: on the section, its columns, its filters
-//! and its actions. Examples is `su` only and Articles is open to `su`, `admin` and `user`.
+//! The `roles` of the central list configuration: on the section, its columns, its filters and its actions. Examples is
+//! `su` only and Articles is open to `su`, `admin` and `user`.
 
 use crate::common::authenticated;
 use app::admin_form::AdminSection;
@@ -269,7 +269,7 @@ async fn columns_filters_and_actions_follow_their_own_roles(_app: Application) -
     );
     assert!(
         only_admin.is_editable_by(&su),
-        "su may always edit, as PHP AdminEditRole"
+        "su passes the section role check for editing"
     );
 
     Ok(())

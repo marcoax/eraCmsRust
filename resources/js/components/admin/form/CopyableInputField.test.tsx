@@ -7,7 +7,7 @@ import { expect, it, vi } from 'vite-plus/test';
 import { createAdminI18n } from '../../../i18n/admin';
 import CopyableInputField from './CopyableInputField';
 
-it('copies the title and shows the notice of eraCms PHP', async () => {
+it('copies the title and shows the notice', async () => {
     const i18n = createAdminI18n();
     const container = document.body.appendChild(document.createElement('div'));
     const root = createRoot(container);

@@ -70,7 +70,7 @@ async fn text(id: u64, locale: &str) -> laravel::Result<FaqTranslation> {
 }
 
 #[laravel::test]
-async fn the_list_shows_the_php_columns_actions_and_values(app: Application) -> laravel::Result<()> {
+async fn the_list_shows_the_columns_actions_and_values(app: Application) -> laravel::Result<()> {
     let session = login_in_italian(&app, "user").await?;
     let mut first = faq("First", Some(10)).await?;
     update!(first {
@@ -159,7 +159,7 @@ async fn the_dashboard_counts_the_faqs_and_the_list_refuses_an_unlisted_page_siz
     Ok(())
 }
 
-/// eraCms PHP orders on MySQL, where a missing position sorts below every number.
+/// A missing position sorts below every number.
 #[laravel::test]
 async fn the_list_sorts_by_position_first_and_by_every_orderable_column(app: Application) -> laravel::Result<()> {
     let session = login(&app, "user").await?;
@@ -276,7 +276,7 @@ async fn guests_of_the_website_are_sent_to_the_login(app: Application) -> larave
     Ok(())
 }
 
-/// eraCms PHP names no role for the section, so it opens to every Admin User.
+/// The section names no role, so it opens to every Admin User.
 #[laravel::test]
 async fn every_role_may_do_every_action(app: Application) -> laravel::Result<()> {
     for role in ["su", "admin", "user", "Guest"] {
@@ -341,7 +341,7 @@ async fn a_missing_faq_is_not_found_and_deleting_leaves_the_others(app: Applicat
 }
 
 #[laravel::test]
-async fn the_form_draws_the_php_field_spec(app: Application) -> laravel::Result<()> {
+async fn the_form_draws_the_field_spec(app: Application) -> laravel::Result<()> {
     let session = login(&app, "admin").await?;
     app.get(CREATE)
         .with_cookies_from(&session)

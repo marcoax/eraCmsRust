@@ -1,7 +1,5 @@
-// Port of eraCmsPhp resources/views/admin/common/edit-form.blade.php with ui/action-bar.blade.php (edit branch),
-// common/side_bar_action.blade.php and common/form_submit_button.blade.php: the create and edit page of any Admin Section,
-// its fields drawn from the section's declaration. The Content and SEO tabs, and the Media tab of the sections that
-// have one: Blocks have no fields yet.
+// The create and edit page of any Admin Section, its fields drawn from the section's declaration. The Content and SEO
+// tabs, and the Media tab of the sections that have one: Blocks have no fields yet.
 import { Link, useForm } from '@inertiajs/react';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -44,7 +42,7 @@ const SQUARE_BUTTON = 'btn btn-outline w-[38px] px-0 any-pointer-coarse:w-[44px]
 /** A tab of the fields, or the Media tab, whose actions are saved apart from the form. */
 type EditTab = FormTab | 'media';
 
-/** Each tab's trigger, and the heading of the card that holds its language selector, as LocaleTabs.vue's `heading`. */
+/** Each tab's trigger, and the heading of the card that holds its language selector. */
 const TABS: Record<
     EditTab,
     {

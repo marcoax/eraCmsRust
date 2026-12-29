@@ -567,7 +567,7 @@ const TOOLBAR_MARKUP: &str = concat!(
     r#"<p style="padding-left:30px;">Rientro</p><p style="padding-left:60px;text-align:center;">Due</p>"#,
     r#"<!-- pagebreak --><p>Seconda pagina</p>"#,
 );
-/// The same markup as eraCms PHP's TinyMCE wrote it.
+/// The same markup as TinyMCE wrote it.
 const TINYMCE_MARKUP: &str = concat!(
     r#"<p style="padding-left: 30px;">Rientro</p><p style="text-align: center; padding-left: 60px;">Due</p>"#,
     r#"<p><!-- pagebreak --></p><p>Seconda pagina</p>"#,

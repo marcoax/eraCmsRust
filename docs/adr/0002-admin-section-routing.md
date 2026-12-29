@@ -6,7 +6,7 @@ Previously, removing a section from `SECTIONS` left its routes reachable. The me
 
 ## Decision
 
-Use the explicit `SECTIONS` registry in `src/config/admin_list.rs` to register each Admin Section’s standard routes at startup. PHP resolves a model from `{section}` on each request. Rust can bind typed handlers when registering each entry, preserving model binding, input validation and generated URLs without a second list of models in the router.
+Use the explicit `SECTIONS` registry in `src/config/admin_list.rs` to register each Admin Section’s standard routes at startup. The alternative was to resolve a model from `{section}` on each request. Registering each entry binds typed handlers, preserving model binding, input validation and generated URLs without a second list of models in the router.
 
 Declare the model type once on `ListSection`. Read its explicit `AdminSection::SECTION` key, which stays stable across model renames and supplies the public URL segment and React's `section.key`. Keep capabilities and link generation with that declaration. Restrict `SectionMenu` to presentation. Removing a menu entry leaves the routes reachable by authorized users.
 

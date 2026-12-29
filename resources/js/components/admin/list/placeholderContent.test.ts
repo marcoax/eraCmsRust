@@ -53,7 +53,7 @@ test('a successful batch reports each completed save and sends the selected size
     expect(post.mock.calls[0][1].body.get('size')).toBe('large');
 });
 
-test('the Italian dialog offers the PHP labels and defaults to five medium items', () => {
+test('the Italian dialog offers its labels and defaults to five medium items', () => {
     const i18n = createAdminI18n('it');
     const dialog = createElement(PlaceholderContentDialog, {
         url: '/items',

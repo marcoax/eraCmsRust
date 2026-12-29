@@ -1,4 +1,3 @@
-// Port of eraCmsPhp resources/js/components/composable/useAdminSidebar.ts.
 import { createContext, useContext, useState, useSyncExternalStore } from 'react';
 
 /** `localStorage` key remembering whether the desktop sidebar is collapsed to icons. */

@@ -95,7 +95,7 @@ In the admin, open **Settings** and edit `MENU_TYPE` in the `website` domain. Sa
 | `default` | Top-level links appear in the bar. A button opens a floating panel for child pages. | A button opens the list. Child pages expand in place. |
 | `slide` | A button opens a drawer on the right. Child pages expand in place. | Same as desktop. |
 
-Skeleton and Dummy start with `fullscreen`. If the setting is missing, blank or unrecognized, the site uses `default`, as in eraCms PHP. To keep the previous full-screen menu on an older installation, create the setting with domain `website`, key `MENU_TYPE` and value `fullscreen`.
+Skeleton and Dummy start with `fullscreen`. If the setting is missing, blank or unrecognized, the site uses `default`. To keep the previous full-screen menu on an older installation, create the setting with domain `website`, key `MENU_TYPE` and value `fullscreen`.
 
 In `default` and `slide`, use **View All** to visit a parent page. **Esc** closes the open submenu first and returns focus to its button. Press **Esc** again to close the phone list or drawer.
 

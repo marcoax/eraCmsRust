@@ -1,4 +1,4 @@
-//! The newsletter subscription of the website's footer, as eraCms PHP `APIController::subscribeNewsletter`.
+//! The newsletter subscription of the website's footer.
 
 use laravel::inertia;
 use laravel::lang;

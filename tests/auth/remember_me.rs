@@ -171,7 +171,7 @@ async fn logging_out_forgets_every_device(app: Application) -> laravel::Result<(
     logout.assert_redirect_to(LOGIN);
     assert!(removes_cookie(&logout));
     assert_refused(&app, &remember_cookie(&elsewhere)).await;
-    // As PHP, a session already open on the other device continues.
+    // A session already open on the other device continues.
     app.get(DASHBOARD).with_cookies_from(&elsewhere).await.assert_ok();
 
     Ok(())

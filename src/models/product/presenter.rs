@@ -1,4 +1,4 @@
-//! How a Product is shown, as eraCms PHP `ProductPresenter`.
+//! How a Product is shown.
 
 use super::Product;
 use crate::config::website_routes;
@@ -6,7 +6,7 @@ use crate::models::Category;
 
 impl Product {
     /// Its public path in `locale` with `slug`, which a save passes before storing it. `None` while its category has no
-    /// slug in that locale, where PHP writes an address with an empty segment.
+    /// slug in that locale.
     pub(super) async fn full_slug(&self, locale: &str, slug: &str) -> laravel::Result<Option<String>> {
         let Some(category_id) = self.category_id else {
             return Ok(None);

@@ -6,7 +6,7 @@
 
 # eraCms
 
-eraCms is a content management system for multilingual websites, built on [Laravel for Rust](https://laravel.com/rust) with Inertia and React. This is the first beta of the Rust edition.
+eraCms is a content management system for multilingual websites, built on [Laravel for Rust](https://laravel.com/rust) with Inertia and React. This is the first beta.
 
 Manage pages, news, FAQs, media and translated SEO fields from the admin. The website includes configurable contact and newsletter forms. The installer offers two profiles: Skeleton, the minimal starting point, and Dummy, which adds connected bilingual sample content.
 

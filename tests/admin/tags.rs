@@ -399,7 +399,7 @@ async fn tag_actions_deny_anonymous_requests_and_admin_users_without_a_section_r
 }
 
 #[laravel::test]
-async fn the_tag_form_draws_the_php_field_spec_and_keeps_its_slug_rule(app: Application) -> laravel::Result<()> {
+async fn the_tag_form_draws_the_field_spec_and_keeps_its_slug_rule(app: Application) -> laravel::Result<()> {
     let session = login(&app, "admin").await?;
     let tag = Tag::factory().create().await?;
     let expected = json!([

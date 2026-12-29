@@ -88,7 +88,7 @@ async fn the_user_role_manages_metrics_and_other_roles_are_refused(app: Applicat
     app.get(LIST).with_cookies_from(&admin).await.assert_ok();
 
     let user = login(&app, "user").await?;
-    // PHP nests Metrics under Pages in the sidebar only (#227): no dashboard box, no top-level entry.
+    // Metrics belong nested under Pages in the sidebar (#227): no dashboard box, no top-level entry.
     app.get("/admin-era")
         .with_cookies_from(&user)
         .await
@@ -502,7 +502,7 @@ async fn sorted_metrics_are_the_active_ones_by_position_with_a_missing_one_first
 }
 
 #[laravel::test]
-async fn the_metric_form_draws_the_php_field_spec(app: Application) -> laravel::Result<()> {
+async fn the_metric_form_draws_the_field_spec(app: Application) -> laravel::Result<()> {
     let session = login(&app, "user").await?;
     let metric = Metric::factory().create().await?;
     let expected = json!([

@@ -56,7 +56,7 @@ impl AdminSection for AdminUser {
         Ok(())
     }
 
-    /// The Profile, as eraCms PHP `AdminEditRole`.
+    /// The Admin User's own record, the Profile.
     fn is_own_record(user: &AdminUser, id: u64) -> bool {
         user.id == id
     }

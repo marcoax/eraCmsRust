@@ -1,5 +1,4 @@
-// Port of eraCmsPhp components/admin/partial/CopyInputBtnComponent.vue with the copy of CopyableInputComponent.vue: the
-// button beside a copyable input in a list cell and in a form, and the notice it shows.
+// The button beside a copyable input in a list cell and in a form, and the notice it shows.
 import { useTranslation } from 'react-i18next';
 import { useAdminTooltip } from './AdminTooltip';
 import { notifyAdmin } from './AdminNotifier';

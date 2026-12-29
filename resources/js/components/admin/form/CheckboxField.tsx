@@ -1,4 +1,4 @@
-// Port of eraCmsPhp resources/views/components/admin/form/check-box.blade.php: "Sì" and "No" toggle buttons named by the field label.
+// "Sì" and "No" toggle buttons named by the field label.
 import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
 import { controlClass, type FieldProps } from './types';

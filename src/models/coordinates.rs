@@ -1,5 +1,5 @@
 //! The Coordinates Field Kind as a model's input receives it: a latitude and a longitude typed as decimal text with at
-//! most seven places, the precision of the `decimal(10, 7)` columns and of eraCms PHP `GeoMap`.
+//! most seven places, the precision of the `decimal(10, 7)` columns.
 //!
 //! A model pairs the two with `required_with` on each, so that both are given or neither.
 

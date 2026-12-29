@@ -7,7 +7,6 @@ use crate::models::translated_text::TITLE;
 const LINK: TextField = TextField { max_length: Some(512) };
 const BTN_TITLE: TextField = TextField { max_length: Some(255) };
 
-/// eraCms PHP `HpSlider::getFieldSpec()`, without the `icon` it draws and never saves.
 pub(super) fn field_spec() -> FieldSpec {
     FieldSpec::translated(HpSlider::SECTION, HpSlider::TRANSLATED_ATTRIBUTES)
         .add(Field::required_text("title", TITLE))

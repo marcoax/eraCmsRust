@@ -1,4 +1,4 @@
-//! The public path of each content type in each Website Locale, as eraCms PHP `resources/lang/{locale}/routes.php`.
+//! The public path of each content type in each Website Locale.
 
 /// The longest path a `permalink` column holds.
 const MAX_LENGTH: usize = 255;
@@ -30,7 +30,7 @@ pub(crate) const PROJECT: RoutePattern = RoutePattern {
     it: "progetti-di-territorio/{project}",
 };
 
-/// A path whose `{name}` segments are filled with slugs, as eraCms PHP `RoutePattern`.
+/// A path whose `{name}` segments are filled with slugs.
 pub(crate) struct RoutePattern {
     en: &'static str,
     it: &'static str,

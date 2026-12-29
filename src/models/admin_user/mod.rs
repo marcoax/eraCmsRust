@@ -58,7 +58,7 @@ fn reject_taken_email(error: laravel::Error) -> laravel::Error {
 }
 
 impl AdminUser {
-    /// The name of a language the admin interface speaks, as the PHP `admin_lang` Domain.
+    /// The name of a language the admin interface speaks.
     pub fn locale_name(locale: &str) -> Option<&'static str> {
         ADMIN_LOCALES
             .iter()
@@ -142,14 +142,14 @@ impl AdminUser {
             .is_some_and(|roles| roles.iter().any(Role::is_su))
     }
 
-    /// Whether the Admin User holds any of `names`, as PHP `hasRole` given a list; read like `is_su`.
+    /// Whether the Admin User holds any of `names`; read like `is_su`.
     pub fn has_role(&self, names: &[&str]) -> bool {
         self.roles
             .try_loaded()
             .is_some_and(|roles| roles.iter().any(|role| names.contains(&role.name.as_str())))
     }
 
-    /// Whether the form offers and saves roles, as the negation of PHP `AdminAcl::hideEditRole`.
+    /// Whether the form offers and saves roles.
     pub(crate) fn can_assign_roles(&self) -> bool {
         self.has_role(&[Role::SU, Role::ADMIN])
     }

@@ -1,4 +1,4 @@
-// Port of eraCmsPhp resources/js/components/admin/CopyableInputComponent.vue: the input and its copy button.
+// The input and its copy button.
 import CopyToClipboardButton from '../CopyToClipboardButton';
 import { controlAttributes, controlClass, text, type FieldProps } from './types';
 

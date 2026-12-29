@@ -18,19 +18,19 @@ use crate::config::media as presets;
 use crate::models::{AdminUser, IMAGES, Media};
 
 const DATE_FORMAT: &str = "%d/%m/%Y";
-/// The timezone of the eraCms PHP admin, whose dates the list shows.
+/// The timezone of the dates the list shows.
 const TIME_ZONE: &str = "Europe/Rome";
 
 pub type CellSave = Pin<Box<dyn Future<Output = laravel::Result<()>> + Send>>;
 
-/// A list column, as an entry of PHP `field`.
+/// A list column.
 #[derive(Clone, Copy)]
 pub struct Column {
     pub key: &'static str,
     /// The Label key of its header, translated by the page.
     pub label: &'static str,
     pub kind: ColumnKind,
-    /// The record field an extension Column Kind shows, as PHP `field`.
+    /// The record field an extension Column Kind shows.
     pub field: Option<&'static str>,
     pub class: Option<&'static str>,
     /// CSS classes for the input of an editable cell.
@@ -38,7 +38,7 @@ pub struct Column {
     pub order_field: Option<fn(Direction) -> Order>,
     editable: bool,
     pub mobile: MobileRole,
-    /// The roles that may see the column, as PHP `roles`; empty for all.
+    /// The roles that may see the column; empty for all.
     pub roles: &'static [&'static str],
 }
 
@@ -107,19 +107,18 @@ pub enum ColumnKind {
     Color,
     /// A read-only input with a copy button.
     Readonly,
-    /// The section's own cell, the demo view of eraCms PHP.
+    /// The section's own cell.
     Custom,
 }
 
 impl ColumnKind {
-    /// PHP draws these through a Blade view: here their cell carries the raw value with its field and model, and the
-    /// page's registry draws it.
+    /// Their cell carries the raw value with its field and model, and the page's registry draws it.
     pub fn is_extension(self) -> bool {
         matches!(self, Self::Readonly | Self::Custom)
     }
 }
 
-/// Where a column appears in the card a row becomes below 768px, as PHP `ListMobileRole`.
+/// Where a column appears in the card a row becomes below 768px.
 #[derive(Clone, Copy, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MobileRole {
@@ -143,7 +142,7 @@ pub trait ListColumns: Sized + 'static {
     const COLUMNS: &'static [Column];
 }
 
-/// The most columns a list is ordered by, as PHP `AdminListOrder::MAX_SORTS`.
+/// The most columns a list is ordered by.
 const MAX_SORTS: usize = 3;
 
 impl ListSection {
@@ -151,7 +150,7 @@ impl ListSection {
         self.columns.iter().find(|column| column.key == key)
     }
 
-    /// The columns the Admin User may see, as PHP `AdminSectionConfig::columns`.
+    /// The columns the Admin User may see.
     pub fn columns_for(&self, admin_user: &AdminUser) -> Vec<&Column> {
         self.columns
             .iter()
@@ -286,7 +285,7 @@ pub const SORT: Column = Column::new("sort", "column.sort", ColumnKind::Editable
     .control_class(SORT_CLASS);
 
 impl MobileRole {
-    /// PHP `ListMobileRole::forColumn` for a column without its own `mobile`.
+    /// The place in the card of a column without its own `mobile`.
     const fn default_for(key: &str, kind: ColumnKind) -> Self {
         match kind {
             ColumnKind::Image => Self::Media,
@@ -307,7 +306,7 @@ impl Direction {
         }
     }
 
-    /// Orders a nullable integer column as MySQL does, NULL below every number: first ascending, last descending.
+    /// Orders a nullable integer column with NULL below every number: first ascending, last descending.
     /// PostgreSQL does the opposite. The sentinel lies below `i32`, so no stored number ties with NULL.
     pub fn nulls_lowest_int<M: Model>(self, column: ModelColumn<M, Option<i32>>) -> Order {
         self.of_sql(format!(

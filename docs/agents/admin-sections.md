@@ -6,11 +6,11 @@ The [capability matrix](../architecture/admin.html#matrice) lists what every reg
 
 Start with the [Admin architecture map](../architecture/admin.html). If `docs/architecture-reviews/` exists locally, read the reviews relevant to the issue or capability. Check their findings against the current code, ADRs and issue decisions before relying on them.
 
-1. Trace the PHP operation from section configuration and field spec through rendering, authorization, validation and the database write, using the Admin create, edit and inline rows of [PHP parity](php-parity.md). For a changed field, follow both the form and the list.
+1. Trace the operation from section configuration and field spec through rendering, authorization, validation and the database write. For a changed field, follow both the form and the list.
 2. Identify the shared behaviour, the declaration that enables it and any genuine exception. Check a second section with the same capability. State which files the second use would touch.
 3. If the second use would not stay local, address the missing shared capability first. For a scoped task, report the gap and link the issue covering that gap, if one exists, before expanding scope. In a teach-mode ticket, teach the missing capability rather than implementing it.
 
-For the field constructors, controls and options to declare, use [Admin fields](../admin-fields.md). A new constructor, option or Field Kind needs its row there: `tests/admin/fields_guide.rs` checks it. For form fields, use its [PHP comparison](../admin-fields.md#coming-from-eracms-php) to trace the declaration, population, renderer and accepted writes. Check the current code for each step. [ADR 0004](../adr/0004-model-field-specification.md) records the design, which every section uses.
+For the field constructors, controls and options to declare, use [Admin fields](../admin-fields.md). A new constructor, option or Field Kind needs its row there: `tests/admin/fields_guide.rs` checks it. For form fields, trace the declaration, population, renderer and accepted writes in the current code. [ADR 0004](../adr/0004-model-field-specification.md) records the design, which every section uses.
 
 ## Where the code goes
 
@@ -176,18 +176,18 @@ Chain `.roles(&["su", "admin"])` on a `Filter` to restrict it; date bounds have 
 
 ### Required timestamps
 
-In a new section both timestamps are NOT NULL, also when PHP allows NULL. Declare `table.timestamp("created_at")` and `table.timestamp("updated_at")`, as the `newsletters` migration does, and plain `Timestamp` model fields. `table.timestamps()` creates nullable columns: one NULL row breaks the list of a model with plain fields.
+In a new section both timestamps are NOT NULL. Declare `table.timestamp("created_at")` and `table.timestamp("updated_at")`, as the `newsletters` migration does, and plain `Timestamp` model fields. `table.timestamps()` creates nullable columns: one NULL row breaks the list of a model with plain fields.
 
 ### Classify the initial records
 
-For every new section, read its tables in the PHP dump, `db/era_install.sql`, and assess two sets separately. Either may be empty: say so in the handoff.
+For every new section, assess two sets of records separately. Either may be empty: say so in the handoff.
 
 | Set | Question | Where it goes |
 | --- | --- | --- |
 | Essential | Does the site or the admin fail, or lose a feature, without this record? | The Skeleton profile: a seeder in `database/seeders/`, called by `skeleton` |
 | Sample | Does it only help someone try the feature? | The Dummy profile: `database/seeders/dummy.rs` |
 
-Include a Setting or Domain Value only when a feature of this port reads it. Sample text follows the configured Website Locales, and each sample file is a small one we may ship, in `database/seeders/media/`, stored once per content with `Media::store_bytes`. Every function marked `#[seeder]` calls `refuse_production` first, because `db:seed` can run it by name: `tests/commands/install.rs` checks them all. Never put a record in a migration.
+Include a Setting or Domain Value only when a feature reads it. Sample text follows the configured Website Locales, and each sample file is a small one we may ship, in `database/seeders/media/`, stored once per content with `Media::store_bytes`. Every function marked `#[seeder]` calls `refuse_production` first, because `db:seed` can run it by name: `tests/commands/install.rs` checks them all. Never put a record in a migration.
 
 ### Apply shared defaults
 
@@ -210,7 +210,7 @@ For Domain Value, disabling `delete` also removes selection. For Example, restri
 ### Verify the behaviour
 
 - Exercise generated URLs and direct HTTP requests. Check the Admin Path, login redirects, section-role denials, typed binding, validation, CSRF and persisted state. With valid authentication, section access and CSRF where required, expect 404 for absent form routes and 403 for disabled actions. Existing role-based page redirects remain distinct.
-- Check the POST create paths carefully. Role sets `store_requires_section_role`. Sections with the default policy retain the PHP store allowance for `su` outside the section roles. Both policies require the create action. Test the `create` action independently of `edit`.
+- Check the POST create paths carefully. Role sets `store_requires_section_role`. Sections with the default policy allow `su` to store outside the section roles. Both policies require the create action. Test the `create` action independently of `edit`.
 - Register GET `/list/{section}/suggest/{field}` once. A visible `FilterKind::Suggest` enables lookup without another flag. Test two sections with the same filter key and different results. Reject unknown sections and unknown, hidden or incompatible filters. Preserve section authorization before lookup.
 - Exercise Article placeholder generation with and without configuration and permission. Keep the existing shared upload route and explicit Article operation. Preserve `section.key` for [React templates #163](https://github.com/marcoax/eraCmsRust/issues/163).
 - Prove locality with a list-only fixture, then enable its form. Show the files changed for this second use. Run the [Admin Sections HTTP tests](../../tests/admin/sections.rs) and the [Domain HTTP tests](../../tests/admin/domains.rs). Cover both DELETE paths for Domain Value and verify that records stay unchanged when a request is refused.
@@ -235,7 +235,7 @@ Every section with a form implements `AdminForm` (`src/admin_form/mod.rs`). The 
    - New sections use `.row([...])` with `span` for shared rows and `.add(Field::x(..))` for single fields.
    - On a website with several locales, the form draws all the translated fields together in the locale panels, where the first of them is declared. Declare them next to each other, or the page order differs from the declared one.
    - Article and Example declare `.group(Fields::seo)`. Both get the group in declaration order from `form_fields_with`. Use the same spec for primary input rules. Secondary Locale rules stay in the translated text block.
-   - Example declares `.add(Field::date_range(DateRange::new()))` and `.add(Field::coordinates(Coordinates::new()))`. Each control owns two input keys. Use `date_range!("stay")` or `coordinates!("departure")` for prefixes, or override keys individually with `start_key`, `end_key`, `lat_key` and `lng_key`. Match the typed input and record bindings to those keys. PHP `DateRangeObject` requires both dates. In Example omitting both or clearing both clears a saved range. A missing partner fails validation.
+   - Example declares `.add(Field::date_range(DateRange::new()))` and `.add(Field::coordinates(Coordinates::new()))`. Each control owns two input keys. Use `date_range!("stay")` or `coordinates!("departure")` for prefixes, or override keys individually with `start_key`, `end_key`, `lat_key` and `lng_key`. Match the typed input and record bindings to those keys. In Example omitting both or clearing both clears a saved range. A missing partner fails validation.
 3. Implement `From<&Model>` for the input in `input.rs`. It is what Edit shows.
    - Error messages: our own are Label keys, added to both `resources/js/i18n/*/admin.json`; the framework's are translated on the server by `lang/it.json`. Add each input key there in words (`menu_title` is `menu title`, and `secondary.menu title` in the Secondary Locale panel) with the wording of its Italian form Label. When another section already uses the key with a different Label, give the input field its own English name with `#[validate(label = "social link")]`, as `SocialInput.link`, and translate that. `tests/admin/validation_messages.rs` reports a missing one.
 4. In `form.rs`, implement `AdminForm` for `fields` and [`AdminFormProcessor`](#save-through-the-shared-process) for the save, as Country and State do. Its `insert` and `change` use `create!` and `update!`, which keep the columns checked by the compiler. Only a save that also changes the session of the Admin User who saves supplies `update_from_request`, as `src/models/admin_user/form.rs` does.
@@ -247,7 +247,7 @@ The handlers in `sections.rs` need no change.
 
 ### Save through the shared process
 
-`AdminFormProcessor` (`src/admin_form/processor.rs`) is the save of eraCms PHP `AdminFormFieldsProcessor`, with typed steps. The section supplies:
+`AdminFormProcessor` (`src/admin_form/processor.rs`) is the save every form shares, with typed steps. The section supplies:
 
 | Step | What it does | Where it runs |
 | --- | --- | --- |
@@ -274,13 +274,34 @@ A checkbox everyone writes stays a plain `bool` on the input, which refuses a mi
 
 `src/models/social/form.rs` adds an image, `src/models/metric/form.rs` translations, `src/models/faq/form.rs` both, `src/models/country/form.rs` is the simple path and `tests/admin/form_processor.rs` shows dependent writes and retries. Relations are synced in `write_dependents`: the section keeps in `Prepared` which ids the save writes and, where an omitted selection differs from an empty one, an `Option`. `src/models/admin_user/form.rs` takes the lock, then checks the actor, with the roles they hold by then, and the target before writing, `src/models/example/form.rs` locks and validates its Articles in a retried transaction, and `src/models/article/form.rs` checks parent and template under the same lock. Every section with a form saves this way: only Admin User, Example and Article open their own transaction.
 
-## Departures from PHP
+## Decided behaviour
 
-- Inline edits: PHP accepts a broader set of writable fields. Preserve the stricter editable-column and role checks in [#146](https://github.com/marcoax/eraCmsRust/issues/146).
-- Media: preserve [ADR 0001](../adr/0001-one-media-record-for-every-upload.md). Read PHP for responsibilities, not for its dynamic persistence mechanism. PHP lets several records name one file. This port refuses a second reference ([#236](https://github.com/marcoax/eraCmsRust/issues/236)). As in PHP, no save or deletion removes a file.
+These hold for every Admin Section that has the behaviour, unless its issue says otherwise. Change one only when an issue or the maintainer decides it.
+
+### Lists
+
+- **Locale**: the list, its title filter and its inline title edit use the Primary Locale, whatever the Admin Locale ([#171](https://github.com/marcoax/eraCmsRust/issues/171)).
+- **Sort parameters**: at most three distinct sort columns. An unknown column is ignored, and a missing or unknown direction is ascending ([#234](https://github.com/marcoax/eraCmsRust/issues/234)).
+- **Missing values**: they sort below every other value, first ascending and last descending.
+- **Inline edits**: only the declared editable columns are written, with the rules of the form and the column's role checks ([#146](https://github.com/marcoax/eraCmsRust/issues/146)). An inline edit cannot empty the position.
+- **Single delete**: leads back to the previous page.
+- **Bulk delete**: one request, one transaction per record. A record that cannot be deleted counts as not deleted while the others stay deleted, and the notice gives both counts. A selection holding every active superuser is partly deleted: the last one always stays (#234).
+- **Failed requests**: an HTTP or network error shows an alert inside the list, with the rows kept. After a failed delete or inline edit the alert has a "Refresh list" action and the edited cell returns to its value. The action and the refresh are one Inertia visit, so the alert claims neither outcome (#234).
+- **Page size on mobile**: always behind the Filters button. **Empty list**: `page` stays in the URL. **Record label**: blank when the title is blank ([#313](https://github.com/marcoax/eraCmsRust/issues/313)).
+
+### Forms and saves
+
+- **Slug**: unique per locale. One typed by hand is refused when taken or malformed; a generated one takes the first free suffix.
+- **`is_active`**: a direct save must send it.
+- **Secondary panel**: a blank one removes the translation; one with other text needs its title when the section has one.
+- **Notice**: an update shows one, as a create does.
+- **Media**: preserve [ADR 0001](../adr/0001-one-media-record-for-every-upload.md). A second record cannot take media already in use ([#236](https://github.com/marcoax/eraCmsRust/issues/236)).
+- **Media files**: replacing or deleting a record's attached media removes no file. Gallery Media is the exception: deleting one, or the record that holds it, deletes its file once the transaction commits ([#375](https://github.com/marcoax/eraCmsRust/issues/375)).
+- **APIs**: no JSON create, update, edit or duplicate of a record, and no read-only token API.
+- **Cache**: there is no website cache. Whoever introduces one must invalidate it on both form saves and inline edits (#234).
 
 ## Evidence for review
 
 When a change affects responsibilities, request flows, architectural decisions or migration status, update the corresponding sections and diagrams in the [Admin architecture map](../architecture/admin.html). Keep proposals separate from verified behaviour and identify the revision covered by any test results.
 
-Use the existing HTTP feature suites for admin sections, forms, lists and the affected models. Take login, authenticated requests and list rows from `tests/common/mod.rs`: a helper stays in its own file only when it differs on purpose. Assert visible values, errors, redirects and reloaded records, including unchanged siblings on failure. Verify authorization through direct requests. Include the second-use diff and explain any new shared capability or deliberate PHP departure. Passing tests alone cannot establish that the second use stays local.
+Use the existing HTTP feature suites for admin sections, forms, lists and the affected models. Take login, authenticated requests and list rows from `tests/common/mod.rs`: a helper stays in its own file only when it differs on purpose. Assert visible values, errors, redirects and reloaded records, including unchanged siblings on failure. Verify authorization through direct requests. Include the second-use diff and explain any new shared capability. Passing tests alone cannot establish that the second use stays local.

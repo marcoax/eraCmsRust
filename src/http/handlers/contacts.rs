@@ -1,4 +1,4 @@
-//! The Contacts page of the website, as eraCms PHP `ContactViewModel` and `WebsiteFormController`.
+//! The Contacts page of the website.
 
 use laravel::head;
 use laravel::inertia::{self, props};
@@ -42,7 +42,7 @@ pub async fn show(request: Request) -> laravel::Result<inertia::Page> {
     let config = laravel::config();
     let locales = config.section::<WebsiteLocales>();
     let (locale, _) = locales.for_path(request.path());
-    // As eraCms PHP, the page takes its title and text from the Article at its address, and works without it.
+    // The page takes its title and text from the Article at its address, and works without it.
     let slug = CONTACTS.resolve(locale, &[]).or_abort(404)?;
     let article = Article::page(locale, &slug)
         .with(ArticleTranslation::article)

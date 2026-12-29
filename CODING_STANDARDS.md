@@ -23,11 +23,11 @@ Code that parses, matches or builds a public URL path (slugs, the Admin Path, lo
 
 Why: in #68 each of these surfaced in a separate review round; covering them up front saves one round per case.
 
-## Admin UI and behaviour match eraCms PHP
+## Comments stand on their own
 
-Admin look and layout copy eraCms PHP, and PHP decides behaviour in doubt, as `docs/agents/php-parity.md` states. A departure from PHP needs a stated reason in the issue or PR.
+Code comments, test names and documents state the behaviour or its reason. They never cite another code base or a file that is not in this repo.
 
-Why: parity gaps (Article layout, editor toolbar, unsaved-changes warning) were found only at review, after the work was done.
+Why: a contributor has only this repo to read.
 
 ## Integration tests share one executable
 

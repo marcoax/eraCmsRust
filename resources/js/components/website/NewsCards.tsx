@@ -1,4 +1,4 @@
-// The cards of eraCms PHP `components/website/news/item.blade.php`.
+// The cards of the News.
 import { Link } from '@inertiajs/react';
 import { useTranslation } from 'react-i18next';
 

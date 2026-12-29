@@ -409,7 +409,7 @@ async fn a_domain_longer_than_its_column_is_refused(app: Application) -> laravel
 }
 
 #[laravel::test]
-async fn the_domain_form_draws_the_php_field_spec(app: Application) -> laravel::Result<()> {
+async fn the_domain_form_draws_the_field_spec(app: Application) -> laravel::Result<()> {
     let login = logged_in_as(&app, "su").await?;
 
     app.get(CREATE)

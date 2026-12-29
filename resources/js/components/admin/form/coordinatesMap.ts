@@ -1,5 +1,5 @@
-// The Google map behind the Coordinates Field Kind, ported from eraCmsPhp components/admin/AdminMapField.vue: an address
-// search and a draggable marker, each writing the picked position with seven decimal places.
+// The Google map behind the Coordinates Field Kind: an address search and a draggable marker, each writing the picked
+// position with seven decimal places.
 
 export type LatLng = { lat(): number; lng(): number };
 type GoogleMap = { setCenter(center: LatLng): void; setZoom(zoom: number): void };
@@ -30,7 +30,7 @@ export type Coordinates = { lat: string; lng: string };
 /** Why an address search placed nothing: the current position stays. */
 export type SearchFailure = 'notFound' | 'searchFailed';
 
-/** Where the map opens when the record has no position yet, as in eraCms PHP. */
+/** Where the map opens when the record has no position yet. */
 export const DEFAULT_CENTER = { lat: 45.6951822, lng: 9.6714131, zoom: 8 };
 export const POSITION_ZOOM = 14;
 

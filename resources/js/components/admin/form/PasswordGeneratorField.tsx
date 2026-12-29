@@ -1,5 +1,4 @@
-// Port of eraCmsPhp PasswordGeneratorObjectObject drawn by GeneratorInputComponent.vue, with the `password` recipe of
-// Tools/CodeGeneratorHelper.php drawn in the browser: nothing is sent before the save.
+// The password is drawn in the browser: nothing is sent before the save.
 import { useTranslation } from 'react-i18next';
 import { GeneratorField } from './CodeGeneratorField';
 import type { FieldProps } from './types';

@@ -1,5 +1,4 @@
-//! The entries of the main menu and of the footer columns, as eraCms PHP `ArticleBuilder::menuItems()` and
-//! `footerMenu()` with the `nav_*` attributes of `ArticlePresenter`.
+//! The entries of the main menu and of the footer columns.
 
 use laravel::model::Column;
 use serde::Serialize;
@@ -61,8 +60,7 @@ fn entry(text: ArticleTranslation) -> Option<MenuEntry> {
     })
 }
 
-/// A full URL in the Article's `link` takes the place of its page, except for Home. An Article id there does not, as
-/// in PHP.
+/// A full URL in the Article's `link` takes the place of its page, except for Home. An Article id there does not.
 fn href(text: &ArticleTranslation) -> Option<String> {
     let link = text.article.link.as_deref().filter(|link| is_full_url(link));
     match link {

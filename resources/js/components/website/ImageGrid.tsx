@@ -1,4 +1,4 @@
-// eraCms PHP `components/website/media/thumbnail.blade.php`, with its lightbox.
+// A grid of thumbnails, with its lightbox.
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SlideButtons, useSlides } from './ArticleMedia';

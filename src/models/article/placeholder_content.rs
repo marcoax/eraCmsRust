@@ -61,8 +61,8 @@ impl Pool {
         Err(InvalidInput::new().with("pool", "placeholderContent.noPool").into())
     }
 
-    /// As PHP: exactly the size's words, each paragraph cut where the words run out and closed by a full stop, in
-    /// the `<p>` blocks the rich text editor writes.
+    /// Exactly the size's words, each paragraph cut where the words run out and closed by a full stop, in the `<p>`
+    /// blocks the rich text editor writes.
     fn long_text(&self, size: TextSize, offset: usize) -> String {
         let mut remaining = size.words();
         let mut lead: Vec<&str> = MARKER.split_whitespace().collect();
@@ -120,7 +120,7 @@ fn short_text(title: &str, suffix: &str) -> String {
     format!("{}{suffix}", fit(&text, SHORT_LIMIT - suffix.chars().count()))
 }
 
-/// As PHP `fit`: a text over `limit` characters is cut at its last whole word.
+/// A text over `limit` characters is cut at its last whole word.
 fn fit(text: &str, limit: usize) -> &str {
     let Some((end, _)) = text.char_indices().nth(limit) else {
         return text;

@@ -5,7 +5,7 @@ use crate::field_spec::{Field, FieldSpec};
 use crate::models::translated_text::TITLE;
 
 impl Media {
-    /// The metadata of a Gallery Media, as eraCms PHP `Media::getFieldSpec()`.
+    /// The metadata of a Gallery Media.
     pub fn field_spec() -> FieldSpec {
         FieldSpec::translated("media", Self::TRANSLATED_ATTRIBUTES)
             .add(Field::control("file_name", || FieldKind::ReadOnly))

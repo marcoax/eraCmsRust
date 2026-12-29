@@ -13,7 +13,7 @@ use crate::http::page_meta::content_page_meta;
 use crate::http::website_media::{Gallery, SideMedia};
 use crate::models::{Article, ArticleTranslation, HOME_SLUG, Media, drop_blank, is_reserved_slug};
 
-/// An Article's page on the website, as eraCms PHP `ArticleViewModel::show` with the `website.normal` template.
+/// An Article's page on the website.
 ///
 /// Home has its own address, the root of the Website Locale, so its slug is not a page of its own.
 /// With a single Website Locale this is the web fallback, which has no `{slug}` parameter, so the slug is the whole

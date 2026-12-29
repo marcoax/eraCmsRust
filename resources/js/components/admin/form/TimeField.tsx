@@ -1,5 +1,4 @@
-// Port of eraCmsPhp TimePickerObject as TimeComponent draws it with admin/inputs/input.blade.php. PHP writes
-// `type="time"`, which flatpickr turns into text; React would put the type back, so the input starts as text.
+// The input starts as text: flatpickr turns `type="time"` into text, and React would put the type back.
 import { controlAttributes, controlClass, text, type FieldProps } from './types';
 import { TIME_PICKER, useDatePicker } from './useDatePicker';
 

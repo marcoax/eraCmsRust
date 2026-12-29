@@ -14,7 +14,7 @@
 @source not '../js/layouts/AdminLayout.tsx';
 @source not '../js/components/admin';
 
-/* The fonts, colours and measures of eraCms PHP `resources/css/website/app.css`. */
+/* The fonts, colours and measures of the website. */
 @theme {
     --font-sans:
         'Inter', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',

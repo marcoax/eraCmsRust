@@ -13,7 +13,7 @@ use crate::models::{AdminUser, drop_blank};
 impl AdminForm for Widget {
     type Input = WidgetInput;
 
-    /// `code` is read-only on an existing record for anyone but `su`, as eraCms PHP `Widget::getFieldSpec()`.
+    /// `code` is read-only on an existing record for anyone but `su`.
     async fn fields(record: Option<&Self>, actor: &AdminUser) -> laravel::Result<Vec<FormField>> {
         let spec = Self::field_spec();
         let stored = record.and_then(|widget| widget.image_media_id);

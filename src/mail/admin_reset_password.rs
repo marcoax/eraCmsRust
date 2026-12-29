@@ -2,7 +2,7 @@ use laravel::lang;
 use laravel::mail::{Mailable, Message};
 use laravel::view::{data, view};
 
-/// The link that resets an Admin User's password, as PHP `AdminResetPasswordNotification`.
+/// The link that resets an Admin User's password.
 pub struct AdminResetPasswordEmail {
     pub url: String,
 }

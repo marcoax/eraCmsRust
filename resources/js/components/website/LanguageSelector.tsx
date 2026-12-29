@@ -8,7 +8,7 @@ const JOINED_ITEM =
     "inline-flex min-h-11 items-center px-1.5 not-first:before:pr-1.5 not-first:before:text-ink-200 not-first:before:content-['/']";
 const JOINED = 'min-h-11 rounded-pill border px-2.5 text-[13px]';
 
-/** The looks of eraCms PHP: `.nav-lang`, the same with `.nav-lang-dark`, and `.nav-lang-pills.nav-lang-dark`. */
+/** The looks of the selector: `.nav-lang`, the same with `.nav-lang-dark`, and `.nav-lang-pills.nav-lang-dark`. */
 const LOOKS = {
     light: {
         nav: `${JOINED} border-ink-200`,

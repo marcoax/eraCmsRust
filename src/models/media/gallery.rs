@@ -8,7 +8,7 @@ use super::{Media, MediaTranslation};
 use crate::config::website_locales::WebsiteLocales;
 use crate::models::{Domain, DomainBuilder, TranslationBuilder};
 
-/// The Domain whose values are the categories of a Gallery Media, as eraCms PHP.
+/// The Domain whose values are the categories of a Gallery Media.
 pub const IMAGE_CATEGORY_DOMAIN: &str = "imagetype";
 /// The `imagetype` value of the images the website shows in a grid.
 pub const MEDIA_GALLERY_CATEGORY: &str = "media gallery";

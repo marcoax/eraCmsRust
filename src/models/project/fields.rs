@@ -5,7 +5,7 @@ use crate::field_spec::{Field, FieldSpec, Fields};
 use crate::models::translated_text::TITLE;
 use crate::models::{Category, UploadField};
 
-/// eraCms PHP `Project::getFieldSpec()`: fields in the same order and rows. As there, the tags only look required.
+/// The tags only look required.
 pub(super) fn field_spec() -> FieldSpec {
     FieldSpec::translated(Project::SECTION, Project::TRANSLATED_ATTRIBUTES)
         .add(Field::relation("tags", true))

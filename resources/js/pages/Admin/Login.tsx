@@ -1,11 +1,10 @@
-// Port of eraCmsPhp resources/views/admin/auth/login.blade.php and its BasePassword field.
 import { Link, useForm, usePage } from '@inertiajs/react';
 import { type CSSProperties, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import PasswordField from '../../components/admin/PasswordField';
 import AdminLayout from '../../layouts/AdminLayout';
 
-// eraCmsPhp config/eraCms/admin/option.php `login-mosaic`.
+// The icons of the mosaic beside the login form.
 const MOSAIC_ICONS = [
     'newspaper',
     'cube',

@@ -5,8 +5,7 @@ use crate::admin_form::RelationOption;
 use crate::admin_list::FilterOption;
 use crate::models::TranslationBuilder;
 
-/// The tags of a model with a `tags` relation, as the eraCms PHP trait `Taggable`: the titles its list shows, the ids
-/// its form shows and their save.
+/// The tags of a model with a `tags` relation: the titles its list shows, the ids its form shows and their save.
 macro_rules! taggable {
     ($record:ident) => {
         impl $record {
@@ -43,7 +42,7 @@ macro_rules! taggable {
 pub(in crate::models) use taggable;
 
 impl Tag {
-    /// The tags a form offers, by title in the Primary Locale. As in eraCms PHP, a tag without that title is left out.
+    /// The tags a form offers, by title in the Primary Locale. A tag without that title is left out.
     pub(in crate::models) async fn options() -> laravel::Result<Vec<RelationOption>> {
         let tags = Tag::query().titles().await?;
 

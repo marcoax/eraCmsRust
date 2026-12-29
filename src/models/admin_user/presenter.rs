@@ -1,4 +1,4 @@
-//! How an Admin User is shown, as eraCms PHP `AdminUserPresenter`.
+//! How an Admin User is shown.
 
 use super::AdminUser;
 

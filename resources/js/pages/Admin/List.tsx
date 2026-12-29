@@ -1,8 +1,8 @@
-// Port of eraCmsPhp resources/views/admin/list.blade.php and components/admin/AdminList*.vue: one page draws the list of
-// every Admin Section from the props of AdminListData::toArray, built from the section's entry in the central list
-// configuration (src/config/admin_list.rs). The server filters, sorts and pages: the page only builds the addresses.
-// An action without a url (export, copy, view, and create and edit of a section without a form) is drawn as in the PHP list but stays disabled until it exists.
-// "Nuovo" and "Modifica" carry the list's query string, for the form's "Torna alla lista" to come back to it.
+// One page draws the list of every Admin Section, built from the section's entry in the central list configuration
+// (src/config/admin_list.rs). The server filters, sorts and pages: the page only builds the addresses. An action
+// without a url (export, copy, view, and create and edit of a section without a form) is drawn but stays disabled until
+// it exists. "Nuovo" and "Modifica" carry the list's query string, for the form's "Torna alla lista" to come back to
+// it.
 import { Link, router, usePage } from '@inertiajs/react';
 import {
     useState,
@@ -31,7 +31,7 @@ type Column = {
     class: string;
     /** CSS classes for the input of an editable cell. */
     controlClass: string;
-    /** Where the column sits in the card a row becomes below 768px (ListMobileRole.php). */
+    /** Where the column sits in the card a row becomes below 768px. */
     mobile: 'media' | 'title' | 'meta' | 'control' | 'hidden';
     orderable: boolean;
     sortDirection: Direction | null;
@@ -87,7 +87,7 @@ type Props = {
     selectionUrl: string;
 };
 
-/** Laravel's default window: three pages on each side and two at each end, as AdminListPagination.vue. */
+/** Laravel's default window: three pages on each side and two at each end. */
 function pagesWindow(currentPage: number, lastPage: number): (number | '…')[] {
     const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, index) => from + index);
     if (lastPage < 14) return range(1, lastPage);

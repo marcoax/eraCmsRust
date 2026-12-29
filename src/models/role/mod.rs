@@ -36,7 +36,7 @@ impl Role {
     /// The role of operators who edit the Pages only.
     pub const USER: &str = "user";
 
-    /// The lowest built-in role, capitalized as in eraCms PHP.
+    /// The lowest built-in role.
     pub const GUEST: &str = "Guest";
 
     pub fn su() -> Builder<Role> {

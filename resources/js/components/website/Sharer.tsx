@@ -1,4 +1,4 @@
-// The share links of eraCms PHP `components/website/widgets/sharer.blade.php`, in the order of its `share` option.
+// The share links of a page.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 

@@ -31,9 +31,9 @@ pub use gallery::{
 pub use input::MediaInput;
 pub use variant::render_variant;
 
-/// The collection of every uploaded document, the folder of the media disk it is written to, as eraCms PHP `docs`.
+/// The collection of every uploaded document, the folder of the media disk it is written to.
 pub const DOCS: &str = "docs";
-/// The collection of every uploaded image, as eraCms PHP `images`.
+/// The collection of every uploaded image.
 pub const IMAGES: &str = "images";
 const CROPPED_IMAGES: &str = "cropped-images";
 
@@ -91,7 +91,7 @@ translated_fields! {
 #[derive(Debug, Clone, Copy)]
 pub struct UploadField {
     pub collection: &'static str,
-    /// The model's folder within the collection, as eraCms PHP `getMediaFolder`.
+    /// The model's folder within the collection.
     pub folder: &'static str,
     pub limits: UploadLimits,
 }

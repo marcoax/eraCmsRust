@@ -110,7 +110,7 @@ async fn projects_link_the_categories_in_their_sidebar_group(app: Application) -
 }
 
 #[laravel::test]
-async fn the_list_shows_the_php_columns_and_values(app: Application) -> laravel::Result<()> {
+async fn the_list_shows_the_columns_and_values(app: Application) -> laravel::Result<()> {
     let session = login(&app, "user").await?;
     let id = category("Sites", None, Some(10)).await?;
     for _ in 0..2 {
@@ -181,7 +181,7 @@ async fn the_list_shows_the_php_columns_and_values(app: Application) -> laravel:
     Ok(())
 }
 
-/// eraCms PHP orders on MySQL, where a missing value sorts below every other.
+/// A missing value sorts below every other.
 #[laravel::test]
 async fn the_list_sorts_by_position_first_and_by_every_orderable_column(app: Application) -> laravel::Result<()> {
     let session = login(&app, "user").await?;
@@ -239,7 +239,7 @@ async fn the_list_sorts_by_position_first_and_by_every_orderable_column(app: App
 }
 
 #[laravel::test]
-async fn the_form_draws_the_php_field_spec(app: Application) -> laravel::Result<()> {
+async fn the_form_draws_the_field_spec(app: Application) -> laravel::Result<()> {
     let session = login(&app, "admin").await?;
     let (sites, apps) = (
         category("Sites", None, None).await?,

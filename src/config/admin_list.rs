@@ -1,5 +1,4 @@
-//! The central list configuration of every Admin Section, ported from eraCms PHP `config/eraCms/admin/list.php`
-//! (`section.*`) and `config/eraCms/admin/option.php`. A new Admin Section adds an entry here, not a list page.
+//! The central list configuration of every Admin Section. A new Admin Section adds an entry here, not a list page.
 
 use crate::admin_list::{
     ActionAvailability, Actions, DashboardGroup, Direction, ListColumns, ListSection, MediaTab, SectionMenu,
@@ -10,7 +9,7 @@ use crate::models::{
     Project, Role, Setting, Social, State, Tag, Widget,
 };
 
-/// PHP `item_per_pages`.
+/// The rows of a page until the Admin User chooses.
 const DEFAULT_PAGE_SIZE: u64 = 25;
 const PAGE_SIZES: &[u64] = &[5, 25, 50, 100, 250, 500];
 
@@ -93,7 +92,7 @@ pub const ARTICLES: ListSection = ListSection {
     roles: &["su", "admin", "user"],
 };
 
-/// Unlike PHP, Example sorts by its own translations and displays a formatted date.
+/// Example sorts by its own translations and displays a formatted date.
 pub const EXAMPLES: ListSection = ListSection {
     routes: SectionRoutes::with_form::<Example>(),
     menu: SectionMenu {
@@ -211,7 +210,7 @@ pub const COUNTRIES: ListSection = ListSection {
     roles: &["su"],
 };
 
-/// Out of the Tool Menu for now, as in PHP: the section stays reachable by its address.
+/// Out of the Tool Menu for now: the section stays reachable by its address.
 pub const STATES: ListSection = ListSection {
     routes: SectionRoutes::with_form::<State>(),
     menu: SectionMenu::new("section.states", "fas fa-flag", ADMIN_CMS_GROUP),
@@ -239,7 +238,7 @@ pub const SOCIALS: ListSection = ListSection {
     roles: &["su", "admin", "user"],
 };
 
-/// PHP shows Metrics only nested under Pages in the sidebar (#227): until then the section has no menu entry.
+/// Metrics belong nested under Pages in the sidebar (#227): until then the section has no menu entry.
 pub const METRICS: ListSection = ListSection {
     routes: SectionRoutes::with_form::<Metric>(),
     menu: SectionMenu::new("section.metrics", "fas fa-sort-numeric-up", CMS_GROUP),
@@ -255,8 +254,8 @@ pub const METRICS: ListSection = ListSection {
     roles: &["su", "admin", "user"],
 };
 
-/// The website creates the requests: the admin only marks them as read, as PHP. `edit` opens that inline switch alone,
-/// as the section has no form.
+/// The website creates the requests: the admin only marks them as read. `edit` opens that inline switch alone, as the
+/// section has no form.
 pub const CONTACTS: ListSection = ListSection {
     routes: SectionRoutes::list::<Contact>(),
     menu: SectionMenu {
@@ -281,7 +280,7 @@ pub const CONTACTS: ListSection = ListSection {
     roles: &["su", "admin", "user"],
 };
 
-/// The website creates the subscriptions: the admin only lists and deletes them, as PHP.
+/// The website creates the subscriptions: the admin only lists and deletes them.
 pub const NEWSLETTERS: ListSection = ListSection {
     routes: SectionRoutes::list::<Newsletter>(),
     menu: SectionMenu {
@@ -342,7 +341,7 @@ pub const NEWS: ListSection = ListSection {
     roles: &["su", "admin", "user"],
 };
 
-/// PHP gives this section no roles: every Admin User opens it.
+/// No roles: every Admin User opens it.
 pub const FAQS: ListSection = ListSection {
     routes: SectionRoutes::with_form::<Faq>(),
     menu: SectionMenu {
@@ -358,7 +357,7 @@ pub const FAQS: ListSection = ListSection {
     roles: &[],
 };
 
-/// PHP shows Widgets in the Cms group on the dashboard; create, copy and delete are `su` only.
+/// In the Cms group on the dashboard; create, copy and delete are `su` only.
 pub const WIDGETS: ListSection = ListSection {
     routes: SectionRoutes::with_form::<Widget>(),
     menu: SectionMenu {
@@ -439,7 +438,7 @@ pub const PROJECTS: ListSection = ListSection {
     roles: &["su", "admin", "user"],
 };
 
-/// Reached from the Projects and Products menu entries, as in PHP.
+/// Reached from the Projects and Products menu entries.
 pub const CATEGORIES: ListSection = ListSection {
     routes: SectionRoutes::with_form::<Category>(),
     menu: SectionMenu::new("section.categories", "fas fa-folder", SHOP_GROUP),
@@ -452,8 +451,8 @@ pub const CATEGORIES: ListSection = ListSection {
     roles: &["su", "admin", "user"],
 };
 
-/// eraCms PHP also lists Attributes (#209), Attribute Groups (#210) and Product Types (#211) under this entry.
-/// Hidden from the menu and the dashboard until the store sections are complete (#381); its routes still answer.
+/// Attributes (#209), Attribute Groups (#210) and Product Types (#211) will be listed under this entry. Hidden from the
+/// menu and the dashboard until the store sections are complete (#381); its routes still answer.
 pub const PRODUCTS: ListSection = ListSection {
     routes: SectionRoutes::with_form::<Product>(),
     menu: SectionMenu {

@@ -1,5 +1,4 @@
-/* eraCmsPhp resources/css/admin/modal.css: the parts the admin dialogs use so far. A native <dialog> draws its own
-   backdrop, so `.modal-backdrop` styles `::backdrop` too. */
+/* The admin dialogs. A native <dialog> draws its own backdrop, so `.modal-backdrop` styles `::backdrop` too. */
 @layer components {
     .modal-backdrop,
     .modal-dialog::backdrop {

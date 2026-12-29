@@ -48,9 +48,9 @@ impl AdminForm for Article {
         Ok(values)
     }
 
-    /// The Article's page on the website in the Primary Locale, as eraCms PHP `ma_get_admin_preview_url` but at the
-    /// address `page_path` gives (the Website Locale's root for Home, else the slug, after the locale with more than
-    /// one Website Locale): PHP's permalink also carries the parent's slug. No preview where the Article has no address.
+    /// The Article's page on the website in the Primary Locale, at the address `page_path` gives (the Website Locale's
+    /// root for Home, else the slug, after the locale with more than one Website Locale). No preview where the Article
+    /// has no address.
     fn page_url(&self) -> Option<String> {
         let path = self.translation.page_path()?;
 

@@ -711,7 +711,7 @@ async fn roles_are_shown_with_their_options_and_values_only_to_who_may_assign_th
 }
 
 #[laravel::test]
-async fn the_admin_user_form_draws_the_php_field_spec_and_keeps_its_rules(app: Application) -> laravel::Result<()> {
+async fn the_admin_user_form_draws_the_field_spec_and_keeps_its_rules(app: Application) -> laravel::Result<()> {
     let (admin, session) = login(&app, "admin").await?;
     let (member, member_session) = login(&app, "user").await?;
     let roles = Role::query().order_by(Role::name.asc()).get().await?;

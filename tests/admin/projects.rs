@@ -135,7 +135,7 @@ async fn text(id: u64, locale: &str) -> laravel::Result<ProjectTranslation> {
 }
 
 #[laravel::test]
-async fn the_list_shows_the_php_columns_actions_and_values(app: Application) -> laravel::Result<()> {
+async fn the_list_shows_the_columns_actions_and_values(app: Application) -> laravel::Result<()> {
     let session = login_in_italian(&app, "user").await?;
     let (second, first) = (tag("Beta").await?, tag("Alfa").await?);
     let mut shown = project("First", Some(10)).await?;
@@ -238,7 +238,7 @@ async fn the_dashboard_counts_the_projects_and_the_list_refuses_an_unlisted_page
     Ok(())
 }
 
-/// eraCms PHP orders on MySQL, where a missing value sorts below every other.
+/// A missing value sorts below every other.
 #[laravel::test]
 async fn the_list_sorts_by_position_first_and_by_every_orderable_column(app: Application) -> laravel::Result<()> {
     let session = login(&app, "user").await?;
@@ -433,7 +433,7 @@ async fn deleting_a_tag_leaves_its_projects(app: Application) -> laravel::Result
 }
 
 #[laravel::test]
-async fn the_form_draws_the_php_field_spec(app: Application) -> laravel::Result<()> {
+async fn the_form_draws_the_field_spec(app: Application) -> laravel::Result<()> {
     let session = login(&app, "admin").await?;
     let (rust, ada) = (tag("Rust").await?, tag("Ada").await?);
     let (sites, apps) = (category("Sites").await?, category("Apps").await?);
