@@ -14,8 +14,8 @@ npm run build
 APP_URL=http://127.0.0.1:8010 SERVER_PORT=8010 cargo run > storage/logs/server.log 2>&1
 ```
 
-- **Port 8010, never 8000.** A service worker left on `localhost:8000` by another project intercepts every request on that origin, and admin navigations hang with the progress bar stuck. Environment variables override `.env`, so these values work whatever `.env` says; `APP_URL` must carry the same port, or the page preview links to the wrong address.
-- **Open `127.0.0.1`, not `localhost`.** Cookies ignore the port, so on `localhost` this server and the maintainer's app on port 8000 overwrite each other's session and log you out.
+- **Port 8010** leaves the default 8000 to an app already running there. Environment variables override `.env`, so these values work whatever `.env` says; `APP_URL` must carry the same port, or the page preview links to the wrong address.
+- **Open `127.0.0.1`, not `localhost`.** Cookies ignore the port, so on `localhost` this server and another one on port 8000 overwrite each other's session and log you out.
 - **The log** goes to `storage/logs/server.log` (ignored by git). The server is ready when it prints `Server running at`; read the log for request errors instead of probing.
 - **Assets** come from `public/build`, so run `npm run build` again after changing `resources/`. A `public/hot` file left by `npm run dev:vite` makes the server load assets from the Vite dev server instead: delete it when that server is not running.
 - Do not read `.env`; it may hold secrets. To run against another database, set `DATABASE_URL` on the command line the same way.
@@ -47,7 +47,7 @@ expect eof'
 cargo run -- eracms:create-dev-users
 ```
 
-SQLite puts NULL first in ascending order and PostgreSQL last, so check the order of nullable columns on PostgreSQL. The local server needs the host and the user on every command, since no role has the macOS user's name:
+SQLite puts NULL first in ascending order and PostgreSQL last, so check the order of nullable columns on PostgreSQL. Give the host and a role that can create databases on every command, here `postgres`:
 
 ```shell
 createdb -h 127.0.0.1 -U postgres eracms_review
@@ -65,4 +65,4 @@ Prepare it with the commands above, and remove it when done with `dropdb -h 127.
 
 Prefer structural reads to screenshots: the accessibility tree, the page text, or a script that queries the element or its state (for the rich text editor, `document.querySelector('.ck-editor__editable').ckeditorInstance.getData()`). Take a screenshot only for the final visual result, at reduced scale (about 0.5).
 
-The Chrome extension's mouse and keyboard events may never reach the page. After the first click without effect, act through the DOM instead (`element.click()`, `form.requestSubmit()`, the native value setter plus `input` and `change` events) and say so in the report.
+Mouse and keyboard events of a browser tool may never reach the page. After the first click without effect, act through the DOM instead (`element.click()`, `form.requestSubmit()`, the native value setter plus `input` and `change` events) and say so in the report.
