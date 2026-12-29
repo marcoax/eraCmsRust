@@ -47,7 +47,9 @@ fn italian_only() -> Application {
 }
 
 #[laravel::test]
-async fn the_country_seeder_creates_the_countries_of_the_php_dump(app: Application) -> laravel::Result<()> {
+async fn the_country_seeder_creates_active_countries_with_eu_membership_and_vat_rates(
+    app: Application,
+) -> laravel::Result<()> {
     seeders::countries().await?;
 
     app.assert_database_count("countries", 247).await;
@@ -186,7 +188,7 @@ async fn the_settings_of_the_contacts_page_start_blank(_app: Application) -> lar
 }
 
 #[laravel::test]
-async fn the_settings_of_the_footer_start_as_in_the_php_dump(app: Application) -> laravel::Result<()> {
+async fn the_footer_starts_with_the_contact_bar_and_no_credits_url(app: Application) -> laravel::Result<()> {
     seeders::settings().await?;
 
     app.assert_database_count("settings", 10).await;

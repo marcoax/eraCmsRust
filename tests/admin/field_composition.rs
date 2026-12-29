@@ -51,7 +51,7 @@ fn a_mixed_row_and_a_group_keep_their_order_labels_and_defaults() {
 }
 
 #[test]
-fn the_php_address_layout_keeps_three_cells_and_two_cells_in_separate_rows() {
+fn the_address_layout_keeps_three_cells_and_two_cells_in_separate_rows() {
     const TEXT: TextField = TextField { max_length: Some(255) };
     let fields = FieldSpec::new("places")
         .row([

@@ -267,7 +267,10 @@ async fn columns_filters_and_actions_follow_their_own_roles(_app: Application) -
         !only_admin.is_open_to(&su),
         "a section's roles make no exception for su"
     );
-    assert!(only_admin.is_editable_by(&su), "su may always edit");
+    assert!(
+        only_admin.is_editable_by(&su),
+        "su passes the section role check for editing"
+    );
 
     Ok(())
 }

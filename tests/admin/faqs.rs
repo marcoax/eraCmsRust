@@ -70,7 +70,7 @@ async fn text(id: u64, locale: &str) -> laravel::Result<FaqTranslation> {
 }
 
 #[laravel::test]
-async fn the_list_shows_the_php_columns_actions_and_values(app: Application) -> laravel::Result<()> {
+async fn the_list_shows_the_columns_actions_and_values(app: Application) -> laravel::Result<()> {
     let session = login_in_italian(&app, "user").await?;
     let mut first = faq("First", Some(10)).await?;
     update!(first {
@@ -341,7 +341,7 @@ async fn a_missing_faq_is_not_found_and_deleting_leaves_the_others(app: Applicat
 }
 
 #[laravel::test]
-async fn the_form_draws_the_php_field_spec(app: Application) -> laravel::Result<()> {
+async fn the_form_draws_the_field_spec(app: Application) -> laravel::Result<()> {
     let session = login(&app, "admin").await?;
     app.get(CREATE)
         .with_cookies_from(&session)

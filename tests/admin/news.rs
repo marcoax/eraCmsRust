@@ -121,7 +121,7 @@ async fn text(id: u64, locale: &str) -> laravel::Result<NewsTranslation> {
 }
 
 #[laravel::test]
-async fn the_list_shows_the_php_columns_actions_and_values(app: Application) -> laravel::Result<()> {
+async fn the_list_shows_the_columns_actions_and_values(app: Application) -> laravel::Result<()> {
     let session = login_in_italian(&app, "user").await?;
     let (second, first) = (tag("Beta").await?, tag("Alfa").await?);
     let mut shown = news("First", Some(date(2026, 11, 10)), Some(10)).await?;
@@ -457,7 +457,7 @@ async fn deleting_a_tag_leaves_its_news(app: Application) -> laravel::Result<()>
 }
 
 #[laravel::test]
-async fn the_form_draws_the_php_field_spec_and_proposes_today(app: Application) -> laravel::Result<()> {
+async fn the_form_draws_the_field_spec_and_proposes_today(app: Application) -> laravel::Result<()> {
     let session = login(&app, "admin").await?;
     let rust = tag("Rust").await?;
     app.get(CREATE)

@@ -80,16 +80,15 @@ impl ActionAvailability {
 /// The access a route of an Admin Section asks for.
 #[derive(Clone, Copy)]
 pub enum SectionAccess {
-    /// The list, as `AdminRole`.
     List,
-    /// The new record form, as `AdminCreateRole`.
+    /// Open the new record form.
     Create,
+    /// Save a new record.
     Store,
-    /// The edit form and the form saves, as `AdminEditRole` and `AdminStoreRole`.
+    /// Open the edit form or save changes to an existing record.
     Edit,
-    /// A save from the list, as `AdminJsonStoreRole`.
+    /// Save an inline edit from the list.
     ListEdit,
-    /// A delete from the list, one row or the selection, as `AdminJsonDeleteRole`.
     Delete,
     DeleteSelection,
 }
@@ -148,7 +147,7 @@ impl ListSection {
     pub fn is_visible_to(&self, user: &AdminUser) -> bool {
         self.menu.visible && self.is_open_to(user)
     }
-    /// Saving and editing a record are also open to `su`.
+    /// `su` passes the section role check for editing. The action must still be allowed.
     pub fn is_editable_by(&self, admin_user: &AdminUser) -> bool {
         admin_user.is_su() || self.is_open_to(admin_user)
     }

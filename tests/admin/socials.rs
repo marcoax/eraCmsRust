@@ -409,7 +409,7 @@ async fn sorted_socials_are_the_active_ones_by_position_with_a_missing_one_first
 }
 
 #[laravel::test]
-async fn the_social_form_draws_the_php_field_spec_and_keeps_its_icon_rule(app: Application) -> laravel::Result<()> {
+async fn the_social_form_draws_the_field_spec_and_keeps_its_icon_rule(app: Application) -> laravel::Result<()> {
     let session = login(&app, "user").await?;
     let social = Social::factory().create().await?;
     let edit = format!("/admin-era/edit/socials/{}", social.id);

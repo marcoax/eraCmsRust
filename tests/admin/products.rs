@@ -127,7 +127,7 @@ async fn text(id: u64, locale: &str) -> laravel::Result<ProductTranslation> {
 }
 
 #[laravel::test]
-async fn the_list_shows_the_php_columns_actions_and_values(app: Application) -> laravel::Result<()> {
+async fn the_list_shows_the_columns_actions_and_values(app: Application) -> laravel::Result<()> {
     let session = login_in_italian(&app, "user").await?;
     let mut shown = product("First", Some(10)).await?;
     update!(shown {
@@ -432,7 +432,7 @@ async fn deleting_a_product_leaves_the_others_and_the_contact_that_asked_for_it(
 }
 
 #[laravel::test(app = with_store)]
-async fn the_form_draws_the_php_field_spec(app: Application) -> laravel::Result<()> {
+async fn the_form_draws_the_field_spec(app: Application) -> laravel::Result<()> {
     let session = login(&app, "admin").await?;
     let (sites, apps) = (category("Sites").await?, category("Apps").await?);
     assert!(product("Stored", None).await?.is_active, "the database default");
