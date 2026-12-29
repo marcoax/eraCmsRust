@@ -4,7 +4,7 @@
 use laravel::model::Column;
 use serde::Serialize;
 
-use crate::models::{Article, ArticleTranslation, HOME_SLUG, drop_blank, is_full_url};
+use crate::models::{Article, ArticleTranslation, HOME_SLUG, Setting, drop_blank, is_full_url};
 
 /// A flat list: the menu puts each entry under its parent, the footer shows them all alike.
 #[derive(Serialize)]
@@ -17,6 +17,14 @@ pub(crate) struct MenuEntry {
     /// The tooltip of the link.
     title: String,
     href: String,
+}
+
+pub(crate) async fn menu_type() -> laravel::Result<&'static str> {
+    Ok(match Setting::filled("MENU_TYPE").await?.as_deref() {
+        Some("slide") => "slide",
+        Some("fullscreen") => "fullscreen",
+        _ => "default",
+    })
 }
 
 pub(crate) async fn main_menu(locale: &str) -> laravel::Result<Vec<MenuEntry>> {

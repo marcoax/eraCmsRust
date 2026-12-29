@@ -85,6 +85,20 @@ To use a database that the questions do not cover, such as a PostgreSQL connecti
 > [!CAUTION]
 > `cargo run -- eracms:install --force` **deletes tables, views and their data without confirmation**. On PostgreSQL it removes the objects on the connection's search path and dependent objects in other schemas, while preserving objects owned by extensions. Uploaded files under `storage/app/media` stay on disk. Check the configured database first. The installer and seeders refuse to run in production.
 
+### Website navigation
+
+In the admin, open **Settings** and edit `MENU_TYPE` in the `website` domain. Save one of the values below and reload the website. All three menus use the same published pages and their translations.
+
+| Value | On a wide screen | On a phone |
+| --- | --- | --- |
+| `fullscreen` | A button opens a full-screen menu. | Same as desktop. |
+| `default` | Top-level links appear in the bar. A button opens a floating panel for child pages. | A button opens the list. Child pages expand in place. |
+| `slide` | A button opens a drawer on the right. Child pages expand in place. | Same as desktop. |
+
+Skeleton and Dummy start with `fullscreen`. If the setting is missing, blank or unrecognized, the site uses `default`, as in eraCms PHP. To keep the previous full-screen menu on an older installation, create the setting with domain `website`, key `MENU_TYPE` and value `fullscreen`.
+
+In `default` and `slide`, use **View All** to visit a parent page. **Esc** closes the open submenu first and returns focus to its button. Press **Esc** again to close the phone list or drawer.
+
 ## Local development
 
 `laravel dev` starts the server, a queue worker and the Vite asset server together. It rebuilds the application when the Rust code or `.env` changes and updates the browser when the frontend changes. The queue worker is what sends queued emails, which `cargo run` alone does not do.

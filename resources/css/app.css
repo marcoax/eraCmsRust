@@ -22,6 +22,8 @@
     --font-display: 'Doto', ui-monospace, monospace;
     --font-mono: 'Space Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
+    --shadow-menu: 0 24px 60px rgb(0 0 0 / 18%);
+    --shadow-menu-sm: 0 20px 50px rgb(0 0 0 / 18%);
     --radius-card: 24px;
     --radius-card-lg: 28px;
     --radius-pill: 9999px;
@@ -76,7 +78,38 @@
     }
 }
 
-html:has(.fullscreen-menu[open]) {
+@media (prefers-reduced-motion: no-preference) {
+    .slide-menu {
+        transition:
+            display 350ms allow-discrete,
+            overlay 350ms allow-discrete;
+    }
+    .slide-menu::backdrop {
+        transition:
+            opacity 350ms,
+            display 350ms allow-discrete,
+            overlay 350ms allow-discrete;
+    }
+    .slide-menu > div {
+        transition: transform 350ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    .slide-menu:not([open]) > div {
+        transform: translateX(calc(100% + 16px));
+    }
+    .slide-menu:not([open])::backdrop {
+        opacity: 0;
+    }
+    @starting-style {
+        .slide-menu[open] > div {
+            transform: translateX(calc(100% + 16px));
+        }
+        .slide-menu[open]::backdrop {
+            opacity: 0;
+        }
+    }
+}
+
+html:has(.fullscreen-menu[open], .slide-menu[open]) {
     overflow: hidden;
 }
 

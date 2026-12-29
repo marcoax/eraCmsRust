@@ -8,7 +8,7 @@ use crate::config::website_locales::WebsiteLocales;
 use crate::http::guards::AdminSession;
 use crate::http::handlers::{articles, contacts, news};
 use crate::http::website_footer::WebsiteFooter;
-use crate::http::website_menu::main_menu;
+use crate::http::website_menu::{main_menu, menu_type};
 
 pub struct HandleInertiaRequests;
 
@@ -65,6 +65,7 @@ impl inertia::Middleware for HandleInertiaRequests {
             }
             if let Some(locale) = layout_locale {
                 "homeUrl" => locales.address(&locale, ""),
+                "menuType" => inertia::lazy(menu_type),
                 "mainMenu" => {
                     let locale = locale.clone();
                     inertia::lazy(async move || main_menu(&locale).await)

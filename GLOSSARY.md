@@ -72,8 +72,17 @@ _Avoid_: Attached Media (a single file the content only refers to), gallery item
 The website's entry page in a Website Locale, showing the one Article whose slug in that locale is `home`. While that Article is missing, not Published, or has no text in that locale, the entry page shows a "coming soon" notice instead.
 _Avoid_: Homepage, landing, index
 
+**Navigation Menu Type**:
+The layout of the website navigation selected by the `MENU_TYPE` Setting. All types use the same Articles.
+
+**Default Menu**:
+Top-level entries in the bar with a floating panel for children. On phones a button opens the list and children expand in place.
+
+**Slide Menu**:
+A button opens a side drawer at every screen width. Children expand in place.
+
 **Fullscreen Menu**:
-The main navigation of the website: a button in the bar opens a panel that covers the whole screen and lists the Articles an operator put in the menu, each with its children.
+A button in the bar opens a panel that covers the whole screen and lists the Articles an operator put in the menu, each with its children.
 _Avoid_: Overlay menu, takeover menu, hamburger
 
 ## Locales

@@ -1,3 +1,4 @@
+import { Glyph, Socials, menuButton } from './MenuControls';
 import { Link, usePage } from '@inertiajs/react';
 import { type MouseEvent, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -55,7 +56,7 @@ export default function FullscreenMenu() {
                 aria-controls={dialogId}
                 aria-label={t('menu.title')}
                 onClick={open}
-                className={`${CIRCLE} bg-surface-inverse hover:bg-accent`}
+                className={menuButton}
             >
                 <Glyph path="M4 9h16M4 15h16" />
             </button>
@@ -109,7 +110,9 @@ export default function FullscreenMenu() {
                     <div className="flex md:hidden">
                         <LanguageSelector look="dark" />
                     </div>
-                    {footer.socials.length > 0 && <Socials socials={footer.socials} />}
+                    {footer.socials.length > 0 && (
+                        <Socials socials={footer.socials} className="gap-x-5 text-ink-350 md:gap-x-6 md:text-[13px]" />
+                    )}
                 </div>
             </dialog>
         </>
@@ -190,41 +193,5 @@ function TopEntry({ entry, number, childEntries, currentId, isActive, isOpen, on
                 </>
             )}
         </li>
-    );
-}
-
-/** eraCms PHP `website/navbar/social.blade.php`: the brand and its name, without the background of the footer. */
-function Socials({ socials }: { socials: SocialLink[] }) {
-    return (
-        <ul className="flex flex-wrap gap-x-5 font-mono text-xs text-ink-350 uppercase md:gap-x-6 md:text-[13px]">
-            {socials.map(({ title, icon, href, opensInNewTab }) => (
-                <li key={`${title} ${href}`}>
-                    <a
-                        href={href}
-                        title={title}
-                        {...(opensInNewTab && { target: '_blank', rel: 'noreferrer' })}
-                        className="inline-flex min-h-11 items-center gap-2 hover:text-accent"
-                    >
-                        <i className={`fa-brands fa-${icon.split(',').pop()}`} aria-hidden="true" />
-                        <span>{title}</span>
-                    </a>
-                </li>
-            ))}
-        </ul>
-    );
-}
-
-function Glyph({ path }: { path: string }) {
-    return (
-        <svg
-            className="size-4"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            aria-hidden="true"
-        >
-            <path d={path} />
-        </svg>
     );
 }
