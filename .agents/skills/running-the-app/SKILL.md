@@ -26,7 +26,7 @@ Stop the server by its task or process id when done.
 
 ## Prepare the database
 
-On an empty database, install the site, then create the development logins. The installer asks for a profile (Skeleton or Dummy, which adds sample content), the functions to turn on, the Admin Path and the First Administrator's details, so it needs a terminal. It writes the answers to `.env`, and asks for the database first when `DATABASE_URL` is blank there and not set on the command line:
+On an empty database, install the site, then create the development logins. The installer asks for a profile (Skeleton or Dummy, which adds sample content), the functions to turn on, the Admin Path and the First Administrator's details, so it needs a terminal. It writes the answers to `.env`, and asks for the website languages and the database first when `DATABASE_URL` is blank there and not set on the command line:
 
 ```shell
 cargo run -- eracms:install

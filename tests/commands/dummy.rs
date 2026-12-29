@@ -27,6 +27,18 @@ fn italian_only() -> Application {
         .create()
 }
 
+fn italian_first() -> Application {
+    app::testing::configure()
+        .with_envs([("WEBSITE_LOCALES", "it,en"), ("WEBSITE_PRIMARY_LOCALE", "it")])
+        .create()
+}
+
+fn english_only() -> Application {
+    app::testing::configure()
+        .with_envs([("WEBSITE_LOCALES", "en"), ("WEBSITE_PRIMARY_LOCALE", "en")])
+        .create()
+}
+
 fn local() -> Application {
     let environment = environment_of("local");
     installable(
@@ -676,6 +688,30 @@ async fn the_menu_and_the_home_are_complete_in_both_locales(app: Application) ->
 
     assert_home_and_menus(&app, "/en", ENGLISH_MENU, "/en/contacts").await;
     assert_home_and_menus(&app, "/it", ITALIAN_MENU, "/it/contatti").await;
+    Ok(())
+}
+
+#[laravel::test(app = italian_first)]
+async fn the_menu_and_the_home_are_complete_with_italian_first(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("media")?;
+    app.seed(seeders::dummy).await;
+
+    app.get("/").await.assert_redirect_to("/it/");
+    assert_home_and_menus(&app, "/en", ENGLISH_MENU, "/en/contacts").await;
+    assert_home_and_menus(&app, "/it", ITALIAN_MENU, "/it/contatti").await;
+    Ok(())
+}
+
+#[laravel::test(app = english_only)]
+async fn the_menu_and_the_home_are_complete_in_english_only(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("media")?;
+    app.seed(seeders::dummy).await;
+
+    let menu: Vec<_> = ENGLISH_MENU
+        .iter()
+        .map(|(label, href)| (*label, href.strip_prefix("/en").unwrap_or(href)))
+        .collect();
+    assert_home_and_menus(&app, "/", menu.leak(), "/contacts").await;
     Ok(())
 }
 

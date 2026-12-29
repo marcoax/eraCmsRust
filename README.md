@@ -28,7 +28,7 @@ npm run build
 cargo run -- eracms:install
 ```
 
-Choose **SQLite** and **Dummy** to try eraCms with sample content and a published homepage. Accept the defaults for newsletter, contact form and Admin Path, then enter the First Administrator's name, email and a password of at least 10 characters with uppercase and lowercase letters, a number and a symbol. When the installer prints `eraCms installed.`, start the server.
+Keep both languages, then choose **SQLite** and **Dummy** to try eraCms with sample content and a published homepage. Accept the defaults for newsletter, contact form and Admin Path, then enter the First Administrator's name, email and a password of at least 10 characters with uppercase and lowercase letters, a number and a symbol. When the installer prints `eraCms installed.`, start the server.
 
 ```sh
 cargo run
