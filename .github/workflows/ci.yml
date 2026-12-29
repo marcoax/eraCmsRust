@@ -1,8 +1,15 @@
 name: CI
 
-# Off for now: nothing is deployed yet, so the checks run locally. Start it by hand, or restore the `push` and
-# `pull_request` triggers before the first deploy.
 on:
+    push:
+        branches: [main]
+        paths-ignore: &documentation
+            - '**/*.md'
+            - 'docs/**'
+            - '.agents/skills/**'
+            - '.claude/skills/**'
+    pull_request:
+        paths-ignore: *documentation
     workflow_dispatch:
 
 permissions:
@@ -55,9 +62,7 @@ jobs:
             - name: Lint
               run: cargo clippy --all-targets -- -D warnings
 
-            # During development the suite runs locally; start this workflow by hand to run it here...
             - name: Test
-              if: github.event_name == 'workflow_dispatch'
               run: cargo test
 
     frontend:
