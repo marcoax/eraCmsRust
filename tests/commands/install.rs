@@ -492,6 +492,8 @@ type Pairs<'a> = &'a [(&'a str, &'a str)];
 const TEMPLATE: &str =
     "# The template\nAPP_NAME=eraCms\nAPP_ENV=local\nAPP_KEY=\nDATABASE_URL=\nDB_CONNECTION=postgres\n";
 const DATABASE_QUESTION: &str = "Which database do you want to use?";
+const LANGUAGES_QUESTION: &str = "Which languages does the website use?";
+const BOTH_LANGUAGES: &str = "English and Italian, English first";
 
 /// An application started without `.env`, which the framework takes for production.
 fn fresh_clone_with(files: &[(&str, &str)], server: &[(&str, &str)]) -> Application {
@@ -516,6 +518,7 @@ async fn restarts(app: &Application) -> usize {
 #[laravel::test(app = fresh_clone)]
 async fn a_fresh_clone_gets_an_env_with_a_key_and_sqlite_then_starts_again(app: Application) {
     app.command(INSTALL)
+        .expects_choice(LANGUAGES_QUESTION, BOTH_LANGUAGES)
         .expects_choice(DATABASE_QUESTION, "SQLite")
         .await
         .assert_successful();
@@ -758,7 +761,7 @@ async fn a_blank_application_key_is_filled_without_asking_for_the_database(app: 
 
 #[laravel::test(app = fresh_clone)]
 async fn three_failed_connections_save_no_database_and_show_no_password(app: Application) {
-    let mut command = app.command(INSTALL);
+    let mut command = app.command(INSTALL).expects_choice(LANGUAGES_QUESTION, BOTH_LANGUAGES);
     for _ in 0..3 {
         command = command
             .expects_choice(DATABASE_QUESTION, "PostgreSQL")
@@ -778,6 +781,58 @@ async fn three_failed_connections_save_no_database_and_show_no_password(app: App
     assert_eq!(restarts(&app).await, 0);
 }
 
+#[laravel::test]
+async fn the_chosen_languages_are_saved_before_the_restart() {
+    for (answer, locales, primary) in [
+        (BOTH_LANGUAGES, "en,it", "en"),
+        ("Italian and English, Italian first", "it,en", "it"),
+        ("English only", "en", "en"),
+        ("Italian only", "it", "it"),
+    ] {
+        let template = format!("{TEMPLATE}WEBSITE_LOCALES=en,it\nWEBSITE_PRIMARY_LOCALE=en\n");
+        let app = fresh_clone_with(&[(".env.example", &template)], &[]);
+        app.command(INSTALL)
+            .expects_choice(LANGUAGES_QUESTION, answer)
+            .expects_choice(DATABASE_QUESTION, "SQLite")
+            .await
+            .assert_successful();
+
+        let file = installed_file(&app).await;
+        let expected = format!("WEBSITE_LOCALES={locales}\nWEBSITE_PRIMARY_LOCALE={primary}\n");
+        assert!(file.contains(&expected), "{file}");
+        assert_eq!(restarts(&app).await, 1);
+    }
+}
+
+#[laravel::test]
+async fn enter_keeps_the_configured_languages() {
+    let template = format!("{TEMPLATE}WEBSITE_LOCALES=en,it\nWEBSITE_PRIMARY_LOCALE=it\n");
+    let app = fresh_clone_with(&[(".env.example", &template)], &[]);
+
+    // Without expected prompts, every question takes its default.
+    app.command(INSTALL).await.assert_successful();
+
+    let file = installed_file(&app).await;
+    assert!(
+        file.contains("WEBSITE_LOCALES=en,it\nWEBSITE_PRIMARY_LOCALE=it\n"),
+        "{file}"
+    );
+}
+
+#[laravel::test]
+async fn a_language_answer_a_server_variable_would_override_is_not_saved() {
+    let app = fresh_clone_with(&[(".env.example", TEMPLATE)], &[("WEBSITE_LOCALES", "en,it")]);
+
+    app.command(INSTALL)
+        .expects_choice(LANGUAGES_QUESTION, "Italian only")
+        .await
+        .assert_failed()
+        .assert_error_output_contains("WEBSITE_LOCALES");
+
+    assert!(!installed_file(&app).await.contains("WEBSITE_"));
+    assert_eq!(restarts(&app).await, 0);
+}
+
 fn database_set_by_the_server() -> Application {
     fresh_clone_with(&[(".env.example", TEMPLATE)], &[("DATABASE_URL", "sqlite::memory:")])
 }
@@ -785,6 +840,7 @@ fn database_set_by_the_server() -> Application {
 #[laravel::test(app = database_set_by_the_server)]
 async fn a_database_answer_a_server_variable_would_override_is_not_saved(app: Application) {
     app.command(INSTALL)
+        .expects_choice(LANGUAGES_QUESTION, BOTH_LANGUAGES)
         .expects_choice(DATABASE_QUESTION, "SQLite")
         .await
         .assert_failed()
@@ -801,6 +857,7 @@ async fn choosing_a_database_with_a_different_writer_is_refused_before_restartin
         fresh_clone_with(&[(".env.example", &template)], &[]),
     ] {
         app.command("eracms:install --force")
+            .expects_choice(LANGUAGES_QUESTION, BOTH_LANGUAGES)
             .expects_choice(DATABASE_QUESTION, "SQLite")
             .await
             .assert_failed()
@@ -894,6 +951,7 @@ async fn a_missing_postgres_database_is_created_for_a_password_full_of_url_chara
     let installer = fresh_clone();
     let result = installer
         .command(INSTALL)
+        .expects_choice(LANGUAGES_QUESTION, BOTH_LANGUAGES)
         .expects_choice(DATABASE_QUESTION, "PostgreSQL")
         .expects_question("Database host", "127.0.0.1")
         .expects_question("Database port", port.to_string())

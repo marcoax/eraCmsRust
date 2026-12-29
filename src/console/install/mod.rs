@@ -1,6 +1,7 @@
 mod database;
 mod environment;
 mod server_port;
+mod website_languages;
 
 use laravel::config::Env;
 use laravel::console::{Console, command};
@@ -74,7 +75,11 @@ async fn install(
 
     let url = installation.variables()?.remove("DATABASE_URL").unwrap_or_default();
     let new_database = new_environment || url.trim().is_empty();
-    if new_database && !database::configure(console, &installation, &manager).await? {
+    // The languages come first: a run stopped after the database is saved would not ask for them again.
+    if new_database
+        && !(website_languages::configure(console, &installation).await?
+            && database::configure(console, &installation, &manager).await?)
+    {
         return Ok(1);
     }
     // The configuration is read once, at startup.
