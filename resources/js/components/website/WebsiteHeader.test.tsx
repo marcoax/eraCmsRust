@@ -174,6 +174,25 @@ it('closes the default phone list on Escape and returns to its button', () => {
     expect(button.getAttribute('aria-expanded')).toBe('false');
 });
 
+it('closes the default submenu on a link to the current page', () => {
+    visit('/en/team', { id: 3, parentId: 2 }, [], 'default');
+    click('header nav button');
+    expect(container.querySelector('header nav button')!.getAttribute('aria-expanded')).toBe('true');
+    click('header nav [href="/en/team"]');
+    expect(container.querySelector('header nav button')!.getAttribute('aria-expanded')).toBe('false');
+});
+
+it('keeps the slide entries while the drawer closes, with the submenus collapsed', () => {
+    visit('/en/', undefined, [], 'slide');
+    openMenu();
+    click('nav button', dialog());
+    // The browser can close the dialog without a key or a click, as with the Back gesture on Android.
+    dialog().close();
+    flushSync(() => dialog().dispatchEvent(new Event('close')));
+    expect(dialog().querySelector('nav [href="/en/about"]')).not.toBeNull();
+    expect(dialog().querySelector('nav button')!.getAttribute('aria-expanded')).toBe('false');
+});
+
 it('keeps slide entries inside the drawer and resets the submenu on a same-page link', () => {
     visit('/en/', undefined, [], 'slide');
     openMenu();

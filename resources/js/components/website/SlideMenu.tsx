@@ -73,22 +73,22 @@ export default function SlideMenu() {
                         </button>
                     </div>
                     <nav aria-label={t('menu.title')}>
-                        {open && (
-                            <MenuItems
-                                layout={{
-                                    list: 'mt-4 flex flex-col md:mt-7',
-                                    link: 'flex min-h-11 w-full items-center border-b border-ink-100 py-3.5 text-left text-[26px] font-semibold tracking-[-.02em] hover:text-accent md:py-4 md:text-[30px] [&>span]:text-xl md:[&>span]:text-[22px]',
-                                    child: subLink,
-                                    seeAll: subLink,
-                                    panel: (_, links, seeAll) => (
-                                        <ul className="border-b border-ink-100 pt-1.5 pb-2.5 md:pt-2 md:pb-3 md:pl-1">
-                                            {links}
-                                            <li>{seeAll}</li>
-                                        </ul>
-                                    ),
-                                }}
-                            />
-                        )}
+                        {/* The key collapses the submenus on close, while the entries stay in the drawer as it slides out. */}
+                        <MenuItems
+                            key={String(open)}
+                            layout={{
+                                list: 'mt-4 flex flex-col md:mt-7',
+                                link: 'flex min-h-11 w-full items-center border-b border-ink-100 py-3.5 text-left text-[26px] font-semibold tracking-[-.02em] hover:text-accent md:py-4 md:text-[30px] [&>span]:text-xl md:[&>span]:text-[22px]',
+                                child: subLink,
+                                seeAll: subLink,
+                                panel: (_, links, seeAll) => (
+                                    <ul className="border-b border-ink-100 pt-1.5 pb-2.5 md:pt-2 md:pb-3 md:pl-1">
+                                        {links}
+                                        <li>{seeAll}</li>
+                                    </ul>
+                                ),
+                            }}
+                        />
                     </nav>
                     <div className="mt-auto flex flex-wrap items-center justify-between gap-x-4 pt-8">
                         <LanguageSelector look="lightPills" />

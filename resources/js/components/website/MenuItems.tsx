@@ -48,7 +48,13 @@ export default function MenuItems({ layout, onEscape }: { layout: Layout; onEsca
     }, [expanded, onEscape]);
 
     return (
-        <ul className={layout.list}>
+        <ul
+            className={layout.list}
+            onClick={(event) => {
+                // A link to the current page does not remount the menu.
+                if ((event.target as Element).closest('a')) setExpanded(undefined);
+            }}
+        >
             {mainMenu
                 .filter((entry) => entry.parentId === null)
                 .map((entry) => {
