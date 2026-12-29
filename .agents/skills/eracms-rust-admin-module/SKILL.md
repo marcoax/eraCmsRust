@@ -48,7 +48,7 @@ Then check every field, column, filter and action against what the code has: `Fi
 
 Check the opposite direction too: every column and input field of the section needs a function that uses it, from the request or from PHP. One that is there only because a shared macro, type or sibling section brings it is an **unused field**: leave it out. When the shared code cannot work without it, that is a missing shared capability, listed with the unsupported options, never a departure to approve. A slide, for example, has no page of its own, so it has no slug and no SEO texts.
 
-Pick constructors and controls from [Admin fields](../../../docs/admin-fields.md). Use the [field inventory](../../../docs/architecture/admin-fields.md) for the form rows of the plan. Distinguish the declared rule from options or values loaded for a record and an Admin User. Check each direct request independently of the React control. For uploads, check file acceptance and storage separately from saving the media ID, replacing it and deleting the record. Report the first unsupported step.
+Pick constructors and controls from [Admin fields](../../../docs/admin-fields.md). Use its [PHP comparison](../../../docs/admin-fields.md#coming-from-eracms-php) for the form rows of the plan. Distinguish the declared rule from options or values loaded for a record and an Admin User. Check each direct request independently of the React control. For uploads, check file acceptance and storage separately from saving the media ID, replacing it and deleting the record. Report the first unsupported step.
 
 Done when every input has a value and a source (request, PHP file and line, or default), and every option is supported or listed as unsupported.
 

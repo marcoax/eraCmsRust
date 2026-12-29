@@ -1,6 +1,6 @@
 # Model layout
 
-Mandatory for every model with an Admin Section. Decided in [#260](https://github.com/marcoax/eraCmsRust/issues/260), from decisions 19–21 of the [field specification](../architecture/admin-fields.md) and [ADR 0004](../adr/0004-model-field-specification.md). This document overrides the generic Laravel for Rust skills, which keep a model's factory in the model file.
+Mandatory for every model with an Admin Section. Decided in [#260](https://github.com/marcoax/eraCmsRust/issues/260), from decisions 19–21 of [ADR 0004](../adr/0004-model-field-specification.md#decisions). This document overrides the generic Laravel for Rust skills, which keep a model's factory in the model file.
 
 A model without an Admin Section may stay in one file, `src/models/<model>.rs`, with its factory, until it needs a second file. From then on it follows this layout.
 
