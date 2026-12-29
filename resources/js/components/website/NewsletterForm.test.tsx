@@ -2,7 +2,7 @@
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
-import { afterEach, expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeAll, expect, it, vi } from 'vite-plus/test';
 import { createWebsiteI18n } from '../../i18n/website';
 import NewsletterForm from './NewsletterForm';
 
@@ -44,6 +44,17 @@ function render(privacyUrl?: string) {
     );
 }
 
+// jsdom has <dialog> without its modal methods.
+beforeAll(() => {
+    HTMLDialogElement.prototype.showModal = function () {
+        this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function () {
+        this.open = false;
+        this.dispatchEvent(new Event('close'));
+    };
+});
+
 afterEach(() => {
     inertia.flash = {};
     inertia.errors = {};
@@ -73,16 +84,23 @@ it('links the privacy page when it has an address', () => {
     expect(container.querySelector('label a')?.getAttribute('href')).toBe('/en/privacy');
 });
 
-it('ties each error to its field, announces the form error and confirms a subscription', () => {
+it('ties a field error to its field and opens the form error in a dialog', () => {
     inertia.errors = { email: 'Taken', form: 'Try again' };
     render();
 
     const email = container.querySelector<HTMLInputElement>('#newsletter-email')!;
     expect(container.querySelector(`#${email.getAttribute('aria-describedby')}`)?.textContent).toBe('Taken');
-    expect(container.querySelector('[role="alert"]')?.textContent).toBe('Try again');
-    expect(container.querySelector('[role="status"]')?.textContent).toBe('');
+    expect(container.querySelector('dialog[open] p')?.textContent).toBe('Try again');
+});
+
+it('confirms a subscription in a dialog that closes', () => {
+    render();
+    expect(container.querySelector('dialog')).toBeNull();
 
     inertia.flash = { newsletterSubscribed: true };
     render();
-    expect(container.querySelector('[role="status"]')?.textContent).toContain('thanks for signing up');
+    expect(container.querySelector('dialog[open] p')?.textContent).toContain('thanks for signing up');
+
+    flushSync(() => container.querySelector<HTMLButtonElement>('dialog button')!.click());
+    expect(container.querySelector('dialog')).toBeNull();
 });

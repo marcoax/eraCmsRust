@@ -2,6 +2,7 @@ import { useForm, usePage } from '@inertiajs/react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { captchaToken, useCaptchaScript } from './captcha';
+import MessageDialog, { type DialogMessage } from './MessageDialog';
 
 /** The reCAPTCHA action the server expects from this form. */
 const CAPTCHA_ACTION = 'newsletter';
@@ -25,6 +26,12 @@ export default function NewsletterForm({ action, captchaKey, privacyUrl }: Newsl
     const element = useRef<HTMLFormElement>(null);
     // The token is asked before the visit starts, so `processing` does not cover it yet.
     const [preparing, setPreparing] = useState(false);
+    // The errors or the flash whose message was closed. Each visit brings new ones, so the next outcome opens again.
+    const [closed, setClosed] = useState<object>();
+    const outcome = errors.form ? form.errors : page.flash;
+    let message: DialogMessage | undefined;
+    if (errors.form) message = { kind: 'error', text: errors.form };
+    else if (subscribed) message = { kind: 'success', text: t('newsletter.subscribed') };
 
     useCaptchaScript(captchaKey, websiteLocale);
 
@@ -96,13 +103,7 @@ export default function NewsletterForm({ action, captchaKey, privacyUrl }: Newsl
                 </label>
             </div>
             {error('privacy')}
-            {errors.form && (
-                <p className="text-accent" role="alert">
-                    {errors.form}
-                </p>
-            )}
-            {/* Always present: a live region added with its text may go unannounced. */}
-            <p role="status">{subscribed && t('newsletter.subscribed')}</p>
+            {message && closed !== outcome && <MessageDialog message={message} onClose={() => setClosed(outcome)} />}
         </form>
     );
 }
