@@ -4,7 +4,7 @@ use laravel::view::{data, view};
 
 use crate::models::Contact;
 
-/// The request a visitor sent from the Contacts page, to the company, as eraCms PHP `ContactRequestNotification`.
+/// The request a visitor sent from the Contacts page, to the company.
 pub struct ContactRequestEmail {
     pub contact: Contact,
 }

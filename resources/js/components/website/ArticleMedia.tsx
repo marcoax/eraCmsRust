@@ -1,4 +1,4 @@
-// eraCms PHP `components/website/partials/page-media-block.blade.php` and `media/carousel.blade.php`.
+// The media of an Article's page, with the carousel.
 import { useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 

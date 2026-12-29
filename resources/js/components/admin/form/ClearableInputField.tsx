@@ -1,4 +1,3 @@
-// Port of eraCmsPhp resources/js/components/admin/ClearableInputComponent.vue and partial/ClearInputBtnComponent.vue.
 import type { ReactNode } from 'react';
 import ClearButton from './ClearButton';
 import { controlAttributes, controlClass, text, type FieldProps } from './types';

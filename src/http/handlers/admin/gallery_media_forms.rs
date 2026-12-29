@@ -1,5 +1,5 @@
-//! The edit form of one Gallery Media, opened in a modal from the Media tab, as eraCms PHP
-//! `AdminAttachedMediaController`. Whoever can edit the record saves every field, the publication included.
+//! The edit form of one Gallery Media, opened in a modal from the Media tab. Whoever can edit the record saves every
+//! field, the publication included.
 
 use laravel::auth::Authenticated;
 use laravel::prelude::*;

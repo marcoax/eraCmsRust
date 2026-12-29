@@ -1,4 +1,3 @@
-// eraCms PHP `website/home.blade.php`, with the latest News in place of its content blocks and product carousel.
 import { useTranslation } from 'react-i18next';
 import { HomeAbout, HomeBanner, type Feature } from '../components/website/home/HomeFeatures';
 import HomeMetrics, { type Metric } from '../components/website/home/HomeMetrics';

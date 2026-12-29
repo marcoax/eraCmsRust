@@ -1,9 +1,7 @@
-// Port of eraCmsPhp admin/inputs/container_media.blade.php with components/admin/form/media-field and saved-file.blade.php,
-// the dropzone of AdminFileUpload.vue and the XHR of composable/useFilePondAction.ts: one card, the dropzone above and
-// the stored file below. An upload is stored at once and its media id goes into the form; the stored file stays shown
-// until the save, and nothing is deleted before it. An image field previews the upload in the dropzone and, on a phone,
-// offers the camera button of AdminFileUpload.vue; its stored image shows its thumbnail, and the thumbnail and the eye
-// preview it in a dialog. Documents open in a new tab.
+// One card, the dropzone above and the stored file below. An upload is stored at once and its media id goes into the
+// form; the stored file stays shown until the save, and nothing is deleted before it. An image field previews the
+// upload in the dropzone and, on a phone, offers a camera button; its stored image shows its thumbnail, and the
+// thumbnail and the eye preview it in a dialog. Documents open in a new tab.
 import 'filepond/dist/filepond.min.css';
 import 'filepond-plugin-image-preview/dist/filepond-plugin-image-preview.min.css';
 import type { ProcessServerConfigFunction } from 'filepond';
@@ -29,7 +27,7 @@ export default function MediaUploadField({ field, id, labelId, value, onChange, 
     const [uploadError, setUploadError] = useState('');
     const pond = useRef<FilePond>(null);
 
-    // FilePond names its file input after the drop text: the field label names it instead, as AdminFileUpload.vue.
+    // FilePond names its file input after the drop text: the field label names it instead.
     useEffect(() => {
         const input = document.getElementById(id)?.querySelector('input[type="file"]');
         if (!input) return;

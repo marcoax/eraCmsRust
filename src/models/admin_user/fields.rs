@@ -58,8 +58,8 @@ impl admin_fields::Field for Email {
     }
 }
 
-/// eraCms PHP `AdminUser::getFieldSpec()`. Only an Admin User who may assign roles reads and writes `role`. A password
-/// is required on Create alone, so the form and the input decide it.
+/// Only an Admin User who may assign roles reads and writes `role`. A password is required on Create alone, so the form
+/// and the input decide it.
 pub(super) fn field_spec() -> FieldSpec {
     FieldSpec::new(AdminUser::SECTION)
         .row([

@@ -13,7 +13,6 @@ const CODE: UniqueText = TEXT.unique(|current_id| {
         .into()
 });
 
-/// eraCms PHP `Widget::getFieldSpec()`.
 pub(super) fn field_spec() -> FieldSpec {
     FieldSpec::translated(Widget::SECTION, Widget::TRANSLATED_ATTRIBUTES)
         .add(Field::unique_text("code", CODE).width("col-span-12 md:col-span-4"))

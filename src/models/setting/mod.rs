@@ -23,7 +23,7 @@ pub struct Setting {
 }
 
 impl Setting {
-    /// The Google Maps browser key of the admin picker and the Contacts map, as eraCms PHP `GMAPS_KEY`.
+    /// The Google Maps browser key of the admin picker and the Contacts map.
     pub async fn google_maps_key() -> laravel::Result<Option<String>> {
         Ok(Self::filled("GMAPS_KEY").await?.map(|key| key.trim().to_owned()))
     }

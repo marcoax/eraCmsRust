@@ -24,7 +24,7 @@ const ACTIVE_OPTIONS: &[(&str, &str)] = &[("0", "list.no"), ("1", "list.yes")];
 #[derive(Serialize)]
 pub struct NoFilters {}
 
-/// A filter of the search bar, as an entry of PHP `field_searchable`. The key belongs to the query binding.
+/// A filter of the search bar. The key belongs to the query binding.
 ///
 /// ```compile_fail
 /// let mut field = app::models::Country::FILTERS[0];
@@ -34,7 +34,7 @@ pub struct NoFilters {}
 pub struct SearchField {
     pub label: &'static str,
     pub kind: FilterKind,
-    /// The roles that may filter by it, as PHP `roles`; empty for all.
+    /// The roles that may filter by it; empty for all.
     pub roles: &'static [&'static str],
     binding: FilterBinding,
 }
@@ -347,7 +347,7 @@ pub struct Suggestion {
 }
 
 impl ListSection {
-    /// The filters the Admin User may use, as PHP `AdminSectionConfig::searchableFields`.
+    /// The filters the Admin User may use.
     pub fn search_for(&self, admin_user: &AdminUser) -> Vec<&SearchField> {
         self.search
             .iter()

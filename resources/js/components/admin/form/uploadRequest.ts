@@ -1,4 +1,4 @@
-// The XHR of every admin upload, after eraCms PHP composable/useFilePondAction.ts.
+// The XHR of every admin upload.
 import type { ProcessServerConfigFunction } from 'filepond';
 import type { TFunction } from 'i18next';
 import { leaveIfSessionEnded } from '../leaveIfSessionEnded';

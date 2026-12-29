@@ -15,7 +15,7 @@ This is a full-stack Laravel for Rust application with an Inertia + React + Type
 - Keep `tests/integration.rs` as the only integration target. Extend the existing resource module first. Register a new responsibility in `tests/<area>/mod.rs` and a new area in `tests/integration.rs`. Import shared helpers from `crate::common`. This placement rule applies to the framework testing skill's examples too.
 - Before any work on an Admin Section, admin route, form, list, field or save operation, read [Extending Admin Sections](docs/agents/admin-sections.md): the second use of a capability must stay local.
 - Consult the [Admin architecture map](docs/architecture/admin.html) and check `docs/architecture-reviews/` for relevant local reviews when available.
-- This is a port of eraCms PHP: `docs/agents/php-parity.md` gives the PHP checkout, the parity rules, and where each area lives there.
+- Take the behaviour of a change from the request, the sibling sections and the current code.
 - `CODING_STANDARDS.md` holds the judgement rules reviews check.
 - Check the installed framework docs first. Never guess Laravel for Rust APIs from Laravel PHP or other Rust frameworks—use the `writing-laravel-rust-apps` skill to locate and read the exact Markdown docs for the installed `laravel-rust` version.
 - Check sibling files before adding new code and match the application's existing patterns. Be disciplined about creating new folders—organize cleanly by domain, lay out every model with an Admin Section as [Model layout](docs/agents/model-layout.md) requires (it overrides the generic skills' rule of one file per model), and group small sets of events or listeners together rather than splitting every type into its own file.

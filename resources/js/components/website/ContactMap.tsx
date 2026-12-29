@@ -40,7 +40,7 @@ function popup(name: string, lines: string[]) {
     return content;
 }
 
-/** eraCms PHP `resources/js/plugins/gmaps.js`, with the company as its one marker. */
+/** The map of the Contacts page, with the company as its one marker. */
 export default function ContactMap({
     position,
     name,

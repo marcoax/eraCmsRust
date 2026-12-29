@@ -1,6 +1,5 @@
-//! The Gallery Media of a record's Media tab, each action saved at once, as eraCms PHP
-//! `AjaxUploadifiveMediaController`, `AjaxMediaListController::updateImagePublication` and `AdminAttachedMediaController`.
-//! Every answer is the tab's two lists as they now are.
+//! The Gallery Media of a record's Media tab, each action saved at once. Every answer is the tab's two lists as they
+//! now are.
 
 use laravel::auth::Authenticated;
 use laravel::http::UploadedFile;

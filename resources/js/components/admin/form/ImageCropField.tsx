@@ -1,7 +1,5 @@
-// Port of eraCmsPhp admin/inputs/cropper.blade.php in container_media.blade.php, with admin/cropper-fields.ts,
-// AdminCropperPreview.vue and the `cropper` destination of AdminFileUpload.vue: the dropzone hands the chosen image to
-// Cropper.js, and the crop leaves with the save as a data URI under the field's `cropped` key. The crop already stored
-// stays shown below until the save replaces it.
+// The dropzone hands the chosen image to Cropper.js, and the crop leaves with the save as a data URI under the field's
+// `cropped` key. The crop already stored stays shown below until the save replaces it.
 import 'cropperjs/dist/cropper.css';
 import 'filepond/dist/filepond.min.css';
 import Cropper from 'cropperjs';
@@ -17,7 +15,7 @@ registerPlugin(FilePondPluginFileValidateType);
 
 const LIST_SEPARATOR = ', ';
 const ZOOM_STEP = 0.1;
-/** eraCms PHP `DataCropper` stores a JPEG. */
+/** The stored crop is a JPEG. */
 const CROP_TYPE = 'image/jpeg';
 const BASE64_MARKER = ';base64,';
 const TOOLBAR_BUTTON = 'btn btn-outline';
@@ -64,7 +62,7 @@ export default function ImageCropField({ field, id, labelId, value, onChange, er
         return () => form?.removeEventListener('submit', guardSubmit, true);
     }, []);
 
-    // FilePond names its file input after the drop text: the field label names it instead, as AdminFileUpload.vue.
+    // FilePond names its file input after the drop text: the field label names it instead.
     useEffect(() => {
         document.getElementById(id)?.querySelector('input[type="file"]')?.setAttribute('aria-labelledby', labelId);
     });

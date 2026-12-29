@@ -64,8 +64,7 @@ impl ValidatesRequest for AdminUserInput {
         Ok(true)
     }
 
-    /// Every rule of the form runs here, so a refused save shows all its errors together, as eraCms PHP
-    /// `AdminFormRequest`.
+    /// Every rule of the form runs here, so a refused save shows all its errors together.
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
         let actor = request.user::<AdminUser>().await?.or_abort(403)?;
         let current_id: Option<u64> = request.route("admin_user").and_then(|id| id.parse().ok());

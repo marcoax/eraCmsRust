@@ -48,8 +48,8 @@ translated_fields! {
 }
 
 impl Category {
-    /// The Categories a relation offers, by title in the Primary Locale, the order eraCms PHP gives the options of a
-    /// translated relation. As a parent of `child`, neither it nor its descendants are offered.
+    /// The Categories a relation offers, by title in the Primary Locale. As a parent of `child`, neither it nor its
+    /// descendants are offered.
     pub(super) async fn options(child: Option<u64>) -> laravel::Result<Vec<RelationOption>> {
         // Read apart from the titles: an untitled Category still links its descendants to `child`.
         let parents: HashMap<u64, Option<u64>> = match child {

@@ -1,5 +1,4 @@
-// Port of eraCmsPhp the hint of admin/inputs/label.blade.php: an info icon opening BasePopOver.vue (vue3-popper, shown on
-// hover, below the icon, with an arrow), and the same text for screen readers.
+// An info icon opening a popover (shown on hover, below the icon, with an arrow), and the same text for screen readers.
 import { useState } from 'react';
 
 export default function FieldTip({ id, text }: { id: string; text: string }) {

@@ -1,4 +1,4 @@
-//! The footer of the website pages, as eraCms PHP `resources/views/components/website/partials/footer.blade.php`.
+//! The footer of the website pages.
 
 use serde::Serialize;
 
@@ -10,7 +10,7 @@ use crate::http::handlers::newsletter_subscriptions;
 use crate::http::website_menu::{MenuEntry, support_links};
 use crate::models::{Article, Setting, Social, SortedBuilder};
 
-/// eraCms PHP finds these pages by the ids of its dump. Here the slug in the Primary Locale names them.
+/// These pages are found by their slug in the Primary Locale.
 const PRIVACY_SLUG: &str = "privacy";
 const COOKIE_SLUG: &str = "cookie-policy";
 
@@ -23,7 +23,7 @@ const FOOTER_CONTACT: &str = "widgets:footer_contact";
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WebsiteFooter {
     year: i16,
-    /// The framework version, as eraCms PHP prints the one of Laravel.
+    /// The framework version.
     version: &'static str,
     company: Company,
     #[serde(skip_serializing_if = "Option::is_none")]

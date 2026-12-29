@@ -1,5 +1,5 @@
-//! The parts of the Home below and around its Article, after eraCms PHP `website/home.blade.php`. Each is read in one
-//! Website Locale without fallback: a record without a text there is left out.
+//! The parts of the Home below and around its Article. Each is read in one Website Locale without fallback: a record
+//! without a text there is left out.
 
 use laravel::model::Relation;
 use serde::Serialize;
@@ -14,9 +14,9 @@ use crate::models::{
 
 const SLIDER_TYPE: &str = "HP_SLIDER_TYPE";
 const SLIDER_SORT: &str = "home:hpslider.sort";
-/// eraCms PHP `config/eraCms/admin/path.php` `video_repository`.
+/// Where the videos of the home are served from.
 const VIDEO_REPOSITORY: &str = "/media/video/";
-/// eraCms PHP finds these pages by the ids of its dump. Here the slug in the Primary Locale names them.
+/// These pages are found by their slug in the Primary Locale.
 const ABOUT_SLUG_ITALIAN: &str = "azienda";
 const ABOUT_SLUG: &str = "company";
 const BANNER_SLUG: &str = "call-to-action-banner";

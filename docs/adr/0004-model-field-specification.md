@@ -6,7 +6,7 @@ Accepted on 19 December 2026 and adopted by every Admin Section with [#262](http
 
 This section describes the code before the decision.
 
-PHP builds a keyed field specification before rendering. In Rust, asking Article for its form fields loads its parent tree. An upload needs one field's limits and destination. Today Article and Example repeat the association between key and upload configuration, and the shared handler selects them by name. A third registered section can display the right limits and still receive a 404.
+Asking Article for its form fields loads its parent tree. An upload needs one field's limits and destination. Today Article and Example repeat the association between key and upload configuration, and the shared handler selects them by name. A third registered section can display the right limits and still receive a 404.
 
 Country already shares a decimal rule across form and inline edits. Its ISO code still declares uppercase conversion twice. Newsletter shows why a list must work without implementing a form.
 
@@ -35,7 +35,7 @@ The twenty-one decisions agreed for the specification, by subject. [Admin fields
 
 **Translations**
 
-8. The model declares its translated attributes once, as PHP `$translatedAttributes`. The specification derives the per-locale fields from that list. Being translated grants no permission and does not decide where a value is required.
+8. The model declares its translated attributes once. The specification derives the per-locale fields from that list. Being translated grants no permission and does not decide where a value is required.
 9. For a translated attribute, `required()` applies to the Primary Locale and `required_in_each_locale()` to every website language. The form and the server follow the same choice.
 
 **Values and access**

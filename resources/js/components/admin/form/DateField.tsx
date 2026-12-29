@@ -1,4 +1,3 @@
-// Port of eraCmsPhp DatePickerObject as DateComponent draws it with admin/inputs/input.blade.php.
 import { controlAttributes, controlClass, text, type FieldProps } from './types';
 import { DATE_PICKER, useDatePicker } from './useDatePicker';
 

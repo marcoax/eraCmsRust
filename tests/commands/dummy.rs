@@ -263,12 +263,12 @@ async fn the_sample_content_is_connected_on_the_website_and_in_the_admin(app: Ap
         .await
         .assert_inertia()
         .has_count("rows", 3)
-        .equals("rows.0.cells.1.value", "websites built with eraCms PHP");
+        .equals("rows.0.cells.1.value", "websites built with eraCms");
     let italian = MetricTranslation::query()
         .filter(MetricTranslation::locale.eq("it") & MetricTranslation::metric_id.eq(metrics[0].id))
         .sole()
         .await?;
-    assert_eq!(italian.title, "siti realizzati con eraCms PHP");
+    assert_eq!(italian.title, "siti realizzati con eraCms");
 
     let tags = Tag::query().with(Tag::translations).order_by(Tag::id).get().await?;
     let title = |tag: &Tag, locale: &str| {

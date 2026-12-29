@@ -7,7 +7,7 @@ import Sharer from '../components/website/Sharer';
 
 const CRUMB_SEPARATOR = '/';
 
-/** A `<br>` typed in the title breaks the heading line, as eraCms PHP `headingTitle()`; the rest stays text. */
+/** A `<br>` typed in the title breaks the heading line; the rest stays text. */
 function headingTitle(title: string) {
     return title.split(TITLE_LINE_BREAK).flatMap((line, index) => (index === 0 ? [line] : [<br key={index} />, line]));
 }

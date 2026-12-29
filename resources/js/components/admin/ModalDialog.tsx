@@ -1,6 +1,6 @@
-// Port of eraCmsPhp BaseComponent/ModalComponent.vue: the dialog of the admin's modal forms, a sheet at the bottom of a
-// phone's screen. It lives in <body>, out of the form of the page that opens it. Not a native <dialog>: that would cover
-// the toasts and the calendars, which are drawn in <body> too.
+// The dialog of the admin's modal forms, a sheet at the bottom of a phone's screen. It lives in <body>, out of the form
+// of the page that opens it. Not a native <dialog>: that would cover the toasts and the calendars, which are drawn in
+// <body> too.
 import { type MouseEvent, type ReactNode, useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';

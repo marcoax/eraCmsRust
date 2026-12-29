@@ -23,7 +23,7 @@ interface Props {
 }
 
 /**
- * The Fullscreen Menu of eraCms PHP `navigation/overlay_menu.blade.php`, and the button of the bar that opens it.
+ * The Fullscreen Menu, and the button of the bar that opens it.
  *
  * A native modal dialog: the browser makes the page behind it inert, closes it on Escape and returns the focus.
  */
@@ -129,7 +129,7 @@ interface TopEntryProps {
     onToggle: () => void;
 }
 
-/** eraCms PHP `overlay_item.blade.php`, or `overlay_dropdown.blade.php` for an entry with children. */
+/** A top entry of the menu: a link, or a toggle for an entry with children. */
 function TopEntry({ entry, number, childEntries, currentId, isActive, isOpen, onToggle }: TopEntryProps) {
     const { t } = useTranslation('website');
     const childrenId = useId();

@@ -1,6 +1,5 @@
-//! The shared Create and Edit flow for sections with a form, as in eraCms PHP `AdminPagesController`. Each supplies its
-//! form declaration and its rules through `AdminForm` and its save through `AdminFormProcessor`, this flow prepares the
-//! pages and handles the save.
+//! The shared Create and Edit flow for sections with a form. Each supplies its form declaration and its rules through
+//! `AdminForm` and its save through `AdminFormProcessor`, this flow prepares the pages and handles the save.
 //!
 //! A page's own query string is the list's, carried along to come back to the same page, filters and order.
 
@@ -86,7 +85,7 @@ pub async fn destroy<S: AdminList>(
     Ok(Redirect::back())
 }
 
-/// The generic admin form page drawing the section's form declaration, as eraCms PHP `admin/edit.blade.php`.
+/// The generic admin form page drawing the section's form declaration.
 async fn form_page<S: AdminForm>(record: Option<&S>, request: &Request) -> laravel::Result<Response> {
     let query = list_query(request);
     let user = request.user::<AdminUser>().await?.or_abort(403)?;

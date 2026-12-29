@@ -1,5 +1,5 @@
-//! Google reCAPTCHA v3 for the website forms, as eraCms PHP `app/eraCms/Rules/GoogleRecaptcha.php`. Its keys are the
-//! Settings `captcha_site` and `captcha_secret`, and without a site key there is no check.
+//! Google reCAPTCHA v3 for the website forms. Its keys are the Settings `captcha_site` and `captcha_secret`, and
+//! without a site key there is no check.
 
 use std::net::IpAddr;
 

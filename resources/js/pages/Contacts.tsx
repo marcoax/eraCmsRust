@@ -18,7 +18,6 @@ interface Props {
     form?: { action: string; captchaKey?: string };
 }
 
-/** eraCms PHP `website/contacts.blade.php`. */
 export default function Contacts({ title, description, company, map, form }: Props) {
     const { name } = usePage<{ name: string }>().props;
     const { address, locality, phone, fax, email } = company;

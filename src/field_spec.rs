@@ -167,7 +167,7 @@ impl Field {
         self
     }
 
-    /// CSS classes added to the control itself, inside its grid width, as PHP `cssClass`.
+    /// CSS classes added to the control itself, inside its grid width.
     pub fn class(mut self, class: &'static str) -> Self {
         self.class = Some(class);
         self
@@ -343,7 +343,6 @@ impl Field {
                     end_label: "field.dateEnd",
                 },
             ),
-            // eraCms PHP `GeoMap` `cssClassElement`.
             Definition::Coordinates { lng } => {
                 FormField::new(key, label, crate::admin_form::coordinates(lng)).width("col-span-12 sm:col-span-10")
             }

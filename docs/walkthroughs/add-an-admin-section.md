@@ -1,6 +1,6 @@
 # Walkthrough: add an Admin Section with the skill
 
-This page follows a real run of the `eracms-rust-admin-module` skill in Claude Code, from the request to the finished section. The example is an **Events** section, an entity that eraCms PHP does not have.
+This page follows a real run of the `eracms-rust-admin-module` skill in Claude Code, from the request to the finished section. The example is an **Events** section.
 
 **[Watch the video](https://www.youtube.com/watch?v=Abw3Ey-X9hI)** (1:40, no audio): the same example, with the code and the plan abridged and the waiting times cut.
 
@@ -24,11 +24,11 @@ Edit inline: published only.
 Events have no page on the website.
 ```
 
-List the fields and say which are required or translated, then describe the list, its filters and what can be edited inline. Whatever you leave out comes from eraCms PHP or from the defaults of the skill.
+List the fields and say which are required or translated, then describe the list, its filters and what can be edited inline. Whatever you leave out comes from the defaults of the skill.
 
 ## 2. What the skill asked
 
-**Who can use the section?** The request does not say, and the skill always asks for an entity that PHP does not have. The answer was `su` and `admin`, so the `user` role is refused.
+**Who can use the section?** The request does not say, so the skill asks. The answer was `su` and `admin`, so the `user` role is refused.
 
 Everything else came from the request or the defaults:
 

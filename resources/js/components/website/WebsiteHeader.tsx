@@ -5,7 +5,7 @@ import SlideMenu from './SlideMenu';
 import FullscreenMenu from './FullscreenMenu';
 import LanguageSelector from './LanguageSelector';
 
-/** The scroll of eraCms PHP `features/homeHeader.js` past which the bar turns solid. */
+/** The scroll past which the bar turns solid. */
 const SCROLL_THRESHOLD = 100;
 
 export type MenuType = 'default' | 'slide' | 'fullscreen';

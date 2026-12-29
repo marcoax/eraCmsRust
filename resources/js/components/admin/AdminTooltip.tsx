@@ -1,4 +1,3 @@
-// Port of eraCmsPhp resources/js/components/admin/AdminTooltip.vue and ui/tooltip/TooltipContent.vue.
 import { useLayoutEffect, useRef, useState, type FocusEvent, type PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -103,9 +102,8 @@ function Tooltip({ trigger, preferred, text }: { trigger: Element; preferred: To
 }
 
 /**
- * A tooltip on one `side` of its trigger (`bottom` unless given, as in PHP): spread `triggerProps` on the trigger
- * and render `tooltip` anywhere. Pointer hover opens it after a delay, keyboard focus at once, as with the reka
- * tooltip of the PHP admin.
+ * A tooltip on one `side` of its trigger (`bottom` unless given): spread `triggerProps` on the trigger and render
+ * `tooltip` anywhere. Pointer hover opens it after a delay, keyboard focus at once.
  */
 export function useAdminTooltip(
     text: string,

@@ -32,7 +32,7 @@ pub async fn destroy<S: AdminList>(
     let found = records.len();
     let mut deleted = 0;
 
-    // One transaction per record, as PHP sends one request per row: a failure leaves the others deleted.
+    // One transaction per record: a failure leaves the others deleted.
     for record in records {
         let id = record.id();
         match delete_with_gallery(record, &admin_user).await {

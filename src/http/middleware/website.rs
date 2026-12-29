@@ -20,8 +20,7 @@ pub async fn set_website_locale(request: Request, next: Next) -> laravel::Result
     Ok(next.run(request).await)
 }
 
-/// Refuses a route whose capability is off, as eraCms PHP `CapabilityEnabled`: 404 to a request that expects JSON,
-/// the Home for every other.
+/// Refuses a route whose capability is off: 404 to a request that expects JSON, the Home for every other.
 #[middleware]
 pub(crate) async fn require_capability(
     request: Request,

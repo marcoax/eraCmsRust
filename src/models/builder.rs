@@ -10,7 +10,7 @@ pub trait HasActiveStatus: Sized {
     fn active_column() -> Column<Self, bool>;
 }
 
-/// A record placed by a nullable `sort` position, read in that order by eraCms PHP `EraCmsBuilder::sorted()`.
+/// A record placed by a nullable `sort` position, read in that order by `sorted`.
 pub trait HasSortPosition: HasActiveStatus + Model {
     fn sort_column() -> Column<Self, Option<i32>>;
 }
@@ -37,7 +37,7 @@ where
 }
 
 pub trait SortedBuilder: StatusBuilder {
-    /// The active records by ascending position, a missing one first as in MySQL under eraCms PHP.
+    /// The active records by ascending position, a missing one first.
     fn sorted(self) -> Self;
 }
 

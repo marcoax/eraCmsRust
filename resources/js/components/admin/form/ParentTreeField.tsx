@@ -1,4 +1,4 @@
-// Native relation select, as eraCms PHP SelectBaseComponent draws both flat and tree choices.
+// Native relation select, for both flat and tree choices.
 import { controlAttributes, controlClass, text, type FieldProps } from './types';
 
 export default function ParentTreeField(props: FieldProps) {

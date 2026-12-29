@@ -1,4 +1,4 @@
-/// The information request the website's form sends, as eraCms PHP `form_validation.contacts`.
+/// The information request the website's form sends.
 #[laravel::input]
 #[validate(anyone)]
 pub struct ContactRequest {

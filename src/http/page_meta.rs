@@ -1,4 +1,4 @@
-//! The head metadata of the website pages, as eraCms PHP `app/eraCms/SeoTools/PageMeta.php`.
+//! The head metadata of the website pages.
 
 use laravel::head::{Head, OgImage, Robots, TwitterCard};
 use laravel::prelude::Request;
@@ -82,7 +82,7 @@ fn has_page(query: &str) -> bool {
         .any(|pair| pair.split_once('=').map_or(pair, |(name, _)| name) == "page")
 }
 
-/// As Laravel's `Str::limit`, which eraCms PHP uses.
+/// The first characters of `text`, closed by an ellipsis when some are left out.
 fn limit(text: String) -> String {
     match text.char_indices().nth(DESCRIPTION_LENGTH) {
         Some((end, _)) => format!("{}...", text[..end].trim_end()),

@@ -1,7 +1,7 @@
 //! The sanitizer of the HTML written in the admin's rich text editor. It keeps the markup listed in
-//! `richTextAllowlist.json`, which RichTextEditor.tsx reads too, and of the toolbar's styles, as eraCms PHP's TinyMCE
-//! writes them, alignment and indent as block styles and the page break as the `<!-- pagebreak -->` comment the website
-//! splits the page on.
+//! `richTextAllowlist.json`, which RichTextEditor.tsx reads too, and of the toolbar's styles, as TinyMCE wrote them in
+//! existing texts, alignment and indent as block styles and the page break as the `<!-- pagebreak -->` comment the
+//! website splits the page on.
 
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};

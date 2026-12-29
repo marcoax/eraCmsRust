@@ -1,9 +1,9 @@
-// Port of eraCmsPhp's BasePassword field: the input and the button that shows what was typed.
+// The input and the button that shows what was typed.
 import { useState } from 'react';
 
 type PasswordFieldProps = {
     id: string;
-    /** Without one the field is named by its placeholder, as on the PHP reset page. */
+    /** Without one the field is named by its placeholder. */
     label?: string;
     name?: string;
     required?: boolean;

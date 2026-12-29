@@ -42,7 +42,7 @@ html:root {
     --ck-color-switch-button-on-hover-background: var(--success);
 }
 
-/* eraCmsPhp ModalWysiwygField.vue: the editing area's height. */
+/* The editing area's height. */
 .ck-editor__editable {
     min-height: 150px;
 }
@@ -54,7 +54,7 @@ html:root {
     border-radius: var(--radius);
 }
 
-/* PHP's page editor writes in an iframe, out of reach of Tailwind's preflight: here the text keeps its formatting. */
+/* Undoes Tailwind's preflight inside the editor, so the text keeps its formatting. */
 .ck-content {
     :is(ul, ol) {
         padding-left: 1.5em;

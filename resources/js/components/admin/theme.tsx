@@ -1,5 +1,3 @@
-// Port of eraCmsPhp resources/js/admin/theme.ts.
-
 /** `localStorage` key holding the admin colour scheme chosen by the Admin User, read by the script in views/admin.html. */
 const THEME_STORAGE_KEY = 'admin-theme';
 

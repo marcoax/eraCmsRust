@@ -65,8 +65,8 @@ export type FormField = {
 };
 
 /**
- * A file a record holds, as eraCmsPhp saved-file.blade.php shows it. With a `thumbnail` it is an image whose `url` is
- * its preview; without one `url` is the file itself.
+ * A file a record holds. With a `thumbnail` it is an image whose `url` is its preview; without one `url` is the
+ * file itself.
  */
 export type StoredFile = { name: string; url: string | null; thumbnail: string | null };
 
@@ -112,7 +112,7 @@ export type RelationOption<T = number> = {
 
 export type FieldValue = string | number | boolean | number[] | null;
 
-/** What every Field Kind component receives: the ids tie it to its label and error, as `AdminForm::accessibilityIds` in PHP. */
+/** What every Field Kind component receives: the ids tie it to its label and error. */
 export type FieldProps = {
     /** The declaration the control draws, with its kind-specific options. */
     field: FormField;

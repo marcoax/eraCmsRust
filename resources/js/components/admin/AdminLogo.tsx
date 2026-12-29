@@ -1,4 +1,3 @@
-// Port of eraCmsPhp resources/views/components/admin/ui/logo.blade.php.
 import { useTranslation } from 'react-i18next';
 
 /** The logo on light, the white one on dark; `className` sizes both images (e.g. `h-[28px]`). */

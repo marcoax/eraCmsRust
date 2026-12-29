@@ -88,8 +88,7 @@ pub(super) async fn file_rules(file: &UploadedFile, field: UploadField) -> larav
     Ok(rules)
 }
 
-/// An image whose width and height are both within the limit, as Laravel PHP
-/// `dimensions:max_width=…,max_height=…`, which laravel-rust lacks.
+/// An image whose width and height are both within the limit, a rule laravel-rust lacks.
 struct MaxDimension(u32);
 
 impl ValidationRule for MaxDimension {

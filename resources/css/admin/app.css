@@ -1,7 +1,4 @@
-/*
- * The eraCms PHP admin stylesheet (eraCmsPhp resources/css/admin/app.css), loaded only by the admin root view.
- * Only the imports and the @source lines differ: the files the PHP admin pages use are added as they are needed.
- */
+/* The admin stylesheet, loaded only by the admin root view. */
 @import 'tailwindcss' source(none);
 @import 'tw-animate-css';
 @import '@fortawesome/fontawesome-free/css/all.css';
@@ -149,7 +146,7 @@
     }
 }
 
-/* The notifier dialog's buttons (NotifierHost.vue, scoped style there). */
+/* The notifier dialog's buttons. */
 .notifier-action {
     min-width: 80px;
     min-height: 44px;
@@ -163,7 +160,7 @@
     text-transform: none;
 }
 
-/* The toaster's close button (AppToaster.vue, global style there). */
+/* The toaster's close button. */
 .app-toaster[data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-close-button] {
     width: 24px;
     height: 24px;

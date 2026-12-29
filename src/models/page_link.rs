@@ -1,5 +1,5 @@
 //! The link of a site button as a model's input receives it: a full URL, used as is, or the id of the Article whose
-//! address the button takes. Port of eraCms PHP `Rules\PageLink`.
+//! address the button takes.
 
 use laravel::http::client::reqwest::Url;
 use laravel::validation::{Field, RuleError, ValidationRule};

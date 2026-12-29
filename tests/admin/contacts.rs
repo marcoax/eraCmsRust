@@ -151,7 +151,7 @@ async fn the_list_shows_the_latest_request_first(app: Application) -> laravel::R
     Ok(())
 }
 
-/// eraCms PHP orders on MySQL, where a missing value sorts below every text, the empty one included.
+/// A missing value sorts below every text, the empty one included.
 #[laravel::test]
 async fn every_orderable_column_sorts_both_ways(app: Application) -> laravel::Result<()> {
     let session = login(&app, "admin").await?;
@@ -290,7 +290,7 @@ async fn requests_have_no_form_and_are_never_deleted(app: Application) -> larave
     Ok(())
 }
 
-/// As the website form may leave it out: PHP stores an empty surname and an unread request.
+/// As the website form may leave it out: the surname is stored empty and the request unread.
 #[laravel::test]
 async fn a_request_without_optional_values_is_unread(_app: Application) -> laravel::Result<()> {
     let id = create!(Contact {

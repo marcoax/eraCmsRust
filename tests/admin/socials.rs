@@ -12,7 +12,7 @@ const LIST: &str = "/admin-era/list/socials";
 const CREATE: &str = "/admin-era/create/socials";
 const LOGIN: &str = "/admin-era/login";
 
-/// eraCms PHP `SocialIconValidationTest`.
+/// Values that must be refused as icons: injected markup, class lists and incomplete or overlong stacks.
 const HOSTILE_ICONS: [&str; 8] = [
     "x\" onmouseover=\"alert(1)",
     "x\"></i><script>alert(1)</script>",
@@ -335,7 +335,7 @@ async fn socials_are_listed_by_sort_and_each_column_but_dates_is_inline(app: App
     Ok(())
 }
 
-/// eraCms PHP orders on MySQL, where a NULL sorts below every number.
+/// A NULL sorts below every number.
 #[laravel::test]
 async fn socials_without_a_position_sort_as_on_mysql(app: Application) -> laravel::Result<()> {
     let session = login(&app, "user").await?;

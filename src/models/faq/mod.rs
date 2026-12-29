@@ -28,7 +28,7 @@ pub struct Faq {
     pub translation: HasOne<FaqTranslation>,
 }
 
-// eraCms PHP declares a slug but its table has no such column, so the `slug` of this block stays empty.
+// A FAQ has no slug column, so the `slug` of this block stays empty.
 translated_fields! {
     record: Faq,
     translation: FaqTranslation(faq_id, faq),

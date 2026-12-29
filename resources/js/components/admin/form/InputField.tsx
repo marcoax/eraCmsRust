@@ -1,4 +1,3 @@
-// Port of eraCmsPhp resources/views/admin/inputs/input.blade.php as StringComponent draws it.
 import { controlAttributes, controlClass, text, type FieldProps } from './types';
 
 export default function InputField(props: FieldProps) {

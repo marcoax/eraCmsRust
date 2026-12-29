@@ -11,7 +11,7 @@ const ICONS = {
     error: 'fa-circle-xmark text-accent',
 };
 
-/** eraCms PHP `notifyAlert`: the outcome of an action, over the page until the visitor closes it. */
+/** The outcome of an action, over the page until the visitor closes it. */
 export default function MessageDialog({ message, onClose }: { message: DialogMessage; onClose: () => void }) {
     const { t } = useTranslation('website');
     const id = useId();

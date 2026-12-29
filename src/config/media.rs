@@ -1,4 +1,4 @@
-//! What an upload may be, after eraCms PHP `config/eraCms/media.php` and `MediaUploadConstraints`.
+//! What an upload may be.
 
 /// The type, size and, for an image, the dimensions an upload field accepts.
 #[derive(Debug, Clone, Copy)]
@@ -11,7 +11,7 @@ pub struct UploadLimits {
 }
 
 impl UploadLimits {
-    /// The MIME types of `extensions` the browser may report, each once, as eraCms PHP `MediaUploadConstraints::accept`.
+    /// The MIME types of `extensions` the browser may report, each once.
     pub fn accept(&self) -> Vec<&'static str> {
         let mut accept = Vec::new();
         for mime_type in self.extensions.iter().flat_map(|extension| mime_types(extension)) {
@@ -35,7 +35,7 @@ const MIME_TYPES: [(&str, &[&str]); 8] = [
     ("doc", &["application/msword"]),
 ];
 
-/// Refuses an extension no upload field can take, as eraCms PHP "Unsupported media extension".
+/// Refuses an extension no upload field can take.
 pub fn mime_types(extension: &str) -> &'static [&'static str] {
     MIME_TYPES
         .iter()
@@ -56,8 +56,7 @@ pub const IMAGES: UploadLimits = UploadLimits {
     max_dimension: Some(3000),
 };
 
-/// An image variant the admin or the website shows, after a preset of eraCms PHP `config/eraCms/image.php`: always a
-/// JPEG on a white matte, never larger than the original.
+/// An image variant the admin or the website shows: always a JPEG on a white matte, never larger than the original.
 #[derive(Debug, Clone, Copy)]
 pub struct ImagePreset {
     /// Names the cached file, as `<name>-<preset>.jpg`.
@@ -84,7 +83,7 @@ pub const MEDIUM: ImagePreset = ImagePreset {
     quality: 60,
 };
 
-/// The image of a News card, the `defaults` preset of eraCms PHP.
+/// The image of a News card.
 pub const CARD: ImagePreset = ImagePreset {
     name: "card",
     width: 640,

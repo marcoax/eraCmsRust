@@ -1,5 +1,4 @@
-// Port of eraCmsPhp resources/js/components/admin/NotifierHost.vue, ui/alert-dialog/AlertDialogContent.vue and ui/sonner/AppToaster.vue:
-// the toasts and the confirmation dialog of the admin.
+// The toasts and the confirmation dialog of the admin.
 import { usePage } from '@inertiajs/react';
 import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -40,7 +39,7 @@ export function notifyAdmin(message: string, kind: AdminNotice['kind'] = 'succes
     }
 }
 
-/** Rich colors read these variables: they point at the status tokens, as in the PHP admin. */
+/** Rich colors read these variables: they point at the status tokens. */
 const statusColors = {
     '--success-bg': 'var(--success)',
     '--success-border': 'var(--success)',

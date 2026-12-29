@@ -35,7 +35,7 @@ impl AdminForm for News {
         Ok(spec.form_fields_with(populated))
     }
 
-    /// A new record starts with today as its publication date, as in eraCms PHP.
+    /// A new record starts with today as its publication date.
     async fn extra_values(record: Option<&Self>) -> laravel::Result<Map<String, Value>> {
         let mut values = Self::text_form_values(record).await?;
         if record.is_none() {

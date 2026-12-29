@@ -38,10 +38,6 @@ Multi-context repo (presence of `GLOSSARY-MAP.md` at the root):
         └── docs/adr/
 ```
 
-## Porting from eraCms PHP
-
-For parity with the original PHP eraCms, read `docs/agents/php-parity.md`: where the PHP checkout is, the parity rules, and the PHP location of each area.
-
 ## Use the glossary's vocabulary
 
 When your output names a domain concept (in an issue title, a refactor proposal, a hypothesis, a test name), use the term as defined in `GLOSSARY.md`. Don't drift to synonyms the glossary explicitly avoids.

@@ -1,4 +1,4 @@
-// CKEditor 5 with the toolbar of the eraCms PHP Article page (admin/cms.js TinyMCE `toolbar`), loaded by RichTextField.
+// CKEditor 5 with the admin's toolbar, loaded by RichTextField.
 import { CKEditor } from '@ckeditor/ckeditor5-react';
 import {
     AlignmentEditing,
@@ -49,8 +49,10 @@ import {
 } from './richTextAllowlist';
 import { text, type FieldProps } from './types';
 
-/** `undo redo | styleselect | bold italic | bullist numlist outdent indent | link | code | pagebreak`; PHP's `insertfile` has
- * no counterpart here: uploads come with Media. */
+/**
+ * `undo redo | styleselect | bold italic | bullist numlist outdent indent | link | code | pagebreak`. Uploads come
+ * with Media.
+ */
 const TOOLBAR = [
     'undo',
     'redo',
@@ -98,7 +100,7 @@ const block = (model: string) => (editor: Editor) =>
         }
     });
 
-/** TinyMCE 4's default `style_formats`, the menu of the PHP toolbar's `styleselect`, with its labels and order. */
+/** TinyMCE 4's default `style_formats`, the menu of the toolbar's `formats` dropdown, with its labels and order. */
 const FORMATS: { menu: string; items: Record<string, Format> }[] = [
     {
         menu: 'Headings',
@@ -147,7 +149,7 @@ const FORMATS_MENU: DropdownMenuDefinition = FORMATS.map(({ menu, items }) => ({
     children: Object.entries(items).map(([id, { label }]) => ({ id, label })),
 }));
 
-/** The toolbar's `formats` dropdown, PHP's `styleselect`: one nested menu per group of FORMATS. */
+/** The toolbar's `formats` dropdown: one nested menu per group of FORMATS. */
 class Formats extends Plugin {
     static get requires() {
         return [Heading, Underline, Strikethrough, Superscript, Subscript, Code, BlockQuote, AlignmentEditing];
@@ -216,7 +218,10 @@ class PaddingIndent extends Plugin {
     }
 }
 
-/** The page break as eraCms PHP stores it and the website splits the page on, alone or in the paragraph TinyMCE wrapped it in. */
+/**
+ * The page break as it is stored and the website splits the page on, alone or in the paragraph TinyMCE wrapped it
+ * in.
+ */
 const PAGE_BREAK = '<!-- pagebreak -->';
 const STORED_PAGE_BREAK = /<p>\s*<!-- pagebreak -->\s*<\/p>|<!-- pagebreak -->/g;
 /** What CKEditor's PageBreak reads and writes. */
@@ -388,7 +393,7 @@ export default function RichTextEditor({
         return () => form.removeEventListener('submit', keepSourceEdits);
     }, [editor]);
 
-    // As in PHP, the field label is not a `<label for>` target: a click on it focuses the editor.
+    // The field label is not a `<label for>` target: a click on it focuses the editor.
     useEffect(() => {
         const caption = document.getElementById(labelId);
         if (!editor || !caption) return;

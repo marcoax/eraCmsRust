@@ -1,6 +1,4 @@
-// Port of eraCmsPhp admin/helper/form_media_upload, media_category, media_images, media_docs, media_actions and
-// resources/js/admin/media-gallery.ts: the Media tab of a saved record. Every action is saved at once, apart from the
-// form's own save.
+// The Media tab of a saved record. Every action is saved at once, apart from the form's own save.
 import 'filepond/dist/filepond.min.css';
 import type { ProcessServerConfigFunction } from 'filepond';
 import FilePondPluginFileValidateType from 'filepond-plugin-file-validate-type';

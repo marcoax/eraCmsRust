@@ -51,4 +51,4 @@ Filters match substrings. Keep both trailing colons and append `-- --list` to ch
 
 Read [Extending Admin Sections](docs/agents/admin-sections.md) first: it owns the rules, by hand or with an agent.
 
-With Claude Code, run `/eracms-rust-admin-module <entity>` to add a new section. It checks what already exists, compares with eraCms PHP when the entity comes from there, and proposes a plan for your approval before writing code. The [walkthrough](docs/walkthroughs/add-an-admin-section.md) follows a real run from the request to the finished section. To change the fields of an existing section, follow the guide instead. [Admin fields](docs/admin-fields.md) lists every field type.
+With Claude Code, run `/eracms-rust-admin-module <entity>` to add a new section. It checks what already exists and proposes a plan for your approval before writing code. The [walkthrough](docs/walkthroughs/add-an-admin-section.md) follows a real run from the request to the finished section. To change the fields of an existing section, follow the guide instead. [Admin fields](docs/admin-fields.md) lists every field type.

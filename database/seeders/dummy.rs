@@ -1,6 +1,5 @@
 //! The Dummy profile: the pages and their menus, the Example, the Socials, the Metrics, the Tags, the Widgets, the
-//! FAQs, the News, the home slides, the Categories, the Projects and the Products of eraCms PHP `db/era_install.sql`,
-//! limited to what this port offers.
+//! FAQs, the News, the home slides, the Categories, the Projects and the Products.
 
 use laravel::db::seeder;
 use laravel::model::{create, update};
@@ -547,7 +546,7 @@ fn example_text(locale: &str) -> ExampleTextInput {
     }
 }
 
-/// The four Socials of the PHP dump, the first two inactive as there.
+/// Four Socials, the first two inactive.
 async fn sample_socials() -> laravel::Result<()> {
     let socials = [
         ("facebook", "facebook", "http://www.facebook.com", 10, false),
@@ -581,7 +580,7 @@ async fn sample_socials() -> laravel::Result<()> {
     Ok(())
 }
 
-/// The marker of the Contacts map, at the sample coordinates of eraCms PHP.
+/// The marker of the Contacts map, at sample coordinates.
 async fn sample_map_position() -> laravel::Result<()> {
     for (key, sample) in [("LAT", "45.612310"), ("LNG", "9.694187")] {
         if Setting::filled(key).await?.is_none() {
@@ -592,7 +591,7 @@ async fn sample_map_position() -> laravel::Result<()> {
     Ok(())
 }
 
-/// The three Metrics of the PHP dump, titled in each Website Locale.
+/// Three Metrics, titled in each Website Locale.
 async fn sample_metrics() -> laravel::Result<()> {
     // A Metric counts whole numbers, so the unit carries the decimals of a version. The versions are those of
     // `Cargo.toml`.
@@ -601,8 +600,8 @@ async fn sample_metrics() -> laravel::Result<()> {
             100,
             Some("+"),
             10,
-            "websites built with eraCms PHP",
-            "siti realizzati con eraCms PHP",
+            "websites built with eraCms",
+            "siti realizzati con eraCms",
         ),
         (0, Some(".5"), 20, "Laravel for Rust", "Laravel for Rust"),
         (1, Some(".99"), 30, "Rust minimum version", "Versione minima di Rust"),
@@ -656,7 +655,7 @@ async fn sample_tags() -> laravel::Result<()> {
     Ok(())
 }
 
-/// The promo Widget of the PHP dump as a sample record: the website shows no popup.
+/// A promo Widget as a sample record: the website shows no popup.
 async fn sample_widgets() -> laravel::Result<()> {
     let config = laravel::config();
     let locales = config.section::<WebsiteLocales>();
@@ -693,8 +692,7 @@ async fn sample_widgets() -> laravel::Result<()> {
     Ok(())
 }
 
-/// Two of the four FAQs of the PHP dump, rewritten for this port: the others are about the store and the PHP module
-/// generator.
+/// Two sample FAQs.
 async fn sample_faqs() -> laravel::Result<()> {
     let config = laravel::config();
     let locales = config.section::<WebsiteLocales>();
@@ -744,7 +742,7 @@ async fn sample_faqs() -> laravel::Result<()> {
     Ok(())
 }
 
-/// The three News of the PHP dump, tagged as there, the third about the media library instead of the store.
+/// Three tagged News.
 async fn sample_news() -> laravel::Result<()> {
     let config = laravel::config();
     let locales = config.section::<WebsiteLocales>();
@@ -832,7 +830,7 @@ async fn sample_news() -> laravel::Result<()> {
     Ok(())
 }
 
-/// The home slide of the PHP dump, naming this port, and two more, so that the slider shows its counter and controls.
+/// Three home slides, so that the slider shows its counter and controls.
 async fn sample_hp_sliders(about: &Article, guide: &Article, news: &Article) -> laravel::Result<()> {
     let config = laravel::config();
     let locales = config.section::<WebsiteLocales>();
@@ -888,7 +886,7 @@ async fn sample_hp_sliders(about: &Article, guide: &Article, news: &Article) -> 
     Ok(())
 }
 
-/// The categories of the PHP dump, the last two inactive as there. Only the first three have an image and a text.
+/// The categories, the last two inactive. Only the first three have an image and a text.
 async fn sample_categories() -> laravel::Result<Vec<u64>> {
     let config = laravel::config();
     let locales = config.section::<WebsiteLocales>();
@@ -941,7 +939,7 @@ async fn sample_categories() -> laravel::Result<Vec<u64>> {
     Ok(categories)
 }
 
-/// The projects of the PHP dump, without their video.
+/// The projects, without a video.
 async fn sample_projects(categories: &[u64]) -> laravel::Result<()> {
     let config = laravel::config();
     let locales = config.section::<WebsiteLocales>();
@@ -1054,7 +1052,7 @@ struct ProductText {
     summary: &'static str,
 }
 
-/// The products of the PHP dump.
+/// The products.
 async fn sample_products(categories: &[u64]) -> laravel::Result<()> {
     let config = laravel::config();
     let locales = config.section::<WebsiteLocales>();

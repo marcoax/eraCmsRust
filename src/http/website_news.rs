@@ -1,4 +1,4 @@
-//! What the website draws of News, after eraCms PHP `app/View/Components/Website/News/`.
+//! What the website draws of News.
 
 use std::collections::HashMap;
 
@@ -11,7 +11,7 @@ use crate::config::website_routes;
 use crate::http::plain_text::plain_text;
 use crate::models::{Media, News, NewsTranslation, Tag, TagTranslation, drop_blank};
 
-/// The `date_format` of eraCms PHP.
+/// The date format of the website.
 const DATE_FORMAT: &str = "%d.%m.%Y";
 
 #[derive(Serialize)]
@@ -113,7 +113,7 @@ pub(crate) fn date(date: Option<Date>) -> Option<String> {
     date.map(|date| date.strftime(DATE_FORMAT).to_string())
 }
 
-/// The first whole words of the text of this sanitized HTML, as eraCms PHP `StringHelper::truncate`.
+/// The first whole words of the text of this sanitized HTML.
 fn excerpt(html: &str, length: usize) -> String {
     let mut excerpt = String::new();
     for word in plain_text(html).split(' ') {

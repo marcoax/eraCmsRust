@@ -1,7 +1,5 @@
-// Port of eraCmsPhp Admin/AdminForm.php `initForm` with admin/inputs/container.blade.php and label.blade.php:
-// any section's field declaration drawn in rows of a 12-column grid, a label beside each control and its error below it.
-// With more than one Website Locale the per-locale fields go into one panel per locale behind a selector, as
-// AdminFormLanguageSection with admin/inputs/locale_tabs.blade.php and components/admin/LocaleTabs.vue.
+// Any section's field declaration drawn in rows of a 12-column grid, a label beside each control and its error below
+// it. With more than one Website Locale the per-locale fields go into one panel per locale behind a selector.
 import type { ComponentType, CSSProperties, KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import CheckboxField from './CheckboxField';
@@ -83,7 +81,7 @@ function pairedKey(field: FormField): string | undefined {
     return field.end ?? field.lng ?? field.cropped;
 }
 
-/** The tabs of the form page in their order, as edit-form.blade.php. */
+/** The tabs of the form page in their order. */
 export const FORM_TABS: FormTab[] = ['content', 'seo'];
 
 const REQUIRED_MARK = '*';
@@ -99,10 +97,10 @@ export type AdminFormValues = Record<string, FieldValue | Record<string, FieldVa
 
 export type Errors = Partial<Record<string, string>>;
 
-/** The display names of the Website Locales, as `app.locales` in eraCms PHP. */
+/** The display names of the Website Locales. */
 const LOCALE_NAMES: Record<string, string> = { en: 'English', it: 'Italiano' };
 
-/** The classes of reka-ui's tabs in eraCmsPhp components/admin/ui/tabs (segmented variant) merged with LocaleTabs.vue's. */
+/** The classes of the language selector's segmented tabs. */
 /** The language selector with its panels, in a card of its own when it has a heading. */
 const LOCALE_SECTION = {
     plain: { root: 'flex flex-col gap-4', selector: 'flex min-w-0', panels: 'flex min-w-0 flex-col gap-4' },
@@ -187,8 +185,8 @@ function placedIn(parts: Part[]): Placed[] {
 }
 
 /**
- * Where a refused save sends the Admin User, as eraCms PHP `showFieldErrors` with `revealField` in admin/field-errors.ts:
- * the first refused field in page order takes the focus, its locale panel shown first when it sits in one.
+ * Where a refused save sends the Admin User: the first refused field in page order takes the focus, its locale
+ * panel shown first when it sits in one.
  */
 export function firstError(
     fields: FormField[],
@@ -222,7 +220,7 @@ export default function AdminForm({
 }: {
     /** The form page's tab drawn: it tells apart the ids of each tab's language selector. */
     tab: FormTab;
-    /** The title and description of the card that holds the language selector, as LocaleTabs.vue's `heading`. */
+    /** The title and description of the card that holds the language selector. */
     heading?: { title: string; description: string };
     fields: FormField[];
     values: AdminFormValues;
@@ -292,7 +290,7 @@ export default function AdminForm({
     );
 }
 
-/** The language selector, as LocaleTabs.vue: arrows, Home and End move between the locales. */
+/** The language selector: arrows, Home and End move between the locales. */
 export function LocaleSelector({
     locales,
     active,

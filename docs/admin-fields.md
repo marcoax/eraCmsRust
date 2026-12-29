@@ -8,7 +8,6 @@ Every field an Admin Section form can have, and how to declare it. A model decla
 - [Options](#options)
 - [Rows and groups](#rows-and-groups)
 - [Filling relations and media](#filling-relations-and-media)
-- [Coming from eraCms PHP](#coming-from-eracms-php)
 
 To build a whole section, follow [Extending Admin Sections](agents/admin-sections.md) or the [walkthrough](walkthroughs/add-an-admin-section.md). The Examples section of the admin shows most of these fields live: its declaration is [src/models/example/fields.rs](../src/models/example/fields.rs).
 
@@ -306,30 +305,3 @@ async fn populated(
 `options` holds one `RelationOption { value, label }` per record that can be chosen, and `tree` comes from `admin_form::parent_tree(nodes, record_id)`. Use `admin_form::media_uploads(record)` to build all upload controls together, as in [Article](../src/models/article/form.rs). Populate the crop separately with `admin_form::image_crop`, as in [Example](../src/models/example/form.rs).
 
 Register every column that refers to media in `AdminSection::ATTACHED_MEDIA` in `list.rs`, including the column that stores the crop. The form processor claims what the input submits for each of those columns, so name the input key after the column. These steps let the shared save check for attachments across sections and claim the media before writing the record. They apply whether you populate the controls with `media_uploads(record)` or build them individually. See [Attach media](agents/admin-sections.md#attach-media) for the full save contract.
-
-## Coming from eraCms PHP
-
-| PHP form object | Rust |
-| --- | --- |
-| `InputObject` | `Field::text`, `Field::required_text` |
-| `TextAreaObject` | `Field::textarea` |
-| `WysiwygObject` | `Field::textarea` with `RichText` |
-| `EmailObject` | `Field::text` or `Field::required_text` with `Email` |
-| `LinkObject` | `Field::link`, or `Field::text` with `Link` |
-| `ColorPickerObject` | `Field::colour` |
-| `NumberObject` | `Field::integer`, `Field::decimal` |
-| `SortObject` | `Field::sort` |
-| `CheckBoxObject` | `Field::checkbox` |
-| `DatePickerObject` | `Field::date`, `Field::required_date` |
-| `DateRangeObject` | `Field::date_range` |
-| `TimePickerObject` | `Field::time` |
-| `GeoMap` | `Field::coordinates` |
-| `SelectObject`, `RelationObject` | `Field::relation`, `Field::required_relation`, or `Field::control` with `TextSelect` |
-| `MediaUploadObject` | `Field::image` |
-| `MediaDocUploadObject` | `Field::document` |
-| `ImageCropperObject` | `Field::image_crop` |
-| `CodeGeneratorObject` | `CodeGenerator` |
-| `PasswordObject`, `PasswordGeneratorObjectObject` | `Field::control` with `Password` or `PasswordGenerator` |
-| `ReadOnlyObject` | `Field::control` with `ReadOnly` |
-
-`HiddenObject`, `JsonTextAreaObject` and `FileManagerObject` have no control of the same name. The PHP type name alone does not describe a field: `GeoMap` uses the generic `COMPONENT`, and images and documents share `MEDIA`. Read the form object and its options too. [ADR 0004](adr/0004-model-field-specification.md) records the design.

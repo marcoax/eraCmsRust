@@ -20,8 +20,8 @@ pub struct TreeNode {
     pub title: String,
 }
 
-/// The parent tree of a section's records, as eraCms PHP `AdminTree`: the empty root entry, then each record followed by
-/// its children by sort, indented by level.
+/// The parent tree of a section's records: the empty root entry, then each record followed by its children by sort,
+/// indented by level.
 ///
 /// The `record` being edited and its descendants stay listed but disabled, so that no cycle can be picked.
 pub fn parent_tree(mut nodes: Vec<TreeNode>, record: Option<u64>) -> FieldKind {

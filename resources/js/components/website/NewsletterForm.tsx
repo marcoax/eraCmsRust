@@ -15,7 +15,7 @@ interface NewsletterFormProps {
     privacyUrl?: string;
 }
 
-/** eraCms PHP `TheNewsletter.vue`: the subscription form of the footer. */
+/** The subscription form of the footer. */
 export default function NewsletterForm({ action, captchaKey, privacyUrl }: NewsletterFormProps) {
     const page = usePage<{ websiteLocale: string }>();
     const { websiteLocale } = page.props;

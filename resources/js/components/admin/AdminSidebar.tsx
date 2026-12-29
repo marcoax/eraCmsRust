@@ -1,6 +1,4 @@
-// Port of eraCmsPhp resources/views/admin/common/sidebar.blade.php, resources/js/components/admin/AdminSidebar.vue,
-// SideBarLink.vue, SideBarToggle.vue and ui/sheet/SheetContent.vue.
-// Section groups port SideBarItems.vue: a group opens on the page of one of its sections.
+// A section group opens on the page of one of its sections.
 import { Link, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -186,7 +184,7 @@ function SidebarDrawer() {
     );
 }
 
-/** A group of sections behind a toggle, as a Dashboard Group in the PHP sidebar. */
+/** A group of sections behind a toggle, one for each Dashboard Group. */
 function SideBarGroup(props: { label: string; icon: string; startsOpen: boolean; children: ReactNode }) {
     const { isIconOnly } = useAdminSidebar();
     const { triggerProps, tooltip } = useAdminTooltip(props.label, { side: 'right', disabled: !isIconOnly });

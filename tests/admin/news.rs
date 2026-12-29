@@ -228,7 +228,7 @@ async fn the_dashboard_counts_the_news_and_the_list_refuses_an_unlisted_page_siz
     Ok(())
 }
 
-/// eraCms PHP orders on MySQL, where a missing value sorts below every other.
+/// A missing value sorts below every other.
 #[laravel::test]
 async fn the_list_sorts_by_the_newest_first_and_by_every_orderable_column(app: Application) -> laravel::Result<()> {
     let session = login(&app, "user").await?;

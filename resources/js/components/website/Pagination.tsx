@@ -1,4 +1,4 @@
-// The pages of eraCms PHP `website/partials/pagination.blade.php`.
+// The links to the pages of a list.
 import { Link } from '@inertiajs/react';
 import { useTranslation } from 'react-i18next';
 

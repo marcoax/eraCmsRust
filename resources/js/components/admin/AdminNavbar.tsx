@@ -1,4 +1,3 @@
-// Port of eraCmsPhp resources/views/admin/common/navbar.blade.php.
 import { Link, usePage } from '@inertiajs/react';
 import { useTranslation } from 'react-i18next';
 import type { AdminUser } from '../../layouts/AdminLayout';

@@ -14,7 +14,7 @@ impl AdminSection for Newsletter {
         self.id
     }
 
-    /// The email, as a subscription has no title: PHP names the record by its number.
+    /// The email, as a subscription has no title.
     fn title(&self) -> &str {
         &self.email
     }

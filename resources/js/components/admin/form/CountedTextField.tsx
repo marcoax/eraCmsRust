@@ -1,5 +1,4 @@
-// Port of eraCmsPhp resources/js/components/BaseComponent/SeoInputComponent.vue and SeoTextComponent.vue with
-// SeoCharsCounter.vue and composable/useCharsCounter.js: text counted against a recommended length, a warning only.
+// Text counted against a recommended length, a warning only.
 import { useTranslation } from 'react-i18next';
 import ClearButton from './ClearButton';
 import { controlAttributes, controlClass, text, type FieldProps } from './types';

@@ -1,5 +1,4 @@
-// Port of eraCmsPhp resources/views/admin/inputs/date_range.blade.php (DateRangeObject): the start date, the end date's
-// label and the end date in one row, each date with its error under it.
+// The start date, the end date's label and the end date in one row, each date with its error under it.
 import { useTranslation } from 'react-i18next';
 import { controlAttributes, controlClass, text, type FieldProps } from './types';
 import { DATE_PICKER, useDatePicker } from './useDatePicker';

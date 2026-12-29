@@ -1,6 +1,5 @@
-// Port of eraCmsPhp components/admin/AdminListCell.vue, with the Blade views admin/list/readonly.blade.php (through
-// CopyableInputComponent.vue) and admin/list/custom.blade.php that PHP renders on the server: here the server sends the
-// raw value, and one component per Column Kind draws it. A new Column Kind adds an entry to CELL_KINDS.
+// The cells of a list: the server sends the raw value, and one component per Column Kind draws it. A new Column Kind
+// adds an entry to CELL_KINDS.
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import CopyToClipboardButton from '../CopyToClipboardButton';
@@ -151,7 +150,7 @@ function ReadonlyCell({ rowId, cell }: CellProps) {
     );
 }
 
-/** The untranslated lines of the PHP demo view, spaced as it spaces them. */
+/** The untranslated lines of the demo cell. */
 const DEMO_LINES: [string, (cell: ListCell) => string][] = [
     ['value : ', (cell) => cellText(cell.value)],
     ['field :', (cell) => cell.field ?? ''],

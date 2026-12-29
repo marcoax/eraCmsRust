@@ -87,8 +87,8 @@ impl AdminForm for Example {
     }
 
     /// The per-locale fields come from the translated text block, and the checked Articles from their relation. A new
-    /// Example starts active. eraCms PHP keeps neither the password nor a file name: the generated password is never
-    /// saved, and an Example has no file name. The keys of `UNSAVED` only show their Field Kind.
+    /// Example starts active. The generated password is never saved, and an Example has no file name. The keys of
+    /// `UNSAVED` only show their Field Kind.
     async fn extra_values(example: Option<&Example>) -> laravel::Result<Map<String, Value>> {
         let mut values = Example::text_form_values(example).await?;
         let example_articles = match example {

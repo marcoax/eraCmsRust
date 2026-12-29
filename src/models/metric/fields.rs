@@ -7,7 +7,7 @@ use crate::field_spec::{Field, FieldSpec};
 use crate::models::translated_text::TITLE;
 use laravel::validation::InvalidInput;
 
-/// A whole number: the column is an integer, where eraCms PHP accepts any number and MySQL rounds it (#202).
+/// A whole number: the column is an integer (#202).
 pub(crate) const VALUE: IntegerField = IntegerField {
     required: true,
     min: None,
@@ -15,10 +15,10 @@ pub(crate) const VALUE: IntegerField = IntegerField {
     invalid_message: "list.metricValueInvalid",
 };
 
-/// The column holds ten characters, which eraCms PHP never checks before the database refuses them (#202).
+/// The column holds ten characters (#202).
 pub(crate) const UNIT: TextField = TextField { max_length: Some(10) };
 
-/// The width eraCms PHP `NumberObject` gives `value` on the page.
+/// The width of `value` on the page.
 const VALUE_WIDTH: &str = "col-span-12 md:col-span-2";
 
 /// The inline edit of `value`, a column that is never empty.
@@ -35,7 +35,7 @@ impl InlineField for ValueField {
     }
 }
 
-/// eraCms PHP `Metric::getFieldSpec()`. It opens as a page until the modal of #59.
+/// The form opens as a page until the modal of #59.
 pub(super) fn field_spec() -> FieldSpec {
     FieldSpec::translated(Metric::SECTION, Metric::TRANSLATED_ATTRIBUTES)
         .add(Field::required_text("title", TITLE))

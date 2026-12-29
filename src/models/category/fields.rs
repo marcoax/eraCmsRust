@@ -5,7 +5,7 @@ use crate::field_spec::{Field, FieldSpec, Fields};
 use crate::models::UploadField;
 use crate::models::translated_text::TITLE;
 
-/// eraCms PHP `Category::getFieldSpec()`: fields in the same order, the parent labelled "Category" as there.
+/// The parent is labelled "Category".
 pub(super) fn field_spec() -> FieldSpec {
     FieldSpec::translated(Category::SECTION, Category::TRANSLATED_ATTRIBUTES)
         .add(

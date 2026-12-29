@@ -1,5 +1,5 @@
-//! An image the Admin User cropped in the browser, posted with the save as a data URI, as eraCms PHP
-//! `CroppedImageUpload`: nothing is cropped here, the content is only distrusted.
+//! An image the Admin User cropped in the browser, posted with the save as a data URI: nothing is cropped here, the
+//! content is only distrusted.
 
 use std::io::Cursor;
 

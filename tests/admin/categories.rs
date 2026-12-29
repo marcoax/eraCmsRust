@@ -181,7 +181,7 @@ async fn the_list_shows_the_php_columns_and_values(app: Application) -> laravel:
     Ok(())
 }
 
-/// eraCms PHP orders on MySQL, where a missing value sorts below every other.
+/// A missing value sorts below every other.
 #[laravel::test]
 async fn the_list_sorts_by_position_first_and_by_every_orderable_column(app: Application) -> laravel::Result<()> {
     let session = login(&app, "user").await?;

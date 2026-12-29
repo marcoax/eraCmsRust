@@ -1,4 +1,3 @@
-// Port of eraCmsPhp resources/views/components/impersonation-banner.blade.php.
 import { router, usePage } from '@inertiajs/react';
 import { useTranslation } from 'react-i18next';
 

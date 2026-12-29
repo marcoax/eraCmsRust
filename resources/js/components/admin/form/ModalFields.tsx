@@ -1,5 +1,4 @@
-// Port of eraCmsPhp BaseComponent/BaseForm.vue with ModalMenu, ModalForm/ModalFormField.vue and ModalTranslatableField.vue:
-// the fields of a modal form in one 12-column grid, each label above its control. The language selector swaps the
+// The fields of a modal form in one 12-column grid, each label above its control. The language selector swaps the
 // translated fields in place; the others stay.
 import {
     type AdminFormValues,
@@ -93,7 +92,7 @@ export default function ModalFields({
     );
 }
 
-/** A yes or no field as BaseSwitch.vue: the switch, then its label. */
+/** A yes or no field: the switch, then its label. */
 function ModalSwitch(props: FieldProps) {
     return (
         <label className="flex cursor-pointer items-center gap-3" id={props.labelId}>

@@ -9,7 +9,7 @@ import PasswordGeneratorField, { generatePassword } from './PasswordGeneratorFie
 import type { FieldValue } from './types';
 
 const i18n = createAdminI18n();
-/** eraCmsPhp CodeGeneratorHelper's `password` recipe: 15 characters, at least one of each class, nothing else. */
+/** The password recipe: 15 characters, at least one of each class, nothing else. */
 const PASSWORD =
     /^(?=.*[0-9])(?=.*[A-Z])(?=.*[a-z])(?=.*[!?$*#^\-_~()[\]{}.,:;<>&%@])[0-9A-Za-z!?$*#^\-_~()[\]{}.,:;<>&%@]{15}$/;
 

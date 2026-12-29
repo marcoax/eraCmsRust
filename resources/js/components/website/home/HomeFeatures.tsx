@@ -1,4 +1,4 @@
-// eraCms PHP `components/website/home/about.blade.php` and `partials/call-to-action-banner.blade.php`.
+// The about section and the call to action banner of the Home.
 import HomeButton, { type Button } from './HomeButton';
 
 export interface Feature {

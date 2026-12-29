@@ -1,4 +1,4 @@
-// A number input with the bounds and step its field declares, whole numbers by default, as PHP SortObject and NumberObject draw it.
+// A number input with the bounds and step its field declares, whole numbers by default.
 import { controlAttributes, controlClass, text, type FieldProps, type FieldValue } from './types';
 
 export default function SortField(props: FieldProps) {

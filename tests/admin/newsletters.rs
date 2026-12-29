@@ -109,7 +109,7 @@ async fn the_list_shows_the_latest_subscriptions_first(app: Application) -> lara
     Ok(())
 }
 
-/// eraCms PHP orders on MySQL, where a missing coupon sorts below every code.
+/// A missing coupon sorts below every code.
 #[laravel::test]
 async fn every_column_sorts_both_ways(app: Application) -> laravel::Result<()> {
     let session = login(&app, "admin").await?;

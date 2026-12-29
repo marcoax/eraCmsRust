@@ -11,7 +11,7 @@ impl HasActiveStatus for Domain {
 }
 
 pub trait DomainBuilder {
-    /// The active values of one Domain, as eraCms PHP `DomainBuilder::byDomain()`.
+    /// The active values of one Domain.
     fn by_domain(self, domain: &str) -> Self;
 }
 

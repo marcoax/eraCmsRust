@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { controlClass, type FieldProps } from './types';
 
-// Port of eraCms PHP CheckBoxesGrid: a bulk selection followed by a responsive grid of related records.
+// A bulk selection followed by a responsive grid of related records.
 export default function RelationCheckboxesField(props: FieldProps) {
     const { t } = useTranslation('admin');
     const options = props.field.options ?? [];

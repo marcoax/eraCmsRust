@@ -1,4 +1,4 @@
-/* The page of an Article, after eraCms PHP `resources/css/website/page.css`. */
+/* The page of an Article. */
 
 @layer components {
     .page-heading-section {
@@ -94,7 +94,7 @@
         }
     }
 
-    /* The dark dotted panel, `.dotsd` of eraCms PHP. */
+    /* The dark dotted panel. */
     .dots-inverse {
         background-color: #1a1a1a;
         background-image: radial-gradient(#ffffff26 1.2px, transparent 1.3px);

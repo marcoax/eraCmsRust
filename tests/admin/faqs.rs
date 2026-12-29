@@ -159,7 +159,7 @@ async fn the_dashboard_counts_the_faqs_and_the_list_refuses_an_unlisted_page_siz
     Ok(())
 }
 
-/// eraCms PHP orders on MySQL, where a missing position sorts below every number.
+/// A missing position sorts below every number.
 #[laravel::test]
 async fn the_list_sorts_by_position_first_and_by_every_orderable_column(app: Application) -> laravel::Result<()> {
     let session = login(&app, "user").await?;
@@ -276,7 +276,7 @@ async fn guests_of_the_website_are_sent_to_the_login(app: Application) -> larave
     Ok(())
 }
 
-/// eraCms PHP names no role for the section, so it opens to every Admin User.
+/// The section names no role, so it opens to every Admin User.
 #[laravel::test]
 async fn every_role_may_do_every_action(app: Application) -> laravel::Result<()> {
     for role in ["su", "admin", "user", "Guest"] {

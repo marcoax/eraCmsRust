@@ -36,7 +36,7 @@ struct SectionNavigation {
     tool: Option<u32>,
     submenu: Vec<SubmenuLink>,
     list_url: String,
-    /// The dashboard card's "+": PHP's sidebar offers none.
+    /// The dashboard card's "+": the sidebar offers none.
     create_url: Option<String>,
 }
 
@@ -75,7 +75,7 @@ impl SectionNavigation {
     }
 }
 
-/// The sections the Admin User may open, as PHP `NavigationBaseComponent::isVisible`.
+/// The sections the Admin User may open.
 fn section_navigation(registry: &Sections, admin_user: &AdminUser) -> laravel::Result<Vec<SectionNavigation>> {
     registry
         .0
@@ -126,7 +126,7 @@ pub async fn authenticate_admin(
     };
     inertia::share("adminProfileUrl", profile_url)?;
     inertia::share("adminLogoutUrl", route!(sessions::destroy)?)?;
-    // The version of eraCms, where the PHP sidebar shows the one of Laravel.
+    // The version of eraCms, not the one of the framework.
     inertia::share(
         "adminVersions",
         props! {
@@ -156,8 +156,8 @@ pub async fn require_list_access(
     Ok(next.run(request).await)
 }
 
-/// Lets through an Admin User the section's roles allow. As PHP, a refused page goes back to the dashboard and a
-/// refused list write answers 403.
+/// Lets through an Admin User the section's roles allow. A refused page goes back to the dashboard and a refused list
+/// write answers 403.
 #[middleware]
 pub async fn require_section_role(
     Authenticated(admin_user): Authenticated<AdminUser>,

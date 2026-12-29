@@ -1,4 +1,4 @@
-//! A superuser impersonating an Admin User, as eraCms PHP `AdminImpersonateController`.
+//! A superuser impersonating an Admin User.
 
 use laravel::auth::Authenticated;
 use laravel::prelude::*;
@@ -9,7 +9,7 @@ use crate::http::guards::AdminSession;
 use crate::http::handlers::admin::dashboard;
 use crate::models::AdminUser;
 
-/// As PHP, who is not `su` goes back to the dashboard before the target is looked up.
+/// Who is not `su` goes back to the dashboard before the target is looked up.
 pub async fn store(
     registry: Inject<Sections>,
     Authenticated(impersonator): Authenticated<AdminUser>,

@@ -16,7 +16,7 @@ const FIELDS = [
     { name: 'subject', label: 'contacts.subject', type: 'text', required: true, autoComplete: 'off' },
 ] as const;
 
-/** eraCms PHP `website/form/contact.blade.php`: the form, replaced by the confirmation once the request is stored. */
+/** The form, replaced by the confirmation once the request is stored. */
 export default function ContactForm({ action, captchaKey }: { action: string; captchaKey?: string }) {
     const page = usePage<{ websiteLocale: string; footer: { privacyUrl?: string } }>();
     const { websiteLocale, footer } = page.props;

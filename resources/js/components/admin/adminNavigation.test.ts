@@ -162,7 +162,7 @@ test('Dashboard hides the card when menu.home is disabled, without hiding its si
     expect(render(createElement(AdminSidebar))).toContain(section.listUrl);
 });
 
-test('Dashboard offers the create link and AdminSidebar does not, as in PHP', () => {
+test('Dashboard offers the create link and AdminSidebar does not', () => {
     page.props.sections = [section];
     expect(render(createElement(AdminSidebar))).not.toContain(section.createUrl);
     expect(render(createElement(Dashboard))).toContain(`href="${section.createUrl}"`);

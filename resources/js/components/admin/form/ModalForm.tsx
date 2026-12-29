@@ -1,6 +1,5 @@
-// Port of eraCmsPhp components/admin/ModalView/TheModalView.vue with composable/useModalSave.ts: a record edited in a
-// modal over the page, any record whose handler answers a `ModalForm` (src/admin_form/mod.rs). It keeps its own values
-// and saves by itself: the form of the page beneath never sees them.
+// A record edited in a modal over the page, any record whose handler answers a `ModalForm` (src/admin_form/mod.rs). It
+// keeps its own values and saves by itself: the form of the page beneath never sees them.
 import { type FormEvent, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';

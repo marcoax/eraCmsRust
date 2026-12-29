@@ -1,8 +1,7 @@
 use super::Newsletter;
 
-/// The subscription the website's footer sends, as eraCms PHP `form_validation.newsletter`. The form has its own
-/// errors, apart from those of another form on the same page. An address is kept in lower case, so it is one address
-/// whatever its case, as under eraCms PHP's collation.
+/// The subscription the website's footer sends. The form has its own errors, apart from those of another form on the
+/// same page. An address is kept in lower case, so it is one address whatever its case.
 #[laravel::input]
 #[validate(anyone, form = "newsletter")]
 pub struct NewsletterSubscription {

@@ -159,7 +159,7 @@ async fn the_dashboard_counts_the_slides_and_the_list_refuses_an_unlisted_page_s
     Ok(())
 }
 
-/// eraCms PHP orders on MySQL, where a missing position sorts below every number.
+/// A missing position sorts below every number.
 #[laravel::test]
 async fn the_list_sorts_by_position_first_and_by_every_orderable_column(app: Application) -> laravel::Result<()> {
     let session = login(&app, "user").await?;

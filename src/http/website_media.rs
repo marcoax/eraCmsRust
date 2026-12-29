@@ -1,4 +1,4 @@
-//! What the website draws of a record's media, after eraCms PHP `app/View/Components/Website/Media/`.
+//! What the website draws of a record's media.
 
 use serde::Serialize;
 

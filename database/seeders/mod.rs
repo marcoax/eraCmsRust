@@ -43,7 +43,7 @@ pub async fn skeleton() -> laravel::Result<()> {
     Ok(())
 }
 
-/// The built-in roles of the eraCms PHP `db/era_install.sql`, whose `admin` description is misspelled there.
+/// The built-in roles.
 #[seeder]
 pub async fn roles() -> laravel::Result<()> {
     refuse_production()?;
@@ -68,15 +68,14 @@ pub async fn roles() -> laravel::Result<()> {
     Ok(())
 }
 
-/// The `imagetype` Domain Values of the PHP dump that a gallery uses: value, title and sort.
+/// The `imagetype` Domain Values that a gallery uses: value, title and sort.
 const GALLERY_CATEGORIES: [(&str, &str, i32); 2] = [
     ("Header slider", "Header slider", 10),
     (MEDIA_GALLERY_CATEGORY, "Media gallery", 20),
 ];
 
 /// Fills in the gallery categories only while there are none: an operator can rename every field of one, so nothing
-/// would tell a renamed category from a missing one. The Italian titles of the PHP dump are in English too, and one
-/// names another category, so the English titles serve every Website Locale.
+/// would tell a renamed category from a missing one. The English titles serve every Website Locale.
 #[seeder]
 pub async fn gallery_categories() -> laravel::Result<()> {
     refuse_production()?;
@@ -184,7 +183,7 @@ pub async fn settings() -> laravel::Result<()> {
     Ok(())
 }
 
-/// The same title in every Website Locale, as in eraCms PHP.
+/// The same title in every Website Locale.
 const HOME_TITLE: &str = "Home";
 
 #[seeder(without_events)]

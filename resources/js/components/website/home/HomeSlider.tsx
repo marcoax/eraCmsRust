@@ -1,4 +1,4 @@
-// The sliders of eraCms PHP `components/website/slider/`, without Swiper and GSAP.
+// The slider of the Home.
 import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import HomeButton, { type Button } from './HomeButton';
@@ -166,7 +166,7 @@ export default function HomeSlider({ type, slides, videoUrl }: Slider) {
                             className={
                                 isKenBurns
                                     ? 'absolute top-20 right-6 flex gap-2 md:top-24 md:right-12'
-                                    : // Phones swipe, as in PHP: there the arrows appear only when the keyboard reaches them.
+                                    : // Phones swipe: there the arrows appear only when the keyboard reaches them.
                                       'absolute inset-x-3 top-1/2 flex -translate-y-1/2 justify-between max-md:not-focus-within:sr-only'
                             }
                         >

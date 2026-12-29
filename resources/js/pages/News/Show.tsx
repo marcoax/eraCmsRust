@@ -1,4 +1,3 @@
-// eraCms PHP `components/website/news/single.blade.php` and `sidebar.blade.php`.
 import { Link } from '@inertiajs/react';
 import { useTranslation } from 'react-i18next';
 import { CardImage, metaLine, type NewsCard } from '../../components/website/NewsCards';

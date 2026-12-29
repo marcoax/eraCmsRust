@@ -1,5 +1,5 @@
-//! The Date, Date Range and Time Field Kinds as a model's input receives them: text typed in the formats eraCms PHP
-//! `DateObject` (`d-m-Y`) and `TimePickerObject` (`H:i`) give their pickers, validated here and parsed on save.
+//! The Date, Date Range and Time Field Kinds as a model's input receives them: text typed in the formats of their
+//! pickers, `DD-MM-YYYY` and `HH:mm`, validated here and parsed on save.
 
 use laravel::time::civil::{Date, Time};
 use laravel::validation::{Field, RuleError, Sometimes, ValidationRule};

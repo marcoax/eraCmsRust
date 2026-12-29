@@ -3,7 +3,7 @@ import type { SocialLink } from './WebsiteFooter';
 export const menuButton =
     'inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-pill bg-surface-inverse text-surface-inverse-foreground transition-colors hover:bg-accent';
 
-/** eraCms PHP `website/navbar/social.blade.php`: the brand and its name, without the background of the footer. */
+/** The brand and its name, without the background of the footer. */
 export function Socials({ socials, className }: { socials: SocialLink[]; className: string }) {
     return (
         <ul className={`flex flex-wrap font-mono text-xs uppercase ${className}`}>

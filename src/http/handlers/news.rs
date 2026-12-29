@@ -1,4 +1,4 @@
-//! The News pages of the website, as eraCms PHP `NewsController`.
+//! The News pages of the website.
 
 use laravel::head;
 use laravel::inertia::{self, props};
@@ -17,7 +17,7 @@ const LIST_SLUG: &str = "news";
 const LIST_LABEL: &str = "News";
 const PER_PAGE: u64 = 4;
 const LATEST: u64 = 6;
-/// The excerpt lengths of eraCms PHP `item.blade.php`.
+/// The excerpt lengths of the News cards.
 const FEATURED_EXCERPT: usize = 200;
 const GRID_EXCERPT: usize = 120;
 
@@ -44,7 +44,7 @@ pub(super) async fn list(request: Request, tag: Option<String>) -> laravel::Resu
     }
 
     let first_page = page.current_page() == 1;
-    // One page needs no links, as eraCms PHP `hasPages()`.
+    // One page needs no links.
     let has_pages = page.last_page() > 1;
     let page = page.with_path(request.path());
     let links = if has_pages {

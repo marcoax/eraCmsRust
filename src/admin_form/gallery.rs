@@ -1,5 +1,4 @@
-//! The Media tab of a saved record, after eraCms PHP `form_media_upload`, `media_images` and `media_docs`: what the
-//! page draws, and the deletion of a record with its Gallery Media.
+//! The Media tab of a saved record: what the page draws, and the deletion of a record with its Gallery Media.
 
 use std::collections::HashMap;
 
@@ -115,7 +114,7 @@ fn gallery_url(section: &ListSection, record: u64) -> laravel::Result<String> {
     Ok(format!("{}/gallery", (form.edit)(record)?))
 }
 
-/// The lists in their order: media without a position first, as PHP's database sorts them.
+/// The lists in their order: media without a position first.
 pub async fn galleries(section: &ListSection, record: u64) -> laravel::Result<Galleries> {
     let tab = section.actions.media_tab;
     let mut media = gallery_of(section.routes.key, record)
