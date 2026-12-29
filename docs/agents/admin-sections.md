@@ -10,7 +10,7 @@ Start with the [Admin architecture map](../architecture/admin.html). If `docs/ar
 2. Identify the shared behaviour, the declaration that enables it and any genuine exception. Check a second section with the same capability. State which files the second use would touch.
 3. If the second use would not stay local, address the missing shared capability first. For a scoped task, report the gap and link the issue covering that gap, if one exists, before expanding scope. In a teach-mode ticket, teach the missing capability rather than implementing it.
 
-For the field constructors, controls and options to declare, use [Admin fields](../admin-fields.md). A new constructor, option or Field Kind needs its row there: `tests/admin/fields_guide.rs` checks it. For form fields, use the [field inventory and PHP/Rust comparison](../architecture/admin-fields.md) to trace the declaration, population, renderer and accepted writes. Check the current code for each step. [ADR 0004](../adr/0004-model-field-specification.md) records the design, which every section uses.
+For the field constructors, controls and options to declare, use [Admin fields](../admin-fields.md). A new constructor, option or Field Kind needs its row there: `tests/admin/fields_guide.rs` checks it. For form fields, use its [PHP comparison](../admin-fields.md#coming-from-eracms-php) to trace the declaration, population, renderer and accepted writes. Check the current code for each step. [ADR 0004](../adr/0004-model-field-specification.md) records the design, which every section uses.
 
 ## Where the code goes
 

@@ -332,4 +332,4 @@ Register every column that refers to media in `AdminSection::ATTACHED_MEDIA` in 
 | `PasswordObject`, `PasswordGeneratorObjectObject` | `Field::control` with `Password` or `PasswordGenerator` |
 | `ReadOnlyObject` | `Field::control` with `ReadOnly` |
 
-`HiddenObject`, `JsonTextAreaObject` and `FileManagerObject` have no control of the same name. The [field inventory](architecture/admin-fields.md), in Italian, records the design and the comparison with PHP.
+`HiddenObject`, `JsonTextAreaObject` and `FileManagerObject` have no control of the same name. The PHP type name alone does not describe a field: `GeoMap` uses the generic `COMPONENT`, and images and documents share `MEDIA`. Read the form object and its options too. [ADR 0004](adr/0004-model-field-specification.md) records the design.
