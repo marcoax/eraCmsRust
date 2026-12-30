@@ -863,17 +863,19 @@ fn fresh_clone_with_active(codes: &'static [&'static str]) -> Application {
 
 #[laravel::test]
 async fn an_active_language_without_website_translations_is_offered_and_reported() {
-    let app = fresh_clone_with_active(&["en", "it", "fr"]);
+    let app = fresh_clone_with_active(&["en", "ia", "it"]);
 
     app.command(INSTALL)
-        .expects_choice(PRIMARY_QUESTION, "fr".to_owned())
+        .expects_choice(PRIMARY_QUESTION, "ia".to_owned())
         .expects_confirmation(MULTILINGUAL_QUESTION, true)
         .expects_choice(DATABASE_QUESTION, "SQLite")
         .await
         .assert_successful()
-        .assert_error_output_contains("No website translations yet, so the website shows its English ones: Français.");
+        .assert_error_output_contains(
+            "No website translations yet, so the website shows its English ones: Interlingua.",
+        );
 
-    assert!(installed_file(&app).await.contains("WEBSITE_PRIMARY_LOCALE=fr\n"));
+    assert!(installed_file(&app).await.contains("WEBSITE_PRIMARY_LOCALE=ia\n"));
 }
 
 #[laravel::test]

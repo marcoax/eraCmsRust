@@ -90,18 +90,18 @@ async fn a_single_website_locale_keeps_unprefixed_addresses_without_alternates(a
     app.get("/en/").await.assert_not_found();
 }
 
-/// French has neither website Labels nor translated paths.
+/// Interlingua has neither website Labels nor translated paths.
 fn three_languages() -> Application {
-    with_active_languages(app::testing::configure(), &["en", "it", "fr"])
+    with_active_languages(app::testing::configure(), &["en", "ia", "it"])
         .with_env("WEBSITE_PRIMARY_LOCALE", "it")
         .create()
 }
 
 fn selector(paths: [&str; 3]) -> Value {
-    let [en, it, fr] = paths;
+    let [en, it, ia] = paths;
     json!([
         {"locale": "en", "name": "English", "href": en},
-        {"locale": "fr", "name": "français", "href": fr},
+        {"locale": "ia", "name": "interlingua", "href": ia},
         {"locale": "it", "name": "italiano", "href": it}
     ])
 }
@@ -120,7 +120,7 @@ async fn every_website_locale_has_its_addresses_and_the_selector_links_them(app:
         slug: Some("events".to_owned()),
     })
     .await?;
-    for locale in ["en", "it", "fr"] {
+    for locale in ["en", "ia", "it"] {
         create!(NewsTranslation {
             news_id: news.id,
             locale: locale,
@@ -137,26 +137,26 @@ async fn every_website_locale_has_its_addresses_and_the_selector_links_them(app:
     }
 
     for (path, links) in [
-        ("/fr/", selector(["/en/", "/it/", "/fr/"])),
+        ("/ia/", selector(["/en/", "/it/", "/ia/"])),
         (
-            "/fr/news?page=1",
-            selector(["/en/news?page=1", "/it/news?page=1", "/fr/news?page=1"]),
+            "/ia/news?page=1",
+            selector(["/en/news?page=1", "/it/news?page=1", "/ia/news?page=1"]),
         ),
         (
-            "/fr/news/tags/events",
-            selector(["/en/news/tags/events", "/it/news/tags/events", "/fr/news/tags/events"]),
+            "/ia/news/tags/events",
+            selector(["/en/news/tags/events", "/it/news/tags/events", "/ia/news/tags/events"]),
         ),
         (
-            "/fr/news/opening-fr",
-            selector(["/en/news/opening-en", "/it/news/opening-it", "/fr/news/opening-fr"]),
+            "/ia/news/opening-ia",
+            selector(["/en/news/opening-en", "/it/news/opening-it", "/ia/news/opening-ia"]),
         ),
         (
-            "/fr/contacts",
-            selector(["/en/contacts", "/it/contatti", "/fr/contacts"]),
+            "/ia/contacts",
+            selector(["/en/contacts", "/it/contatti", "/ia/contacts"]),
         ),
         (
             "/it/contatti",
-            selector(["/en/contacts", "/it/contatti", "/fr/contacts"]),
+            selector(["/en/contacts", "/it/contatti", "/ia/contacts"]),
         ),
     ] {
         app.get(path)
@@ -170,12 +170,12 @@ async fn every_website_locale_has_its_addresses_and_the_selector_links_them(app:
         "websiteLocales",
         json!([{"locale": "it", "name": "italiano", "href": "/it/about"}]),
     );
-    app.get("/fr/about").await.assert_not_found();
-    app.get("/fr/contatti").await.assert_not_found();
-    app.get("/fr/")
+    app.get("/ia/about").await.assert_not_found();
+    app.get("/ia/contatti").await.assert_not_found();
+    app.get("/ia/")
         .await
         .assert_inertia()
-        .equals("footer.newsletter.action", "/fr/api/newsletter");
+        .equals("footer.newsletter.action", "/ia/api/newsletter");
 
     Ok(())
 }

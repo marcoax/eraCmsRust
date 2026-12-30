@@ -4,7 +4,7 @@ import { createWebsiteI18n } from './website';
 
 describe('createWebsiteI18n', () => {
     it('shows English Labels for a language without any', () => {
-        for (const locale of ['fr', 'fr-CA']) {
+        for (const locale of ['ia', 'iu-Latn']) {
             expect(createWebsiteI18n(locale).t('layout.languageSelector')).toBe(en.layout.languageSelector);
         }
     });
