@@ -9,18 +9,19 @@ fn main() {
     println!("cargo::rerun-if-changed=database/schema");
     println!("cargo::rerun-if-changed=resources/js/i18n");
     println!("cargo::rustc-env=RUSTC_VERSION={}", rustc_version());
-    write_admin_catalogs();
+    write_catalogs("admin.json", "admin_catalogs.rs");
+    write_catalogs("routes.json", "route_catalogs.rs");
 }
 
-/// Embeds every `resources/js/i18n/<code>/admin.json`, so that adding one needs no change to the code.
-fn write_admin_catalogs() {
+/// Embeds every `resources/js/i18n/<code>/<file>`, so that adding one needs no change to the code.
+fn write_catalogs(file: &str, output: &str) {
     let root = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("cargo sets CARGO_MANIFEST_DIR"));
     let mut catalogs: Vec<(String, PathBuf)> = fs::read_dir(root.join("resources/js/i18n"))
         .expect("the Label catalogs")
         .map(|entry| entry.expect("a readable entry").path())
         .filter_map(|directory| {
             let code = directory.file_name()?.to_str()?.to_owned();
-            let catalog = directory.join("admin.json");
+            let catalog = directory.join(file);
             catalog.is_file().then_some((code, catalog))
         })
         .collect();
@@ -31,7 +32,7 @@ fn write_admin_catalogs() {
         .map(|(code, path)| format!("({code:?}, include_str!({path:?})),\n"))
         .collect();
     let out = PathBuf::from(env::var_os("OUT_DIR").expect("cargo sets OUT_DIR"));
-    fs::write(out.join("admin_catalogs.rs"), format!("&[\n{entries}]\n")).expect("OUT_DIR is writable");
+    fs::write(out.join(output), format!("&[\n{entries}]\n")).expect("OUT_DIR is writable");
 }
 
 /// The number in `rustc 1.99.0 (hash date)`, for the compiler building the application.

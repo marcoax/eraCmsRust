@@ -48,7 +48,7 @@ const slide = (id: number) => ({
 function render(props: Partial<Parameters<typeof Home>[0]>) {
     act(() =>
         root.render(
-            <I18nextProvider i18n={createWebsiteI18n('en', 'en')}>
+            <I18nextProvider i18n={createWebsiteI18n('en')}>
                 <Home article={{ title: 'Welcome' }} {...props} />
             </I18nextProvider>,
         ),

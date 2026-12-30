@@ -820,6 +820,20 @@ async fn enter_keeps_the_configured_languages() {
 }
 
 #[laravel::test]
+async fn other_configured_languages_are_kept_by_default() {
+    let template = format!("{TEMPLATE}WEBSITE_LOCALES=en,fr\nWEBSITE_PRIMARY_LOCALE=en\n");
+    let app = fresh_clone_with(&[(".env.example", &template)], &[]);
+
+    app.command(INSTALL).await.assert_successful();
+
+    let file = installed_file(&app).await;
+    assert!(
+        file.contains("WEBSITE_LOCALES=en,fr\nWEBSITE_PRIMARY_LOCALE=en\n"),
+        "{file}"
+    );
+}
+
+#[laravel::test]
 async fn a_language_answer_a_server_variable_would_override_is_not_saved() {
     let app = fresh_clone_with(&[(".env.example", TEMPLATE)], &[("WEBSITE_LOCALES", "en,it")]);
 

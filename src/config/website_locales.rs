@@ -1,5 +1,10 @@
 use laravel::config::Section;
 
+use crate::languages::find_language;
+
+/// What the `locale` columns hold.
+const MAX_CODE_LENGTH: usize = 10;
+
 #[derive(Clone, Section)]
 pub(crate) struct WebsiteLocales {
     #[env("WEBSITE_LOCALES", separator = ",", default = vec!["en".into(), "it".into()])]
@@ -9,16 +14,27 @@ pub(crate) struct WebsiteLocales {
 }
 
 impl WebsiteLocales {
+    /// Refuses at start what the website could not serve.
     pub fn validate(&self) {
+        assert!(!self.locales.is_empty(), "WEBSITE_LOCALES must list a language");
+        for (position, locale) in self.locales.iter().enumerate() {
+            assert!(
+                find_language(locale).is_some(),
+                "WEBSITE_LOCALES: `{locale}` is not a language of resources/languages.json",
+            );
+            assert!(
+                locale.len() <= MAX_CODE_LENGTH,
+                "WEBSITE_LOCALES: `{locale}` is longer than the {MAX_CODE_LENGTH} characters a language code is stored in",
+            );
+            assert!(
+                !self.locales[..position].contains(locale),
+                "WEBSITE_LOCALES lists `{locale}` more than once",
+            );
+        }
         assert!(
             self.locales.contains(&self.primary),
             "WEBSITE_PRIMARY_LOCALE `{}` must be listed in WEBSITE_LOCALES",
             self.primary,
-        );
-        assert!(
-            matches!(self.locales.as_slice(), [locale] if matches!(locale.as_str(), "en" | "it"))
-                || matches!(self.locales.as_slice(), [first, second] if matches!((first.as_str(), second.as_str()), ("en", "it") | ("it", "en"))),
-            "WEBSITE_LOCALES must list en, it, or both without duplicates",
         );
     }
 

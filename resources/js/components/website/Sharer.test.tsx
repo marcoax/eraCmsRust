@@ -16,7 +16,7 @@ const root = createRoot(container);
 function render(key: string) {
     flushSync(() =>
         root.render(
-            <I18nextProvider i18n={createWebsiteI18n('en', 'en')}>
+            <I18nextProvider i18n={createWebsiteI18n('en')}>
                 <Sharer key={key} url={URL} title={TITLE} />
             </I18nextProvider>,
         ),

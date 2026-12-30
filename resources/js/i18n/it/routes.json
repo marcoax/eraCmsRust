@@ -1,0 +1,6 @@
+{
+    "contacts": "contatti",
+    "news": "news",
+    "products": "prodotti/{category}/{product}",
+    "projects": "progetti-di-territorio/{project}"
+}

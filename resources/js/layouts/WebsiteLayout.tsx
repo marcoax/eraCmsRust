@@ -5,7 +5,7 @@ import { replaceBrokenImages } from '../components/website/brokenImages';
 import LanguageSelector from '../components/website/LanguageSelector';
 import WebsiteFooter from '../components/website/WebsiteFooter';
 import WebsiteHeader, { type MenuType } from '../components/website/WebsiteHeader';
-import { createWebsiteI18n, type WebsiteLocale } from '../i18n/website';
+import { createWebsiteI18n } from '../i18n/website';
 
 /** The header and footer around a page. */
 export default function WebsiteLayout({ children }: { children: ReactNode }) {
@@ -35,14 +35,8 @@ export function FullScreenWebsiteLayout({ children }: { children: ReactNode }) {
 }
 
 function WebsiteDocument({ children }: { children: ReactNode }) {
-    const { websiteLocale, websitePrimaryLocale } = usePage<{
-        websiteLocale: WebsiteLocale;
-        websitePrimaryLocale: WebsiteLocale;
-    }>().props;
-    const i18n = useMemo(
-        () => createWebsiteI18n(websiteLocale, websitePrimaryLocale),
-        [websiteLocale, websitePrimaryLocale],
-    );
+    const { websiteLocale } = usePage<{ websiteLocale: string }>().props;
+    const i18n = useMemo(() => createWebsiteI18n(websiteLocale), [websiteLocale]);
 
     useEffect(() => {
         document.documentElement.lang = websiteLocale;

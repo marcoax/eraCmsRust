@@ -1,0 +1,6 @@
+{
+    "contacts": "contacts",
+    "news": "news",
+    "products": "products/{category}/{product}",
+    "projects": "projects/{project}"
+}
