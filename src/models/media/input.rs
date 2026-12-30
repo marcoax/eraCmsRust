@@ -14,7 +14,7 @@ pub struct MediaInput {
     pub lang: Sometimes<Option<String>>,
     pub sort: Sometimes<Option<i32>>,
     pub is_active: Sometimes<bool>,
-    pub secondary: Option<MediaTextInput>,
+    pub secondary: Option<std::collections::BTreeMap<String, MediaTextInput>>,
 }
 
 impl ValidatesRequest for MediaInput {

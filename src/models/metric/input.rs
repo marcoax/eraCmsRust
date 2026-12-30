@@ -19,7 +19,7 @@ pub struct MetricInput {
     pub is_active: bool,
     /// Shown by the form through `extra_values`, never from the record alone.
     #[serde(skip_serializing)]
-    pub secondary: Option<MetricTextInput>,
+    pub secondary: Option<std::collections::BTreeMap<String, MetricTextInput>>,
 }
 
 /// What Create shows.

@@ -26,7 +26,7 @@ pub struct HpSliderInput {
     pub is_active: bool,
     /// Shown by the form through `extra_values`, never from the record alone.
     #[serde(skip_serializing)]
-    pub secondary: Option<HpSliderTextInput>,
+    pub secondary: Option<std::collections::BTreeMap<String, HpSliderTextInput>>,
 }
 
 /// What Create shows.

@@ -194,18 +194,21 @@ pub async fn home_article() -> laravel::Result<()> {
     if home_text_exists(&locales.primary).await? {
         return Ok(());
     }
-    let secondary = match locales.secondary() {
-        Some(locale) if !home_text_exists(locale).await? => Some(ArticleTextInput {
-            slug: sent(HOME_SLUG),
-            title: sent(HOME_TITLE),
-            ..Default::default()
-        }),
-        _ => None,
-    };
+    let mut secondary = std::collections::BTreeMap::new();
+    for locale in locales.secondary() {
+        if !home_text_exists(locale).await? {
+            let text = ArticleTextInput {
+                slug: sent(HOME_SLUG),
+                title: sent(HOME_TITLE),
+                ..Default::default()
+            };
+            secondary.insert(locale.to_owned(), text);
+        }
+    }
 
     Article::compose(ArticleInput {
         slug: sent(HOME_SLUG),
-        secondary,
+        secondary: Some(secondary),
         ..ArticleInput::titled(HOME_TITLE)
     })
     .await?;

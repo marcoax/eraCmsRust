@@ -20,7 +20,7 @@ fn row(id: u64) -> String {
 }
 
 fn body() -> Value {
-    json!({"title":"Websites","value":100,"unit":"+","sort":10,"is_active":true,"secondary":{"title":"Siti"}})
+    json!({"title":"Websites","value":100,"unit":"+","sort":10,"is_active":true,"secondary":{ "it": {"title":"Siti"} }})
 }
 
 async fn title_in(id: u64, locale: &str) -> laravel::Result<Option<String>> {
@@ -134,7 +134,7 @@ async fn a_metric_is_created_reopened_and_edited_with_its_translations(app: Appl
         .equals("fields.2.label", "field.unit")
         .equals(
             "values",
-            json!({"title":"","value":null,"unit":null,"sort":null,"is_active":false,"secondary":{"title":null}}),
+            json!({"title":"","value":null,"unit":null,"sort":null,"is_active":false,"secondary":{ "it": {"title":null} }}),
         );
 
     authenticated(app.post(CREATE), &session)
@@ -162,7 +162,7 @@ async fn a_metric_is_created_reopened_and_edited_with_its_translations(app: Appl
         .assert_redirect_to(&url);
     assert_eq!(title_in(saved.id, "it").await?.as_deref(), Some("Siti"));
     authenticated(app.put(&url), &session)
-        .json(json!({"title":"Sites","value":8,"is_active":true,"secondary":{}}))
+        .json(json!({"title":"Sites","value":8,"is_active":true,"secondary":{ "it": {} }}))
         .await
         .assert_redirect_to(&url);
     assert_eq!(title_in(saved.id, "it").await?.as_deref(), Some("Siti"));
@@ -175,7 +175,7 @@ async fn a_metric_is_created_reopened_and_edited_with_its_translations(app: Appl
     assert_eq!(title_in(saved.id, "it").await?.as_deref(), Some("Siti"));
 
     authenticated(app.put(&url), &session)
-        .json(json!({"title":"Sites","value":-7,"unit":null,"is_active":false,"secondary":{"title":""}}))
+        .json(json!({"title":"Sites","value":-7,"unit":null,"is_active":false,"secondary":{ "it": {"title":""} }}))
         .await
         .assert_redirect_to(&url);
     let saved = Metric::find_or_fail(saved.id).await?;
@@ -233,7 +233,8 @@ async fn invalid_metrics_are_not_saved(app: Application) -> laravel::Result<()> 
         ("unit", json!("x".repeat(11))),
         ("sort", json!(-1)),
     ] {
-        let mut body = json!({"title":"PHP","value":8,"unit":"%","sort":5,"is_active":false,"secondary":{"title":"X"}});
+        let mut body =
+            json!({"title":"PHP","value":8,"unit":"%","sort":5,"is_active":false,"secondary":{ "it": {"title":"X"} }});
         body[field] = value.clone();
         for request in [app.post(CREATE).from(CREATE), app.put(&url).from(&url)] {
             authenticated(request, &session)
@@ -252,12 +253,12 @@ async fn invalid_metrics_are_not_saved(app: Application) -> laravel::Result<()> 
             .await
             .assert_invalid_messages(&[("value", "list.metricValueInvalid")]);
     }
-    let long_italian = json!({"title":"PHP","value":8,"secondary":{"title":"x".repeat(256)}});
+    let long_italian = json!({"title":"PHP","value":8,"secondary":{ "it": {"title":"x".repeat(256)} }});
     for request in [app.post(CREATE).from(CREATE), app.put(&url).from(&url)] {
         authenticated(request, &session)
             .json(long_italian.clone())
             .await
-            .assert_invalid(&["secondary.title"]);
+            .assert_invalid(&["secondary.it.title"]);
     }
 
     assert_eq!(Metric::query().count().await?, 1);
@@ -455,7 +456,7 @@ async fn metrics_and_their_translations_are_deleted_singly_and_in_bulk(app: Appl
 async fn unconfigured_secondary_input_is_ignored_before_decoding(app: Application) -> laravel::Result<()> {
     let session = login(&app, "user").await?;
     let mut input = body();
-    input["secondary"] = json!({"title": false});
+    input["secondary"] = json!({"it": {"title": false}});
     authenticated(app.post(CREATE), &session)
         .json(input.clone())
         .await
@@ -463,7 +464,7 @@ async fn unconfigured_secondary_input_is_ignored_before_decoding(app: Applicatio
     let saved = Metric::query().sole().await?;
     let url = edit(saved.id);
     input["title"] = json!("Edited");
-    input["secondary"] = json!({"title": "a".repeat(256)});
+    input["secondary"] = json!({"it": {"title": "a".repeat(256)}});
     authenticated(app.put(&url), &session)
         .json(input)
         .await
@@ -548,7 +549,7 @@ async fn a_save_that_fails_on_its_texts_writes_nothing(app: Application) -> lara
         .await?;
 
     let mut input = body();
-    input["secondary"]["title"] = json!("Refused");
+    input["secondary"]["it"]["title"] = json!("Refused");
     for request in [app.post(CREATE), app.put(edit(kept.id))] {
         authenticated(request.json(input.clone()), &session)
             .await

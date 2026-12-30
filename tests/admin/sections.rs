@@ -58,7 +58,7 @@ async fn bilingual(
     let mut fields = vec![
         ("title", title.to_owned()),
         ("is_active", "1".to_owned()),
-        ("secondary[title]", secondary_title.to_owned()),
+        ("secondary[it][title]", secondary_title.to_owned()),
     ];
     if section.name == "examples" {
         let article = Article::factory().create().await?;
@@ -163,7 +163,7 @@ async fn store_leads_to_the_edit_page_keeping_the_list_query(app: Application) -
             .equals("action", absolute(&edit))
             .equals("listUrl", absolute(&format!("{}{LIST_QUERY}", section.list())))
             .equals("createUrl", absolute(&format!("{}{LIST_QUERY}", section.create())))
-            .equals("values.secondary.title", "Who we are");
+            .equals("values.secondary.it.title", "Who we are");
     }
 
     Ok(())
@@ -197,7 +197,7 @@ async fn update_saves_and_stays_on_the_edit_page_keeping_the_list_query(app: App
             .equals("title", "Revised")
             .equals("action", absolute(&edit))
             .equals("listUrl", absolute(&format!("{}{LIST_QUERY}", section.list())))
-            .equals("values.secondary.title", "Rivisto");
+            .equals("values.secondary.it.title", "Rivisto");
     }
 
     Ok(())
@@ -213,7 +213,7 @@ async fn a_rejected_save_keeps_the_stored_record_and_reports_the_locale_panel_of
         let id = stored(&app, &login, &section).await?;
         let edit = format!("{}{LIST_QUERY}", section.edit(id));
         let mut refused = bilingual(&section, "Changed", "").await?;
-        refused.push(("secondary[slug]", "cambiato".to_owned()));
+        refused.push(("secondary[it][slug]", "cambiato".to_owned()));
 
         let response = app
             .put(&edit)
@@ -223,15 +223,15 @@ async fn a_rejected_save_keeps_the_stored_record_and_reports_the_locale_panel_of
             .form(refused)
             .await;
         response
-            .assert_redirect_back_with_errors(&["secondary.title"])
+            .assert_redirect_back_with_errors(&["secondary.it.title"])
             .assert_session_has_input("title", "Changed")
-            .assert_session_has_input("secondary.slug", "cambiato");
+            .assert_session_has_input("secondary.it.slug", "cambiato");
 
         let page = app.get(&edit).with_cookies_from(&response).await.assert_inertia();
         let errors = page.prop("errors").and_then(Value::as_object).expect("the errors");
         assert_eq!(
             errors.keys().collect::<Vec<_>>(),
-            ["secondary.title"],
+            ["secondary.it.title"],
             "{}",
             section.name
         );

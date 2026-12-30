@@ -81,8 +81,9 @@ translated_fields! {
     text_input: MediaTextInput,
     input: MediaInput,
     text_fields: {
-        #[validate(max_length(255))]
+        #[validate(max_length(255), label = "alt")]
         alt,
+        #[validate(label = "description")]
         description,
     },
 }

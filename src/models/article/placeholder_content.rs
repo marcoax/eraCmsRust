@@ -42,9 +42,6 @@ struct Pool {
 impl Pool {
     async fn load(config: &PlaceholderContent, locale: &str) -> laravel::Result<Self> {
         for language in [locale, &config.locale, &config.fallback_locale] {
-            if !matches!(language, "en" | "it") {
-                continue;
-            }
             let path = Path::new(&config.directory).join(format!("{language}.json"));
             let Ok(bytes) = tokio::fs::read(path).await else {
                 continue;
@@ -146,25 +143,25 @@ impl Article {
         let pools = config.section::<PlaceholderContent>();
         let locales = config.section::<WebsiteLocales>();
         let primary = Pool::load(pools, &locales.primary).await?;
-        let secondary = match locales.secondary() {
-            Some(locale) => Some((locale, Pool::load(pools, locale).await?)),
-            None => None,
-        };
+        let mut secondary = Vec::new();
+        for locale in locales.secondary() {
+            secondary.push((locale, Pool::load(pools, locale).await?));
+        }
 
         // Reserve titles under the same write lock that compose uses for slugs.
         db::transaction_with_attempts(3, async |_| {
             lock_article_writes().await?;
             let text = primary.text(&locales.primary, size).await?;
-            let secondary = match &secondary {
-                Some((locale, pool)) => Some(pool.text(locale, size).await?),
-                None => None,
-            };
+            let mut panels = std::collections::BTreeMap::new();
+            for (locale, pool) in &secondary {
+                panels.insert((*locale).to_owned(), pool.text(locale, size).await?);
+            }
             Self::compose(ArticleInput {
                 title: value_or_none(text.title),
                 subtitle: text.subtitle,
                 description: text.description,
                 r#abstract: text.r#abstract,
-                secondary,
+                secondary: Some(panels),
                 is_active: false,
                 ..Default::default()
             })

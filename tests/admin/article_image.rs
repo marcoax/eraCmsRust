@@ -480,7 +480,7 @@ async fn a_failed_text_write_saves_nothing_of_the_article_and_keeps_its_media(ap
                 "title": "Changed",
                 "is_active": true,
                 "image_media_id": new,
-                "secondary": { "title": "Cambiato" },
+                "secondary": { "it": { "title": "Cambiato" } },
             }))
             .await
             .assert_status(500);

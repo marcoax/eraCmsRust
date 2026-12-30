@@ -268,9 +268,15 @@ async fn custom_titles_follow_the_primary_locale_whoever_is_looking(app: Applica
             ExampleInput {
                 title: Some(italian.into()),
                 article_2_id: Some(article.id),
-                secondary: english.map(|title| ExampleTextInput {
-                    title: Present(Some(title.into())),
-                    ..Default::default()
+                secondary: english.map(|title| {
+                    [(
+                        "en".into(),
+                        ExampleTextInput {
+                            title: Present(Some(title.into())),
+                            ..Default::default()
+                        },
+                    )]
+                    .into()
                 }),
                 ..Default::default()
             },
@@ -296,10 +302,16 @@ async fn the_examples_list_leaves_the_related_title_empty_if_its_primary_transla
     let login = logged_in(&app).await?;
     let related = Article::compose(ArticleInput {
         title: Some("Primary title".into()),
-        secondary: Some(ArticleTextInput {
-            title: Present(Some("Titolo secondario".into())),
-            ..Default::default()
-        }),
+        secondary: Some(
+            [(
+                "it".into(),
+                ArticleTextInput {
+                    title: Present(Some("Titolo secondario".into())),
+                    ..Default::default()
+                },
+            )]
+            .into(),
+        ),
         ..Default::default()
     })
     .await?;
@@ -588,7 +600,7 @@ async fn examples_filter_each_relation_exact_sort_and_inclusive_calendar_dates(
         .from(&edit)
         .form([
             ("title", "Beta updated".into()),
-            ("secondary[title]", "Beta aggiornato".into()),
+            ("secondary[it][title]", "Beta aggiornato".into()),
             ("is_active", "1".into()),
             ("article_id", second.to_string()),
             ("article_2_id", first.to_string()),
@@ -623,10 +635,16 @@ async fn example_suggestions_are_bounded_primary_titles_for_a_declared_admin_fil
     let login = logged_in(&app).await?;
     let article = Article::compose(ArticleInput {
         title: Some("A Needle".into()),
-        secondary: Some(ArticleTextInput {
-            title: Present(Some("Ago".into())),
-            ..Default::default()
-        }),
+        secondary: Some(
+            [(
+                "it".into(),
+                ArticleTextInput {
+                    title: Present(Some("Ago".into())),
+                    ..Default::default()
+                },
+            )]
+            .into(),
+        ),
         ..Default::default()
     })
     .await?;

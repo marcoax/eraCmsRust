@@ -38,7 +38,7 @@ pub struct WidgetInput {
     pub sort: Sometimes<Option<i32>>,
     /// Shown by the form through `extra_values`, never from the record alone.
     #[serde(skip_serializing)]
-    pub secondary: Option<WidgetTextInput>,
+    pub secondary: Option<std::collections::BTreeMap<String, WidgetTextInput>>,
 }
 
 /// What Create shows.

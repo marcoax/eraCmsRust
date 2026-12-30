@@ -29,11 +29,17 @@ fn page(slug: &str, italian_slug: &str) -> ArticleInput {
     ArticleInput {
         is_active: true,
         slug: sent(slug),
-        secondary: Some(ArticleTextInput {
-            title: sent("Titolo"),
-            slug: sent(italian_slug),
-            ..Default::default()
-        }),
+        secondary: Some(
+            [(
+                "it".into(),
+                ArticleTextInput {
+                    title: sent("Titolo"),
+                    slug: sent(italian_slug),
+                    ..Default::default()
+                },
+            )]
+            .into(),
+        ),
         ..ArticleInput::titled("Title")
     }
 }

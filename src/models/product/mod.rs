@@ -58,10 +58,11 @@ translated_fields! {
     text_input: ProductTextInput,
     input: ProductInput,
     text_fields: {
-        #[validate(max_length(255))]
+        #[validate(max_length(255), label = "permalink")]
         permalink,
-        #[validate(max_length(255))]
+        #[validate(max_length(255), label = "subtitle")]
         subtitle,
+        #[validate(label = "description")]
         description,
     },
     slug_and_seo: slug(Some(no_reserved_slug)),

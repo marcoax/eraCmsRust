@@ -36,13 +36,13 @@ fn payload() -> Value {
         "is_one_time": true,
         "is_active": true,
         "sort": 10,
-        "secondary": {
+        "secondary": { "it": {
             "title": "Benvenuto",
             "subtitle": "Demo",
             "btn_title": "Scopri",
             "description": "<p>Ciao <em>qui</em></p>",
             "link": "https://example.com/promo"
-        }
+        } }
     })
 }
 
@@ -474,7 +474,7 @@ async fn the_widget_form_declares_its_fields_creates_and_reopens_both_locales(ap
         .equals("values.is_one_time", true)
         .equals("values.is_active", true)
         .equals("values.sort", 10)
-        .equals("values.secondary.title", "Benvenuto");
+        .equals("values.secondary.it.title", "Benvenuto");
 
     authenticated(
         app.put(&url).json(json!({
@@ -482,7 +482,7 @@ async fn the_widget_form_declares_its_fields_creates_and_reopens_both_locales(ap
             "btn_title": "",
             "is_one_time": false,
             "is_active": false,
-            "secondary": { "title": "Rivisto", "subtitle": "" }
+            "secondary": { "it": { "title": "Rivisto", "subtitle": "" } }
         })),
         &session,
     )
@@ -543,7 +543,7 @@ async fn the_widget_form_declares_its_fields_creates_and_reopens_both_locales(ap
             "title": "Empty",
             "is_one_time": false,
             "is_active": true,
-            "secondary": { "title": "" }
+            "secondary": { "it": { "title": "" } }
         })),
         &session,
     )
@@ -702,7 +702,7 @@ async fn invalid_widgets_are_refused_and_leave_the_record_and_translations_uncha
             "is_one_time": false,
             "is_active": true,
             "sort": 3,
-            "secondary": { "title": "Valido" }
+            "secondary": { "it": { "title": "Valido" } }
         });
         let mut body = body;
         body[field] = value;
@@ -718,23 +718,23 @@ async fn invalid_widgets_are_refused_and_leave_the_record_and_translations_uncha
             "title": "Valid",
             "is_one_time": false,
             "is_active": true,
-            "secondary": { "title": "", "subtitle": "Senza titolo" }
+            "secondary": { "it": { "title": "", "subtitle": "Senza titolo" } }
         })),
         &session,
     )
     .await
-    .assert_invalid(&["secondary.title"]);
+    .assert_invalid(&["secondary.it.title"]);
     authenticated(
         app.put(&url).json(json!({
             "title": "Valid",
             "is_one_time": false,
             "is_active": true,
-            "secondary": { "title": "x".repeat(256) }
+            "secondary": { "it": { "title": "x".repeat(256) } }
         })),
         &session,
     )
     .await
-    .assert_invalid(&["secondary.title"]);
+    .assert_invalid(&["secondary.it.title"]);
 
     assert_eq!(Widget::query().count().await?, 1);
     let saved = stored(created.id).await?;
@@ -887,7 +887,7 @@ async fn a_widget_title_may_have_no_letters_or_digits(app: Application) -> larav
             "title": "!!!",
             "is_one_time": false,
             "is_active": true,
-            "secondary": { "title": "???" }
+            "secondary": { "it": { "title": "???" } }
         })),
         &session,
     )
@@ -903,7 +903,7 @@ async fn a_widget_title_may_have_no_letters_or_digits(app: Application) -> larav
 async fn unconfigured_secondary_input_is_ignored_before_decoding(app: Application) -> laravel::Result<()> {
     let session = login(&app, "su").await?;
     let mut input = payload();
-    input["secondary"] = json!({"title": false});
+    input["secondary"] = json!({"it": {"title": false}});
     authenticated(app.post(CREATE), &session)
         .json(input.clone())
         .await
@@ -911,7 +911,7 @@ async fn unconfigured_secondary_input_is_ignored_before_decoding(app: Applicatio
     let saved = Widget::query().sole().await?;
     let url = edit(saved.id);
     input["title"] = json!("Edited");
-    input["secondary"] = json!({"title": "a".repeat(256)});
+    input["secondary"] = json!({"it": {"title": "a".repeat(256)}});
     authenticated(app.put(&url), &session)
         .json(input)
         .await
@@ -969,7 +969,7 @@ async fn translated_access_applies_to_both_panels_after_errors_and_direct_writes
     let session = login(&app, "user").await?;
     let mut input = payload();
     input["btn_title"] = json!("x".repeat(300));
-    input["secondary"]["btn_title"] = json!("Injected");
+    input["secondary"]["it"]["btn_title"] = json!("Injected");
     input["title"] = json!("");
     authenticated(app.put(&url), &session)
         .from(&url)
@@ -984,10 +984,10 @@ async fn translated_access_applies_to_both_panels_after_errors_and_direct_writes
             fields.iter().all(|field| field["key"] != "btn_title")
         })
         .missing("values.btn_title")
-        .missing("values.secondary.btn_title")
-        .equals("values.secondary.title", "Benvenuto");
+        .missing("values.secondary.it.btn_title")
+        .equals("values.secondary.it.title", "Benvenuto");
     input["title"] = json!("Updated");
-    input["secondary"]["title"] = json!("Aggiornato");
+    input["secondary"]["it"]["title"] = json!("Aggiornato");
     authenticated(app.put(&url), &session)
         .json(input)
         .await
@@ -997,9 +997,9 @@ async fn translated_access_applies_to_both_panels_after_errors_and_direct_writes
         .await
         .assert_inertia()
         .equals("values.title", "Updated")
-        .equals("values.secondary.title", "Aggiornato")
+        .equals("values.secondary.it.title", "Aggiornato")
         .equals("values.btn_title", "Discover")
-        .equals("values.secondary.btn_title", "Scopri");
+        .equals("values.secondary.it.btn_title", "Scopri");
 
     let mut injected = payload();
     injected["code"] = json!("injected");
@@ -1029,7 +1029,7 @@ async fn a_protected_translated_key_is_neither_written_nor_cleared_in_either_pan
 
     let mut input = payload();
     input["btn_title"] = json!("");
-    input["secondary"]["btn_title"] = json!(null);
+    input["secondary"]["it"]["btn_title"] = json!(null);
     authenticated(app.put(&url), &session)
         .json(input)
         .await
@@ -1041,7 +1041,7 @@ async fn a_protected_translated_key_is_neither_written_nor_cleared_in_either_pan
 
     // The user emptied the panel: the Secondary Locale text goes, protected value included.
     let mut blanked = payload();
-    blanked["secondary"] = json!({ "title": "", "subtitle": "", "description": "", "link": "" });
+    blanked["secondary"] = json!({ "it": { "title": "", "subtitle": "", "description": "", "link": "" } });
     authenticated(app.put(&url), &session)
         .json(blanked)
         .await
@@ -1092,11 +1092,11 @@ async fn a_read_only_field_is_shown_but_a_direct_write_keeps_it(app: Application
             fields.iter().any(|field| field["key"] == "btn_title")
         })
         .equals("values.btn_title", "Discover")
-        .equals("values.secondary.btn_title", "Scopri");
+        .equals("values.secondary.it.btn_title", "Scopri");
 
     let mut input = payload();
     input["btn_title"] = json!("Forged");
-    input["secondary"]["btn_title"] = json!("Falso");
+    input["secondary"]["it"]["btn_title"] = json!("Falso");
     input["title"] = json!("Updated");
     authenticated(app.put(&url), &session)
         .json(input)
@@ -1108,7 +1108,7 @@ async fn a_read_only_field_is_shown_but_a_direct_write_keeps_it(app: Application
         .assert_inertia()
         .equals("values.title", "Updated")
         .equals("values.btn_title", "Discover")
-        .equals("values.secondary.btn_title", "Scopri");
+        .equals("values.secondary.it.btn_title", "Scopri");
     Ok(())
 }
 
@@ -1204,7 +1204,7 @@ async fn a_widget_link_is_a_full_url_or_the_id_of_an_article_in_both_locales(app
     let with_links = |primary: &str, secondary: &str| {
         let mut input = payload();
         input["link"] = json!(primary);
-        input["secondary"]["link"] = json!(secondary);
+        input["secondary"]["it"]["link"] = json!(secondary);
         input
     };
 
@@ -1225,7 +1225,7 @@ async fn a_widget_link_is_a_full_url_or_the_id_of_an_article_in_both_locales(app
             .await
             .assert_invalid_messages(&[
                 ("link", "form.invalidPageLink"),
-                ("secondary.link", "form.invalidPageLink"),
+                ("secondary.it.link", "form.invalidPageLink"),
             ]);
     }
 
@@ -1364,7 +1364,7 @@ async fn a_save_that_fails_on_its_texts_writes_nothing(app: Application) -> lara
         .await?;
 
     let mut input = payload();
-    input["secondary"]["title"] = json!("Refused");
+    input["secondary"]["it"]["title"] = json!("Refused");
     for request in [app.post(CREATE), app.put(edit(id))] {
         authenticated(request.json(input.clone()), &session)
             .await

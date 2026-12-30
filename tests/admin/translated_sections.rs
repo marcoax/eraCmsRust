@@ -56,7 +56,7 @@ async fn assert_primary_titles(app: &Application, session: &TestResponse, sectio
         .await
         .assert_inertia()
         .equals("values.title", "Alpha")
-        .equals("values.secondary.title", "Zeta");
+        .equals("values.secondary.it.title", "Zeta");
 }
 
 #[laravel::test]

@@ -19,7 +19,7 @@ const DOC_UPLOAD: &str = "/admin-era/media/examples/doc_media_id";
 
 fn bilingual_form(title: &str, article_id: u64, mut fields: Value) -> Value {
     fields["title"] = json!(title);
-    fields["secondary"] = json!({"title": "Titolo"});
+    fields["secondary"] = json!({"it": {"title": "Titolo"}});
     fields["article_2_id"] = json!(article_id);
     fields["is_active"] = json!(true);
     fields
@@ -64,7 +64,7 @@ async fn example_sort_is_optional_and_accepts_zero_but_not_negative_values(app: 
         let response = authenticated(app.put(&url).from(&url), &login)
             .form([
                 ("title", "Sample"),
-                ("secondary[title]", "Titolo"),
+                ("secondary[it][title]", "Titolo"),
                 ("article_2_id", &article.id.to_string()),
                 ("is_active", "1"),
                 ("sort", sort),
@@ -144,7 +144,7 @@ async fn the_example_form_saves_localized_text_and_an_optional_url(app: Applicat
         "description": "Plain\ntext",
         "description_2": "<p>Formatted</p><script>bad()</script>",
         "link": "https://example.com",
-        "secondary": {"title": "Secondary title", "seo_title": "Secondary SEO"}
+        "secondary": { "it": {"title": "Secondary title", "seo_title": "Secondary SEO"} }
     });
     let created = authenticated(app.post(CREATE), &login).json(&values).await;
     let example = Example::query().first_or_fail().await?;
@@ -159,7 +159,7 @@ async fn the_example_form_saves_localized_text_and_an_optional_url(app: Applicat
         .equals("values.link", "https://example.com")
         .equals("values.description", "Plain\ntext")
         .equals("values.description_2", "<p>Formatted</p>")
-        .equals("values.secondary.seo_title", "Secondary SEO")
+        .equals("values.secondary.it.seo_title", "Secondary SEO")
         .equals("pageUrl", Value::Null);
     authenticated(app.post(CREATE), &login)
         .json(&values)
@@ -172,7 +172,7 @@ async fn the_example_form_saves_localized_text_and_an_optional_url(app: Applicat
         .equals("rows.1.cells.8.column", "sort")
         .equals("rows.1.cells.8.value", 1);
     authenticated(app.put(edit(example.id)), &login)
-        .json(json!({"title": "Revised", "secondary": {"title": "Titolo"},"slug":"un-esempio","link":"","is_active":false,"article_2_id":article.id}))
+        .json(json!({"title": "Revised", "secondary": { "it": {"title": "Titolo"} },"slug":"un-esempio","link":"","is_active":false,"article_2_id":article.id}))
         .await
         .assert_redirect_to(edit(example.id));
     app.get(edit(example.id))
@@ -345,10 +345,16 @@ async fn the_example_form_lists_and_saves_all_four_article_relations(app: Applic
         title: Some("Zebra".into()),
         parent_id: Some(parent.id),
         sort: Some(1),
-        secondary: Some(ArticleTextInput {
-            title: Present(Some("AAA secondary".into())),
-            ..Default::default()
-        }),
+        secondary: Some(
+            [(
+                "it".into(),
+                ArticleTextInput {
+                    title: Present(Some("AAA secondary".into())),
+                    ..Default::default()
+                },
+            )]
+            .into(),
+        ),
         ..Default::default()
     })
     .await?;
@@ -368,7 +374,7 @@ async fn the_example_form_lists_and_saves_all_four_article_relations(app: Applic
 
     authenticated(app.post(CREATE), &login)
         .json(
-            json!({"title": "Relations", "secondary": {"title": "Titolo"},"is_active":true,"article_id":parent.id,"article_2_id":zebra.id,
+            json!({"title": "Relations", "secondary": { "it": {"title": "Titolo"} },"is_active":true,"article_id":parent.id,"article_2_id":zebra.id,
             "article_3_id":apple.id,"example_articles":[zebra.id,parent.id,zebra.id]}),
         )
         .await
@@ -413,7 +419,7 @@ async fn the_example_form_lists_and_saves_all_four_article_relations(app: Applic
 
     authenticated(app.put(&url), &login)
         .json(
-            json!({"title": "Relations", "secondary": {"title": "Titolo"},"is_active":true,"article_id":apple.id,"article_2_id":parent.id,
+            json!({"title": "Relations", "secondary": { "it": {"title": "Titolo"} },"is_active":true,"article_id":apple.id,"article_2_id":parent.id,
             "article_3_id":zebra.id,"example_articles":[apple.id]}),
         )
         .await
@@ -428,7 +434,7 @@ async fn the_example_form_lists_and_saves_all_four_article_relations(app: Applic
         .equals("values.example_articles", json!([apple.id]));
     authenticated(app.put(&url), &login)
         .json(
-            json!({"title": "Relations", "secondary": {"title": "Titolo"},"is_active":true,"article_id":null,"article_2_id":parent.id,
+            json!({"title": "Relations", "secondary": { "it": {"title": "Titolo"} },"is_active":true,"article_id":null,"article_2_id":parent.id,
             "article_3_id":null,"example_articles":[]}),
         )
         .await
@@ -476,7 +482,7 @@ async fn the_example_form_offers_the_articles_in_the_order_of_the_list_filter(ap
 async fn an_omitted_article_selection_is_cleared_like_an_empty_one(app: Application) -> laravel::Result<()> {
     let login = logged_in(&app).await?;
     let article = Article::factory().create().await?;
-    let form = json!({"title": "Related", "secondary": {"title": "Titolo"}, "is_active": true,
+    let form = json!({"title": "Related", "secondary": { "it": {"title": "Titolo"} }, "is_active": true,
         "article_2_id": article.id});
     let mut chosen = form.clone();
     chosen["example_articles"] = json!([article.id]);
@@ -523,8 +529,8 @@ async fn invalid_example_article_relations_leave_the_record_and_pivot_untouched(
     .await?;
     let url = edit(example.id);
     let missing_title_and_article = json!({"is_active":true});
-    let missing_article = json!({"title": "Unsaved", "secondary": {"title": "Titolo"},"is_active":true});
-    let invalid = json!({"title": "Unsaved", "secondary": {"title": "Titolo"},"is_active":true,"article_id":0,"article_2_id":0,
+    let missing_article = json!({"title": "Unsaved", "secondary": { "it": {"title": "Titolo"} },"is_active":true});
+    let invalid = json!({"title": "Unsaved", "secondary": { "it": {"title": "Titolo"} },"is_active":true,"article_id":0,"article_2_id":0,
         "article_3_id":0,"example_articles":[article.id,0]});
     for (form, errors) in [
         (&missing_title_and_article, ["title", "article_2_id"].as_slice()),
@@ -595,12 +601,12 @@ async fn deleting_a_referenced_article_clears_the_example_relations_and_requires
         .equals("values.example_articles", json!([]));
     app.assert_database_count("example_article", 0).await;
     authenticated(app.put(&url), &login)
-        .json(json!({"title": "Still editable", "secondary": {"title": "Titolo"},"is_active":true}))
+        .json(json!({"title": "Still editable", "secondary": { "it": {"title": "Titolo"} },"is_active":true}))
         .await
         .assert_invalid(&["article_2_id"]);
     let replacement = Article::factory().create().await?;
     authenticated(app.put(&url), &login)
-        .json(json!({"title": "Still editable", "secondary": {"title": "Titolo"},"is_active":true,"article_2_id":replacement.id}))
+        .json(json!({"title": "Still editable", "secondary": { "it": {"title": "Titolo"} },"is_active":true,"article_2_id":replacement.id}))
         .await
         .assert_redirect();
     assert_eq!(
@@ -618,11 +624,17 @@ async fn bilingual() -> laravel::Result<Example> {
         ExampleInput {
             title: Some("About us".into()),
             article_2_id: Some(article.id),
-            secondary: Some(ExampleTextInput {
-                title: Present(Some("Chi siamo".into())),
-                description: Present(Some("Testo".into())),
-                ..Default::default()
-            }),
+            secondary: Some(
+                [(
+                    "it".into(),
+                    ExampleTextInput {
+                        title: Present(Some("Chi siamo".into())),
+                        description: Present(Some("Testo".into())),
+                        ..Default::default()
+                    },
+                )]
+                .into(),
+            ),
             ..Default::default()
         },
     )
@@ -641,13 +653,13 @@ fn with_secondary_panel(example: &Example, panel: &[(&'static str, &str)]) -> Ve
 }
 
 const EMPTY_SECONDARY_PANEL: [(&str, &str); 7] = [
-    ("secondary[title]", ""),
-    ("secondary[slug]", ""),
-    ("secondary[description]", ""),
-    ("secondary[description_2]", ""),
-    ("secondary[seo_title]", ""),
-    ("secondary[seo_description]", ""),
-    ("secondary[seo_no_index]", "0"),
+    ("secondary[it][title]", ""),
+    ("secondary[it][slug]", ""),
+    ("secondary[it][description]", ""),
+    ("secondary[it][description_2]", ""),
+    ("secondary[it][seo_title]", ""),
+    ("secondary[it][seo_description]", ""),
+    ("secondary[it][seo_no_index]", "0"),
 ];
 
 #[laravel::test]
@@ -669,8 +681,8 @@ async fn a_bilingual_example_is_refused_without_a_secondary_title_and_keeps_its_
                 .from(&url)
                 .form(input)
                 .await
-                .assert_redirect_back_with_errors(&["secondary.title"])
-                .assert_invalid_messages(&[("secondary.title", "list.titleRequired")]);
+                .assert_redirect_back_with_errors(&["secondary.it.title"])
+                .assert_invalid_messages(&[("secondary.it.title", "list.titleRequired")]);
 
             let stored = Example::find_or_fail(example.id).await?;
             assert_eq!(stored.sort, example.sort);
@@ -690,7 +702,7 @@ async fn a_bilingual_example_is_refused_without_a_secondary_title_and_keeps_its_
 async fn a_bilingual_example_saves_with_both_titles(app: Application) -> laravel::Result<()> {
     let login = logged_in(&app).await?;
     let example = bilingual().await?;
-    let panel = [("secondary[title]", "Cambiato")];
+    let panel = [("secondary[it][title]", "Cambiato")];
 
     authenticated(app.put(edit(example.id)), &login)
         .from(&edit(example.id))
@@ -710,7 +722,7 @@ async fn a_bilingual_example_saves_with_both_titles(app: Application) -> laravel
     authenticated(app.put(edit(example.id)), &login)
         .form(with_secondary_panel(
             &example,
-            &[("secondary[title]", "Cambiato"), ("secondary[description]", "")],
+            &[("secondary[it][title]", "Cambiato"), ("secondary[it][description]", "")],
         ))
         .await
         .assert_redirect_to(edit(example.id));
@@ -725,13 +737,13 @@ async fn a_secondary_locale_panel_with_content_but_no_title_is_refused(app: Appl
     let login = logged_in(&app).await?;
     let example = bilingual().await?;
     let mut description_only = EMPTY_SECONDARY_PANEL;
-    description_only[2] = ("secondary[description]", "Solo il testo");
+    description_only[2] = ("secondary[it][description]", "Solo il testo");
     let mut exclusion_only = EMPTY_SECONDARY_PANEL;
-    exclusion_only[6] = ("secondary[seo_no_index]", "1");
+    exclusion_only[6] = ("secondary[it][seo_no_index]", "1");
 
     for (panel, error) in [
-        (description_only, "secondary.title"),
-        (exclusion_only, "secondary.title"),
+        (description_only, "secondary.it.title"),
+        (exclusion_only, "secondary.it.title"),
     ] {
         for (url, request) in [
             (CREATE.to_owned(), app.post(CREATE)),
@@ -756,8 +768,8 @@ async fn the_rich_text_is_sanitized_on_create_and_update_in_both_locales(app: Ap
     let login = logged_in(&app).await?;
     let panel = [
         ("description_2", "<p>Primary</p><script>bad()</script>"),
-        ("secondary[title]", "Chi siamo"),
-        ("secondary[description_2]", "<p onclick=\"steal()\">Secondary</p>"),
+        ("secondary[it][title]", "Chi siamo"),
+        ("secondary[it][description_2]", "<p onclick=\"steal()\">Secondary</p>"),
     ];
 
     let example = bilingual().await?;
@@ -803,7 +815,7 @@ async fn with_a_single_website_locale_the_example_form_has_no_secondary_locale_p
     let article = Article::factory().create().await?;
     authenticated(app.put(edit(example.id)), &login)
         .json(json!({"title": "Edited","article_2_id":article.id,"is_active":true,
-            "secondary":{"title":false,"slug":"bad!", "image_media_id": 123}}))
+            "secondary":{ "it": {"title":false,"slug":"bad!", "image_media_id": 123} }}))
         .await
         .assert_redirect();
     authenticated(app.post(CREATE), &login)
@@ -1517,7 +1529,7 @@ async fn a_failed_relation_write_saves_nothing_of_the_example_and_keeps_its_medi
             "image_media_id": image,
             "image_crop": crop(crop_name, 400, 400),
             "example_articles": related,
-            "secondary": { "title": format!("{title} it") },
+            "secondary": { "it": { "title": format!("{title} it") } },
         })
     };
     let old = upload(&app, &login, "old.png").await;
@@ -1622,8 +1634,7 @@ async fn an_update_keeps_the_omitted_fields_and_clears_the_empty_ones(app: Appli
     .await?;
     assert!(example.translation_in("en").await?.unwrap().seo_no_index);
     let url = edit(example.id);
-    let keep =
-        json!({ "title": "Sample", "secondary": { "title": "Titolo" }, "article_2_id": article.id, "is_active": true });
+    let keep = json!({ "title": "Sample", "secondary": { "it": { "title": "Titolo" } }, "article_2_id": article.id, "is_active": true });
 
     authenticated(app.put(&url).from(&url).json(keep.clone()), &login)
         .await

@@ -370,7 +370,7 @@ async fn the_edit_page_shows_the_saved_values(app: Application) -> laravel::Resu
                 .equals("seo_description", Value::Null)
                 .equals("seo_no_index", false)
                 .equals(
-                    "secondary",
+                    "secondary.it",
                     json!({
                         "title": null,
                         "menu_title": null,
@@ -802,10 +802,16 @@ struct Tree {
 async fn tree() -> laravel::Result<Tree> {
     let company = Article::compose(article("Azienda", 1)).await?;
     let contacts = Article::compose(ArticleInput {
-        secondary: Some(ArticleTextInput {
-            title: Present(Some("Contacts".into())),
-            ..Default::default()
-        }),
+        secondary: Some(
+            [(
+                "it".into(),
+                ArticleTextInput {
+                    title: Present(Some("Contacts".into())),
+                    ..Default::default()
+                },
+            )]
+            .into(),
+        ),
         ..article("Contatti", 0)
     })
     .await?;
@@ -1012,17 +1018,23 @@ async fn a_cyclic_parent_posted_anyway_is_refused_on_the_parent_field(app: Appli
 async fn bilingual() -> laravel::Result<Article> {
     Article::compose(ArticleInput {
         slug: sent("about-us"),
-        secondary: Some(ArticleTextInput {
-            title: Present(Some("Chi siamo".into())),
-            menu_title: Present(Some("Noi".into())),
-            subtitle: Present(Some("La storia".into())),
-            slug: Present(Some("chi-siamo".into())),
-            r#abstract: Present(Some("<p>In breve</p>".into())),
-            description: Present(Some("<p>Testo</p>".into())),
-            seo_title: Present(Some("Chi siamo · Acme".into())),
-            seo_description: Present(Some("La storia di Acme".into())),
-            seo_no_index: Present(true),
-        }),
+        secondary: Some(
+            [(
+                "it".into(),
+                ArticleTextInput {
+                    title: Present(Some("Chi siamo".into())),
+                    menu_title: Present(Some("Noi".into())),
+                    subtitle: Present(Some("La storia".into())),
+                    slug: Present(Some("chi-siamo".into())),
+                    r#abstract: Present(Some("<p>In breve</p>".into())),
+                    description: Present(Some("<p>Testo</p>".into())),
+                    seo_title: Present(Some("Chi siamo · Acme".into())),
+                    seo_description: Present(Some("La storia di Acme".into())),
+                    seo_no_index: Present(true),
+                },
+            )]
+            .into(),
+        ),
         ..article("About us", 0)
     })
     .await
@@ -1036,12 +1048,12 @@ fn with_secondary_panel(panel: [(&'static str, &str); 6]) -> Vec<(&'static str, 
 }
 
 const EMPTY_SECONDARY_PANEL: [(&str, &str); 6] = [
-    ("secondary[title]", ""),
-    ("secondary[menu_title]", ""),
-    ("secondary[subtitle]", ""),
-    ("secondary[slug]", ""),
-    ("secondary[abstract]", ""),
-    ("secondary[description]", ""),
+    ("secondary[it][title]", ""),
+    ("secondary[it][menu_title]", ""),
+    ("secondary[it][subtitle]", ""),
+    ("secondary[it][slug]", ""),
+    ("secondary[it][abstract]", ""),
+    ("secondary[it][description]", ""),
 ];
 
 #[laravel::test]
@@ -1057,7 +1069,7 @@ async fn on_a_multilingual_installation_the_form_carries_the_secondary_locale_va
         .assert_inertia()
         .equals("locales", json!(["en", "it"]))
         .equals(
-            "values.secondary",
+            "values.secondary.it",
             json!({
                 "title": null,
                 "menu_title": null,
@@ -1078,7 +1090,7 @@ async fn on_a_multilingual_installation_the_form_carries_the_secondary_locale_va
         .equals("locales", json!(["en", "it"]))
         .equals("values.title", "About us")
         .equals(
-            "values.secondary",
+            "values.secondary.it",
             json!({
                 "title": "Chi siamo",
                 "menu_title": "Noi",
@@ -1102,9 +1114,9 @@ async fn partial_secondary_panels_keep_omitted_article_fields_and_clear_only_sub
     let login = logged_in(&app).await?;
     let about = bilingual().await?;
     for (key, value, title, subtitle) in [
-        ("secondary[subtitle]", "", "Chi siamo", None),
-        ("secondary[subtitle]", "Novità", "Chi siamo", Some("Novità")),
-        ("secondary[title]", "Nuovo titolo", "Nuovo titolo", Some("Novità")),
+        ("secondary[it][subtitle]", "", "Chi siamo", None),
+        ("secondary[it][subtitle]", "Novità", "Chi siamo", Some("Novità")),
+        ("secondary[it][title]", "Nuovo titolo", "Nuovo titolo", Some("Novità")),
     ] {
         let mut input = filled_in();
         input.push((key, value.to_owned()));
@@ -1226,7 +1238,7 @@ async fn a_secondary_locale_panel_filled_in_without_a_title_is_refused_on_its_ti
     let login = logged_in(&app).await?;
     let about = bilingual().await?;
     let mut partial = EMPTY_SECONDARY_PANEL;
-    partial[5] = ("secondary[description]", "<p>Solo il testo</p>");
+    partial[5] = ("secondary[it][description]", "<p>Solo il testo</p>");
 
     for (url, request) in [
         (CREATE.to_owned(), app.post(CREATE)),
@@ -1238,8 +1250,8 @@ async fn a_secondary_locale_panel_filled_in_without_a_title_is_refused_on_its_ti
             .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
             .form(with_secondary_panel(partial))
             .await
-            .assert_redirect_back_with_errors(&["secondary.title"])
-            .assert_session_has_input("secondary.description", "<p>Solo il testo</p>");
+            .assert_redirect_back_with_errors(&["secondary.it.title"])
+            .assert_session_has_input("secondary.it.description", "<p>Solo il testo</p>");
     }
 
     assert_eq!(Article::query().count().await?, 1);
@@ -1253,12 +1265,12 @@ async fn a_secondary_locale_panel_filled_in_without_a_title_is_refused_on_its_ti
 async fn a_filled_secondary_locale_panel_is_saved_on_store_and_update(app: Application) -> laravel::Result<()> {
     let login = logged_in(&app).await?;
     let panel = [
-        ("secondary[title]", "Chi siamo"),
-        ("secondary[menu_title]", "Noi"),
-        ("secondary[subtitle]", ""),
-        ("secondary[slug]", ""),
-        ("secondary[abstract]", "<p>Sintesi</p>"),
-        ("secondary[description]", "<p>Testo</p>"),
+        ("secondary[it][title]", "Chi siamo"),
+        ("secondary[it][menu_title]", "Noi"),
+        ("secondary[it][subtitle]", ""),
+        ("secondary[it][slug]", ""),
+        ("secondary[it][abstract]", "<p>Sintesi</p>"),
+        ("secondary[it][description]", "<p>Testo</p>"),
     ];
 
     app.post(CREATE)
@@ -1279,12 +1291,12 @@ async fn a_filled_secondary_locale_panel_is_saved_on_store_and_update(app: Appli
         .with_cookies_from(&login)
         .await
         .assert_inertia()
-        .equals("values.secondary.abstract", "<p>Sintesi</p>")
-        .equals("values.secondary.description", "<p>Testo</p>");
+        .equals("values.secondary.it.abstract", "<p>Sintesi</p>")
+        .equals("values.secondary.it.description", "<p>Testo</p>");
 
     let mut revised = panel;
-    revised[0] = ("secondary[title]", "La nostra storia");
-    revised[3] = ("secondary[slug]", "chi-siamo");
+    revised[0] = ("secondary[it][title]", "La nostra storia");
+    revised[3] = ("secondary[it][slug]", "chi-siamo");
     app.put(edit(created.id))
         .from(&edit(created.id))
         .with_cookies_from(&login)
@@ -1320,12 +1332,12 @@ async fn on_update_an_empty_slug_is_generated_again_from_the_title_and_a_changed
     };
 
     let mut changed_titles = with_secondary_panel([
-        ("secondary[title]", "La nostra storia"),
-        ("secondary[menu_title]", ""),
-        ("secondary[subtitle]", ""),
-        ("secondary[slug]", "chi-siamo"),
-        ("secondary[abstract]", ""),
-        ("secondary[description]", ""),
+        ("secondary[it][title]", "La nostra storia"),
+        ("secondary[it][menu_title]", ""),
+        ("secondary[it][subtitle]", ""),
+        ("secondary[it][slug]", "chi-siamo"),
+        ("secondary[it][abstract]", ""),
+        ("secondary[it][description]", ""),
     ]);
     changed_titles.retain(|(name, _)| *name != "slug");
     changed_titles.push(("slug", "about-us".to_owned()));
@@ -1333,12 +1345,12 @@ async fn on_update_an_empty_slug_is_generated_again_from_the_title_and_a_changed
     assert_eq!(slugs().await?, (Some("about-us".into()), Some("chi-siamo".into())));
 
     let mut emptied_slugs = with_secondary_panel([
-        ("secondary[title]", "La nostra storia"),
-        ("secondary[menu_title]", ""),
-        ("secondary[subtitle]", ""),
-        ("secondary[slug]", ""),
-        ("secondary[abstract]", ""),
-        ("secondary[description]", ""),
+        ("secondary[it][title]", "La nostra storia"),
+        ("secondary[it][menu_title]", ""),
+        ("secondary[it][subtitle]", ""),
+        ("secondary[it][slug]", ""),
+        ("secondary[it][abstract]", ""),
+        ("secondary[it][description]", ""),
     ]);
     emptied_slugs.retain(|(name, _)| *name != "slug");
     emptied_slugs.push(("slug", String::new()));
@@ -1368,7 +1380,7 @@ async fn with_a_single_website_locale_the_form_has_no_secondary_locale_panel(app
     app.put(edit(about.id))
         .with_cookies_from(&login)
         .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
-        .json(json!({"title":"Edited","is_active":true,"secondary":{"slug":"INVALID!","title":false}}))
+        .json(json!({"title":"Edited","is_active":true,"secondary":{ "it": {"slug":"INVALID!","title":false} }}))
         .await
         .assert_redirect();
     assert_eq!(about.translation_in("en").await?.unwrap().title, "Edited");
@@ -1387,12 +1399,12 @@ async fn text_longer_than_its_column_is_refused_on_its_field_in_both_locales(app
         (edit(about.id), app.put(edit(about.id))),
     ] {
         let mut input = with_secondary_panel([
-            ("secondary[title]", "Chi siamo"),
-            ("secondary[menu_title]", &long),
-            ("secondary[subtitle]", &long),
-            ("secondary[slug]", ""),
-            ("secondary[abstract]", ""),
-            ("secondary[description]", ""),
+            ("secondary[it][title]", "Chi siamo"),
+            ("secondary[it][menu_title]", &long),
+            ("secondary[it][subtitle]", &long),
+            ("secondary[it][slug]", ""),
+            ("secondary[it][abstract]", ""),
+            ("secondary[it][description]", ""),
         ]);
         input.retain(|(name, _)| !matches!(*name, "menu_title" | "subtitle"));
         input.extend([("menu_title", long.clone()), ("subtitle", long.clone())]);
@@ -1405,8 +1417,8 @@ async fn text_longer_than_its_column_is_refused_on_its_field_in_both_locales(app
             .assert_redirect_back_with_errors(&[
                 "menu_title",
                 "subtitle",
-                "secondary.menu_title",
-                "secondary.subtitle",
+                "secondary.it.menu_title",
+                "secondary.it.subtitle",
             ]);
     }
 
@@ -1772,10 +1784,10 @@ fn with_seo(primary: [&str; 3], secondary: [&str; 3]) -> Vec<(&'static str, Stri
             ("seo_title", primary[0]),
             ("seo_description", primary[1]),
             ("seo_no_index", primary[2]),
-            ("secondary[title]", "Chi siamo"),
-            ("secondary[seo_title]", secondary[0]),
-            ("secondary[seo_description]", secondary[1]),
-            ("secondary[seo_no_index]", secondary[2]),
+            ("secondary[it][title]", "Chi siamo"),
+            ("secondary[it][seo_title]", secondary[0]),
+            ("secondary[it][seo_description]", secondary[1]),
+            ("secondary[it][seo_no_index]", secondary[2]),
         ]
         .map(|(name, value)| (name, value.to_owned())),
     );
@@ -1828,9 +1840,9 @@ async fn the_seo_fields_are_saved_and_read_back_in_the_primary_and_the_secondary
         .equals("values.seo_title", "Acme, the story")
         .equals("values.seo_description", "Since 1920")
         .equals("values.seo_no_index", true)
-        .equals("values.secondary.seo_title", "Acme, la storia")
-        .equals("values.secondary.seo_description", "Dal 1920")
-        .equals("values.secondary.seo_no_index", false);
+        .equals("values.secondary.it.seo_title", "Acme, la storia")
+        .equals("values.secondary.it.seo_description", "Dal 1920")
+        .equals("values.secondary.it.seo_no_index", false);
 
     Ok(())
 }
@@ -1856,9 +1868,9 @@ async fn empty_seo_title_and_description_stay_empty_instead_of_taking_the_conten
         .assert_inertia()
         .equals("values.seo_title", Value::Null)
         .equals("values.seo_description", Value::Null)
-        .equals("values.secondary.title", "Chi siamo")
-        .equals("values.secondary.seo_title", Value::Null)
-        .equals("values.secondary.seo_description", Value::Null);
+        .equals("values.secondary.it.title", "Chi siamo")
+        .equals("values.secondary.it.seo_title", Value::Null)
+        .equals("values.secondary.it.seo_description", Value::Null);
 
     Ok(())
 }
@@ -1898,7 +1910,7 @@ async fn seo_text_past_the_recommended_length_is_saved_up_to_the_column_length(
         .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
         .form(with_seo([&too_long, "", "0"], ["", &too_long, "0"]))
         .await
-        .assert_redirect_back_with_errors(&["seo_title", "secondary.seo_description"]);
+        .assert_redirect_back_with_errors(&["seo_title", "secondary.it.seo_description"]);
 
     Ok(())
 }
@@ -1907,7 +1919,7 @@ async fn seo_text_past_the_recommended_length_is_saved_up_to_the_column_length(
 async fn secondary_seo_fields_require_a_translation_title(app: Application) -> laravel::Result<()> {
     let login = logged_in(&app).await?;
     let mut seo_only = with_seo(["", "", "0"], ["Chi è Acme", "", "0"]);
-    seo_only.retain(|(name, _)| *name != "secondary[title]");
+    seo_only.retain(|(name, _)| *name != "secondary[it][title]");
 
     app.post(CREATE)
         .from(CREATE)
@@ -1915,17 +1927,17 @@ async fn secondary_seo_fields_require_a_translation_title(app: Application) -> l
         .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
         .form(seo_only)
         .await
-        .assert_redirect_back_with_errors(&["secondary.title"]);
+        .assert_redirect_back_with_errors(&["secondary.it.title"]);
 
     let mut switch_only = with_seo(["", "", "0"], ["", "", "1"]);
-    switch_only.retain(|(name, _)| *name != "secondary[title]");
+    switch_only.retain(|(name, _)| *name != "secondary[it][title]");
     app.post(CREATE)
         .from(CREATE)
         .with_cookies_from(&login)
         .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
         .form(switch_only)
         .await
-        .assert_redirect_back_with_errors(&["secondary.seo_no_index"]);
+        .assert_redirect_back_with_errors(&["secondary.it.seo_no_index"]);
 
     app.assert_database_count("articles", 0).await;
 

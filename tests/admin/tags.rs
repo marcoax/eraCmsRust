@@ -16,7 +16,7 @@ fn edit(id: u64) -> String {
 }
 
 fn values(title: &str, italian: &str, slug: Option<&str>) -> Value {
-    json!({ "title": title, "secondary": { "title": italian }, "slug": slug })
+    json!({ "title": title, "secondary": { "it": { "title": italian } }, "slug": slug })
 }
 
 #[laravel::test]
@@ -35,16 +35,16 @@ async fn tag_forms_persist_each_required_translation_and_one_shared_slug(app: Ap
         .equals("fields.1.kind", "clearableInput")
         .equals(
             "values",
-            json!({ "title": "", "secondary": { "title": null }, "slug": null }),
+            json!({ "title": "", "secondary": { "it": { "title": null } }, "slug": null }),
         );
 
     let too_long = "a".repeat(256);
     for (body, field) in [
         (values("", "Titolo", None), "title"),
-        (values("Title", "", None), "secondary.title"),
-        (json!({ "title": "Title" }), "secondary.title"),
+        (values("Title", "", None), "secondary.it.title"),
+        (json!({ "title": "Title" }), "secondary.it.title"),
         (values(&too_long, "Titolo", None), "title"),
-        (values("Title", &too_long, None), "secondary.title"),
+        (values("Title", &too_long, None), "secondary.it.title"),
         (values("Title", "Titolo", Some(&too_long)), "slug"),
     ] {
         authenticated(app.post(CREATE), &session)
@@ -71,7 +71,7 @@ async fn tag_forms_persist_each_required_translation_and_one_shared_slug(app: Ap
     authenticated(app.put(&edit_url), &session)
         .json(json!({
             "title": "Online Shops",
-            "secondary": { "title": "Negozi online" },
+            "secondary": { "it": { "title": "Negozi online" } },
         }))
         .await
         .assert_redirect_to(&edit_url);
@@ -89,13 +89,13 @@ async fn tag_forms_persist_each_required_translation_and_one_shared_slug(app: Ap
 
     let invalid = [
         (
-            json!({ "title": "Would overwrite", "secondary": {} }),
-            "secondary.title",
+            json!({ "title": "Would overwrite", "secondary": { "it": {} } }),
+            "secondary.it.title",
         ),
-        (json!({ "title": "Would overwrite" }), "secondary.title"),
+        (json!({ "title": "Would overwrite" }), "secondary.it.title"),
         (
             values("Would overwrite", "", Some("would-overwrite")),
-            "secondary.title",
+            "secondary.it.title",
         ),
         (values("", "Titolo", None), "title"),
         (values(&"a".repeat(256), "Titolo", None), "title"),
@@ -139,10 +139,10 @@ async fn malformed_primary_tag_title_reports_the_decode_error_with_the_secondary
 ) -> laravel::Result<()> {
     let session = login(&app, "user").await?;
     authenticated(app.post(CREATE), &session)
-        .json(json!({ "title": false, "secondary": { "title": "a".repeat(256) } }))
+        .json(json!({ "title": false, "secondary": { "it": { "title": "a".repeat(256) } } }))
         .await
         .assert_unprocessable()
-        .assert_json_structure(json!({ "errors": { "title": [], "secondary.title": [] } }))
+        .assert_json_structure(json!({ "errors": { "title": [], "secondary.it.title": [] } }))
         .assert_json_count_at("errors", 2);
     assert!(!Tag::query().exists().await?);
     Ok(())
@@ -343,7 +343,7 @@ async fn the_tag_list_keeps_a_row_without_its_primary_title_on_every_page(app: A
         .await
         .assert_inertia()
         .equals("values.title", "")
-        .equals("values.secondary.title", "Beta");
+        .equals("values.secondary.it.title", "Beta");
     authenticated(app.put(edit(untitled)), &session)
         .json(values("Bravo", "Beta", None))
         .await
@@ -423,7 +423,7 @@ async fn the_tag_form_draws_the_field_spec_and_keeps_its_slug_rule(app: Applicat
     authenticated(app.post(CREATE).from(CREATE), &session)
         .form([
             ("title", "Title"),
-            ("secondary[title]", "Titolo"),
+            ("secondary[it][title]", "Titolo"),
             ("slug", &"a".repeat(256)),
         ])
         .await
@@ -431,7 +431,7 @@ async fn the_tag_form_draws_the_field_spec_and_keeps_its_slug_rule(app: Applicat
     authenticated(app.put(edit(tag.id)).from(&edit(tag.id)), &session)
         .form([
             ("title", "Title"),
-            ("secondary[title]", "Titolo"),
+            ("secondary[it][title]", "Titolo"),
             ("slug", &"a".repeat(256)),
         ])
         .await

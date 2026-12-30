@@ -12,17 +12,27 @@ use laravel::time::civil::{Date, date};
 use laravel::validation::Sometimes::Present;
 use serde_json::json;
 
-/// A Published Article with a text in both Website Locales under these slugs.
+/// A Published Article with a text in both Website Locales, English and Italian, under these slugs.
 fn published(slug: &str, secondary_slug: &str) -> ArticleInput {
+    published_with("it", slug, secondary_slug)
+}
+
+fn published_with(secondary_locale: &str, slug: &str, secondary_slug: &str) -> ArticleInput {
     ArticleInput {
         is_active: true,
         slug: sent(slug),
         title: Some(format!("Title {slug}")),
-        secondary: Some(ArticleTextInput {
-            slug: Present(Some(secondary_slug.into())),
-            title: Present(Some(format!("Title {secondary_slug}"))),
-            ..Default::default()
-        }),
+        secondary: Some(
+            [(
+                secondary_locale.into(),
+                ArticleTextInput {
+                    slug: Present(Some(secondary_slug.into())),
+                    title: Present(Some(format!("Title {secondary_slug}"))),
+                    ..Default::default()
+                },
+            )]
+            .into(),
+        ),
         ..Default::default()
     }
 }
@@ -288,8 +298,8 @@ async fn about_leads_to_its_page_and_needs_a_published_text_in_the_locale(app: A
 
 #[laravel::test(app = primary_italian)]
 async fn with_an_italian_primary_locale_about_is_found_as_azienda(app: Application) -> laravel::Result<()> {
-    Article::compose(published("home", "home")).await?;
-    Article::compose(published("azienda", "company")).await?;
+    Article::compose(published_with("en", "home", "home")).await?;
+    Article::compose(published_with("en", "azienda", "company")).await?;
 
     app.get("/en/")
         .await

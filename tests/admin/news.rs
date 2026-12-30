@@ -41,7 +41,7 @@ fn payload() -> Value {
         "seo_title": "About it",
         "seo_description": "What it is",
         "seo_no_index": true,
-        "secondary": {
+        "secondary": { "it": {
             "title": "Grande lancio",
             "subtitle": "Finalmente",
             "slug": "lancio",
@@ -49,7 +49,7 @@ fn payload() -> Value {
             "seo_title": "Informazioni",
             "seo_description": "Che cosa è",
             "seo_no_index": false
-        }
+        } }
     })
 }
 
@@ -543,13 +543,13 @@ async fn a_news_is_created_and_reopened_with_both_languages_and_its_tags(app: Ap
         .equals("values.seo_title", "About it")
         .equals("values.seo_description", "What it is")
         .equals("values.seo_no_index", true)
-        .equals("values.secondary.title", "Grande lancio")
-        .equals("values.secondary.subtitle", "Finalmente")
-        .equals("values.secondary.slug", "lancio")
-        .equals("values.secondary.description", "<p>Un <em>lancio</em></p>")
-        .equals("values.secondary.seo_title", "Informazioni")
-        .equals("values.secondary.seo_description", "Che cosa è")
-        .equals("values.secondary.seo_no_index", false);
+        .equals("values.secondary.it.title", "Grande lancio")
+        .equals("values.secondary.it.subtitle", "Finalmente")
+        .equals("values.secondary.it.slug", "lancio")
+        .equals("values.secondary.it.description", "<p>Un <em>lancio</em></p>")
+        .equals("values.secondary.it.seo_title", "Informazioni")
+        .equals("values.secondary.it.seo_description", "Che cosa è")
+        .equals("values.secondary.it.seo_no_index", false);
     Ok(())
 }
 
@@ -580,7 +580,7 @@ async fn an_edit_keeps_what_it_omits_and_clears_what_it_empties(app: Application
             "title": "Revised", "is_active": false, "published_at": "", "subtitle": "", "description": "",
             "tags": [], "link": "", "video": "", "sort": null,
             "seo_title": "", "seo_description": "", "seo_no_index": false,
-            "secondary": { "title": "Rivista", "subtitle": "", "description": "", "seo_no_index": true }
+            "secondary": { "it": { "title": "Rivista", "subtitle": "", "description": "", "seo_no_index": true } }
         })),
         &session,
     )
@@ -602,10 +602,10 @@ async fn an_edit_keeps_what_it_omits_and_clears_what_it_empties(app: Application
     authenticated(
         app.put(&url).json(json!({
             "title": "Revised", "is_active": true,
-            "secondary": {
+            "secondary": { "it": {
                 "title": "", "subtitle": "", "slug": "", "description": "",
                 "seo_title": "", "seo_description": "", "seo_no_index": false
-            }
+            } }
         })),
         &session,
     )
@@ -634,7 +634,7 @@ async fn editing_one_language_leaves_the_other_unchanged(app: Application) -> la
     authenticated(
         app.put(edit(id)).json(json!({
             "title": en.title, "description": en.description, "is_active": true,
-            "secondary": { "title": "Cambiata", "description": "<p>Cambiata</p>" }
+            "secondary": { "it": { "title": "Cambiata", "description": "<p>Cambiata</p>" } }
         })),
         &session,
     )
@@ -654,7 +654,7 @@ async fn a_blank_slug_comes_from_the_title_and_takes_the_first_free_suffix_of_it
     app: Application,
 ) -> laravel::Result<()> {
     let session = login(&app, "admin").await?;
-    let untitled = json!({ "slug": "", "secondary": { "title": "Big launch", "slug": "" } });
+    let untitled = json!({ "slug": "", "secondary": { "it": { "title": "Big launch", "slug": "" } } });
     for expected in ["big-launch", "big-launch-2"] {
         authenticated(app.post(CREATE).json(payload_with(untitled.clone())), &session)
             .await
@@ -679,8 +679,8 @@ async fn a_blank_slug_comes_from_the_title_and_takes_the_first_free_suffix_of_it
         (json!({ "slug": "big-launch" }), "slug"),
         (json!({ "slug": "Not a slug" }), "slug"),
         (
-            json!({ "secondary": { "title": "Altro", "slug": "big-launch" } }),
-            "secondary.slug",
+            json!({ "secondary": { "it": { "title": "Altro", "slug": "big-launch" } } }),
+            "secondary.it.slug",
         ),
     ] {
         save(changes).await.assert_invalid(&[field]);
@@ -830,19 +830,22 @@ async fn invalid_values_are_refused_and_change_nothing(app: Application) -> lara
         }
     }
     for (secondary, field) in [
-        (json!({ "title": "", "subtitle": "Senza" }), "secondary.title"),
-        (json!({ "title": long }), "secondary.title"),
-        (json!({ "title": "Titolo", "subtitle": long }), "secondary.subtitle"),
-        (json!({ "title": "Titolo", "seo_title": long }), "secondary.seo_title"),
+        (json!({ "title": "", "subtitle": "Senza" }), "secondary.it.title"),
+        (json!({ "title": long }), "secondary.it.title"),
+        (json!({ "title": "Titolo", "subtitle": long }), "secondary.it.subtitle"),
+        (
+            json!({ "title": "Titolo", "seo_title": long }),
+            "secondary.it.seo_title",
+        ),
         (
             json!({ "title": "Titolo", "seo_description": long }),
-            "secondary.seo_description",
+            "secondary.it.seo_description",
         ),
     ] {
         authenticated(
             app.put(edit(id))
                 .from(&edit(id))
-                .json(payload_with(json!({ "secondary": secondary }))),
+                .json(payload_with(json!({ "secondary": { "it": secondary } }))),
             &session,
         )
         .await

@@ -237,22 +237,34 @@ async fn each_home_uses_the_published_article_with_home_slug_in_its_website_loca
 ) -> laravel::Result<()> {
     Article::compose(published(ArticleInput {
         title: Some("Welcome".into()),
-        secondary: Some(ArticleTextInput {
-            title: Present(Some("Altra pagina".into())),
-            slug: Present(Some("altra-pagina".into())),
-            ..Default::default()
-        }),
+        secondary: Some(
+            [(
+                "it".into(),
+                ArticleTextInput {
+                    title: Present(Some("Altra pagina".into())),
+                    slug: Present(Some("altra-pagina".into())),
+                    ..Default::default()
+                },
+            )]
+            .into(),
+        ),
         ..home_text()
     }))
     .await?;
     Article::compose(published(ArticleInput {
         slug: sent("another-page"),
         title: Some("Another page".into()),
-        secondary: Some(ArticleTextInput {
-            title: Present(Some("Benvenuti".into())),
-            slug: Present(Some("home".into())),
-            ..Default::default()
-        }),
+        secondary: Some(
+            [(
+                "it".into(),
+                ArticleTextInput {
+                    title: Present(Some("Benvenuti".into())),
+                    slug: Present(Some("home".into())),
+                    ..Default::default()
+                },
+            )]
+            .into(),
+        ),
         ..Default::default()
     }))
     .await?;
@@ -277,11 +289,17 @@ async fn the_secondary_home_never_falls_back_to_primary_content(app: Application
     let secondary_home = |is_active, slug: &str| ArticleInput {
         is_active,
         title: Some("Another page".into()),
-        secondary: Some(ArticleTextInput {
-            title: Present(Some("Testo secondario".into())),
-            slug: Present(Some(slug.into())),
-            ..Default::default()
-        }),
+        secondary: Some(
+            [(
+                "it".into(),
+                ArticleTextInput {
+                    title: Present(Some("Testo secondario".into())),
+                    slug: Present(Some(slug.into())),
+                    ..Default::default()
+                },
+            )]
+            .into(),
+        ),
         ..Default::default()
     };
     let mut secondary = Article::compose(secondary_home(false, "home")).await?;

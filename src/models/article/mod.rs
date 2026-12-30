@@ -66,11 +66,13 @@ translated_fields! {
     text_input: ArticleTextInput,
     input: ArticleInput,
     text_fields: {
-        #[validate(max_length(255))]
+        #[validate(max_length(255), label = "menu title")]
         menu_title,
-        #[validate(max_length(255))]
+        #[validate(max_length(255), label = "subtitle")]
         subtitle,
+        #[validate(label = "abstract")]
         r#abstract,
+        #[validate(label = "description")]
         description,
     },
     slug_and_seo: slug(Some(is_reserved_slug)),

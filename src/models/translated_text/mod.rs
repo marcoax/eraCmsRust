@@ -3,6 +3,7 @@
 
 use laravel::db;
 use laravel::validation::{InvalidInput, Sometimes};
+use std::collections::BTreeMap;
 
 use super::slug::slug_from_title;
 use crate::config::website_locales::WebsiteLocales;
@@ -106,6 +107,9 @@ pub(super) use translation_model;
 /// `async fn(&Record, locale: &str, slug: &str) -> laravel::Result<Option<String>>`, called with the slug being saved. A
 /// field with a value is never generated again; `None` leaves it blank until the next save.
 ///
+/// Each text field declares its `label`, the name `lang/it.json` translates: without one the messages would name it by
+/// its whole path, `secondary.<locale>.<field>`, different in every Website Locale.
+///
 /// The section's own input declares the Primary Locale text fields itself, as `Sometimes` like the Secondary Locale's, with the rules `text_fields` gives them:
 /// Laravel's Validate derive takes every field type of an input from the same place, so they cannot come from here.
 macro_rules! translated_fields {
@@ -138,7 +142,8 @@ macro_rules! translated_fields {
                     $($crate::models::translated_text::attribute_key(stringify!($field)),)*
                     $(stringify!($slug), "seo_title", "seo_description",)?
                 ]).copied()),
-                max_length(255)
+                max_length(255),
+                label = "title"
             )]
             pub title: laravel::validation::Sometimes<Option<String>>,
             $(
@@ -146,12 +151,13 @@ macro_rules! translated_fields {
                 pub $field: laravel::validation::Sometimes<Option<String>>,
             )*
             $(
-            #[validate(regex(r"\A[a-z0-9-]+\z"), max_length(255))]
+            #[validate(regex(r"\A[a-z0-9-]+\z"), max_length(255), label = "slug")]
             pub $slug: laravel::validation::Sometimes<Option<String>>,
-            #[validate(max_length(255))]
+            #[validate(max_length(255), label = "seo title")]
             pub seo_title: laravel::validation::Sometimes<Option<String>>,
-            #[validate(max_length(255))]
+            #[validate(max_length(255), label = "seo description")]
             pub seo_description: laravel::validation::Sometimes<Option<String>>,
+            #[validate(label = "seo no index")]
             pub seo_no_index: laravel::validation::Sometimes<bool>,
             )?
         }
@@ -221,7 +227,7 @@ macro_rules! translated_fields {
                     let keeps_title = text.title.is_missing() && translation.is_some();
                     if !is_primary(locale) && !keeps_title && text.is_blank() {
                         if text.excludes_from_search_engines() {
-                            return Err($crate::models::translated_text::missing_seo_title());
+                            return Err($crate::models::translated_text::missing_seo_title(locale));
                         }
                         if let Some(translation) = translation {
                             translation.delete().await?;
@@ -239,7 +245,8 @@ macro_rules! translated_fields {
                 if primary.is_none() {
                     values.insert("title".into(), serde_json::json!(""));
                 }
-                if let Some(locale) = laravel::config().section::<WebsiteLocales>().secondary() {
+                let mut panels = serde_json::Map::new();
+                for locale in laravel::config().section::<WebsiteLocales>().secondary() {
                     let text = match record {
                         Some(record) if record.translations.is_loaded() => {
                             record.translations.iter().find(|text| text.locale == locale).cloned()
@@ -247,7 +254,10 @@ macro_rules! translated_fields {
                         Some(record) => record.translation_in(locale).await?,
                         None => None,
                     };
-                    values.insert("secondary".into(), serde_json::Value::Object($translation::form_values(text.as_ref())));
+                    panels.insert(locale.into(), serde_json::Value::Object($translation::form_values(text.as_ref())));
+                }
+                if !panels.is_empty() {
+                    values.insert("secondary".into(), serde_json::Value::Object(panels));
                 }
                 Ok(values)
             }
@@ -267,7 +277,7 @@ macro_rules! translated_fields {
                     Sometimes::Missing => own.map(|row| row.title.clone()),
                     Sometimes::Present(title) => title,
                 };
-                let title = TITLE.require(title_field(locale), title)?;
+                let title = TITLE.require(&title_field(locale), title)?;
                 $(
                     let slug_field = $crate::models::translated_text::slug_field(locale);
                     if own.is_none() || !text.$slug.is_missing() {
@@ -278,7 +288,7 @@ macro_rules! translated_fields {
                                 $crate::models::translated_text::chosen_slug(
                                     given,
                                     &title,
-                                    slug_field,
+                                    &slug_field,
                                     own.and_then(|own| own.$slug.as_deref()),
                                     is_reserved,
                                     |slug| async move {
@@ -324,7 +334,7 @@ macro_rules! translated_fields {
                 };
                 $(
                     let _ = stringify!($slug);
-                    let result = result.map_err(|error| $crate::models::translated_text::reject_taken_slug(error, slug_field));
+                    let result = result.map_err(|error| $crate::models::translated_text::reject_taken_slug(error, &slug_field));
                 )?
                 result
             }
@@ -391,20 +401,20 @@ pub struct Texts<T> {
     pub written: Vec<(String, T)>,
 }
 
-/// The Primary Locale text and, when the input carries the panel, the Secondary Locale one.
+/// The Primary Locale text and, for each panel the input carries, that Secondary Locale one.
 ///
-/// `save_texts` applies the Secondary Locale panel rules: an omitted panel or field keeps what is stored, a panel
+/// `save_texts` applies the rules to each Secondary Locale panel: an omitted panel or field keeps what is stored, a panel
 /// whose sent fields are all empty, its title among them, removes the translation, and the SEO exclusion alone needs
 /// a title.
 pub(crate) fn texts<T: LocaleText>(
     primary: T,
-    secondary: Option<T>,
+    secondary: Option<BTreeMap<String, T>>,
     locales: &WebsiteLocales,
 ) -> laravel::Result<Texts<T>> {
     let mut written = vec![(locales.primary.clone(), primary)];
-    if let Some(text) = secondary {
-        if let Some(locale) = locales.secondary() {
-            written.push((locale.to_owned(), text));
+    for (locale, text) in secondary.into_iter().flatten() {
+        if locales.secondary().any(|known| known == locale) {
+            written.push((locale, text));
         } else if !text.is_blank() || text.excludes_from_search_engines() {
             return Err(InvalidInput::new().with("secondary", "form.noSecondaryLocale").into());
         }
@@ -412,9 +422,9 @@ pub(crate) fn texts<T: LocaleText>(
     Ok(Texts { written })
 }
 
-pub(crate) fn missing_seo_title() -> laravel::Error {
+pub(crate) fn missing_seo_title(locale: &str) -> laravel::Error {
     InvalidInput::new()
-        .with("secondary.seo_no_index", "seo.noIndexNeedsTitle")
+        .with(format!("secondary.{locale}.seo_no_index"), "seo.noIndexNeedsTitle")
         .into()
 }
 
@@ -423,13 +433,21 @@ pub(crate) fn is_primary(locale: &str) -> bool {
 }
 
 /// The form field a locale's title error is reported on.
-pub(crate) fn title_field(locale: &str) -> &'static str {
-    if is_primary(locale) { "title" } else { "secondary.title" }
+pub(crate) fn title_field(locale: &str) -> String {
+    if is_primary(locale) {
+        "title".into()
+    } else {
+        format!("secondary.{locale}.title")
+    }
 }
 
 /// The form field a locale's slug error is reported on.
-pub(crate) fn slug_field(locale: &str) -> &'static str {
-    if is_primary(locale) { "slug" } else { "secondary.slug" }
+pub(crate) fn slug_field(locale: &str) -> String {
+    if is_primary(locale) {
+        "slug".into()
+    } else {
+        format!("secondary.{locale}.slug")
+    }
 }
 
 /// The slug given, or one generated from the title when blank: free in its locale and never a reserved one.

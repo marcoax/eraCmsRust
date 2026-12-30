@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::io::Cursor;
 
 use crate::common::absolute;
@@ -21,12 +22,13 @@ fn about_us() -> ArticleInput {
     }
 }
 
-fn italian(title: &str, slug: &str) -> Option<ArticleTextInput> {
-    Some(ArticleTextInput {
+fn italian(title: &str, slug: &str) -> Option<BTreeMap<String, ArticleTextInput>> {
+    let text = ArticleTextInput {
         title: Present(Some(title.into())),
         slug: Present(Some(slug.into())),
         ..Default::default()
-    })
+    };
+    Some([("it".into(), text)].into())
 }
 
 #[laravel::test]

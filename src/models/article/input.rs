@@ -8,12 +8,12 @@ use crate::admin_fields::{RequiredTextField, serialize_optional};
 use crate::admin_form::AdminSection;
 use crate::models::page_link::PageLink;
 
-/// What `Article::compose` and `Article::revise` take: the Article's own fields and its required Primary Locale text, plus optional Secondary Locale text.
+/// What `Article::compose` and `Article::revise` take: the Article's own fields and its required Primary Locale text, plus an optional panel of text for each Secondary Locale, by locale.
 ///
 /// An omitted `slug` is generated on create and kept on update. Sending a blank slug regenerates it from the title.
 /// A `sort` left as `None` is filled in by `compose` and kept by `revise`.
 /// `parent_id: None` moves an Article to the root.
-/// `secondary: None` leaves any Secondary Locale text unchanged on `revise`, and a field the panel leaves out keeps its stored value.
+/// `secondary: None` leaves every Secondary Locale text unchanged on `revise`, as does a locale without a panel, and a field a panel leaves out keeps its stored value.
 /// A panel whose sent fields are all empty, its title among them, removes the translation on `revise`.
 ///
 /// Validation reports Article, Primary Locale, and Secondary Locale field errors together.
@@ -59,7 +59,7 @@ pub struct ArticleInput {
     pub seo_no_index: Sometimes<bool>,
     /// Shown by the form through `extra_values`.
     #[serde(skip_serializing)]
-    pub secondary: Option<ArticleTextInput>,
+    pub secondary: Option<std::collections::BTreeMap<String, ArticleTextInput>>,
 }
 
 impl Default for ArticleInput {

@@ -58,7 +58,7 @@ pub struct ExampleInput {
     pub seo_no_index: Sometimes<bool>,
     /// Shown by the form through `extra_values`.
     #[serde(skip_serializing)]
-    pub secondary: Option<ExampleTextInput>,
+    pub secondary: Option<std::collections::BTreeMap<String, ExampleTextInput>>,
 }
 
 impl ExampleInput {

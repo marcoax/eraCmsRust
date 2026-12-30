@@ -43,12 +43,13 @@ translated_fields! {
     text_input: WidgetTextInput,
     input: WidgetInput,
     text_fields: {
-        #[validate(max_length(255))]
+        #[validate(max_length(255), label = "subtitle")]
         subtitle,
-        #[validate(max_length(255))]
+        #[validate(max_length(255), label = "btn title")]
         btn_title,
+        #[validate(label = "description")]
         description,
-        #[validate(max_length(255), PageLink)]
+        #[validate(max_length(255), PageLink, label = "link")]
         link,
     },
     rich_text: [description],

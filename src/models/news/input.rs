@@ -45,7 +45,7 @@ pub struct NewsInput {
     pub seo_no_index: Sometimes<bool>,
     /// Shown by the form through `extra_values`, never from the record alone.
     #[serde(skip_serializing)]
-    pub secondary: Option<NewsTextInput>,
+    pub secondary: Option<std::collections::BTreeMap<String, NewsTextInput>>,
 }
 
 /// What Create shows, with the publication date `extra_values` proposes.

@@ -485,7 +485,7 @@ impl FieldSpec {
         self.declared(key).map(|entry| &entry.field)
     }
 
-    /// Drops every key `actor` may not change from the request, both locale panels included.
+    /// Drops every key `actor` may not change from the request, every locale panel included.
     pub(crate) fn drop_protected(&self, actor: &AdminUser, request: &mut laravel::http::Request) {
         let protected = self.protected_keys(actor);
         if protected.is_empty() {
@@ -494,9 +494,7 @@ impl FieldSpec {
         request.transform_input(move |input| {
             for &key in &protected {
                 input.remove(key);
-                if let Some(panel) = input.get_mut("secondary").and_then(serde_json::Value::as_object_mut) {
-                    panel.remove(key);
-                }
+                remove_from_panels(input, key);
             }
         });
     }
@@ -579,10 +577,8 @@ impl FieldSpec {
             if let Some(values) = values.as_object_mut() {
                 for key in entry.keys() {
                     values.remove(key);
-                    if self.is_translatable(key)
-                        && let Some(secondary) = values.get_mut("secondary").and_then(serde_json::Value::as_object_mut)
-                    {
-                        secondary.remove(key);
+                    if self.is_translatable(key) {
+                        remove_from_panels(values, key);
                     }
                 }
             }
@@ -648,17 +644,16 @@ impl FieldSpec {
             {
                 rules = rules.field(key, [Rule::required()]);
             }
-            if entry.requirement == Requirement::EachLocale
-                && self.is_translatable(key)
-                && laravel::config().section::<WebsiteLocales>().is_multilingual()
-            {
-                let secondary = format!("secondary.{key}");
-                rules = match field {
-                    Definition::RequiredText(text, _) => {
-                        rules.field(secondary, [Rule::required().message(text.required_message)])
-                    }
-                    _ => rules.field(secondary, [Rule::required()]),
-                };
+            if entry.requirement == Requirement::EachLocale && self.is_translatable(key) {
+                for locale in laravel::config().section::<WebsiteLocales>().secondary() {
+                    let secondary = format!("secondary.{locale}.{key}");
+                    rules = match field {
+                        Definition::RequiredText(text, _) => {
+                            rules.field(secondary, [Rule::required().message(text.required_message)])
+                        }
+                        _ => rules.field(secondary, [Rule::required()]),
+                    };
+                }
             }
             match field {
                 Definition::RequiredText(text, _) => rules = rules.field(key, text.rules_for(current_id)),
@@ -765,6 +760,15 @@ impl FieldSpec {
 
 fn pattern(regex: &str) -> Rule {
     Rule::regex(regex).expect("a valid field pattern")
+}
+
+/// Removes `key` from the panel of every Secondary Locale.
+fn remove_from_panels(form: &mut serde_json::Map<String, serde_json::Value>, key: &str) {
+    if let Some(panels) = form.get_mut("secondary").and_then(serde_json::Value::as_object_mut) {
+        for panel in panels.values_mut().filter_map(serde_json::Value::as_object_mut) {
+            panel.remove(key);
+        }
+    }
 }
 
 #[cfg(test)]

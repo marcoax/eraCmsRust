@@ -193,14 +193,14 @@ async fn requiring_a_translated_field_defaults_to_the_primary_locale(_app: Appli
     assert!(city.per_locale && city.required && !city.required_in_secondary);
     assert!(district.per_locale && district.required && district.required_in_secondary);
     let rules = spec.rules(Rules::new(), None);
-    let valid = json!({"city":"Berlin","district":"East","secondary":{"district":"Est"}});
+    let valid = json!({"city":"Berlin","district":"East","secondary":{ "it": {"district":"Est"} }});
     rules.validate(valid.as_object().unwrap()).await.unwrap();
-    let invalid = json!({"district":"East","secondary":{"city":"Berlino"}});
+    let invalid = json!({"district":"East","secondary":{ "it": {"city":"Berlino"} }});
     let Err(ValidationError::Invalid(errors)) = rules.validate(invalid.as_object().unwrap()).await else {
         panic!("missing primary city and secondary district")
     };
     assert!(errors.errors().contains_key("city"));
-    assert!(errors.errors().contains_key("secondary.district"));
+    assert!(errors.errors().contains_key("secondary.it.district"));
 }
 
 #[test]

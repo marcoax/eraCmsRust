@@ -32,12 +32,12 @@ fn payload() -> Value {
         "is_active": true,
         "link": "https://example.com/about",
         "btn_title": "Discover",
-        "secondary": {
+        "secondary": { "it": {
             "title": "Che cos'è?",
             "description": "<p>Un <em>CMS</em><script>alert(1)</script></p>",
             "link": "https://example.com/it",
             "btn_title": "Scopri"
-        }
+        } }
     })
 }
 
@@ -390,14 +390,14 @@ async fn a_link_is_a_full_url_or_the_id_of_an_article(app: Application) -> larav
     let with_links = |link: &str| {
         let mut input = payload();
         input["link"] = json!(link);
-        input["secondary"]["link"] = json!(link);
+        input["secondary"]["it"]["link"] = json!(link);
         authenticated(app.put(edit(id)).from(&edit(id)).json(input), &session)
     };
 
     for link in ["99999", "/it/chi-siamo", "javascript:alert(1)"] {
         with_links(link).await.assert_invalid_messages(&[
             ("link", "form.invalidPageLink"),
-            ("secondary.link", "form.invalidPageLink"),
+            ("secondary.it.link", "form.invalidPageLink"),
         ]);
     }
     for link in [article.as_str(), longest.as_str()] {
@@ -503,10 +503,10 @@ async fn a_slide_is_created_and_reopened_with_both_languages(app: Application) -
         .equals("values.is_active", true)
         .equals("values.link", "https://example.com/about")
         .equals("values.btn_title", "Discover")
-        .equals("values.secondary.title", "Che cos'è?")
-        .equals("values.secondary.description", "<p>Un <em>CMS</em></p>")
-        .equals("values.secondary.link", "https://example.com/it")
-        .equals("values.secondary.btn_title", "Scopri");
+        .equals("values.secondary.it.title", "Che cos'è?")
+        .equals("values.secondary.it.description", "<p>Un <em>CMS</em></p>")
+        .equals("values.secondary.it.link", "https://example.com/it")
+        .equals("values.secondary.it.btn_title", "Scopri");
     Ok(())
 }
 
@@ -551,9 +551,9 @@ async fn an_edit_keeps_what_it_omits_and_clears_what_it_empties(app: Application
         app.put(&url).json(json!({
             "title": "Revised", "description": "", "is_active": true, "sort": null,
             "link": "", "btn_title": "",
-            "secondary": {
+            "secondary": { "it": {
                 "title": "Rivista", "description": "", "link": "", "btn_title": ""
-            }
+            } }
         })),
         &session,
     )
@@ -571,7 +571,7 @@ async fn an_edit_keeps_what_it_omits_and_clears_what_it_empties(app: Application
     authenticated(
         app.put(&url).json(json!({
             "title": "Revised", "description": "<p>New</p>", "is_active": true,
-            "secondary": { "title": "", "description": "", "link": "", "btn_title": "" }
+            "secondary": { "it": { "title": "", "description": "", "link": "", "btn_title": "" } }
         })),
         &session,
     )
@@ -601,7 +601,7 @@ async fn editing_one_language_leaves_the_other_unchanged(app: Application) -> la
     authenticated(
         app.put(edit(id)).json(json!({
             "title": en.title, "description": en.description, "is_active": true,
-            "secondary": { "title": "Cambiata", "description": "<p>Cambiata</p>" }
+            "secondary": { "it": { "title": "Cambiata", "description": "<p>Cambiata</p>" } }
         })),
         &session,
     )
@@ -640,14 +640,20 @@ async fn invalid_values_are_refused_and_change_nothing(app: Application) -> lara
         }
     }
     for (secondary, field) in [
-        (json!({ "title": "", "description": "<p>Senza</p>" }), "secondary.title"),
-        (json!({ "title": long }), "secondary.title"),
-        (json!({ "title": "Titolo", "btn_title": long }), "secondary.btn_title"),
-        (json!({ "title": "Titolo", "link": too_long_link }), "secondary.link"),
-        (json!({ "title": "Titolo", "link": "example.com" }), "secondary.link"),
+        (
+            json!({ "title": "", "description": "<p>Senza</p>" }),
+            "secondary.it.title",
+        ),
+        (json!({ "title": long }), "secondary.it.title"),
+        (
+            json!({ "title": "Titolo", "btn_title": long }),
+            "secondary.it.btn_title",
+        ),
+        (json!({ "title": "Titolo", "link": too_long_link }), "secondary.it.link"),
+        (json!({ "title": "Titolo", "link": "example.com" }), "secondary.it.link"),
     ] {
         let mut input = payload();
-        input["secondary"] = secondary;
+        input["secondary"] = json!({ "it": secondary });
         authenticated(app.put(edit(id)).from(&edit(id)).json(input), &session)
             .await
             .assert_invalid(&[field]);
