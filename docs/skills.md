@@ -32,7 +32,7 @@ The agent works in your checkout. Review its changes before you commit them.
 - The layout is not adapted to right-to-left languages.
 - At the end the agent runs the tests and lists the terms a speaker of the language should review.
 
-To see only what a language lacks, without changing any file:
+To see what a language lacks without changing your catalogs, run the following command. It needs Cargo to build the app and runs `lang:publish` in a temporary directory that it removes afterwards.
 
 ```shell
 node .agents/skills/eracms-rust-adding-a-language/scripts/missing-translations.mjs fr both

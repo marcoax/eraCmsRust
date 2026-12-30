@@ -1,9 +1,11 @@
-// Lists what a language still lacks in the admin, the website or both. It only reads.
+// Lists what a language still lacks without changing the project's catalogs.
 // Usage: node missing-translations.mjs <code> <admin|frontend|both>
-// Exits with 0 when nothing is missing, 1 when something is, 2 when the language or the part is refused.
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
+// Exit codes: 0 complete, 1 missing, 2 refused, 3 check failed.
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import frameworkMessages from './framework-messages.json' with { type: 'json' };
 
 const ROOT = new URL('../../../../', import.meta.url);
 const LANGUAGES = 'resources/languages.json';
@@ -51,8 +53,34 @@ export function labelGaps(english, translation, forms) {
     };
 }
 
-/** The framework reference comes from `lang:publish it` in an empty directory. Only the target locale decides the forms. */
-export function messageGaps(italian, messages, forms, framework = frameworkMessages) {
+// Build with the project's Cargo configuration, then start the app away from its .env and lang/.
+function publishMessages(cwd, code) {
+    const args = ['build', '--locked', '--quiet', '--bin', 'eraCmsRust', '--message-format=json-render-diagnostics'];
+    const output = execFileSync('cargo', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+    const binary = output
+        .trim()
+        .split('\n')
+        .map(JSON.parse)
+        .find((item) => item.executable && item.target.name === 'eraCmsRust');
+    if (!binary) throw new Error('Cargo did not report the eraCmsRust executable.');
+    execFileSync(binary.executable, ['lang:publish', code], {
+        cwd,
+        stdio: 'pipe',
+        env: { ...process.env, APP_BASE_PATH: cwd, DATABASE_URL: 'sqlite::memory:' },
+    });
+}
+
+export function frameworkMessages(code, publish = publishMessages) {
+    const directory = mkdtempSync(join(tmpdir(), 'eracms-lang-'));
+    try {
+        publish(directory, code);
+        return JSON.parse(readFileSync(join(directory, 'lang', `${code}.json`), 'utf8'));
+    } finally {
+        rmSync(directory, { recursive: true, force: true });
+    }
+}
+
+export function messageGaps(italian, messages, forms, framework) {
     const missing = [];
     const identical = [];
     const catalogs = [messages, italian, framework];
@@ -119,7 +147,7 @@ function main(code = '', part = '') {
         catalog(name),
         labelGaps(read(`resources/js/i18n/en/${name}`), read(catalog(name)) ?? {}, forms),
     ]);
-    gaps.push([messages, messageGaps(read('lang/it.json'), read(messages) ?? {}, forms)]);
+    gaps.push([messages, messageGaps(read('lang/it.json'), read(messages) ?? {}, forms, frameworkMessages(code))]);
     if (part !== 'admin') {
         gaps.push([LANGUAGES, { missing: language.active ? [] : [`"active": true for ${code}`], identical: [] }]);
     }
@@ -139,5 +167,10 @@ function main(code = '', part = '') {
 
 // The skill is also reached through its link in `.claude/skills/`.
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
-    process.exitCode = main(...process.argv.slice(2));
+    try {
+        process.exitCode = main(...process.argv.slice(2));
+    } catch (error) {
+        console.error(`Translation check failed: ${error.message}`);
+        process.exitCode = 3;
+    }
 }

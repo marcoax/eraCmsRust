@@ -20,13 +20,14 @@ Everything that needs an answer comes in steps 1 and 2, before the first file is
 
 ## 1. Settle the request
 
-Ask for the language or the part when the request does not give it. Find the code in `resources/languages.json`, then run the **gap list**, which only reads:
+Ask for the language or the part when the request does not give it. Find the code in `resources/languages.json`, then run the **gap list**. It uses Cargo to build the app and runs `lang:publish` in a temporary directory that it removes afterwards. The project's catalogs stay untouched.
 
 ```shell
 node .agents/skills/eracms-rust-adding-a-language/scripts/missing-translations.mjs <code> <admin|frontend|both>
 ```
 
 - **Exit code 2**: the language cannot be used. Give its reason and its suggestions, and stop.
+- **Exit code 3**: the check failed. Report the error and stop.
 - **`present` without `--update`**: say so, show what is missing, name `--update` as the way to complete it, and stop. A language is present when it is active or has any translation file, of either part.
 - **`new` with `--update`**: say to drop the flag, and stop.
 - **A right-to-left language**: warn that the layout is not adapted, and go on.

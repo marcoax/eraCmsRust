@@ -1,5 +1,8 @@
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, test } from 'vite-plus/test';
 import {
+    frameworkMessages,
     labelGaps,
     messageGaps,
     pluralForms,
@@ -31,13 +34,30 @@ test('messageGaps joins the messages of the application and those the framework 
     });
 });
 
-test('reports unpublished framework messages even when both catalogs lack them', () => {
-    const { missing } = messageGaps({}, {}, ['few', 'other']);
-    const attempts = 'Too many attempts. Please try again in :seconds seconds.';
-    expect(missing).toContain('Your login has expired. Please log in again.');
-    expect(missing).toContain(`${attempts} [few]`);
-    expect(missing).toContain(`${attempts} [other]`);
-    expect(missing).not.toContain(`${attempts} [one]`);
+test('reports newly published messages missing from both catalogs and removes the temporary files', () => {
+    let directory;
+    const framework = frameworkMessages('pl', (cwd) => {
+        directory = cwd;
+        mkdirSync(join(cwd, 'lang'));
+        writeFileSync(join(cwd, 'lang/pl.json'), JSON.stringify({ Next: '', ':count errors': { one: '', other: '' } }));
+    });
+    expect(existsSync(directory)).toBe(false);
+    expect(messageGaps({}, {}, ['few', 'other'], framework).missing).toEqual([
+        'Next',
+        ':count errors [few]',
+        ':count errors [other]',
+    ]);
+});
+
+test('a failed publication leaves no temporary directory and aborts the report', () => {
+    let directory;
+    expect(() =>
+        frameworkMessages('fr', (cwd) => {
+            directory = cwd;
+            throw new Error('publication failed');
+        }),
+    ).toThrow('publication failed');
+    expect(existsSync(directory)).toBe(false);
 });
 
 test('a language unknown to Intl has one plural form, whatever the language of the system', () => {
