@@ -89,6 +89,8 @@ fn a_different_placeholder_or_an_unknown_label_is_a_problem() {
             r#"{":count files": {"one": "un fichier", "other": ":count fichiers"}}"#,
             0,
         ),
+        (r#"{"The :attribute field.": "Le champ :ATTRIBUTE."}"#, 0),
+        (r#"{"The :attribute field.": "Le champ :aTtribute."}"#, 1),
         (r#"{"The :attribute field.": "Le champ."}"#, 1),
         (r#"{"The :attribute field.": "Le champ :attribut."}"#, 1),
         (r#"{":count files": {"other": ":total fichiers"}}"#, 1),
@@ -152,7 +154,7 @@ fn is_plural_form(form: &str) -> bool {
     ["zero", "one", "two", "few", "many", "other"].contains(&form)
 }
 
-/// The `{{name}}` of a Label, or the `:name` of a server message in any capitalization.
+/// The `{{name}}` of a Label, or the `:name` of a server message in its supported capitalizations.
 fn placeholders(text: &str) -> BTreeSet<String> {
     let labels = text
         .split("{{")
@@ -164,8 +166,16 @@ fn placeholders(text: &str) -> BTreeSet<String> {
             .chars()
             .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
             .collect();
-        name.starts_with(|c: char| c.is_ascii_alphabetic())
-            .then(|| format!(":{}", name.to_ascii_lowercase()))
+        if !name.starts_with(|c: char| c.is_ascii_alphabetic()) {
+            return None;
+        }
+        let mut canonical = name;
+        if canonical == canonical.to_ascii_uppercase() {
+            canonical.make_ascii_lowercase();
+        } else {
+            canonical[..1].make_ascii_lowercase();
+        }
+        Some(format!(":{canonical}"))
     });
     labels.chain(messages).collect()
 }

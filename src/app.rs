@@ -30,6 +30,7 @@ pub(crate) fn configure_sections(sections: crate::admin_list::Sections) -> Appli
         .with_config(|config, _| config.section::<WebsiteLocales>().validate())
         .with_services(move |app| {
             app.instance(sections);
+            app.translations(include!(concat!(env!("OUT_DIR"), "/admin_message_fallbacks.rs")));
             let password_rule = app.config().section::<PasswordPolicy>().rule();
             app.instance(password_rule);
         })

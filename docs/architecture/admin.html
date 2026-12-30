@@ -986,22 +986,24 @@ flowchart LR
                                 <td class="px-3 py-2">Admin Locale</td>
                                 <td class="px-3 py-2">
                                     <span
-                                        class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-amber-100 text-amber-900"
-                                        >parziale</span
+                                        class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-900"
+                                        >implementato</span
                                     >
                                 </td>
                                 <td class="px-3 py-2">
-                                    <code>i18n/<wbr />admin.ts</code>, cataloghi <code>en</code> e <code>it</code>
+                                    <code>resources/languages.json</code>, <code>src/admin_locales.rs</code>,
+                                    <code>resources/js/i18n/admin.ts</code>
                                 </td>
                                 <td class="px-3 py-2">
-                                    Il middleware Inertia legge <code>AdminUser.locale</code> anche per le pagine di
-                                    errore. I titoli delle schede usano le stesse Label dell'interfaccia.
-                                    <code>authenticate_admin</code> lo imposta come lingua della richiesta: i messaggi
-                                    di validazione del framework vengono da <code>lang/it.json</code>, i nostri restano
-                                    chiavi tradotte da React
-                                    (<a href="https://github.com/marcoax/eraCmsRust/issues/174">#174</a>). Inglese al
-                                    login e senza catalogo; lingue dal codice, non dal Domain <code>admin_lang</code>:
-                                    <a href="https://github.com/marcoax/eraCmsRust/issues/171">#171</a>.
+                                    Rust e React abilitano le lingue dell'elenco con un catalogo
+                                    <code>i18n/&lt;code&gt;/admin.json</code>. La scelta in <code>AdminUser.locale</code>
+                                    vale per interfaccia, titoli, errori ed email. I messaggi del framework sono in
+                                    <code>lang/&lt;code&gt;.json</code>. Per le traduzioni mancanti si usa l'inglese.
+                                    Login in inglese, recupero password nella lingua del browser
+                                    (<a href="https://github.com/marcoax/eraCmsRust/issues/171">#171</a>,
+                                    <a href="https://github.com/marcoax/eraCmsRust/issues/438">#438</a>).
+                                    Validazione in <a href="https://github.com/marcoax/eraCmsRust/issues/174">#174</a>.
+                                    <a href="../installation.md#adding-an-admin-locale">Aggiungere una lingua</a>.
                                 </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
@@ -2000,6 +2002,7 @@ flowchart LR
                             <li>Modifica inline: da enum globale a binding della sezione</li>
                             <li><code>admin_fields</code>: regole obbligatorie per ogni colonna editabile</li>
                             <li>Media: campi, possesso ed eliminazione dalla sezione</li>
+                            <li>Admin Locale dai cataloghi e recupero password localizzato</li>
                         </ul>
                     </div>
                     <div class="rounded-lg border border-slate-200 bg-white p-5">
@@ -2009,7 +2012,6 @@ flowchart LR
                             <li>Modale, copia, export, vista record</li>
                             <li>Template React per sezione</li>
                             <li>Media Library, galleria, Blocks</li>
-                            <li>Admin Locale attivo, reset password</li>
                             <li>Le sezioni non ancora presenti</li>
                         </ul>
                     </div>
@@ -2133,7 +2135,7 @@ flowchart LR
                             <tr class="border-t border-slate-200 align-top">
                                 <td class="px-3 py-2">Da definire</td>
                                 <td class="px-3 py-2">
-                                    Media Library, galleria, Blocks, Admin Locale, reset password, altre sezioni.
+                                    Media Library, galleria, Blocks, altre sezioni.
                                 </td>
                                 <td class="px-3 py-2">Mancano perimetro e ticket.</td>
                             </tr>
@@ -2189,15 +2191,6 @@ flowchart LR
                                     aperto
                                 </td>
                                 <td class="px-3 py-2">Comportamento dei filtri</td>
-                            </tr>
-                            <tr class="border-t border-slate-200 align-top">
-                                <td class="px-3 py-2">Quando l’Admin Locale ha effetto, e su cosa oltre alle Label?</td>
-                                <td class="px-3 py-2">
-                                    <a href="https://github.com/marcoax/eraCmsRust/issues/21">#21</a>,
-                                    <a href="https://github.com/marcoax/eraCmsRust/issues/133">#133</a> salva il campo,
-                                    <a href="https://github.com/marcoax/eraCmsRust/issues/171">#171</a>
-                                </td>
-                                <td class="px-3 py-2">Lingua dell’interfaccia</td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
                                 <td class="px-3 py-2">Contratto dei template React per sezione</td>

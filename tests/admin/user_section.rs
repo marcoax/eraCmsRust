@@ -377,6 +377,25 @@ fn user_form(role: u64) -> Value {
     json!({"first_name":"Ada","last_name":"Byron","email":"ADA@example.com","locale":"it","role":[role,role],"is_active":true,"password":PASSWORD,"password_confirmation":PASSWORD})
 }
 
+fn admin_locale_options() -> Vec<Value> {
+    let languages: Vec<Value> = serde_json::from_str(include_str!("../../resources/languages.json")).unwrap();
+    let catalogs = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("resources/js/i18n");
+    let locale_options: Vec<_> = languages
+        .iter()
+        .filter_map(|language| {
+            let code = language["code"].as_str().unwrap();
+            if !catalogs.join(code).join("admin.json").is_file() {
+                return None;
+            }
+            let label = AdminUser::locale_name(code).expect("a listed language with an admin catalog");
+            Some(json!({"value": code, "label": label}))
+        })
+        .collect();
+    assert!(locale_options.contains(&json!({"value": "en", "label": "English"})));
+    assert!(locale_options.contains(&json!({"value": "it", "label": "Italiano"})));
+    locale_options
+}
+
 #[laravel::test]
 async fn admins_create_reopen_and_edit_users_with_roles(app: Application) -> laravel::Result<()> {
     let (_, session) = login(&app, "admin").await?;
@@ -409,9 +428,7 @@ async fn admins_create_reopen_and_edit_users_with_roles(app: Application) -> lar
         })
         .has_count("fields.2.options", 2)
         .equals("fields.2.options.1.label", "Editor")
-        .has_count("fields.4.options", 2)
-        .equals("fields.4.options.0.value", "en")
-        .equals("fields.4.options.1.value", "it")
+        .equals("fields.4.options", json!(admin_locale_options()))
         .equals("fields.5.required", true)
         .equals("fields.5.minLength", 10);
     let mut form = user_form(editor.id);
@@ -466,8 +483,7 @@ async fn forged_user_changes_leave_the_user_and_roles_untouched(app: Application
         ("role", json!([])),
         ("role", json!([admin.id, su.id])),
         ("role", json!([999999])),
-        ("locale", json!("fr")),
-        ("locale", json!("de")),
+        ("locale", json!("xx")),
         ("password", json!("wrong")),
         ("email", json!(actor.email.to_uppercase())),
     ] {
@@ -572,7 +588,7 @@ async fn a_refused_save_reports_every_invalid_field_at_once(app: Application) ->
     let empty = json!({"first_name":"","last_name":"","role":[],"email":"","locale":"","password":"",
         "password_confirmation":"","is_active":true});
     let wrong = json!({"first_name":"","last_name":"","role":[999999],"email":actor.email.to_uppercase(),
-        "locale":"fr","password":"weak","password_confirmation":"weak","is_active":true});
+        "locale":"xx","password":"weak","password_confirmation":"weak","is_active":true});
     for form in [empty, wrong] {
         authenticated(app.post(CREATE), &session)
             .json(form)
@@ -719,6 +735,7 @@ async fn the_admin_user_form_draws_the_field_spec_and_keeps_its_rules(app: Appli
         .iter()
         .map(|role| json!({"value": role.id, "label": role.name}))
         .collect();
+    let locale_options = admin_locale_options();
     let field = |key: &str, kind: &str, label: &str, required: bool| {
         json!({
             "key": key, "kind": kind, "label": label, "required": required, "perLocale": false,
@@ -744,7 +761,7 @@ async fn the_admin_user_form_draws_the_field_spec_and_keeps_its_rules(app: Appli
             field("email", "email", "column.email", true),
             with(
                 field("locale", "textSelect", "form.locale", true),
-                json!({"options": [{"value": "en", "label": "English"}, {"value": "it", "label": "Italiano"}]}),
+                json!({"options": locale_options}),
             ),
             with(
                 field("password", "password", "field.password", is_new),
@@ -797,7 +814,7 @@ async fn the_admin_user_form_draws_the_field_spec_and_keeps_its_rules(app: Appli
         ("email", json!(long_email), "list.emailInvalid".to_owned()),
         ("email", json!(admin.email.to_uppercase()), "list.emailTaken".to_owned()),
         ("locale", json!(""), "form.invalidLocale".to_owned()),
-        ("locale", json!("fr"), "form.invalidLocale".to_owned()),
+        ("locale", json!("xx"), "form.invalidLocale".to_owned()),
     ];
     for (field, value, message) in refused {
         for request in [app.post(CREATE), app.put(&profile)] {

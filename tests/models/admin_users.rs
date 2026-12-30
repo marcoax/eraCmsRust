@@ -14,6 +14,21 @@ async fn admin_user_with_email(email: &str) -> laravel::Result<AdminUser> {
 }
 
 #[laravel::test]
+async fn the_longest_listed_language_code_survives_a_save(_app: Application) -> laravel::Result<()> {
+    let languages: Vec<serde_json::Value> =
+        serde_json::from_str(include_str!("../../resources/languages.json")).unwrap();
+    let longest = languages
+        .iter()
+        .map(|language| language["code"].as_str().unwrap())
+        .max_by_key(|code| code.len())
+        .unwrap();
+    let mut user = admin_user_with_email("ada@example.com").await?;
+    update!(user { locale: longest }).await?;
+    assert_eq!(AdminUser::find_or_fail(user.id).await?.locale, longest);
+    Ok(())
+}
+
+#[laravel::test]
 async fn an_admin_user_created_with_only_the_required_fields_is_active_and_english(
     _app: Application,
 ) -> laravel::Result<()> {

@@ -20,6 +20,7 @@ export function createAdminI18n(locale: AdminLocale = 'en') {
     void instance.init({
         resources,
         lng: locale,
+        load: 'currentOnly',
         fallbackLng: 'en',
         ns: ['admin'],
         defaultNS: 'admin',

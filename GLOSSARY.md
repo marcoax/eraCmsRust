@@ -104,7 +104,7 @@ Any Website Locale other than the Primary Locale. An Article's text in a Seconda
 _Avoid_: Extra language, non-default locale, translation language
 
 **Admin Locale**:
-The language the administration interface is shown in to an Admin User, chosen for each one among the languages the application has Labels for, never configured by an operator. It is independent of the Website Locales: content in the administration is always led by the Primary Locale, whoever is looking.
+The language the administration interface is shown in to an Admin User, chosen for each one among the languages in `resources/languages.json` with an [admin Label catalog](docs/installation.md#adding-an-admin-locale). It is independent of the Website Locales: content in the administration is always led by the Primary Locale, whoever is looking.
 _Avoid_: Backend language, user locale
 
 ## Administration

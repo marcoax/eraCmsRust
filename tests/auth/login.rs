@@ -520,7 +520,7 @@ async fn the_admin_interface_follows_the_locale_of_the_admin_user_and_defaults_t
         .equals("adminLocale", "en");
 
     let mut admin_user = ada().await?;
-    for (stored, shown) in [("it", "it"), ("en", "en"), ("fr", "en"), ("", "en")] {
+    for (stored, shown) in [("it", "it"), ("en", "en"), ("xx", "en"), ("", "en")] {
         update!(admin_user { locale: stored }).await?;
         let response = log_in(&app, "ada@example.com", PASSWORD).await;
         app.get(DASHBOARD)
