@@ -29,15 +29,15 @@ fn italian_only() -> Application {
 }
 
 /// A language without sample texts of its own, as the Primary Locale.
-fn french_first() -> Application {
-    with_active_languages(app::testing::configure(), &["en", "it", "fr"])
-        .with_env("WEBSITE_PRIMARY_LOCALE", "fr")
+fn interlingua_first() -> Application {
+    with_active_languages(app::testing::configure(), &["en", "ia", "it"])
+        .with_env("WEBSITE_PRIMARY_LOCALE", "ia")
         .create()
 }
 
-fn french_only() -> Application {
-    with_active_languages(app::testing::configure(), &["en", "it", "fr"])
-        .with_envs([("ERACMS_LANG_ENABLED", "false"), ("WEBSITE_PRIMARY_LOCALE", "fr")])
+fn interlingua_only() -> Application {
+    with_active_languages(app::testing::configure(), &["en", "ia", "it"])
+        .with_envs([("ERACMS_LANG_ENABLED", "false"), ("WEBSITE_PRIMARY_LOCALE", "ia")])
         .create()
 }
 
@@ -57,10 +57,10 @@ fn local() -> Application {
     .create()
 }
 
-fn local_in_french() -> Application {
+fn local_in_interlingua() -> Application {
     let environment = environment_of("local");
-    let builder = with_active_languages(app::testing::on_empty_database_for_pages("local"), &["en", "it", "fr"])
-        .with_env("WEBSITE_PRIMARY_LOCALE", "fr");
+    let builder = with_active_languages(app::testing::on_empty_database_for_pages("local"), &["en", "ia", "it"])
+        .with_env("WEBSITE_PRIMARY_LOCALE", "ia");
     installable(builder, &[(".env", &environment)], &[]).create()
 }
 
@@ -737,28 +737,28 @@ fn english_menu_under(prefix: &str) -> Links {
     menu.leak()
 }
 
-#[laravel::test(app = french_first)]
+#[laravel::test(app = interlingua_first)]
 async fn a_language_without_sample_texts_gets_the_english_ones(app: Application) -> laravel::Result<()> {
     let _disk = storage::fake("media")?;
     app.seed(seeders::dummy).await;
 
-    app.get("/").await.assert_redirect_to("/fr/");
-    assert_home_and_menus(&app, "/fr", english_menu_under("/fr"), "/fr/contacts").await;
+    app.get("/").await.assert_redirect_to("/ia/");
+    assert_home_and_menus(&app, "/ia", english_menu_under("/ia"), "/ia/contacts").await;
     assert_home_and_menus(&app, "/it", ITALIAN_MENU, "/it/contatti").await;
     assert_every_page_opens(&app).await
 }
 
-#[laravel::test(app = local_in_french)]
+#[laravel::test(app = local_in_interlingua)]
 async fn the_installer_completes_dummy_in_a_language_without_sample_texts(app: Application) -> laravel::Result<()> {
     let _disk = storage::fake("media")?;
 
     install(&app, "eracms:install", "Dummy").await.assert_successful();
 
-    assert_home_and_menus(&app, "/fr", english_menu_under("/fr"), "/fr/contacts").await;
+    assert_home_and_menus(&app, "/ia", english_menu_under("/ia"), "/ia/contacts").await;
     assert_every_page_opens(&app).await
 }
 
-#[laravel::test(app = french_only)]
+#[laravel::test(app = interlingua_only)]
 async fn the_only_website_locale_can_be_one_without_sample_texts(app: Application) -> laravel::Result<()> {
     let _disk = storage::fake("media")?;
     app.seed(seeders::dummy).await;

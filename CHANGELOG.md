@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- The `eracms-rust-adding-a-language` skill lets a coding agent translate the admin, the website or both into a new language, or complete one that is partly translated. See [Available skills](docs/skills.md), a new page that lists the skills of the repository.
+
+### Fixed
+
+- The Italian messages of the framework that were still in English, such as the ones about too many login attempts, are translated.
+
 ## 0.2.0-beta.1
 
 ### Breaking changes

@@ -83,7 +83,7 @@ mod tests {
         for (locale, expected) in [
             ("en", "products/sites/launch"),
             ("it", "prodotti/sites/launch"),
-            ("fr", "products/sites/launch"),
+            ("ia", "products/sites/launch"),
         ] {
             assert_eq!(PRODUCT.resolve(locale, &slugs).as_deref(), Some(expected));
         }

@@ -4,6 +4,11 @@ skills:
         categories: [implementation]
         use_when:
             - Adding a new eraCmsRust Admin Section, for a new entity or an existing model without a section
+    project/eracms-rust-adding-a-language:
+        path: .agents/skills/eracms-rust-adding-a-language/SKILL.md
+        categories: [implementation]
+        use_when:
+            - Adding a language to the admin or the public website, or completing one that is partly translated
     project/running-the-app:
         path: .agents/skills/running-the-app/SKILL.md
         categories: [testing]

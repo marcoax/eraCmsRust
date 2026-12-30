@@ -111,11 +111,15 @@ Active languages concern the website only. The languages of the admin depend on 
 
 No content changes.
 
+### Adding a language with an agent
+
+With Claude Code, `/eracms-rust-adding-a-language fr both` translates the admin and the website into French in one pass. [Available skills](skills.md#adding-a-language) gives the other options. To do the same by hand, follow the next two sections.
+
 ### Translating the website
 
 A Website Locale works before it is translated: what is missing is shown in English. Add `resources/js/i18n/<code>/website.json` for its Labels and `resources/js/i18n/<code>/routes.json` for its addresses, then rebuild. `lang/<code>.json` translates the messages of the server.
 
-`routes.json` takes the keys of `resources/js/i18n/en/routes.json`. Each path is made of lowercase letters, numbers and hyphens, and keeps the `{…}` segments of the English one.
+`routes.json` takes the keys of `resources/js/i18n/en/routes.json`. Each path is made of lowercase letters, numbers and hyphens, and keeps the `{…}` segments of the English one. The menu links the contact and news pages by their slug: in the admin, give the two pages the same slug in that language as their path in `routes.json`.
 
 ### Adding an Admin Locale
 
