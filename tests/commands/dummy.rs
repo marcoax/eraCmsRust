@@ -57,6 +57,13 @@ fn local() -> Application {
     .create()
 }
 
+fn local_in_french() -> Application {
+    let environment = environment_of("local");
+    let builder = with_active_languages(app::testing::on_empty_database_for_pages("local"), &["en", "it", "fr"])
+        .with_env("WEBSITE_PRIMARY_LOCALE", "fr");
+    installable(builder, &[(".env", &environment)], &[]).create()
+}
+
 fn install(app: &Application, command: &str, profile: &'static str) -> TestCommand {
     app.command(command)
         .expects_choice("Which profile do you want to install?", profile)
@@ -738,6 +745,16 @@ async fn a_language_without_sample_texts_gets_the_english_ones(app: Application)
     app.get("/").await.assert_redirect_to("/fr/");
     assert_home_and_menus(&app, "/fr", english_menu_under("/fr"), "/fr/contacts").await;
     assert_home_and_menus(&app, "/it", ITALIAN_MENU, "/it/contatti").await;
+    assert_every_page_opens(&app).await
+}
+
+#[laravel::test(app = local_in_french)]
+async fn the_installer_completes_dummy_in_a_language_without_sample_texts(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("media")?;
+
+    install(&app, "eracms:install", "Dummy").await.assert_successful();
+
+    assert_home_and_menus(&app, "/fr", english_menu_under("/fr"), "/fr/contacts").await;
     assert_every_page_opens(&app).await
 }
 
