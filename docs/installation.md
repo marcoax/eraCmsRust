@@ -87,13 +87,13 @@ To use a database that the questions do not cover, such as a PostgreSQL connecti
 
 ### Adding an Admin Locale
 
-1. Find the exact language code in `resources/languages.json`. This list supplies the English and native names. The Admin User form displays the native name.
-2. Add `resources/js/i18n/<code>/admin.json` using the keys in `en/admin.json`. Its presence enables the language for Admin Users. A partial catalog is fine. Omit untranslated keys.
-3. Add `lang/<code>.json` for validation messages and emails. Use the English message as the key. Keep placeholders such as `{{name}}` and `:attribute`. For example, Canadian French uses `resources/js/i18n/fr-CA/admin.json` and `lang/fr-CA.json`.
-4. Run `cargo test --test integration public::label_catalogs` and `npm test`. Rebuild the server and frontend as described in [Before deploying](#before-deploying). Deploy the matching `lang/` files and restart the server and queue workers. Rebuild when adding keys to a parent language so the regional fallbacks include them.
-5. On an existing installation, run `cargo run -- migrate` to apply pending migrations, including the wider `admin_users.locale` column. Select the language on the Admin User form and save.
+1. Choose a two-letter language code from `resources/languages.json`, such as `fr`. The Admin User form displays its native name. Three-letter codes and regional variants stay in the general list and are unavailable as Admin Locales.
+2. Add `resources/js/i18n/fr/admin.json` using the keys in `en/admin.json`. Its presence enables French for Admin Users. A partial catalog is fine. Omit untranslated keys.
+3. Add `lang/fr.json` for validation messages and emails. Use the English message as the key. Keep placeholders such as `{{name}}` and `:attribute`.
+4. Run `cargo test --test integration public::label_catalogs` and `npm test`. Rebuild the server and frontend as described in [Before deploying](#before-deploying). Deploy the matching `lang/` files and restart the server and queue workers.
+5. Select the language on the Admin User form and save. Adding a language requires no database migration.
 
-Missing Labels and server messages use English, even when a parent language such as `fr` is available. The login page stays in English. Password reset pages follow the browser's preferred available language. The reset email uses the recipient's choice. Website Locales are independent.
+Missing Labels and server messages use English. The login page stays in English. Password reset pages follow the browser's preferred available language, so `fr-CA` selects `fr` when available. The reset email uses the recipient's choice. Website Locales are independent.
 
 ### Website navigation
 

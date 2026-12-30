@@ -2,10 +2,11 @@ import { createInstance } from 'i18next';
 import languages from '../../languages.json';
 import type en from './en/admin.json';
 
-// The same Admin Locales as the server: the listed languages that have an admin Label catalog.
+// The same Admin Locales as the server: the listed two-letter codes that have an admin Label catalog.
 const catalogs = import.meta.glob<typeof en>('./*/admin.json', { eager: true, import: 'default' });
 const resources = Object.fromEntries(
     languages.flatMap(({ code }) => {
+        if (!/^[a-z]{2}$/.test(code)) return [];
         const admin = catalogs[`./${code}/admin.json`];
         return admin ? [[code, { admin }]] : [];
     }),

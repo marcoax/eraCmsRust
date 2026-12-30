@@ -384,7 +384,7 @@ fn admin_locale_options() -> Vec<Value> {
         .iter()
         .filter_map(|language| {
             let code = language["code"].as_str().unwrap();
-            if !catalogs.join(code).join("admin.json").is_file() {
+            if code.len() != 2 || !catalogs.join(code).join("admin.json").is_file() {
                 return None;
             }
             let label = AdminUser::locale_name(code).expect("a listed language with an admin catalog");
@@ -484,6 +484,8 @@ async fn forged_user_changes_leave_the_user_and_roles_untouched(app: Application
         ("role", json!([admin.id, su.id])),
         ("role", json!([999999])),
         ("locale", json!("xx")),
+        ("locale", json!("it-CH")),
+        ("locale", json!("ace")),
         ("password", json!("wrong")),
         ("email", json!(actor.email.to_uppercase())),
     ] {

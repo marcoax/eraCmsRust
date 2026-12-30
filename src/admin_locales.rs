@@ -1,4 +1,4 @@
-//! The Admin Locales: the languages of `resources/languages.json` that have an admin Label catalog.
+//! The Admin Locales: the two-letter codes in `resources/languages.json` that have an admin Label catalog.
 
 use std::sync::LazyLock;
 
@@ -25,17 +25,22 @@ static ADMIN_LOCALES: LazyLock<Vec<AdminLocale>> = LazyLock::new(|| {
     let languages: Vec<Language> =
         serde_json::from_str(include_str!("../resources/languages.json")).expect("a valid list of languages");
 
+    locales_with_catalogs(languages, CATALOGS)
+});
+
+fn locales_with_catalogs(languages: Vec<Language>, catalogs: &[(&str, &str)]) -> Vec<AdminLocale> {
     languages
         .into_iter()
+        .filter(|language| language.code.len() == 2 && language.code.bytes().all(|c| c.is_ascii_lowercase()))
         .filter_map(|Language { code, native }| {
-            let (_, catalog) = CATALOGS.iter().find(|(catalog_code, _)| *catalog_code == code)?;
+            let (_, catalog) = catalogs.iter().find(|(catalog_code, _)| *catalog_code == code)?;
             let mut letters = native.chars();
             let name = letters.next()?.to_uppercase().chain(letters).collect();
             let catalog = serde_json::from_str(catalog).expect("a valid admin Label catalog");
             Some(AdminLocale { code, name, catalog })
         })
         .collect()
-});
+}
 
 /// In the order of the list of languages.
 pub fn admin_locales() -> &'static [AdminLocale] {
@@ -54,8 +59,7 @@ pub fn admin_label<'a>(locale: &str, group: &str, key: &str, fallback: &'a str) 
         .unwrap_or(fallback)
 }
 
-/// The Admin Locale an `Accept-Language` header asks for first, English when it asks for none. A region is optional on
-/// either side: `it-CH` reads `it`, and `pt` reads `pt-BR`.
+/// A browser tag such as `it-CH` selects `it`. Use English without a matching language.
 pub fn preferred_admin_locale(accept_language: &str) -> &'static str {
     let mut tags: Vec<(&str, f32)> = accept_language
         .split(',')
@@ -71,24 +75,33 @@ pub fn preferred_admin_locale(accept_language: &str) -> &'static str {
         .collect();
     tags.sort_by(|a, b| b.1.total_cmp(&a.1));
 
-    let language = |tag: &str| tag.split('-').next().unwrap_or_default().to_ascii_lowercase();
     tags.iter()
         .find_map(|(tag, _)| {
+            let code = tag.split('-').next()?;
             admin_locales()
                 .iter()
-                .find(|locale| locale.code.eq_ignore_ascii_case(tag))
-                .or_else(|| {
-                    admin_locales()
-                        .iter()
-                        .find(|locale| language(&locale.code) == language(tag))
-                })
+                .find(|locale| locale.code.eq_ignore_ascii_case(code))
         })
         .map_or("en", |locale| &locale.code)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::preferred_admin_locale;
+    use super::{Language, locales_with_catalogs, preferred_admin_locale};
+
+    #[test]
+    fn only_listed_two_letter_languages_with_a_catalog_are_available() {
+        let languages = ["fr", "fr-CA", "ace", "it"].map(|code| Language {
+            code: code.into(),
+            native: code.into(),
+        });
+        let catalogs = [("fr", "{}"), ("fr-CA", "{}"), ("ace", "{}"), ("xx", "{}")];
+        let locales = locales_with_catalogs(languages.into(), &catalogs);
+        assert_eq!(
+            locales.iter().map(|locale| locale.code.as_str()).collect::<Vec<_>>(),
+            ["fr"]
+        );
+    }
 
     #[test]
     fn the_most_preferred_admin_locale_of_the_header_wins() {
