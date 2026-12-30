@@ -4,11 +4,18 @@ use std::sync::LazyLock;
 
 use serde::Deserialize;
 
+/// Each website Label catalog as its language code and its JSON, written by `build.rs`.
+const WEBSITE_CATALOGS: &[(&str, &str)] = include!(concat!(env!("OUT_DIR"), "/website_catalogs.rs"));
+
 #[derive(Deserialize)]
 pub(crate) struct Language {
     pub code: String,
     /// The name of the language in the language itself.
     pub native: String,
+    /// Whether the website can be offered in it: `WebsiteLocales` decides which languages are served. The Admin Locales
+    /// do not depend on it.
+    #[serde(default)]
+    pub active: bool,
 }
 
 impl Language {
@@ -18,6 +25,11 @@ impl Language {
         letters
             .next()
             .map_or_else(String::new, |first| first.to_uppercase().chain(letters).collect())
+    }
+
+    /// Whether the website has Labels of its own in it, instead of the English ones.
+    pub(crate) fn has_website_labels(&self) -> bool {
+        WEBSITE_CATALOGS.iter().any(|(code, _)| *code == self.code)
     }
 }
 
@@ -31,4 +43,40 @@ pub(crate) fn languages() -> &'static [Language] {
 
 pub(crate) fn find_language(code: &str) -> Option<&'static Language> {
     languages().iter().find(|language| language.code == code)
+}
+
+/// The codes of the languages marked active, in the order of the list.
+pub(crate) fn active_languages() -> Vec<String> {
+    languages()
+        .iter()
+        .filter(|language| language.active)
+        .map(|language| language.code.clone())
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+
+    use super::{Language, languages};
+
+    #[test]
+    fn a_language_is_active_only_when_marked() {
+        let languages: Vec<Language> = serde_json::from_str(
+            r#"[{"code":"fr","native":"français","active":true},{"code":"de","native":"Deutsch"}]"#,
+        )
+        .unwrap();
+        assert_eq!(
+            languages.iter().map(|language| language.active).collect::<Vec<_>>(),
+            [true, false]
+        );
+    }
+
+    #[test]
+    fn the_list_has_each_code_once() {
+        let mut codes = HashSet::new();
+        for language in languages() {
+            assert!(codes.insert(&language.code), "{} is listed twice", language.code);
+        }
+    }
 }

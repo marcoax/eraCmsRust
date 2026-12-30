@@ -11,6 +11,7 @@ use crate::config::website_locales::WebsiteLocales;
 use crate::http::guards::{AdminSessionEnded, attach_admin_remember_cookie, note_admin_remember_cookie};
 use crate::http::handlers::admin::{dashboard, sessions};
 use crate::http::middleware::{HandleInertiaRequests, example_middleware};
+use crate::languages::active_languages;
 use crate::models::User;
 use crate::routes;
 
@@ -27,8 +28,12 @@ pub(crate) fn configure_sections(sections: crate::admin_list::Sections) -> Appli
         .with_auth(|auth, _| {
             auth.session::<model::Users<User>>();
         })
-        .with_config(|config, _| config.section::<WebsiteLocales>().validate())
+        .with_config(|config, env| {
+            config.set(WebsiteLocales::from_env(env, active_languages()));
+        })
         .with_services(move |app| {
+            // Not in `with_config`, where a test may still replace the active languages.
+            app.config().section::<WebsiteLocales>().validate();
             app.instance(sections);
             let password_rule = app.config().section::<PasswordPolicy>().rule();
             app.instance(password_rule);

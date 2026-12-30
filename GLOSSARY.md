@@ -92,7 +92,7 @@ A text of the interface written by whoever develops the application, never by an
 _Avoid_: String, translation, text
 
 **Website Locale**:
-A language the website is offered in to its visitors. An installation declares one or more; with more than one, every address of the website carries its own.
+A language the website is offered in to its visitors. The repository declares the languages, marking them active in `resources/languages.json`; an installation chooses the Primary Locale among them and whether the website is multilingual. When it is, every active language is a Website Locale and every address of the website carries its own; when it is not, the Primary Locale is the only one.
 _Avoid_: Site language, supported language
 
 **Primary Locale**:

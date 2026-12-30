@@ -1,57 +1,55 @@
-//! The question of `eracms:install` about the Website Locales. The seeders read them from the configuration, so it comes
-//! before the restart that a new database needs.
+//! The questions of `eracms:install` about the Website Locales. The seeders read them from the configuration, so they
+//! come before the restart that a new database needs.
 
-use laravel::console::Console;
+use laravel::console::{Choice, Console};
 
 use super::database::report_overriding;
 use super::environment::Installation;
 use crate::config::website_locales::WebsiteLocales;
+use crate::languages::{Language, find_language};
 
-/// Each answer with its Website Locales, the Primary Locale first.
-const LANGUAGES: [(&str, &[&str]); 4] = [
-    ("English and Italian, English first", &["en", "it"]),
-    ("Italian and English, Italian first", &["it", "en"]),
-    ("English only", &["en"]),
-    ("Italian only", &["it"]),
-];
-
-/// Asks for the Website Locales and saves a changed answer. `false` when a server variable would override it.
+/// Asks for the Primary Locale and whether the website is multilingual, and saves the changed answers. `false` when a
+/// server variable would override one.
 pub(super) async fn configure(console: &mut Console, installation: &Installation) -> laravel::Result<bool> {
-    let configured = WebsiteLocales::from_env(&installation.env()?);
-    let current = LANGUAGES
+    let active = laravel::config().section::<WebsiteLocales>().active.clone();
+    let configured = WebsiteLocales::from_env(&installation.env()?, active);
+    let languages: Vec<&Language> = configured
+        .active
         .iter()
-        .find(|(_, locales)| {
-            locales[0] == configured.primary
-                && locales.len() == configured.locales.len()
-                && locales
-                    .iter()
-                    .all(|locale| configured.locales.iter().any(|other| other == locale))
-        })
-        .map(|(answer, _)| *answer);
-    // Other languages are set by hand in `.env`, and offered to stay.
-    let kept = current
-        .is_none()
-        .then(|| format!("Keep {}", configured.locales.join(", ")));
-    let current = current.map(str::to_owned).or_else(|| kept.clone()).unwrap_or_default();
+        .filter_map(|code| find_language(code))
+        .collect();
+    report_untranslated(console, &languages);
 
-    let answer = console
+    // A template may name a language that is no longer active.
+    let proposed = languages
+        .iter()
+        .find(|language| language.code == configured.primary)
+        .or(languages.first())
+        .map(|language| language.code.clone())
+        .unwrap_or_default();
+    let primary = console
         .choice(
-            "Which languages does the website use?",
-            LANGUAGES.map(|(answer, _)| answer.to_owned()).into_iter().chain(kept),
+            "What is the primary language of the website?",
+            languages
+                .iter()
+                .map(|language| Choice::new(language.code.clone(), language.title())),
         )
-        .default(&current)
+        .default(proposed)
         .await?;
-    if answer == current {
-        return Ok(true);
+    let mut answers = Vec::new();
+    if primary != configured.primary {
+        answers.push(("WEBSITE_PRIMARY_LOCALE", primary));
+    }
+    if languages.len() > 1 {
+        let multilingual = console
+            .confirm("Is the website multilingual?")
+            .default(configured.is_multilingual())
+            .await?;
+        if multilingual != configured.is_multilingual() {
+            answers.push(("ERACMS_LANG_ENABLED", multilingual.to_string()));
+        }
     }
 
-    let Some((_, locales)) = LANGUAGES.iter().find(|(label, _)| answer == *label) else {
-        return Err(laravel::Error::msg(format!("`{answer}` is not one of the languages.")));
-    };
-    let answers = [
-        ("WEBSITE_LOCALES", locales.join(",")),
-        ("WEBSITE_PRIMARY_LOCALE", locales[0].to_owned()),
-    ];
     let overriding = installation.overriding(&answers);
     if !overriding.is_empty() {
         report_overriding(console, &overriding);
@@ -59,4 +57,18 @@ pub(super) async fn configure(console: &mut Console, installation: &Installation
     }
     installation.write(&answers)?;
     Ok(true)
+}
+
+fn report_untranslated(console: &mut Console, languages: &[&Language]) {
+    let untranslated: Vec<String> = languages
+        .iter()
+        .filter(|language| !language.has_website_labels())
+        .map(|language| language.title())
+        .collect();
+    if !untranslated.is_empty() {
+        console.warn(format!(
+            "No website translations yet, so the website shows its English ones: {}.",
+            untranslated.join(", ")
+        ));
+    }
 }

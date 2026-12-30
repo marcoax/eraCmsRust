@@ -1,14 +1,14 @@
-use crate::common::primary_italian;
-use app::models::{Article, ArticleInput, News, NewsTranslation, Tag, TagTranslation, sent};
+use std::panic::catch_unwind;
+
+use crate::common::{PASSWORD, authenticated, edit_article, primary_italian};
+use app::models::{AdminUser, Article, ArticleInput, News, NewsTranslation, Tag, TagTranslation, sent};
+use app::seeders;
+use app::testing::{on_empty_database_for_pages, with_active_languages};
+use laravel::foundation::ApplicationBuilder;
 use laravel::model::create;
+use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::Value;
-
-#[test]
-#[should_panic(expected = "WEBSITE_PRIMARY_LOCALE `en` must be listed in WEBSITE_LOCALES")]
-fn startup_rejects_a_primary_locale_outside_the_website_locales() {
-    let _ = app::testing::configure().with_env("WEBSITE_LOCALES", "it").try_create();
-}
 
 #[laravel::test]
 async fn website_addresses_and_metadata_follow_the_url(app: Application) {
@@ -70,7 +70,7 @@ async fn the_root_redirect_uses_the_configured_primary_locale(app: Application) 
 
 fn only_italian() -> Application {
     app::testing::configure()
-        .with_envs([("WEBSITE_LOCALES", "it"), ("WEBSITE_PRIMARY_LOCALE", "it")])
+        .with_envs([("ERACMS_LANG_ENABLED", "false"), ("WEBSITE_PRIMARY_LOCALE", "it")])
         .create()
 }
 
@@ -92,8 +92,8 @@ async fn a_single_website_locale_keeps_unprefixed_addresses_without_alternates(a
 
 /// French has neither website Labels nor translated paths.
 fn three_languages() -> Application {
-    app::testing::configure()
-        .with_envs([("WEBSITE_LOCALES", "en,it,fr"), ("WEBSITE_PRIMARY_LOCALE", "it")])
+    with_active_languages(app::testing::configure(), &["en", "it", "fr"])
+        .with_env("WEBSITE_PRIMARY_LOCALE", "it")
         .create()
 }
 
@@ -101,8 +101,8 @@ fn selector(paths: [&str; 3]) -> Value {
     let [en, it, fr] = paths;
     json!([
         {"locale": "en", "name": "English", "href": en},
-        {"locale": "it", "name": "italiano", "href": it},
-        {"locale": "fr", "name": "français", "href": fr}
+        {"locale": "fr", "name": "français", "href": fr},
+        {"locale": "it", "name": "italiano", "href": it}
     ])
 }
 
@@ -180,26 +180,140 @@ async fn every_website_locale_has_its_addresses_and_the_selector_links_them(app:
     Ok(())
 }
 
-fn refused(locales: &str, primary: &str) {
-    let _ = app::testing::configure()
-        .with_envs([("WEBSITE_LOCALES", locales), ("WEBSITE_PRIMARY_LOCALE", primary)])
-        .try_create();
+/// The same site started again, with other languages: `database` outlives each start.
+fn restarted_on(database: &str, codes: &'static [&'static str], multilingual: &str) -> Application {
+    with_active_languages(on_empty_database_for_pages("testing"), codes)
+        .with_envs([("DATABASE_URL", database), ("ERACMS_LANG_ENABLED", multilingual)])
+        .create()
+}
+
+#[laravel::test]
+async fn a_language_turned_off_hides_its_texts_and_turned_on_again_brings_them_back() {
+    let directory = tempfile::tempdir().expect("a temporary directory");
+    let database = format!("sqlite://{}?mode=rwc", directory.path().join("site.sqlite").display());
+    const THREE: &[&str] = &["en", "it", "fr"];
+    let mut input = json!({
+        "title": "About", "slug": "about", "sort": 1, "is_active": true,
+        "secondary": { "it": { "title": "Chi siamo", "slug": "chi-siamo" }, "fr": { "title": "Qui", "slug": "qui" } },
+    });
+
+    let app = restarted_on(&database, THREE, "true");
+    app.command("migrate --force").await.assert_successful();
+    let edit = app
+        .scope(async || {
+            seeders::roles().await?;
+            create!(AdminUser::factory().su() { email: EMAIL, password: PASSWORD }).await?;
+            let session = log_in(&app).await;
+            authenticated(app.post("/admin-era/create/articles").json(input.clone()), &session)
+                .await
+                .assert_redirect();
+            Ok::<_, laravel::Error>(edit_article(Article::query().sole().await?.id))
+        })
+        .await
+        .unwrap();
+    app.get("/fr/qui").await.assert_ok();
+
+    // Each start without French saves the Article too: saving must not delete what the form does not show.
+    for (codes, multilingual, locales, shown, hidden) in [
+        (
+            &["en", "it"][..],
+            "true",
+            json!(["en", "it"]),
+            "/it/chi-siamo",
+            "/fr/qui",
+        ),
+        (THREE, "false", json!(["en"]), "/about", "/qui"),
+    ] {
+        let app = restarted_on(&database, codes, multilingual);
+        app.get(shown).await.assert_ok();
+        app.get(hidden).await.assert_not_found();
+        app.get("/fr/").await.assert_not_found();
+        let session = log_in(&app).await;
+        app.get(&edit)
+            .with_cookies_from(&session)
+            .await
+            .assert_inertia()
+            .equals("locales", locales)
+            .missing("values.secondary.fr");
+        input["secondary"].as_object_mut().unwrap().remove("fr");
+        if multilingual == "false" {
+            input["secondary"].as_object_mut().unwrap().clear();
+        }
+        authenticated(app.put(&edit).json(input.clone()), &session)
+            .await
+            .assert_redirect();
+    }
+
+    let app = restarted_on(&database, THREE, "true");
+    for (address, title) in [
+        ("/en/about", "About"),
+        ("/it/chi-siamo", "Chi siamo"),
+        ("/fr/qui", "Qui"),
+    ] {
+        app.get(address)
+            .await
+            .assert_ok()
+            .assert_inertia()
+            .equals("article.title", title);
+    }
+    let session = log_in(&app).await;
+    app.get(&edit)
+        .with_cookies_from(&session)
+        .await
+        .assert_inertia()
+        .equals("locales", json!(["en", "fr", "it"]))
+        .equals("values.secondary.it.title", "Chi siamo")
+        .equals("values.secondary.fr.title", "Qui");
+}
+
+const EMAIL: &str = "ada@example.org";
+
+async fn log_in(app: &Application) -> TestResponse {
+    app.post("/admin-era/login")
+        .from("/admin-era/login")
+        .form([("email", EMAIL), ("password", PASSWORD)])
+        .await
+}
+
+fn started(builder: ApplicationBuilder, envs: &[(&'static str, &'static str)]) {
+    let _ = builder.with_envs(envs.iter().copied()).try_create();
 }
 
 #[test]
-#[should_panic(expected = "`xx` is not a language of resources/languages.json")]
-fn startup_rejects_an_unlisted_language() {
-    refused("en,xx", "en");
+#[should_panic(expected = "WEBSITE_PRIMARY_LOCALE `fr` is not an active language. Set one of: en, it.")]
+fn startup_rejects_a_primary_locale_that_is_not_active() {
+    started(app::testing::configure(), &[("WEBSITE_PRIMARY_LOCALE", "fr")]);
 }
 
 #[test]
-#[should_panic(expected = "lists `fr` more than once")]
-fn startup_rejects_a_duplicate_language() {
-    refused("fr,en,fr", "en");
+#[should_panic(expected = "WEBSITE_PRIMARY_LOCALE `fr` is not an active language")]
+fn startup_rejects_an_inactive_primary_locale_with_the_multilingual_website_off() {
+    started(
+        app::testing::configure(),
+        &[("WEBSITE_PRIMARY_LOCALE", "fr"), ("ERACMS_LANG_ENABLED", "false")],
+    );
 }
 
 #[test]
-#[should_panic(expected = "`ca-valencia` is longer than the 10 characters")]
+#[should_panic(expected = "`ca-valencia` cannot be active")]
 fn startup_rejects_a_code_the_database_cannot_store() {
-    refused("en,ca-valencia", "en");
+    started(
+        with_active_languages(app::testing::configure(), &["en", "ca-valencia"]),
+        &[],
+    );
+}
+
+#[test]
+fn startup_rejects_a_leftover_website_locales_and_names_its_replacements() {
+    let refusal = catch_unwind(|| started(app::testing::configure(), &[("WEBSITE_LOCALES", "en")])).unwrap_err();
+    let message = refusal.downcast_ref::<String>().map(String::as_str);
+    let message = message.or(refusal.downcast_ref::<&str>().copied()).unwrap();
+    for named in [
+        "WEBSITE_LOCALES is no longer used",
+        "resources/languages.json",
+        "ERACMS_LANG_ENABLED",
+        "WEBSITE_PRIMARY_LOCALE",
+    ] {
+        assert!(message.contains(named), "{message}");
+    }
 }

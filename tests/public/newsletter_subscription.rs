@@ -3,6 +3,7 @@
 use crate::common::single_website_locale;
 use app::mail::{NewsletterSubscriberEmail, NewsletterWelcomeEmail};
 use app::models::{Newsletter, Setting};
+use app::testing::with_active_languages;
 use laravel::http::client;
 use laravel::mail;
 use laravel::model::create;
@@ -31,12 +32,8 @@ fn without_newsletter() -> Application {
 }
 
 fn with_a_long_locale() -> Application {
-    app::testing::configure()
-        .with_envs([
-            ("ERACMS_CONTACT_EMAIL", ""),
-            ("WEBSITE_LOCALES", "en,it,ace"),
-            ("WEBSITE_PRIMARY_LOCALE", "it"),
-        ])
+    with_active_languages(app::testing::configure(), &["en", "it", "ace"])
+        .with_envs([("ERACMS_CONTACT_EMAIL", ""), ("WEBSITE_PRIMARY_LOCALE", "it")])
         .create()
 }
 

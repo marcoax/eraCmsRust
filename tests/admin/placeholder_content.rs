@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 
 use app::models::{AdminUser, Article, ArticleInput, ArticleTranslation, sent};
+use app::testing::with_active_languages;
 use laravel::db;
 use laravel::model::create;
 use laravel::testing::{TestResponse, prelude::*};
@@ -227,7 +228,7 @@ fn only_italian() -> Application {
         .with_envs([
             ("ERACMS_PLACEHOLDER_CONTENT", "true"),
             ("ERACMS_PLACEHOLDER_DIRECTORY", "tests/fixtures/placeholder-content"),
-            ("WEBSITE_LOCALES", "it"),
+            ("ERACMS_LANG_ENABLED", "false"),
             ("WEBSITE_PRIMARY_LOCALE", "it"),
             ("APP_LOCALE", "en"),
             ("APP_FALLBACK_LOCALE", "it"),
@@ -247,8 +248,8 @@ async fn application_pool_supplies_the_only_configured_locale(app: Application) 
 }
 
 fn three_website_locales() -> Application {
-    app::testing::configure()
-        .with_envs([("ERACMS_PLACEHOLDER_CONTENT", "true"), ("WEBSITE_LOCALES", "en,it,fr")])
+    with_active_languages(app::testing::configure(), &["en", "it", "fr"])
+        .with_env("ERACMS_PLACEHOLDER_CONTENT", "true")
         .create()
 }
 

@@ -244,7 +244,9 @@ async fn the_configured_primary_locale_is_written_and_cannot_be_deleted(app: App
 }
 
 fn no_secondary_locale() -> Application {
-    app::testing::configure().with_env("WEBSITE_LOCALES", "en").create()
+    app::testing::configure()
+        .with_env("ERACMS_LANG_ENABLED", "false")
+        .create()
 }
 
 #[laravel::test(app = no_secondary_locale)]

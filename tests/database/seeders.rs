@@ -42,7 +42,7 @@ async fn seeding_the_roles_again_keeps_what_an_operator_changed(_app: Applicatio
 
 fn italian_only() -> Application {
     app::testing::configure()
-        .with_envs([("WEBSITE_LOCALES", "it"), ("WEBSITE_PRIMARY_LOCALE", "it")])
+        .with_envs([("ERACMS_LANG_ENABLED", "false"), ("WEBSITE_PRIMARY_LOCALE", "it")])
         .create()
 }
 

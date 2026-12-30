@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use crate::common::{Installed, authenticated, database_name, environment_of, installable, on_server};
 use app::models::{AdminUser, Article, ArticleTranslation, Role};
 use app::seeders;
-use app::testing::{on_empty_database, on_empty_database_for_pages};
+use app::testing::{on_empty_database, on_empty_database_for_pages, with_active_languages};
 use laravel::db::{self, Driver};
 use laravel::foundation::ApplicationBuilder;
 use laravel::model::create;
@@ -29,8 +29,8 @@ fn local() -> Application {
 }
 
 fn local_in_italian() -> Application {
-    let italian =
-        on_empty_database_for_pages("local").with_envs([("WEBSITE_LOCALES", "it"), ("WEBSITE_PRIMARY_LOCALE", "it")]);
+    let italian = on_empty_database_for_pages("local")
+        .with_envs([("ERACMS_LANG_ENABLED", "false"), ("WEBSITE_PRIMARY_LOCALE", "it")]);
     with_environment(italian, "local")
 }
 
@@ -492,8 +492,11 @@ type Pairs<'a> = &'a [(&'a str, &'a str)];
 const TEMPLATE: &str =
     "# The template\nAPP_NAME=eraCms\nAPP_ENV=local\nAPP_KEY=\nDATABASE_URL=\nDB_CONNECTION=postgres\n";
 const DATABASE_QUESTION: &str = "Which database do you want to use?";
-const LANGUAGES_QUESTION: &str = "Which languages does the website use?";
-const BOTH_LANGUAGES: &str = "English and Italian, English first";
+const PRIMARY_QUESTION: &str = "What is the primary language of the website?";
+const MULTILINGUAL_QUESTION: &str = "Is the website multilingual?";
+
+const LANGUAGES_TEMPLATE: &str = "# The template\nAPP_NAME=eraCms\nAPP_ENV=local\nAPP_KEY=\nDATABASE_URL=\n\
+     DB_CONNECTION=postgres\nERACMS_LANG_ENABLED=true\nWEBSITE_PRIMARY_LOCALE=en\n";
 
 /// An application started without `.env`, which the framework takes for production.
 fn fresh_clone_with(files: &[(&str, &str)], server: &[(&str, &str)]) -> Application {
@@ -518,7 +521,8 @@ async fn restarts(app: &Application) -> usize {
 #[laravel::test(app = fresh_clone)]
 async fn a_fresh_clone_gets_an_env_with_a_key_and_sqlite_then_starts_again(app: Application) {
     app.command(INSTALL)
-        .expects_choice(LANGUAGES_QUESTION, BOTH_LANGUAGES)
+        .expects_choice(PRIMARY_QUESTION, "en".to_owned())
+        .expects_confirmation(MULTILINGUAL_QUESTION, true)
         .expects_choice(DATABASE_QUESTION, "SQLite")
         .await
         .assert_successful();
@@ -761,7 +765,10 @@ async fn a_blank_application_key_is_filled_without_asking_for_the_database(app: 
 
 #[laravel::test(app = fresh_clone)]
 async fn three_failed_connections_save_no_database_and_show_no_password(app: Application) {
-    let mut command = app.command(INSTALL).expects_choice(LANGUAGES_QUESTION, BOTH_LANGUAGES);
+    let mut command = app
+        .command(INSTALL)
+        .expects_choice(PRIMARY_QUESTION, "en".to_owned())
+        .expects_confirmation(MULTILINGUAL_QUESTION, true);
     for _ in 0..3 {
         command = command
             .expects_choice(DATABASE_QUESTION, "PostgreSQL")
@@ -781,32 +788,61 @@ async fn three_failed_connections_save_no_database_and_show_no_password(app: App
     assert_eq!(restarts(&app).await, 0);
 }
 
+/// The site started again with the language settings of the `.env` the installer saved.
+fn started_with_saved_languages(file: &str, active: &'static [&'static str]) -> Application {
+    let variables: std::collections::HashMap<_, _> = dotenvy::from_read_iter(file.as_bytes())
+        .collect::<Result<_, _>>()
+        .unwrap();
+    // Blank counts as unset: a setting missing from the file must not take the value of the test configuration.
+    let languages = ["ERACMS_LANG_ENABLED", "WEBSITE_LOCALES", "WEBSITE_PRIMARY_LOCALE"]
+        .map(|key| (key, variables.get(key).cloned().unwrap_or_default()));
+    with_active_languages(app::testing::configure(), active)
+        .with_envs(languages)
+        .create()
+}
+
+async fn assert_unprefixed_website(app: &Application, locale: &str) {
+    app.get("/")
+        .await
+        .assert_ok()
+        .assert_see_html(&format!("<html lang=\"{locale}\">"));
+    app.get(format!("/{locale}/")).await.assert_not_found();
+}
+
 #[laravel::test]
 async fn the_chosen_languages_are_saved_before_the_restart() {
-    for (answer, locales, primary) in [
-        (BOTH_LANGUAGES, "en,it", "en"),
-        ("Italian and English, Italian first", "it,en", "it"),
-        ("English only", "en", "en"),
-        ("Italian only", "it", "it"),
-    ] {
-        let template = format!("{TEMPLATE}WEBSITE_LOCALES=en,it\nWEBSITE_PRIMARY_LOCALE=en\n");
-        let app = fresh_clone_with(&[(".env.example", &template)], &[]);
-        app.command(INSTALL)
-            .expects_choice(LANGUAGES_QUESTION, answer)
+    for (primary, multilingual) in [("en", true), ("it", true), ("en", false), ("it", false)] {
+        let app = fresh_clone_with(&[(".env.example", LANGUAGES_TEMPLATE)], &[]);
+        let result = app
+            .command(INSTALL)
+            .expects_choice(PRIMARY_QUESTION, primary.to_owned())
+            .expects_confirmation(MULTILINGUAL_QUESTION, multilingual)
             .expects_choice(DATABASE_QUESTION, "SQLite")
-            .await
-            .assert_successful();
+            .await;
+        result
+            .assert_successful()
+            .assert_error_output_missing("No website translations yet");
 
         let file = installed_file(&app).await;
-        let expected = format!("WEBSITE_LOCALES={locales}\nWEBSITE_PRIMARY_LOCALE={primary}\n");
+        let expected = format!("ERACMS_LANG_ENABLED={multilingual}\nWEBSITE_PRIMARY_LOCALE={primary}\n");
         assert!(file.contains(&expected), "{file}");
         assert_eq!(restarts(&app).await, 1);
+
+        let site = started_with_saved_languages(&file, &["en", "it"]);
+        if multilingual {
+            site.get("/").await.assert_redirect_to(format!("/{primary}/"));
+            for locale in ["en", "it"] {
+                site.get(format!("/{locale}/")).await.assert_ok();
+            }
+        } else {
+            assert_unprefixed_website(&site, primary).await;
+        }
     }
 }
 
 #[laravel::test]
 async fn enter_keeps_the_configured_languages() {
-    let template = format!("{TEMPLATE}WEBSITE_LOCALES=en,it\nWEBSITE_PRIMARY_LOCALE=it\n");
+    let template = format!("{TEMPLATE}ERACMS_LANG_ENABLED=false\nWEBSITE_PRIMARY_LOCALE=it\n");
     let app = fresh_clone_with(&[(".env.example", &template)], &[]);
 
     // Without expected prompts, every question takes its default.
@@ -814,37 +850,67 @@ async fn enter_keeps_the_configured_languages() {
 
     let file = installed_file(&app).await;
     assert!(
-        file.contains("WEBSITE_LOCALES=en,it\nWEBSITE_PRIMARY_LOCALE=it\n"),
+        file.contains("ERACMS_LANG_ENABLED=false\nWEBSITE_PRIMARY_LOCALE=it\n"),
         "{file}"
     );
 }
 
+fn fresh_clone_with_active(codes: &'static [&'static str]) -> Application {
+    // Without a `.env` the application starts with no Primary Locale of its own.
+    let builder = with_active_languages(on_empty_database("production"), codes).with_env("WEBSITE_PRIMARY_LOCALE", "");
+    installable(builder, &[(".env.example", LANGUAGES_TEMPLATE)], &[]).create()
+}
+
 #[laravel::test]
-async fn other_configured_languages_are_kept_by_default() {
-    let template = format!("{TEMPLATE}WEBSITE_LOCALES=en,fr\nWEBSITE_PRIMARY_LOCALE=en\n");
-    let app = fresh_clone_with(&[(".env.example", &template)], &[]);
+async fn an_active_language_without_website_translations_is_offered_and_reported() {
+    let app = fresh_clone_with_active(&["en", "it", "fr"]);
 
-    app.command(INSTALL).await.assert_successful();
+    app.command(INSTALL)
+        .expects_choice(PRIMARY_QUESTION, "fr".to_owned())
+        .expects_confirmation(MULTILINGUAL_QUESTION, true)
+        .expects_choice(DATABASE_QUESTION, "SQLite")
+        .await
+        .assert_successful()
+        .assert_error_output_contains("No website translations yet, so the website shows its English ones: Français.");
 
+    assert!(installed_file(&app).await.contains("WEBSITE_PRIMARY_LOCALE=fr\n"));
+}
+
+#[laravel::test]
+async fn with_one_active_language_the_installer_replaces_an_inactive_primary_and_skips_the_multilingual_question() {
+    let app = fresh_clone_with_active(&["it"]);
+
+    let result = app.command(INSTALL).await;
+
+    result.assert_successful();
     let file = installed_file(&app).await;
     assert!(
-        file.contains("WEBSITE_LOCALES=en,fr\nWEBSITE_PRIMARY_LOCALE=en\n"),
+        file.contains("ERACMS_LANG_ENABLED=true\nWEBSITE_PRIMARY_LOCALE=it\n"),
         "{file}"
     );
+    let site = started_with_saved_languages(&file, &["it"]);
+    assert_unprefixed_website(&site, "it").await;
 }
 
 #[laravel::test]
 async fn a_language_answer_a_server_variable_would_override_is_not_saved() {
-    let app = fresh_clone_with(&[(".env.example", TEMPLATE)], &[("WEBSITE_LOCALES", "en,it")]);
+    for (variable, value) in [("WEBSITE_PRIMARY_LOCALE", "en"), ("ERACMS_LANG_ENABLED", "true")] {
+        let app = fresh_clone_with(&[(".env.example", TEMPLATE)], &[(variable, value)]);
 
-    app.command(INSTALL)
-        .expects_choice(LANGUAGES_QUESTION, "Italian only")
-        .await
-        .assert_failed()
-        .assert_error_output_contains("WEBSITE_LOCALES");
+        app.command(INSTALL)
+            .expects_choice(PRIMARY_QUESTION, "it".to_owned())
+            .expects_confirmation(MULTILINGUAL_QUESTION, false)
+            .await
+            .assert_failed()
+            .assert_error_output_contains(variable);
 
-    assert!(!installed_file(&app).await.contains("WEBSITE_"));
-    assert_eq!(restarts(&app).await, 0);
+        let file = installed_file(&app).await;
+        assert!(
+            !file.contains("WEBSITE_") && !file.contains("ERACMS_LANG_ENABLED"),
+            "{file}"
+        );
+        assert_eq!(restarts(&app).await, 0);
+    }
 }
 
 fn database_set_by_the_server() -> Application {
@@ -854,7 +920,8 @@ fn database_set_by_the_server() -> Application {
 #[laravel::test(app = database_set_by_the_server)]
 async fn a_database_answer_a_server_variable_would_override_is_not_saved(app: Application) {
     app.command(INSTALL)
-        .expects_choice(LANGUAGES_QUESTION, BOTH_LANGUAGES)
+        .expects_choice(PRIMARY_QUESTION, "en".to_owned())
+        .expects_confirmation(MULTILINGUAL_QUESTION, true)
         .expects_choice(DATABASE_QUESTION, "SQLite")
         .await
         .assert_failed()
@@ -871,7 +938,8 @@ async fn choosing_a_database_with_a_different_writer_is_refused_before_restartin
         fresh_clone_with(&[(".env.example", &template)], &[]),
     ] {
         app.command("eracms:install --force")
-            .expects_choice(LANGUAGES_QUESTION, BOTH_LANGUAGES)
+            .expects_choice(PRIMARY_QUESTION, "en".to_owned())
+            .expects_confirmation(MULTILINGUAL_QUESTION, true)
             .expects_choice(DATABASE_QUESTION, "SQLite")
             .await
             .assert_failed()
@@ -965,7 +1033,8 @@ async fn a_missing_postgres_database_is_created_for_a_password_full_of_url_chara
     let installer = fresh_clone();
     let result = installer
         .command(INSTALL)
-        .expects_choice(LANGUAGES_QUESTION, BOTH_LANGUAGES)
+        .expects_choice(PRIMARY_QUESTION, "en".to_owned())
+        .expects_confirmation(MULTILINGUAL_QUESTION, true)
         .expects_choice(DATABASE_QUESTION, "PostgreSQL")
         .expects_question("Database host", "127.0.0.1")
         .expects_question("Database port", port.to_string())
