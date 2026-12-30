@@ -147,3 +147,34 @@ async fn clearing_one_secondary_locale_keeps_the_others(app: Application) -> lar
     assert!(article.translation_in("fr").await?.is_none());
     Ok(())
 }
+
+#[laravel::test]
+async fn saving_leaves_the_text_of_a_language_not_a_website_locale_untouched(app: Application) -> laravel::Result<()> {
+    let session = login_in_italian(&app, "su").await?;
+    let mut input = json!({
+        "title": "Welcome", "sort": 1, "is_active": true,
+        "secondary": { "it": { "title": "Benvenuto" } },
+    });
+    authenticated(app.post("/admin-era/create/articles").json(input.clone()), &session)
+        .await
+        .assert_redirect();
+    let article = Article::query().sole().await?;
+    create!(ArticleTranslation {
+        article_id: article.id,
+        locale: "de",
+        title: "Willkommen"
+    })
+    .await?;
+
+    input["title"] = json!("Welcome again");
+    authenticated(app.put(edit_article(article.id)).json(input), &session)
+        .await
+        .assert_redirect();
+
+    let kept = article
+        .translation_in("de")
+        .await?
+        .expect("the unconfigured language kept its text");
+    assert_eq!(kept.title, "Willkommen");
+    Ok(())
+}
