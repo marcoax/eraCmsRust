@@ -2,9 +2,10 @@ use laravel::prelude::DatabaseRules;
 use laravel::validation::{Rule, Rules};
 use serde_json::{Map, Value};
 
-use super::{ADMIN_LOCALES, AdminUser};
+use super::AdminUser;
 use crate::admin_fields::{self, RequiredTextField};
 use crate::admin_form::{AdminSection, FieldKind, RelationOption};
+use crate::admin_locales::admin_locales;
 use crate::config::password_policy::PasswordPolicy;
 use crate::field_spec::{Field, FieldSpec};
 
@@ -36,7 +37,7 @@ pub(super) fn email_format() -> Rule {
 pub(super) fn locale_rules() -> [Rule; 2] {
     [
         Rule::required().message("form.invalidLocale"),
-        Rule::one_of(ADMIN_LOCALES.map(|(code, _)| code)).message("form.invalidLocale"),
+        Rule::one_of(admin_locales().iter().map(|locale| locale.code.as_str())).message("form.invalidLocale"),
     ]
 }
 
@@ -92,11 +93,12 @@ pub(super) fn field_spec() -> FieldSpec {
 
 fn locale_kind() -> FieldKind {
     FieldKind::TextSelect {
-        options: ADMIN_LOCALES
-            .map(|(value, label)| RelationOption {
-                value: value.to_owned(),
-                label: label.to_owned(),
+        options: admin_locales()
+            .iter()
+            .map(|locale| RelationOption {
+                value: locale.code.clone(),
+                label: locale.name.clone(),
             })
-            .to_vec(),
+            .collect(),
     }
 }

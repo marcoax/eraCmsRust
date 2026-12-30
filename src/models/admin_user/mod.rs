@@ -8,6 +8,7 @@ use laravel::validation::InvalidInput;
 
 use crate::admin_form::AdminSection;
 use crate::admin_list::{SectionAccess, Sections};
+use crate::admin_locales::find_admin_locale;
 use crate::http::guards::AdminSessionEnded;
 use crate::models::{Role, RoleBuilder, StatusBuilder};
 
@@ -22,9 +23,6 @@ mod presenter;
 
 pub use factory::AdminUserFactory;
 pub use input::AdminUserInput;
-
-/// The Admin Locales: the languages the admin interface has a Label catalog for, with the name each is offered under.
-const ADMIN_LOCALES: [(&str, &str); 2] = [("en", "English"), ("it", "Italiano")];
 
 #[model(hooks)]
 #[derive(Authenticatable)]
@@ -60,17 +58,12 @@ fn reject_taken_email(error: laravel::Error) -> laravel::Error {
 impl AdminUser {
     /// The name of a language the admin interface speaks.
     pub fn locale_name(locale: &str) -> Option<&'static str> {
-        ADMIN_LOCALES
-            .iter()
-            .find_map(|(code, name)| (*code == locale).then_some(*name))
+        find_admin_locale(locale).map(|locale| locale.name.as_str())
     }
 
     /// The language to show the admin interface in: English when the stored one has no Label catalog.
     pub fn admin_locale(&self) -> &'static str {
-        ADMIN_LOCALES
-            .iter()
-            .find_map(|(code, _)| (*code == self.locale).then_some(*code))
-            .unwrap_or("en")
+        find_admin_locale(&self.locale).map_or("en", |locale| &locale.code)
     }
 
     /// Locks the `su` role for a save that can give someone access to the admin, or for a deletion, then refuses an

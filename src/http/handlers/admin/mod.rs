@@ -14,26 +14,10 @@ pub mod placeholder_content;
 pub mod sections;
 pub mod sessions;
 
-use std::sync::LazyLock;
-
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-fn admin_label(locale: &str, group: &str, key: &str, fallback: &'static str) -> &'static str {
-    static EN: LazyLock<Value> = LazyLock::new(|| {
-        serde_json::from_str(include_str!("../../../../resources/js/i18n/en/admin.json"))
-            .expect("valid English admin Label catalog")
-    });
-    static IT: LazyLock<Value> = LazyLock::new(|| {
-        serde_json::from_str(include_str!("../../../../resources/js/i18n/it/admin.json"))
-            .expect("valid Italian admin Label catalog")
-    });
-    let catalog = if locale == "it" { &IT } else { &EN };
-    catalog[group][key]
-        .as_str()
-        .or_else(|| EN[group][key].as_str())
-        .unwrap_or(fallback)
-}
+use crate::admin_locales::admin_label;
 
 /// A toast for the next admin page: its text is a Label key with its parameters, translated by the page.
 #[derive(Serialize)]

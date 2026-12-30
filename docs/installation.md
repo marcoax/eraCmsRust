@@ -85,6 +85,16 @@ To use a database that the questions do not cover, such as a PostgreSQL connecti
 > [!CAUTION]
 > `cargo run -- eracms:install --force` **deletes tables, views and their data without confirmation**. On PostgreSQL it removes the objects on the connection's search path and dependent objects in other schemas, while preserving objects owned by extensions. Uploaded files under `storage/app/media` stay on disk. Check the configured database first. The installer and seeders refuse to run in production.
 
+### Adding an Admin Locale
+
+1. Choose a two-letter language code from `resources/languages.json`, such as `fr`. The Admin User form displays its native name. Three-letter codes and regional variants stay in the general list and are unavailable as Admin Locales.
+2. Add `resources/js/i18n/fr/admin.json` using the keys in `en/admin.json`. Its presence enables French for Admin Users. A partial catalog is fine. Omit untranslated keys.
+3. Add `lang/fr.json` for validation messages and emails. Use the English message as the key. Keep placeholders such as `{{name}}` and `:attribute`.
+4. Run `cargo test --test integration public::label_catalogs` and `npm test`. Rebuild the server and frontend as described in [Before deploying](#before-deploying). Deploy the matching `lang/` files and restart the server and queue workers.
+5. Select the language on the Admin User form and save. Adding a language requires no database migration.
+
+Missing Labels and server messages use English. The login page stays in English. Password reset pages follow the browser's preferred available language, so `fr-CA` selects `fr` when available. The reset email uses the recipient's choice. Website Locales are independent.
+
 ### Website navigation
 
 In the admin, open **Settings** and edit `MENU_TYPE` in the `website` domain. Save one of the values below and reload the website. All three menus use the same published pages and their translations.

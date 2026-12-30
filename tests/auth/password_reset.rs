@@ -463,7 +463,7 @@ async fn redeeming_a_link_keeps_the_original_resend_deadline(app: Application) -
 #[laravel::test]
 async fn both_reset_pages_follow_the_browser_language(app: Application) {
     for path in [FORGOT, "/admin-era/password/reset/example"] {
-        for (language, locale) in [("it-IT,it;q=0.9,en;q=0.8", "it"), ("en", "en"), ("de", "en")] {
+        for (language, locale) in [("it-IT,it;q=0.9,en;q=0.8", "it"), ("en", "en"), ("xx", "en")] {
             app.get(path)
                 .header("accept-language", language)
                 .await
