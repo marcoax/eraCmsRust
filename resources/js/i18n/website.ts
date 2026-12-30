@@ -1,18 +1,19 @@
 import { createInstance } from 'i18next';
-import en from './en/website.json';
-import it from './it/website.json';
+import type en from './en/website.json';
 
-const resources = { en: { website: en }, it: { website: it } };
+// A language has website Labels once it has a `website.json`; what it lacks is shown in English.
+const catalogs = import.meta.glob<typeof en>('./*/website.json', { eager: true, import: 'default' });
+const resources = Object.fromEntries(
+    Object.entries(catalogs).map(([path, website]) => [path.split('/')[1], { website }]),
+);
 
-export type WebsiteLocale = keyof typeof resources;
-
-export function createWebsiteI18n(locale: WebsiteLocale, primary: WebsiteLocale) {
+export function createWebsiteI18n(locale: string) {
     const instance = createInstance();
     // Bundled Labels must be ready on the first render, including SSR.
     void instance.init({
         resources,
         lng: locale,
-        fallbackLng: primary,
+        fallbackLng: 'en',
         ns: ['website'],
         initAsync: false,
         interpolation: { escapeValue: false },

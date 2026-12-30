@@ -17,7 +17,7 @@ const slides = [
 function render(props: Omit<Parameters<typeof ArticleMedia>[0], 'title'>) {
     flushSync(() =>
         root.render(
-            <I18nextProvider i18n={createWebsiteI18n('en', 'en')}>
+            <I18nextProvider i18n={createWebsiteI18n('en')}>
                 <ArticleMedia title={TITLE} {...props} />
             </I18nextProvider>,
         ),

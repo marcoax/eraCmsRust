@@ -1,50 +1,49 @@
-//! The public path of each content type in each Website Locale.
+//! The public path of each content type in each Website Locale, translated in `resources/js/i18n/<code>/routes.json`.
+
+use std::collections::HashMap;
+use std::sync::LazyLock;
+
+/// Each catalog as its language code and its JSON, written by `build.rs`.
+const CATALOGS: &[(&str, &str)] = include!(concat!(env!("OUT_DIR"), "/route_catalogs.rs"));
+
+/// The language of the paths a catalog does not translate.
+const FALLBACK: &str = "en";
+
+static PATHS: LazyLock<HashMap<&str, HashMap<String, String>>> = LazyLock::new(|| {
+    CATALOGS
+        .iter()
+        .map(|(code, catalog)| (*code, serde_json::from_str(catalog).expect("a valid route catalog")))
+        .collect()
+});
 
 /// The longest path a `permalink` column holds.
 const MAX_LENGTH: usize = 255;
 
-pub(crate) const CONTACTS: RoutePattern = RoutePattern {
-    en: "contacts",
-    it: "contatti",
-};
+pub(crate) const CONTACTS: RoutePattern = RoutePattern::new("contacts", "");
+pub(crate) const NEWS_LIST: RoutePattern = RoutePattern::new("news", "");
+pub(crate) const NEWS: RoutePattern = RoutePattern::new("news", "/{news}");
+pub(crate) const NEWS_TAG: RoutePattern = RoutePattern::new("news", "/tags/{tag}");
+pub(crate) const PRODUCT: RoutePattern = RoutePattern::new("products", "");
+pub(crate) const PROJECT: RoutePattern = RoutePattern::new("projects", "");
 
-pub(crate) const NEWS_LIST: RoutePattern = RoutePattern { en: "news", it: "news" };
-
-pub(crate) const NEWS: RoutePattern = RoutePattern {
-    en: "news/{news}",
-    it: "news/{news}",
-};
-
-pub(crate) const NEWS_TAG: RoutePattern = RoutePattern {
-    en: "news/tags/{tag}",
-    it: "news/tags/{tag}",
-};
-
-pub(crate) const PRODUCT: RoutePattern = RoutePattern {
-    en: "products/{category}/{product}",
-    it: "prodotti/{category}/{product}",
-};
-
-pub(crate) const PROJECT: RoutePattern = RoutePattern {
-    en: "projects/{project}",
-    it: "progetti-di-territorio/{project}",
-};
-
-/// A path whose `{name}` segments are filled with slugs.
+/// A translated path, followed by what every language shares. Its `{name}` segments are filled with slugs.
 pub(crate) struct RoutePattern {
-    en: &'static str,
-    it: &'static str,
+    key: &'static str,
+    tail: &'static str,
 }
 
 impl RoutePattern {
-    /// The path in `locale`, without slashes around it. `None` when the locale has no pattern, a segment has no slug or
-    /// the path is longer than a permalink may be: an address with a hole would lead nowhere.
+    const fn new(key: &'static str, tail: &'static str) -> Self {
+        Self { key, tail }
+    }
+
+    /// The path in `locale`, without slashes around it, in English where `locale` does not translate it. `None` when a
+    /// segment has no slug or the path is longer than a permalink may be: an address with a hole would lead nowhere.
     pub(crate) fn resolve(&self, locale: &str, slugs: &[(&str, &str)]) -> Option<String> {
-        let pattern = match locale {
-            "en" => self.en,
-            "it" => self.it,
-            _ => return None,
-        };
+        let translated = [locale, FALLBACK]
+            .into_iter()
+            .find_map(|code| PATHS.get(code)?.get(self.key))?;
+        let pattern = format!("{translated}{}", self.tail);
         let segments: Option<Vec<&str>> = pattern
             .split('/')
             .map(|segment| {
@@ -75,14 +74,42 @@ fn is_segment(slug: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{PRODUCT, PROJECT};
+    use super::{CONTACTS, PATHS, PRODUCT, PROJECT, is_segment};
+    use crate::config::admin_path::RESERVED_PREFIXES;
 
     #[test]
-    fn each_locale_has_its_own_path() {
+    fn each_locale_has_its_own_path_and_english_fills_the_rest() {
         let slugs = [("category", "sites"), ("product", "launch")];
-        assert_eq!(PRODUCT.resolve("en", &slugs).as_deref(), Some("products/sites/launch"));
-        assert_eq!(PRODUCT.resolve("it", &slugs).as_deref(), Some("prodotti/sites/launch"));
-        assert_eq!(PRODUCT.resolve("fr", &slugs), None);
+        for (locale, expected) in [
+            ("en", "products/sites/launch"),
+            ("it", "prodotti/sites/launch"),
+            ("fr", "products/sites/launch"),
+        ] {
+            assert_eq!(PRODUCT.resolve(locale, &slugs).as_deref(), Some(expected));
+        }
+        assert_eq!(CONTACTS.resolve("it", &[]).as_deref(), Some("contatti"));
+    }
+
+    /// A translated path is part of a public address: no empty, encoded or reserved segment may reach it.
+    #[test]
+    fn every_translated_path_is_a_safe_address() {
+        for (code, paths) in PATHS.iter() {
+            for (key, path) in paths {
+                let placeholders: &[&str] = match key.as_str() {
+                    "contacts" | "news" => &[],
+                    "products" => &["{category}", "{product}"],
+                    "projects" => &["{project}"],
+                    _ => panic!("{code}: unknown path `{key}`"),
+                };
+                let segments: Vec<&str> = path.split('/').collect();
+                let (first, rest) = segments.split_first().expect("split gives a segment");
+                assert!(
+                    is_segment(first) && !RESERVED_PREFIXES.contains(first),
+                    "{code} {key}: {path}"
+                );
+                assert_eq!(rest, placeholders, "{code} {key}: {path}");
+            }
+        }
     }
 
     #[test]

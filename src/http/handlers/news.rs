@@ -7,13 +7,13 @@ use laravel::prelude::*;
 
 use crate::config::media::{CARD, LARGE, MEDIUM, SMALL};
 use crate::config::website_locales::WebsiteLocales;
+use crate::config::website_routes::{NEWS_LIST, NEWS_TAG};
 use crate::http::middleware::language_links;
 use crate::http::page_meta::{content_page_meta, title_page_meta};
 use crate::http::website_news::{self, TagLink};
 use crate::models::{Article, ArticleTranslation, Media, News, NewsTranslation, Tag, drop_blank};
 
-/// The slug of the Article that names the list, and the name without it.
-const LIST_SLUG: &str = "news";
+/// The name of the list without an Article at its address.
 const LIST_LABEL: &str = "News";
 const PER_PAGE: u64 = 4;
 const LATEST: u64 = 6;
@@ -28,7 +28,8 @@ pub async fn index(request: Request) -> laravel::Result<Response> {
 /// The list, of the News with exactly this tag slug when one is given.
 pub(super) async fn list(request: Request, tag: Option<String>) -> laravel::Result<Response> {
     let config = laravel::config();
-    let (locale, _) = config.section::<WebsiteLocales>().for_path(request.path());
+    let locales = config.section::<WebsiteLocales>();
+    let (locale, _) = locales.for_path(request.path());
     let list_url = website_news::list_url(locale);
 
     let mut query = News::visible(locale)?.with((News::translations, News::tags.with(Tag::translations)));
@@ -79,9 +80,37 @@ pub(super) async fn list(request: Request, tag: Option<String>) -> laravel::Resu
         }),
     });
 
+    let website_locales = locales.is_multilingual().then(|| {
+        let query = request
+            .uri()
+            .query()
+            .map_or_else(String::new, |query| format!("?{query}"));
+        let pages = locales.locales.iter().filter_map(|code| {
+            let path = match tag {
+                Some(_) => {
+                    // The tag stays as the address carries it, encoded.
+                    let path = NEWS_TAG.resolve(code, &[("tag", "tag")])?;
+                    let segment = request
+                        .path()
+                        .trim_end_matches('/')
+                        .rsplit('/')
+                        .next()
+                        .unwrap_or_default();
+                    format!("{}{segment}", path.strip_suffix("tag")?)
+                }
+                None => NEWS_LIST.resolve(code, &[])?,
+            };
+            Some((code.as_str(), format!("{}{query}", locales.address(code, &path))))
+        });
+        language_links(&request, locale, pages)
+    });
+
     Ok(inertia::render(
         "News/Index",
         props! {
+            if let Some(links) = website_locales {
+                "websiteLocales" => inertia::always(links),
+            }
             if let Some(text) = &article {
                 "currentArticle.id" => text.article_id,
                 if let Some(parent_id) = text.article.parent_id {
@@ -201,7 +230,10 @@ pub async fn show(request: Request) -> laravel::Result<inertia::Page> {
 
 /// The Published Article that names the list and is its entry in the menu; the list works without it.
 async fn list_article(locale: &str) -> laravel::Result<Option<ArticleTranslation>> {
-    Article::page(locale, LIST_SLUG)
+    let Some(slug) = NEWS_LIST.resolve(locale, &[]) else {
+        return Ok(None);
+    };
+    Article::page(locale, &slug)
         .with(ArticleTranslation::article)
         .first()
         .await

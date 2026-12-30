@@ -30,6 +30,16 @@ fn without_newsletter() -> Application {
         .create()
 }
 
+fn with_a_long_locale() -> Application {
+    app::testing::configure()
+        .with_envs([
+            ("ERACMS_CONTACT_EMAIL", ""),
+            ("WEBSITE_LOCALES", "en,it,ace"),
+            ("WEBSITE_PRIMARY_LOCALE", "it"),
+        ])
+        .create()
+}
+
 fn request() -> Value {
     json!({"email": "ada@example.test", "privacy": true})
 }
@@ -110,6 +120,19 @@ async fn without_a_company_address_only_the_welcome_is_queued(app: Application) 
     app.assert_database_count("newsletters", 1).await;
     mail.assert_queued_times::<NewsletterWelcomeEmail>(1);
     mail.assert_queued_times::<NewsletterSubscriberEmail>(0);
+    Ok(())
+}
+
+#[laravel::test(app = with_a_long_locale)]
+async fn a_subscription_keeps_a_locale_longer_than_two_characters(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    submit_to(&app, "/ace/news", "/ace/api/newsletter", request())
+        .await
+        .assert_redirect_to("/ace/news");
+
+    let subscription = Newsletter::query().sole().await?;
+    assert_eq!(subscription.locale, "ace");
+    mail.assert_queued_times::<NewsletterWelcomeEmail>(1);
     Ok(())
 }
 

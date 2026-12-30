@@ -20,15 +20,26 @@ pub(super) async fn configure(console: &mut Console, installation: &Installation
     let configured = WebsiteLocales::from_env(&installation.env()?);
     let current = LANGUAGES
         .iter()
-        .find(|(_, locales)| locales[0] == configured.primary && locales.len() == configured.locales.len())
-        .map_or(LANGUAGES[0].0, |(answer, _)| *answer);
+        .find(|(_, locales)| {
+            locales[0] == configured.primary
+                && locales.len() == configured.locales.len()
+                && locales
+                    .iter()
+                    .all(|locale| configured.locales.iter().any(|other| other == locale))
+        })
+        .map(|(answer, _)| *answer);
+    // Other languages are set by hand in `.env`, and offered to stay.
+    let kept = current
+        .is_none()
+        .then(|| format!("Keep {}", configured.locales.join(", ")));
+    let current = current.map(str::to_owned).or_else(|| kept.clone()).unwrap_or_default();
 
     let answer = console
         .choice(
             "Which languages does the website use?",
-            LANGUAGES.map(|(answer, _)| answer),
+            LANGUAGES.map(|(answer, _)| answer.to_owned()).into_iter().chain(kept),
         )
-        .default(current)
+        .default(&current)
         .await?;
     if answer == current {
         return Ok(true);

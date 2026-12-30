@@ -7,7 +7,8 @@ use super::{Media, MediaInput, check_image_category, image_categories};
 use crate::admin_fields::resolve_optional;
 use crate::admin_form::{FieldKind, FormField, RelationOption};
 use crate::config::website_locales::WebsiteLocales;
-use crate::models::{AdminUser, drop_blank};
+use crate::languages::{Language, find_language};
+use crate::models::drop_blank;
 
 impl Media {
     /// The fields of the edit form. A hidden category and a locale no longer offered stay selectable while in use.
@@ -26,7 +27,7 @@ impl Media {
         let locales = locales
             .into_iter()
             .map(|locale| RelationOption {
-                label: AdminUser::locale_name(&locale).unwrap_or(&locale).to_owned(),
+                label: find_language(&locale).map_or_else(|| locale.clone(), Language::title),
                 value: locale,
             })
             .collect();

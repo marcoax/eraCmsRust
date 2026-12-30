@@ -37,7 +37,7 @@ let rendered = 0;
 function render(privacyUrl?: string) {
     flushSync(() =>
         root.render(
-            <I18nextProvider i18n={createWebsiteI18n('en', 'en')}>
+            <I18nextProvider i18n={createWebsiteI18n('en')}>
                 <NewsletterForm key={++rendered} action="/en/api/newsletter" privacyUrl={privacyUrl} />
             </I18nextProvider>,
         ),

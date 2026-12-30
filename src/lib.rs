@@ -8,6 +8,7 @@ mod console;
 pub mod events;
 pub mod field_spec;
 pub mod http;
+mod languages;
 pub mod listeners;
 pub mod mail;
 pub mod models;

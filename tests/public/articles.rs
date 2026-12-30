@@ -288,8 +288,8 @@ async fn the_language_links_lead_to_the_same_article_in_each_website_locale(app:
     .await?;
     let origin = &laravel::config().app.url;
     let links = json!([
-        {"locale": "en", "href": "/en/about-us"},
-        {"locale": "it", "href": "/it/chi-siamo"}
+        {"locale": "en", "name": "English", "href": "/en/about-us"},
+        {"locale": "it", "name": "italiano", "href": "/it/chi-siamo"}
     ]);
 
     for (path, other) in [("/en/about-us", "/it/chi-siamo"), ("/it/chi-siamo", "/en/about-us")] {
@@ -313,10 +313,10 @@ async fn the_language_links_leave_out_a_website_locale_without_the_article_page(
 
     let response = app.get("/en/about-us?tab=2").await;
     response.assert_dont_see_html("rel=\"alternate\"");
-    response
-        .assert_ok()
-        .assert_inertia()
-        .equals("websiteLocales", json!([{"locale": "en", "href": "/en/about-us"}]));
+    response.assert_ok().assert_inertia().equals(
+        "websiteLocales",
+        json!([{"locale": "en", "name": "English", "href": "/en/about-us"}]),
+    );
 
     Ok(())
 }

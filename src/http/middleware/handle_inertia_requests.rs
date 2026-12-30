@@ -6,9 +6,10 @@ use laravel::view::Html;
 use crate::config::admin_path::AdminPath;
 use crate::config::website_locales::WebsiteLocales;
 use crate::http::guards::AdminSession;
-use crate::http::handlers::{articles, contacts, news};
+use crate::http::handlers::{articles, contacts, news, news_tags};
 use crate::http::website_footer::WebsiteFooter;
 use crate::http::website_menu::{main_menu, menu_type};
+use crate::languages::find_language;
 
 pub struct HandleInertiaRequests;
 
@@ -31,11 +32,14 @@ impl inertia::Middleware for HandleInertiaRequests {
         } else {
             None
         };
-        // The page of an Article or a News shares the addresses of the same record instead, and Contacts its translated ones.
+        // The page of an Article or a News shares the addresses of the same record instead, and Contacts and the News
+        // lists their translated ones.
         let website_locales = if locales.is_multilingual()
             && !is_admin
             && !request.route_is(articles::show)
             && !request.route_is(news::show)
+            && !request.route_is(news::index)
+            && !request.route_is(news_tags::show)
             && !request.route_is(contacts::show)
         {
             let query = request
@@ -59,7 +63,6 @@ impl inertia::Middleware for HandleInertiaRequests {
                 "adminLocale" => inertia::always(locale),
             }
             "websiteLocale" => inertia::always(locale),
-            "websitePrimaryLocale" => inertia::always(&locales.primary),
             if let Some(links) = website_locales {
                 "websiteLocales" => inertia::always(links),
             }
@@ -106,7 +109,8 @@ pub(crate) fn language_links<'a>(
             if code != current {
                 head = std::mem::take(&mut head).alternate(code, format!("{origin}{href}"));
             }
-            serde_json::json!({"locale": code, "href": href})
+            let name = find_language(code).map_or(code, |language| &language.native);
+            serde_json::json!({"locale": code, "name": name, "href": href})
         })
         .collect();
     head::merge(head);

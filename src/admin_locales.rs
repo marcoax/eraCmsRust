@@ -2,17 +2,12 @@
 
 use std::sync::LazyLock;
 
-use serde::Deserialize;
 use serde_json::Value;
+
+use crate::languages::{Language, languages};
 
 /// Each catalog as its language code and its JSON, written by `build.rs`.
 const CATALOGS: &[(&str, &str)] = include!(concat!(env!("OUT_DIR"), "/admin_catalogs.rs"));
-
-#[derive(Deserialize)]
-struct Language {
-    code: String,
-    native: String,
-}
 
 pub struct AdminLocale {
     pub code: String,
@@ -21,23 +16,20 @@ pub struct AdminLocale {
     catalog: Value,
 }
 
-static ADMIN_LOCALES: LazyLock<Vec<AdminLocale>> = LazyLock::new(|| {
-    let languages: Vec<Language> =
-        serde_json::from_str(include_str!("../resources/languages.json")).expect("a valid list of languages");
+static ADMIN_LOCALES: LazyLock<Vec<AdminLocale>> = LazyLock::new(|| locales_with_catalogs(languages(), CATALOGS));
 
-    locales_with_catalogs(languages, CATALOGS)
-});
-
-fn locales_with_catalogs(languages: Vec<Language>, catalogs: &[(&str, &str)]) -> Vec<AdminLocale> {
+fn locales_with_catalogs(languages: &[Language], catalogs: &[(&str, &str)]) -> Vec<AdminLocale> {
     languages
-        .into_iter()
+        .iter()
         .filter(|language| language.code.len() == 2 && language.code.bytes().all(|c| c.is_ascii_lowercase()))
-        .filter_map(|Language { code, native }| {
-            let (_, catalog) = catalogs.iter().find(|(catalog_code, _)| *catalog_code == code)?;
-            let mut letters = native.chars();
-            let name = letters.next()?.to_uppercase().chain(letters).collect();
+        .filter_map(|language| {
+            let (_, catalog) = catalogs.iter().find(|(code, _)| *code == language.code)?;
             let catalog = serde_json::from_str(catalog).expect("a valid admin Label catalog");
-            Some(AdminLocale { code, name, catalog })
+            Some(AdminLocale {
+                code: language.code.clone(),
+                name: language.title(),
+                catalog,
+            })
         })
         .collect()
 }
@@ -87,7 +79,8 @@ pub fn preferred_admin_locale(accept_language: &str) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use super::{Language, locales_with_catalogs, preferred_admin_locale};
+    use super::{locales_with_catalogs, preferred_admin_locale};
+    use crate::languages::Language;
 
     #[test]
     fn only_listed_two_letter_languages_with_a_catalog_are_available() {
@@ -96,7 +89,7 @@ mod tests {
             native: code.into(),
         });
         let catalogs = [("fr", "{}"), ("fr-CA", "{}"), ("ace", "{}"), ("xx", "{}")];
-        let locales = locales_with_catalogs(languages.into(), &catalogs);
+        let locales = locales_with_catalogs(&languages, &catalogs);
         assert_eq!(
             locales.iter().map(|locale| locale.code.as_str()).collect::<Vec<_>>(),
             ["fr"]

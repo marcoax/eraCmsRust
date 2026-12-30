@@ -38,7 +38,7 @@ const TITLE = 'Contacts';
 function render(props: Partial<Parameters<typeof Contacts>[0]> = {}) {
     flushSync(() =>
         root.render(
-            <I18nextProvider i18n={createWebsiteI18n('en', 'en')}>
+            <I18nextProvider i18n={createWebsiteI18n('en')}>
                 <Contacts key={++rendered} title={TITLE} company={{}} form={{ action: '/en/contacts' }} {...props} />
             </I18nextProvider>,
         ),

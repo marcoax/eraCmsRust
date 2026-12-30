@@ -19,11 +19,10 @@ const site = {
     name: 'My site',
     homeUrl: '/it/',
     websiteLocale: 'it',
-    websitePrimaryLocale: 'en',
     mainMenu: [],
     websiteLocales: [
-        { locale: 'en', href: '/en/' },
-        { locale: 'it', href: '/it/' },
+        { locale: 'en', name: 'English', href: '/en/' },
+        { locale: 'it', name: 'italiano', href: '/it/' },
     ],
 };
 const PAGE = 'Page';

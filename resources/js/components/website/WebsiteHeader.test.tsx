@@ -59,10 +59,9 @@ function visit(
         name: 'My site',
         homeUrl: '/en/',
         websiteLocale: 'en',
-        websitePrimaryLocale: 'en',
         websiteLocales: [
-            { locale: 'en', href: '/en/' },
-            { locale: 'it', href: '/it/' },
+            { locale: 'en', name: 'English', href: '/en/' },
+            { locale: 'it', name: 'italiano', href: '/it/' },
         ],
         mainMenu,
         menuType,

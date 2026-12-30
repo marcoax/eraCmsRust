@@ -1,8 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
 import { useTranslation } from 'react-i18next';
-import type { WebsiteLocale } from '../../i18n/website';
-
-const LANGUAGE_NAMES: Record<WebsiteLocale, string> = { en: 'English', it: 'italiano' };
 
 const JOINED_ITEM =
     "inline-flex min-h-11 items-center px-1.5 not-first:before:pr-1.5 not-first:before:text-ink-200 not-first:before:content-['/']";
@@ -35,8 +32,8 @@ const LOOKS = {
 };
 
 interface Props {
-    websiteLocale: WebsiteLocale;
-    websiteLocales?: { locale: WebsiteLocale; href: string }[];
+    websiteLocale: string;
+    websiteLocales?: { locale: string; name: string; href: string }[];
 }
 
 /** With a single Website Locale, nothing. */
@@ -54,14 +51,14 @@ export default function LanguageSelector({
         websiteLocales && (
             <nav
                 aria-label={t('layout.languageSelector')}
-                className={`inline-flex items-center font-mono uppercase ${LOOKS[look].nav} ${className}`}
+                className={`inline-flex flex-wrap items-center font-mono uppercase ${LOOKS[look].nav} ${className}`}
             >
-                {websiteLocales.map(({ locale, href }) =>
+                {websiteLocales.map(({ locale, name, href }) =>
                     locale === websiteLocale ? (
                         <span
                             key={locale}
                             lang={locale}
-                            title={LANGUAGE_NAMES[locale]}
+                            title={name}
                             aria-current="true"
                             className={LOOKS[look].current}
                         >
@@ -73,7 +70,7 @@ export default function LanguageSelector({
                             href={href}
                             hrefLang={locale}
                             lang={locale}
-                            title={LANGUAGE_NAMES[locale]}
+                            title={name}
                             className={LOOKS[look].other}
                         >
                             {locale}
