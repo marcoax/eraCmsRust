@@ -788,6 +788,27 @@ async fn three_failed_connections_save_no_database_and_show_no_password(app: App
     assert_eq!(restarts(&app).await, 0);
 }
 
+/// The site started again with the language settings of the `.env` the installer saved.
+fn started_with_saved_languages(file: &str, active: &'static [&'static str]) -> Application {
+    let variables: std::collections::HashMap<_, _> = dotenvy::from_read_iter(file.as_bytes())
+        .collect::<Result<_, _>>()
+        .unwrap();
+    // Blank counts as unset: a setting missing from the file must not take the value of the test configuration.
+    let languages = ["ERACMS_LANG_ENABLED", "WEBSITE_LOCALES", "WEBSITE_PRIMARY_LOCALE"]
+        .map(|key| (key, variables.get(key).cloned().unwrap_or_default()));
+    with_active_languages(app::testing::configure(), active)
+        .with_envs(languages)
+        .create()
+}
+
+async fn assert_unprefixed_website(app: &Application, locale: &str) {
+    app.get("/")
+        .await
+        .assert_ok()
+        .assert_see_html(&format!("<html lang=\"{locale}\">"));
+    app.get(format!("/{locale}/")).await.assert_not_found();
+}
+
 #[laravel::test]
 async fn the_chosen_languages_are_saved_before_the_restart() {
     for (primary, multilingual) in [("en", true), ("it", true), ("en", false), ("it", false)] {
@@ -806,6 +827,16 @@ async fn the_chosen_languages_are_saved_before_the_restart() {
         let expected = format!("ERACMS_LANG_ENABLED={multilingual}\nWEBSITE_PRIMARY_LOCALE={primary}\n");
         assert!(file.contains(&expected), "{file}");
         assert_eq!(restarts(&app).await, 1);
+
+        let site = started_with_saved_languages(&file, &["en", "it"]);
+        if multilingual {
+            site.get("/").await.assert_redirect_to(format!("/{primary}/"));
+            for locale in ["en", "it"] {
+                site.get(format!("/{locale}/")).await.assert_ok();
+            }
+        } else {
+            assert_unprefixed_website(&site, primary).await;
+        }
     }
 }
 
@@ -857,6 +888,8 @@ async fn with_one_active_language_the_installer_replaces_an_inactive_primary_and
         file.contains("ERACMS_LANG_ENABLED=true\nWEBSITE_PRIMARY_LOCALE=it\n"),
         "{file}"
     );
+    let site = started_with_saved_languages(&file, &["it"]);
+    assert_unprefixed_website(&site, "it").await;
 }
 
 #[laravel::test]

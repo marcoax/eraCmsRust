@@ -12,7 +12,8 @@ pub(crate) struct Language {
     pub code: String,
     /// The name of the language in the language itself.
     pub native: String,
-    /// Whether the website is offered in it. The Admin Locales do not depend on it.
+    /// Whether the website can be offered in it: `WebsiteLocales` decides which languages are served. The Admin Locales
+    /// do not depend on it.
     #[serde(default)]
     pub active: bool,
 }
