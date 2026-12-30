@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Breaking changes
+
+- `WEBSITE_LOCALES` is removed, and the application does not start while it is set. The website languages are now the ones marked active in `resources/languages.json`: English and Italian to start with. Before restarting, remove `WEBSITE_LOCALES` and keep `WEBSITE_PRIMARY_LOCALE`. A website in one language must also set `ERACMS_LANG_ENABLED=false`, or its addresses gain a language prefix. See [Moving an existing site off `WEBSITE_LOCALES`](docs/installation.md#moving-an-existing-site-off-website_locales).
+
 ## 0.1.0-beta.1
 
 - First public beta of eraCms for Laravel for Rust.
