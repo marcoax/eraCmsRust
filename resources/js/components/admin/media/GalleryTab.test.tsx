@@ -58,7 +58,7 @@ const form: ModalFormData = {
             tab: 'content',
         },
     ],
-    values: { title: 'Lake', secondary: { title: 'Lago' } },
+    values: { title: 'Lake', secondary: { it: { title: 'Lago' } } },
     locales: ['en', 'it'],
 };
 const saved: Galleries = { images: [{ ...item, title: 'Pier' }], documents: [] };

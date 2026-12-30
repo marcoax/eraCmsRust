@@ -31,15 +31,31 @@ const LOCALES = ['en', 'it'];
 
 describe('firstError', () => {
     it('opens the Secondary Locale panel holding a refused secondary field', () => {
-        expect(firstError(FIELDS, LOCALES, { 'secondary.title': 'required' })).toEqual({
+        expect(firstError(FIELDS, LOCALES, { 'secondary.it.title': 'required' })).toEqual({
             tab: 'content',
             locale: 'it',
-            id: 'field-secondary.title',
+            id: 'field-secondary.it.title',
+        });
+    });
+    it('opens the panel of the refused locale among several Secondary Locales', () => {
+        expect(
+            firstError(FIELDS, ['en', 'it', 'fr'], {
+                'secondary.fr.title': 'required',
+            }),
+        ).toEqual({
+            tab: 'content',
+            locale: 'fr',
+            id: 'field-secondary.fr.title',
         });
     });
 
     it('takes the first refused field in page order, Primary Locale panel before Secondary', () => {
-        expect(firstError(FIELDS, LOCALES, { 'secondary.title': 'required', slug: 'taken' })).toEqual({
+        expect(
+            firstError(FIELDS, LOCALES, {
+                'secondary.it.title': 'required',
+                slug: 'taken',
+            }),
+        ).toEqual({
             tab: 'content',
             locale: 'en',
             id: 'field-slug',
@@ -47,10 +63,10 @@ describe('firstError', () => {
     });
 
     it('shows the SEO tab when only an SEO field is refused', () => {
-        expect(firstError(FIELDS, LOCALES, { 'secondary.seo_title': 'too long' })).toEqual({
+        expect(firstError(FIELDS, LOCALES, { 'secondary.it.seo_title': 'too long' })).toEqual({
             tab: 'seo',
             locale: 'it',
-            id: 'field-secondary.seo_title',
+            id: 'field-secondary.it.seo_title',
         });
     });
 
@@ -68,7 +84,11 @@ describe('firstError', () => {
     });
 
     it('focuses the end date of a range refused only on its end', () => {
-        const range: FormField = { ...field('date_start', false), kind: 'dateRange', end: 'date_end' };
+        const range: FormField = {
+            ...field('date_start', false),
+            kind: 'dateRange',
+            end: 'date_end',
+        };
         expect(firstError([...FIELDS, range], LOCALES, { date_end: 'reversed' })).toEqual({
             tab: 'content',
             locale: null,
@@ -77,7 +97,11 @@ describe('firstError', () => {
     });
 
     it('focuses the address search of a position refused only on its longitude', () => {
-        const position: FormField = { ...field('lat', false), kind: 'coordinates', lng: 'lng' };
+        const position: FormField = {
+            ...field('lat', false),
+            kind: 'coordinates',
+            lng: 'lng',
+        };
         expect(firstError([...FIELDS, position], LOCALES, { lng: 'incomplete' })).toEqual({
             tab: 'content',
             locale: null,
@@ -104,7 +128,12 @@ function renderForm(fields: FormField[], values: Record<string, string> = {}, er
 
 describe('explicit rows', () => {
     it('spans the entire cell including label, hint, input and error', () => {
-        const name = { ...field('name', false), row: 0, span: 6, extraMsg: 'field.datePickerTip' };
+        const name = {
+            ...field('name', false),
+            row: 0,
+            span: 6,
+            extraMsg: 'field.datePickerTip',
+        };
         const other = { ...field('display_name', false), row: 0, span: 6 };
         const form = renderForm([name, other], {}, { name: 'Invalid name' });
         const cells = form.querySelectorAll<HTMLElement>('.cssRow > div');
@@ -117,7 +146,11 @@ describe('explicit rows', () => {
     });
 
     it('keeps neighbouring rows separate when their boundary cells are hidden', () => {
-        const cells = [0, 0, 2, 2].map((row, i) => ({ ...field(String(i), false), row, span: 6 }));
+        const cells = [0, 0, 2, 2].map((row, i) => ({
+            ...field(String(i), false),
+            row,
+            span: 6,
+        }));
         const form = renderForm([cells[0], cells[3]]);
         expect(form.querySelectorAll('.cssRow')).toHaveLength(2);
     });
@@ -131,8 +164,17 @@ it('populates each pair and places errors by its own second key', () => {
             end: 'booking_date_end',
             endLabel: 'field.dateEnd',
         },
-        { ...field('valid_from', false), kind: 'dateRange', end: 'valid_until', endLabel: 'field.dateEnd' },
-        { ...field('departure_lat', false), kind: 'coordinates', lng: 'departure_lng' },
+        {
+            ...field('valid_from', false),
+            kind: 'dateRange',
+            end: 'valid_until',
+            endLabel: 'field.dateEnd',
+        },
+        {
+            ...field('departure_lat', false),
+            kind: 'coordinates',
+            lng: 'departure_lng',
+        },
         { ...field('north', false), kind: 'coordinates', lng: 'east' },
     ];
     const form = renderForm(

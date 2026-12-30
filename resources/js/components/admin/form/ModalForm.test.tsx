@@ -20,7 +20,7 @@ const field = (key: string, kind: FormField['kind'], perLocale = false): FormFie
 
 const FORM: ModalFormData = {
     fields: [field('title', 'input', true), field('sort', 'integer'), field('is_active', 'checkbox')],
-    values: { title: 'Lake', sort: 10, is_active: true, secondary: { title: 'Lago' } },
+    values: { title: 'Lake', sort: 10, is_active: true, secondary: { it: { title: 'Lago' } } },
     locales: ['en', 'it'],
 };
 
@@ -81,7 +81,7 @@ it('saves its values in both locales without submitting the form of the page', a
     request.mockResolvedValue(Response.json({ images: [] }));
     type('title', 'Pier');
     act(() => button('it').click());
-    type('secondary.title', 'Molo');
+    type('secondary.it.title', 'Molo');
     act(() => control('is_active').click());
 
     await save();
@@ -93,7 +93,7 @@ it('saves its values in both locales without submitting the form of the page', a
         title: 'Pier',
         sort: 10,
         is_active: false,
-        secondary: { title: 'Molo' },
+        secondary: { it: { title: 'Molo' } },
     });
     expect(onSaved).toHaveBeenCalledExactlyOnceWith({ images: [] });
     expect(onPageSubmit).not.toHaveBeenCalled();
@@ -102,13 +102,13 @@ it('saves its values in both locales without submitting the form of the page', a
 
 it('keeps the entered values of a refused save and focuses the first error in its locale', async () => {
     request.mockResolvedValue(
-        Response.json({ message: '', errors: { 'secondary.title': ['list.titleRequired'] } }, { status: 422 }),
+        Response.json({ message: '', errors: { 'secondary.it.title': ['list.titleRequired'] } }, { status: 422 }),
     );
     type('title', 'Pier');
 
     await save();
 
-    const refused = control('secondary.title');
+    const refused = control('secondary.it.title');
     expect(document.activeElement).toBe(refused);
     expect(document.getElementById(refused.getAttribute('aria-describedby')!)?.textContent).toBe(
         'The title field is required.',

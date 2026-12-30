@@ -4,19 +4,18 @@
 import { router } from '@inertiajs/react';
 import { useEffect, useRef } from 'react';
 import { adminSessionHasEnded } from '../leaveIfSessionEnded';
-import type { AdminFormValues } from './AdminForm';
 
-type Value = AdminFormValues[string] | undefined;
+type Values = Record<string, unknown>;
 
 /** An empty value and a missing one post the same nothing. */
-function sameValue(first: Value, second: Value): boolean {
-    const nested = (value: Value) => (value !== null && typeof value === 'object' ? value : null);
+function sameValue(first: unknown, second: unknown): boolean {
+    const nested = (value: unknown) => (value !== null && typeof value === 'object' ? value : null);
     const [a, b] = [nested(first), nested(second)];
-    if (a || b) return sameValues((a ?? {}) as AdminFormValues, (b ?? {}) as AdminFormValues);
+    if (a || b) return sameValues((a ?? {}) as Values, (b ?? {}) as Values);
     return (first ?? '') === (second ?? '');
 }
 
-export function sameValues(first: AdminFormValues, second: AdminFormValues): boolean {
+export function sameValues(first: Values, second: Values): boolean {
     return [...new Set([...Object.keys(first), ...Object.keys(second)])].every((key) =>
         sameValue(first[key], second[key]),
     );

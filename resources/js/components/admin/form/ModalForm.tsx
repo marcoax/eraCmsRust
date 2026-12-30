@@ -32,9 +32,11 @@ export async function loadModalForm(url: string): Promise<ModalFormData | null> 
 }
 
 function withValue(values: AdminFormValues, name: string, value: FieldValue): AdminFormValues {
-    const [key, nested] = name.split('.');
+    const [key, locale, nested] = name.split('.');
     if (nested === undefined) return { ...values, [key]: value };
-    return { ...values, [key]: { ...(values[key] as Record<string, FieldValue> | undefined), [nested]: value } };
+    const panels = values[key] as Record<string, Record<string, FieldValue>> | undefined;
+
+    return { ...values, [key]: { ...panels, [locale]: { ...panels?.[locale], [nested]: value } } };
 }
 
 export default function ModalForm<Saved>({

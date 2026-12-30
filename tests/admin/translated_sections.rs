@@ -1,4 +1,4 @@
-use crate::common::{ids, login_in_italian};
+use crate::common::{authenticated, edit_article, ids, login_in_italian};
 use app::models::{
     Article, ArticleTranslation, Category, CategoryTranslation, Domain, DomainTranslation, Example, ExampleTranslation,
     Faq, FaqTranslation, HpSlider, HpSliderTranslation, Metric, MetricTranslation, News, NewsTranslation, Project,
@@ -109,5 +109,41 @@ async fn the_article_list_names_the_parent_in_the_primary_locale(app: Applicatio
         let rows = json!(rows).to_string();
         rows.contains("\"Zulu\"") && !rows.contains("\"Alfa\"")
     });
+    Ok(())
+}
+
+fn three_website_locales() -> Application {
+    app::testing::configure()
+        .with_env("WEBSITE_LOCALES", "en,it,fr")
+        .create()
+}
+
+#[laravel::test(app = three_website_locales)]
+async fn clearing_one_secondary_locale_keeps_the_others(app: Application) -> laravel::Result<()> {
+    let session = login_in_italian(&app, "su").await?;
+    let mut input = json!({
+        "title": "Welcome", "sort": 1, "is_active": true,
+        "secondary": { "it": { "title": "Benvenuto" }, "fr": { "title": "Bienvenue" } },
+    });
+    authenticated(app.post("/admin-era/create/articles").json(input.clone()), &session)
+        .await
+        .assert_redirect();
+    let article = Article::query().sole().await?;
+    let edit = edit_article(article.id);
+
+    app.get(&edit)
+        .with_cookies_from(&session)
+        .await
+        .assert_inertia()
+        .equals("locales", json!(["en", "it", "fr"]))
+        .equals("values.secondary.it.slug", "benvenuto")
+        .equals("values.secondary.fr.slug", "bienvenue");
+
+    input["secondary"]["fr"] = json!({ "title": "", "slug": "" });
+    authenticated(app.put(&edit).json(input), &session)
+        .await
+        .assert_redirect();
+    assert!(article.translation_in("it").await?.is_some());
+    assert!(article.translation_in("fr").await?.is_none());
     Ok(())
 }

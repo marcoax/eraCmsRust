@@ -67,7 +67,7 @@ export default function ModalFields({
                     const field = isSecondary
                         ? { ...declared, required: declared.requiredInSecondary ?? false }
                         : declared;
-                    const name = nameIn(isSecondary ? localeIndex : 0, field.key);
+                    const name = nameIn(locales, isSecondary ? localeIndex : 0, field.key);
                     const label = String(t(field.label as 'form.save'));
                     const { fullRow, ...drawn } = draw(
                         { field, name, locale: declared.perLocale ? active : null },
