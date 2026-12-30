@@ -205,7 +205,7 @@ fn filled_in() -> Vec<(&'static str, &'static str)> {
         ("value", "page"),
         ("sort", "3"),
         ("is_active", "1"),
-        ("secondary[title]", "Pagina"),
+        ("secondary[it][title]", "Pagina"),
     ]
 }
 
@@ -264,7 +264,7 @@ async fn su_edits_a_domain_value(app: Application) -> laravel::Result<()> {
         .component("Admin/Edit")
         .equals("values.domain", "template")
         .equals("values.title", domain.translation.title.clone())
-        .equals("values.secondary.title", "Pagina");
+        .equals("values.secondary.it.title", "Pagina");
 
     authenticated(app.put(edit(domain.id)).from(&edit(domain.id)), &login)
         .form([
@@ -272,7 +272,7 @@ async fn su_edits_a_domain_value(app: Application) -> laravel::Result<()> {
             ("title", "Image"),
             ("value", "image"),
             ("is_active", "0"),
-            ("secondary[title]", ""),
+            ("secondary[it][title]", ""),
         ])
         .await
         .assert_redirect_to(edit(domain.id));
@@ -317,7 +317,7 @@ async fn omitting_the_secondary_title_preserves_it_across_form_and_inline_edits(
     assert_eq!(title_in(&domain, "it").await?.as_deref(), Some("Pagina"));
 
     authenticated(app.put(&url), &login)
-        .json(json!({"domain":"template","title":"New page","value":"page","is_active":true,"secondary":{}}))
+        .json(json!({"domain":"template","title":"New page","value":"page","is_active":true,"secondary":{ "it": {} }}))
         .await
         .assert_redirect_to(&url);
     assert_eq!(title_in(&domain, "it").await?.as_deref(), Some("Pagina"));
@@ -333,7 +333,7 @@ async fn omitting_the_secondary_title_preserves_it_across_form_and_inline_edits(
         .equals("values.value", "updated")
         .equals("values.sort", 3)
         .equals("values.title", "New page")
-        .equals("values.secondary.title", "Pagina");
+        .equals("values.secondary.it.title", "Pagina");
     Ok(())
 }
 
@@ -461,7 +461,7 @@ async fn the_secondary_title_is_optional(app: Application) -> laravel::Result<()
             ("title", "Page"),
             ("value", "page"),
             ("is_active", "1"),
-            ("secondary[title]", ""),
+            ("secondary[it][title]", ""),
         ])
         .await
         .assert_redirect();
@@ -614,7 +614,7 @@ async fn a_failed_title_write_saves_nothing_of_the_domain_value(app: Application
 async fn unconfigured_secondary_input_is_ignored_before_decoding(app: Application) -> laravel::Result<()> {
     let session = logged_in_as(&app, "su").await?;
     let mut input = json!({"title":"Page","domain":"template","value":"page","is_active":true});
-    input["secondary"] = json!({"title": false});
+    input["secondary"] = json!({"it": {"title": false}});
     authenticated(app.post(CREATE), &session)
         .json(input.clone())
         .await
@@ -622,7 +622,7 @@ async fn unconfigured_secondary_input_is_ignored_before_decoding(app: Applicatio
     let saved = Domain::query().sole().await?;
     let url = edit(saved.id);
     input["title"] = json!("Edited");
-    input["secondary"] = json!({"title": "a".repeat(256)});
+    input["secondary"] = json!({"it": {"title": "a".repeat(256)}});
     authenticated(app.put(&url), &session)
         .json(input)
         .await

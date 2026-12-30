@@ -485,7 +485,7 @@ async fn whoever_edits_the_record_edits_a_media_with_its_status(app: Application
         assert_eq!(form["locales"], json!(["en", "it"]));
         assert_eq!(form["values"]["file_name"], media.name());
         assert_eq!(form["values"]["lang"], "it");
-        assert_eq!(form["values"]["secondary"]["title"], "Lago");
+        assert_eq!(form["values"]["secondary"]["it"]["title"], "Lago");
         let keys: Vec<_> = form["fields"]
             .as_array()
             .unwrap()
@@ -517,7 +517,7 @@ async fn whoever_edits_the_record_edits_a_media_with_its_status(app: Application
                 "description": "At dusk",
                 "sort": 5,
                 "is_active": false,
-                "secondary": {"title": "Molo", "alt": "", "description": "Al tramonto"},
+                "secondary": { "it": {"title": "Molo", "alt": "", "description": "Al tramonto"} },
             }))
             .await;
 
@@ -591,8 +591,8 @@ async fn refused_media_metadata_changes_nothing(app: Application) -> laravel::Re
         (json!({"title": "Pier", "sort": 5, "lang": "xx"}), "lang"),
         (json!({"title": "Pier", "sort": 5, "alt": "a".repeat(256)}), "alt"),
         (
-            json!({"title": "Pier", "sort": 5, "secondary": {"alt": "a".repeat(256)}}),
-            "secondary.alt",
+            json!({"title": "Pier", "sort": 5, "secondary": { "it": {"alt": "a".repeat(256)} }}),
+            "secondary.it.alt",
         ),
     ] {
         authenticated(app.put(&item), &session)

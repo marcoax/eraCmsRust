@@ -33,13 +33,13 @@ fn payload() -> Value {
         "seo_title": "About it",
         "seo_description": "What it is",
         "seo_no_index": true,
-        "secondary": {
+        "secondary": { "it": {
             "title": "Che cos'è?",
             "description": "<p>Un <em>CMS</em><script>alert(1)</script></p>",
             "seo_title": "Informazioni",
             "seo_description": "Che cosa è",
             "seo_no_index": false
-        }
+        } }
     })
 }
 
@@ -413,11 +413,11 @@ async fn a_faq_is_created_and_reopened_with_both_languages_and_no_slug(app: Appl
         .equals("values.seo_title", "About it")
         .equals("values.seo_description", "What it is")
         .equals("values.seo_no_index", true)
-        .equals("values.secondary.title", "Che cos'è?")
-        .equals("values.secondary.description", "<p>Un <em>CMS</em></p>")
-        .equals("values.secondary.seo_title", "Informazioni")
-        .equals("values.secondary.seo_description", "Che cosa è")
-        .equals("values.secondary.seo_no_index", false);
+        .equals("values.secondary.it.title", "Che cos'è?")
+        .equals("values.secondary.it.description", "<p>Un <em>CMS</em></p>")
+        .equals("values.secondary.it.seo_title", "Informazioni")
+        .equals("values.secondary.it.seo_description", "Che cosa è")
+        .equals("values.secondary.it.seo_no_index", false);
     Ok(())
 }
 
@@ -454,9 +454,9 @@ async fn an_edit_keeps_what_it_omits_and_clears_what_it_empties(app: Application
         app.put(&url).json(json!({
             "title": "Revised", "description": "<p>New</p>", "is_active": true, "sort": null,
             "seo_title": "", "seo_description": "", "seo_no_index": false,
-            "secondary": {
+            "secondary": { "it": {
                 "title": "Rivista", "description": "", "seo_title": "", "seo_description": "", "seo_no_index": true
-            }
+            } }
         })),
         &session,
     )
@@ -476,7 +476,7 @@ async fn an_edit_keeps_what_it_omits_and_clears_what_it_empties(app: Application
     authenticated(
         app.put(&url).json(json!({
             "title": "Revised", "description": "<p>New</p>", "is_active": true,
-            "secondary": { "title": "", "description": "", "seo_title": "", "seo_description": "", "seo_no_index": false }
+            "secondary": { "it": { "title": "", "description": "", "seo_title": "", "seo_description": "", "seo_no_index": false } }
         })),
         &session,
     )
@@ -506,7 +506,7 @@ async fn editing_one_language_leaves_the_other_unchanged(app: Application) -> la
     authenticated(
         app.put(edit(id)).json(json!({
             "title": en.title, "description": en.description, "is_active": true,
-            "secondary": { "title": "Cambiata", "description": "<p>Cambiata</p>" }
+            "secondary": { "it": { "title": "Cambiata", "description": "<p>Cambiata</p>" } }
         })),
         &session,
     )
@@ -550,16 +550,22 @@ async fn invalid_values_are_refused_and_change_nothing(app: Application) -> lara
         .await
         .assert_invalid(&["description"]);
     for (secondary, field) in [
-        (json!({ "title": "", "description": "<p>Senza</p>" }), "secondary.title"),
-        (json!({ "title": long }), "secondary.title"),
-        (json!({ "title": "Titolo", "seo_title": long }), "secondary.seo_title"),
+        (
+            json!({ "title": "", "description": "<p>Senza</p>" }),
+            "secondary.it.title",
+        ),
+        (json!({ "title": long }), "secondary.it.title"),
+        (
+            json!({ "title": "Titolo", "seo_title": long }),
+            "secondary.it.seo_title",
+        ),
         (
             json!({ "title": "Titolo", "seo_description": long }),
-            "secondary.seo_description",
+            "secondary.it.seo_description",
         ),
     ] {
         let mut input = payload();
-        input["secondary"] = secondary;
+        input["secondary"] = json!({ "it": secondary });
         authenticated(app.put(edit(id)).from(&edit(id)).json(input), &session)
             .await
             .assert_invalid(&[field]);

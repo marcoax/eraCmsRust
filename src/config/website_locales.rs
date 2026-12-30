@@ -42,10 +42,10 @@ impl WebsiteLocales {
         self.locales.len() > 1
     }
 
-    pub fn secondary(&self) -> Option<&str> {
+    pub fn secondary(&self) -> impl Iterator<Item = &str> {
         self.locales
             .iter()
-            .find(|locale| *locale != &self.primary)
+            .filter(move |locale| *locale != &self.primary)
             .map(String::as_str)
     }
 

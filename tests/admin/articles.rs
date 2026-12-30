@@ -140,10 +140,16 @@ async fn the_dates_are_shown_in_the_admin_timezone(app: Application) -> laravel:
 async fn each_row_keeps_its_article_id_when_translation_ids_differ(app: Application) -> laravel::Result<()> {
     let login = logged_in(&app).await?;
     let bilingual = Article::compose(ArticleInput {
-        secondary: Some(app::models::ArticleTextInput {
-            title: Present(Some("Chi siamo".into())),
-            ..Default::default()
-        }),
+        secondary: Some(
+            [(
+                "it".into(),
+                app::models::ArticleTextInput {
+                    title: Present(Some("Chi siamo".into())),
+                    ..Default::default()
+                },
+            )]
+            .into(),
+        ),
         ..article("About us", 0)
     })
     .await?;
@@ -418,10 +424,16 @@ async fn an_inline_edit_changes_only_its_column(app: Application) -> laravel::Re
     let page = Article::compose(ArticleInput {
         color: sent("#a1b2c3"),
         subtitle: sent("Dal 1950"),
-        secondary: Some(ArticleTextInput {
-            title: sent("History"),
-            ..Default::default()
-        }),
+        secondary: Some(
+            [(
+                "it".into(),
+                ArticleTextInput {
+                    title: sent("History"),
+                    ..Default::default()
+                },
+            )]
+            .into(),
+        ),
         ..under(&parent, "Storia", 3)
     })
     .await?;

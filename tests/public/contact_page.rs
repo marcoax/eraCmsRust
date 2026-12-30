@@ -67,11 +67,17 @@ fn article() -> ArticleInput {
         is_active: true,
         slug: sent("contacts"),
         description: sent("<p>Write to us</p>"),
-        secondary: Some(ArticleTextInput {
-            title: sent("Scrivici"),
-            slug: sent("contatti"),
-            ..Default::default()
-        }),
+        secondary: Some(
+            [(
+                "it".into(),
+                ArticleTextInput {
+                    title: sent("Scrivici"),
+                    slug: sent("contatti"),
+                    ..Default::default()
+                },
+            )]
+            .into(),
+        ),
         ..ArticleInput::titled("Reach us")
     }
 }

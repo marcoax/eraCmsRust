@@ -34,7 +34,10 @@ translated_fields! {
     translation: FaqTranslation(faq_id, faq),
     text_input: FaqTextInput,
     input: FaqInput,
-    text_fields: { description, },
+    text_fields: {
+        #[validate(label = "description")]
+        description,
+    },
     slug_and_seo: slug(None),
     rich_text: [description],
 }

@@ -139,10 +139,11 @@ const PRICE: DecimalField = DecimalField {
 };
 ```
 
-The first argument is the field key: the name of the input field and, for a saved field, of its column. Labels, messages and hints are Label keys: add new ones to both `resources/js/i18n/en/admin.json` and `resources/js/i18n/it/admin.json`. Without `.label(…)`, the Label key is `field.` followed by the key in camel case, such as `field.eventDate`.
+The first argument is the field key: the name of the input field in the Primary Locale and, for a saved field, of its column. Labels, messages and hints are Label keys: add new ones to both `resources/js/i18n/en/admin.json` and `resources/js/i18n/it/admin.json`. Without `.label(…)`, the Label key is `field.` followed by the key in camel case, such as `field.eventDate`.
 
 The example builds the form controls. Add the matching input and save logic when you use them in a section.
 
+- For a translated field, the form has one panel per Website Locale: the Primary Locale posts the field as its key, and each Secondary Locale as `secondary.<locale>.<field>`. A field of `text_fields` also declares its `label`, such as `#[validate(label = "subtitle")]`, so `lang/it.json` names it the same way in every panel.
 - For the translated RichText field `description`, declare `rich_text: [description]` in the model's translation declaration. The translation hooks then sanitize the HTML on create and update. Follow the [Example model](../src/models/example/mod.rs), which registers `description_2`.
 - For the protected optional field `internal_note`, use `Sometimes<Option<String>>` in the input and keep the stored value when the field is omitted. An explicit empty value from an authorized user clears it. If omission would otherwise change stored data, guard the write with `spec.can_write("internal_note", actor)`. Use this pattern with optional fields. Required text, decimal, date and relation rules still reject a missing value after the request drops the key. See [Opting a section into the form flow](agents/admin-sections.md#opting-a-section-into-the-form-flow) for the typed input and validation rules.
 

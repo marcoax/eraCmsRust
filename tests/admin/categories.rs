@@ -33,14 +33,14 @@ fn payload() -> Value {
         "seo_title": "About sites",
         "seo_description": "What they are",
         "seo_no_index": true,
-        "secondary": {
+        "secondary": { "it": {
             "title": "Siti",
             "slug": "siti",
             "description": "<p>Un <em>sito</em><script>alert(1)</script></p>",
             "seo_title": "Informazioni",
             "seo_description": "Che cosa sono",
             "seo_no_index": false
-        }
+        } }
     })
 }
 
@@ -320,12 +320,12 @@ async fn a_category_is_created_and_reopened_in_both_languages(app: Application) 
         .equals("values.seo_title", "About sites")
         .equals("values.seo_description", "What they are")
         .equals("values.seo_no_index", true)
-        .equals("values.secondary.title", "Siti")
-        .equals("values.secondary.slug", "siti")
-        .equals("values.secondary.description", "<p>Un <em>sito</em></p>")
-        .equals("values.secondary.seo_title", "Informazioni")
-        .equals("values.secondary.seo_description", "Che cosa sono")
-        .equals("values.secondary.seo_no_index", false);
+        .equals("values.secondary.it.title", "Siti")
+        .equals("values.secondary.it.slug", "siti")
+        .equals("values.secondary.it.description", "<p>Un <em>sito</em></p>")
+        .equals("values.secondary.it.seo_title", "Informazioni")
+        .equals("values.secondary.it.seo_description", "Che cosa sono")
+        .equals("values.secondary.it.seo_no_index", false);
     Ok(())
 }
 
@@ -359,7 +359,7 @@ async fn an_edit_keeps_what_it_omits_and_clears_what_it_empties(app: Application
         app.put(edit(id)).json(json!({
             "parent_id": "", "title": "Websites", "slug": "", "description": "", "sort": "", "is_active": false,
             "seo_title": "", "seo_description": "", "seo_no_index": false,
-            "secondary": { "title": "", "slug": "", "description": "", "seo_title": "", "seo_description": "", "seo_no_index": false }
+            "secondary": { "it": { "title": "", "slug": "", "description": "", "seo_title": "", "seo_description": "", "seo_no_index": false } }
         })),
         &session,
     )
@@ -416,7 +416,8 @@ async fn a_refused_save_changes_nothing(app: Application) -> laravel::Result<()>
 #[laravel::test]
 async fn a_blank_slug_comes_from_the_title_and_stays_unique_in_its_language(app: Application) -> laravel::Result<()> {
     let session = login(&app, "user").await?;
-    let blank = json!({ "title": "Web Sites", "slug": "", "is_active": true, "secondary": { "title": "Web Sites" } });
+    let blank =
+        json!({ "title": "Web Sites", "slug": "", "is_active": true, "secondary": { "it": { "title": "Web Sites" } } });
     for _ in 0..2 {
         authenticated(app.post(CREATE).json(blank.clone()), &session)
             .await

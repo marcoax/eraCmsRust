@@ -455,7 +455,12 @@ impl Page {
             slug: text.slug,
             subtitle: text.subtitle,
             description: text.description,
-            secondary: locales.secondary().map(|locale| self.text(locale).article_text()),
+            secondary: Some(
+                locales
+                    .secondary()
+                    .map(|locale| (locale.to_owned(), self.text(locale).article_text()))
+                    .collect(),
+            ),
             menu_title: text.menu_title,
             ..ArticleInput::titled(primary.title)
         }
@@ -512,7 +517,12 @@ async fn sample_example(about: &Article, getting_started: &Article, others: &[&A
         slug: primary.slug,
         description: primary.description,
         description_2: primary.description_2,
-        secondary: locales.secondary().map(example_text),
+        secondary: Some(
+            locales
+                .secondary()
+                .map(|locale| (locale.to_owned(), example_text(locale)))
+                .collect(),
+        ),
         ..ExampleInput::titled(&title)
     };
     Example::save_form(None, input).await?;

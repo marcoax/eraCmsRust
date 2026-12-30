@@ -58,14 +58,14 @@ async fn article_input_reports_primary_and_other_validation_errors_together(app:
         color: sent("red"),
         image_media_id: Some(999_999),
         slug: sent("Invalid slug"),
-        secondary: Some(secondary_text("", Some("Non valido"))),
+        secondary: Some([("it".into(), secondary_text("", Some("Non valido")))].into()),
         ..ArticleInput::titled("")
     };
     let expected = [
         "color",
         "image_media_id",
-        "secondary.slug",
-        "secondary.title",
+        "secondary.it.slug",
+        "secondary.it.title",
         "slug",
         "title",
     ];
@@ -81,7 +81,7 @@ async fn article_input_reports_primary_and_other_validation_errors_together(app:
 #[laravel::test]
 async fn the_secondary_locale_text_does_not_replace_required_primary_text(app: Application) {
     let result = Article::compose(ArticleInput {
-        secondary: Some(secondary_text("Testo italiano", None)),
+        secondary: Some([("it".into(), secondary_text("Testo italiano", None))].into()),
         ..Default::default()
     })
     .await;
@@ -98,10 +98,16 @@ async fn the_article_writer_can_add_and_revise_secondary_locale_text(app: Applic
 
     article
         .revise(ArticleInput {
-            secondary: Some(ArticleTextInput {
-                r#abstract: Present(Some("<p>In breve</p><script>discarded()</script>".into())),
-                ..secondary_text("Caffè e tè", None)
-            }),
+            secondary: Some(
+                [(
+                    "it".into(),
+                    ArticleTextInput {
+                        r#abstract: Present(Some("<p>In breve</p><script>discarded()</script>".into())),
+                        ..secondary_text("Caffè e tè", None)
+                    },
+                )]
+                .into(),
+            ),
             ..ArticleInput::titled("English text")
         })
         .await?;
@@ -115,10 +121,16 @@ async fn the_article_writer_can_add_and_revise_secondary_locale_text(app: Applic
 
     article
         .revise(ArticleInput {
-            secondary: Some(ArticleTextInput {
-                description: Present(Some("<p>Nuovo testo</p><script>discarded()</script>".into())),
-                ..secondary_text("Testo rivisto", Some("caffe-e-te"))
-            }),
+            secondary: Some(
+                [(
+                    "it".into(),
+                    ArticleTextInput {
+                        description: Present(Some("<p>Nuovo testo</p><script>discarded()</script>".into())),
+                        ..secondary_text("Testo rivisto", Some("caffe-e-te"))
+                    },
+                )]
+                .into(),
+            ),
             ..ArticleInput::titled("English text")
         })
         .await?;
@@ -139,7 +151,7 @@ async fn the_article_writer_can_add_and_revise_secondary_locale_text(app: Applic
 #[laravel::test]
 async fn slug_generation_and_uniqueness_are_scoped_to_the_text_locale(app: Application) -> laravel::Result<()> {
     let article = Article::compose(ArticleInput {
-        secondary: Some(secondary_text("Shared", None)),
+        secondary: Some([("it".into(), secondary_text("Shared", None))].into()),
         ..ArticleInput::titled("Shared")
     })
     .await?;
@@ -152,7 +164,7 @@ async fn slug_generation_and_uniqueness_are_scoped_to_the_text_locale(app: Appli
     }
 
     let mut other = Article::compose(ArticleInput {
-        secondary: Some(secondary_text("Shared", None)),
+        secondary: Some([("it".into(), secondary_text("Shared", None))].into()),
         ..ArticleInput::titled("Another English title")
     })
     .await?;
@@ -164,11 +176,11 @@ async fn slug_generation_and_uniqueness_are_scoped_to_the_text_locale(app: Appli
     let conflict = other
         .revise(ArticleInput {
             is_active: true,
-            secondary: Some(secondary_text("Same Italian slug", Some("shared"))),
+            secondary: Some([("it".into(), secondary_text("Same Italian slug", Some("shared")))].into()),
             ..ArticleInput::titled("Must not be saved")
         })
         .await;
-    assert_eq!(rejected_fields(conflict), ["secondary.slug"]);
+    assert_eq!(rejected_fields(conflict), ["secondary.it.slug"]);
     let saved = Article::with_translation().find_or_fail(other.id).await?;
     assert!(!saved.is_active);
     assert_eq!(saved.translation.title, "Another English title");
@@ -188,19 +200,22 @@ async fn the_secondary_locale_has_the_same_title_and_slug_rules(app: Application
                 subtitle: Present(Some("Sottotitolo".into())),
                 ..secondary_text("", None)
             },
-            "secondary.title",
+            "secondary.it.title",
         ),
         (
             ArticleTextInput {
                 r#abstract: Present(Some("<p>In breve</p>".into())),
                 ..secondary_text("", None)
             },
-            "secondary.title",
+            "secondary.it.title",
         ),
-        (secondary_text("Testo italiano", Some("Non valido")), "secondary.slug"),
+        (
+            secondary_text("Testo italiano", Some("Non valido")),
+            "secondary.it.slug",
+        ),
     ] {
         let result = Article::compose(ArticleInput {
-            secondary: Some(text),
+            secondary: Some([("it".into(), text)].into()),
             ..ArticleInput::titled("English text")
         })
         .await;
@@ -213,7 +228,7 @@ async fn the_secondary_locale_has_the_same_title_and_slug_rules(app: Application
 #[laravel::test(app = primary_italian)]
 async fn the_configured_primary_locale_is_written_and_cannot_be_deleted(app: Application) -> laravel::Result<()> {
     let article = Article::compose(ArticleInput {
-        secondary: Some(secondary_text("English text", None)),
+        secondary: Some([("en".into(), secondary_text("English text", None))].into()),
         ..ArticleInput::titled("Testo italiano")
     })
     .await?;
@@ -235,7 +250,7 @@ fn no_secondary_locale() -> Application {
 #[laravel::test(app = no_secondary_locale)]
 async fn the_article_writer_rejects_secondary_text_when_no_secondary_locale_is_configured(app: Application) {
     let result = Article::compose(ArticleInput {
-        secondary: Some(secondary_text("Testo italiano", None)),
+        secondary: Some([("it".into(), secondary_text("Testo italiano", None))].into()),
         ..ArticleInput::titled("English text")
     })
     .await;
@@ -497,7 +512,7 @@ async fn revising_with_a_blank_slug_generates_it_again_from_the_current_title(
 ) -> laravel::Result<()> {
     Article::compose(ArticleInput::titled("La nostra storia")).await?;
     let mut article = Article::compose(ArticleInput {
-        secondary: Some(secondary_text("Chi siamo", None)),
+        secondary: Some([("it".into(), secondary_text("Chi siamo", None))].into()),
         ..ArticleInput::titled("Chi siamo")
     })
     .await?;
@@ -505,7 +520,7 @@ async fn revising_with_a_blank_slug_generates_it_again_from_the_current_title(
     article
         .revise(ArticleInput {
             slug: Present(None),
-            secondary: Some(secondary_text("Chi siamo oggi", Some(" "))),
+            secondary: Some([("it".into(), secondary_text("Chi siamo oggi", Some(" ")))].into()),
             ..ArticleInput::titled("La nostra storia")
         })
         .await?;
@@ -526,22 +541,34 @@ async fn revising_with_a_blank_slug_generates_it_again_from_the_current_title(
 #[laravel::test]
 async fn revising_with_an_entirely_empty_secondary_locale_text_deletes_it(app: Application) -> laravel::Result<()> {
     let mut article = Article::compose(ArticleInput {
-        secondary: Some(ArticleTextInput {
-            subtitle: Present(Some("Sottotitolo".into())),
-            description: Present(Some("<p>Testo</p>".into())),
-            ..secondary_text("Chi siamo", Some("chi-siamo"))
-        }),
+        secondary: Some(
+            [(
+                "it".into(),
+                ArticleTextInput {
+                    subtitle: Present(Some("Sottotitolo".into())),
+                    description: Present(Some("<p>Testo</p>".into())),
+                    ..secondary_text("Chi siamo", Some("chi-siamo"))
+                },
+            )]
+            .into(),
+        ),
         ..ArticleInput::titled("About us")
     })
     .await?;
 
     article
         .revise(ArticleInput {
-            secondary: Some(ArticleTextInput {
-                title: Present(Some("  ".into())),
-                slug: Present(Some(String::new())),
-                ..Default::default()
-            }),
+            secondary: Some(
+                [(
+                    "it".into(),
+                    ArticleTextInput {
+                        title: Present(Some("  ".into())),
+                        slug: Present(Some(String::new())),
+                        ..Default::default()
+                    },
+                )]
+                .into(),
+            ),
             ..with_slug("About us", "about-us")
         })
         .await?;
@@ -552,7 +579,7 @@ async fn revising_with_an_entirely_empty_secondary_locale_text_deletes_it(app: A
 
     article
         .revise(ArticleInput {
-            secondary: Some(ArticleTextInput::default()),
+            secondary: Some([("it".into(), ArticleTextInput::default())].into()),
             ..with_slug("About us", "about-us")
         })
         .await?;
@@ -564,7 +591,7 @@ async fn revising_with_an_entirely_empty_secondary_locale_text_deletes_it(app: A
 #[laravel::test]
 async fn revising_without_any_secondary_locale_text_keeps_it(app: Application) -> laravel::Result<()> {
     let mut article = Article::compose(ArticleInput {
-        secondary: Some(secondary_text("Chi siamo", Some("chi-siamo"))),
+        secondary: Some([("it".into(), secondary_text("Chi siamo", Some("chi-siamo")))].into()),
         ..ArticleInput::titled("About us")
     })
     .await?;
@@ -583,7 +610,7 @@ async fn an_entirely_empty_secondary_locale_text_creates_no_text_in_that_locale(
     app: Application,
 ) -> laravel::Result<()> {
     let article = Article::compose(ArticleInput {
-        secondary: Some(ArticleTextInput::default()),
+        secondary: Some([("it".into(), ArticleTextInput::default())].into()),
         ..ArticleInput::titled("About us")
     })
     .await?;
@@ -662,11 +689,11 @@ async fn a_slug_that_another_website_address_owns_is_rejected_or_never_generated
         assert_eq!(rejected_fields(result), ["slug"], "revising to {slug:?}");
 
         let result = Article::compose(ArticleInput {
-            secondary: Some(secondary_text("Testo italiano", Some(slug))),
+            secondary: Some([("it".into(), secondary_text("Testo italiano", Some(slug)))].into()),
             ..ArticleInput::titled("English text")
         })
         .await;
-        assert_eq!(rejected_fields(result), ["secondary.slug"], "secondary {slug:?}");
+        assert_eq!(rejected_fields(result), ["secondary.it.slug"], "secondary {slug:?}");
     }
     assert_eq!(slug_of(&contacts).await?.as_deref(), Some("contatti"));
 

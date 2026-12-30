@@ -12,15 +12,21 @@ fn article(slug: &str) -> ArticleInput {
         slug: sent(slug),
         title: Some("About us".into()),
         description: sent("<p>Our <strong>story</strong></p><p>Fish &amp; chips</p>"),
-        secondary: Some(ArticleTextInput {
-            title: Present(Some("Chi siamo".into())),
-            slug: Present(Some(if slug == "home" {
-                slug.into()
-            } else {
-                format!("it-{slug}")
-            })),
-            ..Default::default()
-        }),
+        secondary: Some(
+            [(
+                "it".into(),
+                ArticleTextInput {
+                    title: Present(Some("Chi siamo".into())),
+                    slug: Present(Some(if slug == "home" {
+                        slug.into()
+                    } else {
+                        format!("it-{slug}")
+                    })),
+                    ..Default::default()
+                },
+            )]
+            .into(),
+        ),
         ..Default::default()
     }
 }

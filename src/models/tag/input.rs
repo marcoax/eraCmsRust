@@ -14,7 +14,7 @@ pub struct TagInput {
     #[serde(serialize_with = "serialize_optional")]
     pub slug: Sometimes<Option<String>>,
     #[serde(skip_serializing)]
-    pub secondary: Option<TagTextInput>,
+    pub secondary: Option<std::collections::BTreeMap<String, TagTextInput>>,
 }
 
 impl From<&Tag> for TagInput {

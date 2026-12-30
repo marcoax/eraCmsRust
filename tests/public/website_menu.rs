@@ -10,11 +10,17 @@ fn page(slug: &str) -> ArticleInput {
         is_active: true,
         top_menu: Some(true),
         slug: sent(slug),
-        secondary: Some(ArticleTextInput {
-            title: sent(&format!("{slug} it")),
-            slug: sent(&format!("{slug}-it")),
-            ..Default::default()
-        }),
+        secondary: Some(
+            [(
+                "it".into(),
+                ArticleTextInput {
+                    title: sent(&format!("{slug} it")),
+                    slug: sent(&format!("{slug}-it")),
+                    ..Default::default()
+                },
+            )]
+            .into(),
+        ),
         ..ArticleInput::titled(slug)
     }
 }

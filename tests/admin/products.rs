@@ -48,7 +48,7 @@ fn payload(category_id: u64) -> Value {
         "seo_title": "About it",
         "seo_description": "What it is",
         "seo_no_index": true,
-        "secondary": {
+        "secondary": { "it": {
             "title": "Grande lancio",
             "subtitle": "Finalmente",
             "slug": "lancio",
@@ -57,7 +57,7 @@ fn payload(category_id: u64) -> Value {
             "seo_title": "Informazioni",
             "seo_description": "Che cosa è",
             "seo_no_index": false
-        }
+        } }
     })
 }
 
@@ -572,14 +572,14 @@ async fn a_product_is_created_and_reopened_with_both_languages(app: Application)
         .equals("values.seo_title", "About it")
         .equals("values.seo_description", "What it is")
         .equals("values.seo_no_index", true)
-        .equals("values.secondary.title", "Grande lancio")
-        .equals("values.secondary.subtitle", "Finalmente")
-        .equals("values.secondary.slug", "lancio")
-        .equals("values.secondary.description", "<p>Un <em>lancio</em></p>")
-        .equals("values.secondary.permalink", "progetti/lancio")
-        .equals("values.secondary.seo_title", "Informazioni")
-        .equals("values.secondary.seo_description", "Che cosa è")
-        .equals("values.secondary.seo_no_index", false);
+        .equals("values.secondary.it.title", "Grande lancio")
+        .equals("values.secondary.it.subtitle", "Finalmente")
+        .equals("values.secondary.it.slug", "lancio")
+        .equals("values.secondary.it.description", "<p>Un <em>lancio</em></p>")
+        .equals("values.secondary.it.permalink", "progetti/lancio")
+        .equals("values.secondary.it.seo_title", "Informazioni")
+        .equals("values.secondary.it.seo_description", "Che cosa è")
+        .equals("values.secondary.it.seo_no_index", false);
     Ok(())
 }
 
@@ -616,7 +616,7 @@ async fn an_edit_keeps_what_it_omits_and_clears_what_it_empties(app: Application
             "quantity": 0, "quantity_step": 1, "min_quantity": 1, "max_quantity": "", "permalink": "", "subtitle": "", "description": "",
             "video": "", "sort": null,
             "seo_title": "", "seo_description": "", "seo_no_index": false,
-            "secondary": { "title": "Rivista", "subtitle": "", "permalink": "", "description": "", "seo_no_index": true }
+            "secondary": { "it": { "title": "Rivista", "subtitle": "", "permalink": "", "description": "", "seo_no_index": true } }
         })),
         &session,
     )
@@ -644,10 +644,10 @@ async fn an_edit_keeps_what_it_omits_and_clears_what_it_empties(app: Application
     authenticated(
         app.put(&url).json(json!({
             "title": "Revised", "is_active": true, "on_sale": false, "category_id": sites, "quantity": 0, "quantity_step": 1, "min_quantity": 1,
-            "secondary": {
+            "secondary": { "it": {
                 "title": "", "subtitle": "", "slug": "", "description": "", "permalink": "",
                 "seo_title": "", "seo_description": "", "seo_no_index": false
-            }
+            } }
         })),
         &session,
     )
@@ -681,7 +681,7 @@ async fn editing_one_language_leaves_the_other_unchanged(app: Application) -> la
             required(sites, &en.title),
             json!({
                 "description": en.description,
-                "secondary": { "title": "Cambiata", "description": "<p>Cambiata</p>" }
+                "secondary": { "it": { "title": "Cambiata", "description": "<p>Cambiata</p>" } }
             }),
         )),
         &session,
@@ -703,7 +703,8 @@ async fn a_blank_slug_comes_from_the_title_and_takes_the_first_free_suffix_of_it
 ) -> laravel::Result<()> {
     let session = login(&app, "admin").await?;
     let sites = category("Sites").await?;
-    let untitled = json!({ "code": "", "ean13": "", "slug": "", "secondary": { "title": "Big launch", "slug": "" } });
+    let untitled =
+        json!({ "code": "", "ean13": "", "slug": "", "secondary": { "it": { "title": "Big launch", "slug": "" } } });
     for expected in ["big-launch", "big-launch-2"] {
         authenticated(app.post(CREATE).json(payload_with(sites, untitled.clone())), &session)
             .await
@@ -733,8 +734,8 @@ async fn a_blank_slug_comes_from_the_title_and_takes_the_first_free_suffix_of_it
         (json!({ "slug": "big-launch" }), "slug"),
         (json!({ "slug": "Not a slug" }), "slug"),
         (
-            json!({ "secondary": { "title": "Altro", "slug": "big-launch" } }),
-            "secondary.slug",
+            json!({ "secondary": { "it": { "title": "Altro", "slug": "big-launch" } } }),
+            "secondary.it.slug",
         ),
     ] {
         save(changes).await.assert_invalid(&[field]);
@@ -788,20 +789,26 @@ async fn invalid_values_are_refused_and_change_nothing(app: Application) -> lara
         }
     }
     for (secondary, field) in [
-        (json!({ "title": "", "subtitle": "Senza" }), "secondary.title"),
-        (json!({ "title": long }), "secondary.title"),
-        (json!({ "title": "Titolo", "subtitle": long }), "secondary.subtitle"),
-        (json!({ "title": "Titolo", "permalink": long }), "secondary.permalink"),
-        (json!({ "title": "Titolo", "seo_title": long }), "secondary.seo_title"),
+        (json!({ "title": "", "subtitle": "Senza" }), "secondary.it.title"),
+        (json!({ "title": long }), "secondary.it.title"),
+        (json!({ "title": "Titolo", "subtitle": long }), "secondary.it.subtitle"),
+        (
+            json!({ "title": "Titolo", "permalink": long }),
+            "secondary.it.permalink",
+        ),
+        (
+            json!({ "title": "Titolo", "seo_title": long }),
+            "secondary.it.seo_title",
+        ),
         (
             json!({ "title": "Titolo", "seo_description": long }),
-            "secondary.seo_description",
+            "secondary.it.seo_description",
         ),
     ] {
         authenticated(
             app.put(edit(id))
                 .from(&edit(id))
-                .json(payload_with(sites, json!({ "secondary": secondary }))),
+                .json(payload_with(sites, json!({ "secondary": { "it": secondary } }))),
             &session,
         )
         .await
@@ -1211,7 +1218,7 @@ async fn a_blank_permalink_is_generated_once_its_category_has_a_slug(app: Applic
     let blank = |category_id: u64| {
         payload_with(
             category_id,
-            json!({ "permalink": "", "secondary": { "title": "Grande lancio", "slug": "lancio" } }),
+            json!({ "permalink": "", "secondary": { "it": { "title": "Grande lancio", "slug": "lancio" } } }),
         )
     };
     authenticated(app.post(CREATE).json(blank(sites)), &session)
@@ -1225,7 +1232,7 @@ async fn a_blank_permalink_is_generated_once_its_category_has_a_slug(app: Applic
     // The save moves the product: the blank Italian address follows the new category, the English one stays.
     let mut moved = required(tools, "Big launch");
     moved["slug"] = json!("renamed");
-    moved["secondary"] = json!({ "title": "Grande lancio" });
+    moved["secondary"] = json!({ "it": { "title": "Grande lancio" } });
     authenticated(app.put(edit(id)).json(moved), &session)
         .await
         .assert_redirect();

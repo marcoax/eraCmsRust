@@ -245,3 +245,24 @@ async fn application_pool_supplies_the_only_configured_locale(app: Application) 
     assert_eq!(text.title, "Lorem ipsum Harbour");
     Ok(())
 }
+
+fn three_website_locales() -> Application {
+    app::testing::configure()
+        .with_envs([("ERACMS_PLACEHOLDER_CONTENT", "true"), ("WEBSITE_LOCALES", "en,it,fr")])
+        .create()
+}
+
+#[laravel::test(app = three_website_locales)]
+async fn placeholder_content_fills_every_website_locale(app: Application) -> laravel::Result<()> {
+    let login = login(&app, "su").await?;
+    submit(&app, &login, STORE, "small").await.assert_ok();
+    app.assert_database_count("articles", 1).await;
+    app.assert_database_count("article_translations", 3).await;
+    let fr = ArticleTranslation::query()
+        .filter(ArticleTranslation::locale.eq("fr"))
+        .first_or_fail()
+        .await?;
+    assert_eq!(fr.locale, "fr");
+    assert!(fr.title.starts_with("Lorem ipsum"), "{}", fr.title);
+    Ok(())
+}

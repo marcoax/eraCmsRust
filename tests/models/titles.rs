@@ -57,10 +57,16 @@ async fn titles_apply_the_callers_filters_and_limit(_app: Application) -> larave
 async fn titles_with_reads_the_named_columns_after_the_title(_app: Application) -> laravel::Result<()> {
     let text = |title: &str| ArticleInput {
         title: Some(title.into()),
-        secondary: Some(ArticleTextInput {
-            title: Present(Some("Other".into())),
-            ..Default::default()
-        }),
+        secondary: Some(
+            [(
+                "it".into(),
+                ArticleTextInput {
+                    title: Present(Some("Other".into())),
+                    ..Default::default()
+                },
+            )]
+            .into(),
+        ),
         ..Default::default()
     };
     let parent = Article::compose(text("Alfa")).await?;

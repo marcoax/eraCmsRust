@@ -57,7 +57,9 @@ translated_fields! {
     text_input: ExampleTextInput,
     input: ExampleInput,
     text_fields: {
+        #[validate(label = "description 2")]
         description_2,
+        #[validate(label = "description")]
         description,
     },
     slug_and_seo: slug(Some(no_reserved_slug)),

@@ -37,10 +37,11 @@ translated_fields! {
     text_input: HpSliderTextInput,
     input: HpSliderInput,
     text_fields: {
+        #[validate(label = "description")]
         description,
-        #[validate(max_length(512), PageLink)]
+        #[validate(max_length(512), PageLink, label = "link")]
         link,
-        #[validate(max_length(255))]
+        #[validate(max_length(255), label = "btn title")]
         btn_title,
     },
     rich_text: [description],

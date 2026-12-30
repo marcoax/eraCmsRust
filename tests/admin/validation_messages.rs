@@ -71,7 +71,7 @@ fn drawn_labels(fields: &Value) -> BTreeMap<String, String> {
 struct Form {
     section: &'static ListSection,
     labels: BTreeMap<String, String>,
-    /// Every key the form draws or fills, the Secondary Locale's as `secondary.<key>`.
+    /// Every key the form draws or fills, the Secondary Locale's as `secondary.it.<key>`.
     inputs: Vec<String>,
 }
 
@@ -86,7 +86,7 @@ async fn forms(app: &Application, session: &TestResponse) -> Vec<Form> {
             .prop("values")
             .and_then(Value::as_object)
             .expect("the form's values");
-        let secondary = values.get("secondary").and_then(Value::as_object);
+        let secondary = values.get("secondary").and_then(|panels| panels["it"].as_object());
         let mut inputs: Vec<String> = labels
             .keys()
             .chain(values.keys())
@@ -96,7 +96,7 @@ async fn forms(app: &Application, session: &TestResponse) -> Vec<Form> {
                 secondary
                     .into_iter()
                     .flat_map(Map::keys)
-                    .map(|key| format!("secondary.{key}")),
+                    .map(|key| format!("secondary.it.{key}")),
             )
             .collect();
         inputs.sort();
@@ -114,8 +114,8 @@ async fn forms(app: &Application, session: &TestResponse) -> Vec<Form> {
 fn unreadable<'a>(inputs: impl IntoIterator<Item = &'a String>) -> Value {
     let mut body = json!({});
     for input in inputs {
-        match input.split_once('.') {
-            Some((panel, key)) => body[panel][key] = json!({ "unreadable": true }),
+        match input.strip_prefix("secondary.it.") {
+            Some(key) => body["secondary"]["it"][key] = json!({ "unreadable": true }),
             None => body[input] = json!({ "unreadable": true }),
         }
     }
@@ -151,7 +151,7 @@ async fn every_validated_form_field_has_its_italian_form_label(app: Application)
         errors.extend(submit(app.post(&url), &session, &unreadable(accepted)).await);
 
         for (field, messages) in errors {
-            let input = field.strip_prefix("secondary.").unwrap_or(&field);
+            let input = field.strip_prefix("secondary.it.").unwrap_or(&field);
             let Some(expected) = form
                 .labels
                 .get(input)
@@ -163,7 +163,7 @@ async fn every_validated_form_field_has_its_italian_form_label(app: Application)
             };
             let message = messages[0].as_str().expect("a message");
             let is_named = if label(&italian, message).is_some() {
-                field_name(&field).await == expected
+                field_name(input).await == expected
             } else {
                 templates
                     .values()
@@ -335,7 +335,7 @@ async fn our_messages_are_label_keys(app: Application) -> laravel::Result<()> {
     let example = |changes: Value| {
         let secondary = json!({ "title": "Nuovo" });
         merged(
-            json!({ "title": "New", "is_active": true, "article_2_id": last.id, "secondary": secondary }),
+            json!({ "title": "New", "is_active": true, "article_2_id": last.id, "secondary": { "it": secondary } }),
             changes,
         )
     };
@@ -456,12 +456,12 @@ async fn a_secondary_locale_error_names_its_fields_in_italian(app: Application) 
     let session = login_in_italian(&app, "su").await?;
     let faq = json!({
         "title": "Orari", "description": "<p>Testo</p>", "is_active": true,
-        "secondary": { "title": "", "description": "<p>Text</p>" },
+        "secondary": { "it": { "title": "", "description": "<p>Text</p>" } },
     });
 
     let errors = submit(app.post("/admin-era/create/faqs"), &session, &faq).await;
 
-    let message = errors["secondary.title"][0].as_str().unwrap();
+    let message = errors["secondary.it.title"][0].as_str().unwrap();
     assert!(message.starts_with("Il campo Titolo è richiesto quando "), "{message}");
     assert!(
         message.contains("Descrizione") && !message.contains("secondary"),

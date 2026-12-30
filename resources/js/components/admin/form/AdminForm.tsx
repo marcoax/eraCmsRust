@@ -28,6 +28,7 @@ import SortField from './SortField';
 import SwitchField from './SwitchField';
 import TimeField from './TimeField';
 import type { FieldKind, FieldProps, FieldValue, FormField, FormTab } from './types';
+import languages from '../../../../languages.json';
 
 export type KindDrawing = {
     component: ComponentType<FieldProps>;
@@ -92,13 +93,13 @@ const LABEL_CLASS =
     'col-span-12 sm:col-span-3 lg:col-span-2 sm:flex sm:flex-col sm:items-end sm:justify-center sm:text-right';
 const CONTROL_CLASS = 'col-span-12 sm:col-span-9 lg:col-span-10';
 
-/** A form's values as they are posted: the Secondary Locale panel nests its fields under `secondary`. */
-export type AdminFormValues = Record<string, FieldValue | Record<string, FieldValue>>;
+/** A form's values as they are posted: each Secondary Locale panel nests its fields under `secondary.<locale>`. */
+export type AdminFormValues = Record<string, FieldValue | Record<string, Record<string, FieldValue>>>;
 
 export type Errors = Partial<Record<string, string>>;
 
 /** The display names of the Website Locales. */
-const LOCALE_NAMES: Record<string, string> = { en: 'English', it: 'Italiano' };
+const LOCALE_NAMES: Record<string, string> = Object.fromEntries(languages.map(({ code, native }) => [code, native]));
 
 /** The classes of the language selector's segmented tabs. */
 /** The language selector with its panels, in a card of its own when it has a heading. */
@@ -118,15 +119,16 @@ const LOCALE_PANEL_CLASS =
     'flex-1 [.card>&]:p-0 data-[state=inactive]:hidden focus-visible:outline-2 focus-visible:outline-ring p-0';
 
 /** The posted name of a field in the `index`-th locale panel: the Primary Locale's keeps its key. */
-export function nameIn(index: number, key: string): string {
-    return index === 0 ? key : `secondary.${key}`;
+export function nameIn(locales: string[], index: number, key: string): string {
+    return index === 0 ? key : `secondary.${locales[index]}.${key}`;
 }
 
 function valueAt(values: AdminFormValues, name: string): FieldValue {
-    const [key, nested] = name.split('.');
+    const [key, locale, nested] = name.split('.');
     const value = values[key];
     if (nested === undefined) return (value as FieldValue) ?? null;
-    return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value[nested] ?? null) : null;
+    const panels = value as Record<string, Record<string, FieldValue>> | undefined;
+    return panels?.[locale]?.[nested] ?? null;
 }
 
 function rowsOf(fields: FormField[]): FormField[][] {
@@ -163,7 +165,7 @@ function partsOf(fields: FormField[], locales: string[]): Part[] {
                             index === 0
                                 ? panelField
                                 : { ...panelField, required: panelField.requiredInSecondary ?? false },
-                        name: nameIn(index, panelField.key),
+                        name: nameIn(locales, index, panelField.key),
                         locale,
                     })),
                 })),
