@@ -1,13 +1,19 @@
 import { createInstance } from 'i18next';
-import en from './en/admin.json';
-import it from './it/admin.json';
+import languages from '../../languages.json';
+import type en from './en/admin.json';
 
-const resources = { en: { admin: en }, it: { admin: it } };
+// The same Admin Locales as the server: the listed languages that have an admin Label catalog.
+const catalogs = import.meta.glob<typeof en>('./*/admin.json', { eager: true, import: 'default' });
+const resources = Object.fromEntries(
+    languages.flatMap(({ code }) => {
+        const admin = catalogs[`./${code}/admin.json`];
+        return admin ? [[code, { admin }]] : [];
+    }),
+);
 
 export type AdminSectionKey = keyof typeof en.section;
-export type AdminLocale = keyof typeof resources;
+export type AdminLocale = string;
 
-// A guest has no Admin Locale, so the login page is in English. A new language also goes in `ADMIN_LOCALES` (src/models/admin_user/mod.rs).
 export function createAdminI18n(locale: AdminLocale = 'en') {
     const instance = createInstance();
     // Bundled Labels must be ready on the first render, including SSR.

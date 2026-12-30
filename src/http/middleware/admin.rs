@@ -8,6 +8,7 @@ use serde::Serialize;
 
 use crate::admin_form::AdminSection;
 use crate::admin_list::{ListSection, SectionAccess, Sections};
+use crate::admin_locales::preferred_admin_locale;
 use crate::http::guards::AdminSession;
 use crate::http::handlers::admin::{dashboard, impersonations, sessions};
 use crate::models::AdminUser;
@@ -186,10 +187,7 @@ pub async fn redirect_authenticated_admin(
 
 #[middleware]
 pub async fn reset_locale(request: Request, next: Next) -> laravel::Result<Response> {
-    let locale = match request.preferred_locale().as_str() {
-        "it" => "it",
-        _ => "en",
-    };
+    let locale = preferred_admin_locale(request.header("Accept-Language").unwrap_or_default());
     lang::set_locale(locale);
     inertia::share("adminLocale", locale)?;
     Ok(next.run(request).await)
