@@ -245,14 +245,28 @@ async fn every_editable_column_has_its_italian_label(app: Application) -> larave
 }
 
 /// `lang:publish` lists the framework's messages: here it writes them all to a new file, outside the repository.
-#[tokio::test]
-async fn every_framework_validation_message_is_translated_with_its_placeholders() {
+async fn published_messages() -> Value {
     let directory = tempfile::tempdir().expect("a temporary directory");
     let app = app::testing::on_empty_database("testing")
         .with_env("APP_BASE_PATH", directory.path().to_str().unwrap())
         .create();
     app.command("lang:publish it").await.assert_successful();
-    let published = catalog(&fs::read_to_string(directory.path().join("lang/it.json")).unwrap());
+    catalog(&fs::read_to_string(directory.path().join("lang/it.json")).unwrap())
+}
+
+#[tokio::test]
+async fn the_language_skill_checks_every_framework_message_before_publication() {
+    let reference = include_str!("../../.agents/skills/eracms-rust-adding-a-language/scripts/framework-messages.json");
+    assert_eq!(
+        catalog(reference),
+        published_messages().await,
+        "Regenerate framework-messages.json with lang:publish it in an empty directory"
+    );
+}
+
+#[tokio::test]
+async fn every_framework_validation_message_is_translated_with_its_placeholders() {
+    let published = published_messages().await;
 
     let placeholders = |text: &str| {
         let mut names: Vec<String> = text

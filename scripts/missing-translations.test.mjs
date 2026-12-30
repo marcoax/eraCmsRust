@@ -25,10 +25,19 @@ describe('labelGaps', () => {
 test('messageGaps joins the messages of the application and those the framework published', () => {
     const italian = { title: 'Titolo', link: 'Link', ':count files': { one: 'un file', other: ':count file' } };
     const messages = { Next: '', link: 'Link', ':count files': { one: 'x', other: '' } };
-    expect(messageGaps(italian, messages, ['one', 'many', 'other'])).toEqual({
+    expect(messageGaps(italian, messages, ['one', 'many', 'other'], { Next: '' })).toEqual({
         missing: ['Next', ':count files [many]', ':count files [other]', 'title'],
         identical: ['link'],
     });
+});
+
+test('reports unpublished framework messages even when both catalogs lack them', () => {
+    const { missing } = messageGaps({}, {}, ['few', 'other']);
+    const attempts = 'Too many attempts. Please try again in :seconds seconds.';
+    expect(missing).toContain('Your login has expired. Please log in again.');
+    expect(missing).toContain(`${attempts} [few]`);
+    expect(missing).toContain(`${attempts} [other]`);
+    expect(missing).not.toContain(`${attempts} [one]`);
 });
 
 test('a language unknown to Intl has one plural form, whatever the language of the system', () => {

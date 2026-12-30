@@ -3,6 +3,7 @@
 // Exits with 0 when nothing is missing, 1 when something is, 2 when the language or the part is refused.
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import frameworkMessages from './framework-messages.json' with { type: 'json' };
 
 const ROOT = new URL('../../../../', import.meta.url);
 const LANGUAGES = 'resources/languages.json';
@@ -50,12 +51,13 @@ export function labelGaps(english, translation, forms) {
     };
 }
 
-/** `italian` gives the keys of the application's messages, `messages` those `lang:publish` added. */
-export function messageGaps(italian, messages, forms) {
+/** The framework reference comes from `lang:publish it` in an empty directory. Only the target locale decides the forms. */
+export function messageGaps(italian, messages, forms, framework = frameworkMessages) {
     const missing = [];
     const identical = [];
-    for (const key of new Set([...Object.keys(messages), ...Object.keys(italian)])) {
-        const isPlural = [messages[key], italian[key]].some((value) => typeof value === 'object' && value !== null);
+    const catalogs = [messages, italian, framework];
+    for (const key of new Set(catalogs.flatMap(Object.keys))) {
+        const isPlural = catalogs.some((catalog) => typeof catalog[key] === 'object' && catalog[key] !== null);
         const texts = isPlural
             ? forms.map((form) => [`${key} [${form}]`, messages[key]?.[form]])
             : [[key, messages[key]]];
