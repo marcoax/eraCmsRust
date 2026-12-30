@@ -325,7 +325,7 @@ async fn the_language_links_leave_out_a_website_locale_without_the_article_page(
 
 fn only_italian() -> Application {
     app::testing::configure()
-        .with_envs([("WEBSITE_LOCALES", "it"), ("WEBSITE_PRIMARY_LOCALE", "it")])
+        .with_envs([("ERACMS_LANG_ENABLED", "false"), ("WEBSITE_PRIMARY_LOCALE", "it")])
         .create()
 }
 

@@ -87,6 +87,7 @@ mod tests {
         let languages = ["fr", "fr-CA", "ace", "it"].map(|code| Language {
             code: code.into(),
             native: code.into(),
+            active: false,
         });
         let catalogs = [("fr", "{}"), ("fr-CA", "{}"), ("ace", "{}"), ("xx", "{}")];
         let locales = locales_with_catalogs(&languages, &catalogs);

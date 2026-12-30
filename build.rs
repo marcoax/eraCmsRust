@@ -11,6 +11,7 @@ fn main() {
     println!("cargo::rustc-env=RUSTC_VERSION={}", rustc_version());
     write_catalogs("admin.json", "admin_catalogs.rs");
     write_catalogs("routes.json", "route_catalogs.rs");
+    write_catalogs("website.json", "website_catalogs.rs");
 }
 
 /// Embeds every `resources/js/i18n/<code>/<file>`, so that adding one needs no change to the code.

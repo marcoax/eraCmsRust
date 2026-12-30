@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use crate::common::{environment_of, installable};
+use crate::common::{environment_of, installable, primary_italian};
 use app::config::media::{ADMIN, MEDIUM};
 use app::models::{
     AdminUser, Article, ArticleTranslation, Category, CategoryTranslation, Domain, Example, ExampleTranslation, Faq,
@@ -11,6 +11,7 @@ use app::models::{
     WidgetTranslation,
 };
 use app::seeders;
+use app::testing::with_active_languages;
 use laravel::db::{self, AssertSqlSafe};
 use laravel::model::{create, update};
 use laravel::storage;
@@ -23,19 +24,26 @@ const PASSWORD: &str = "Lovelace!2026";
 
 fn italian_only() -> Application {
     app::testing::configure()
-        .with_envs([("WEBSITE_LOCALES", "it"), ("WEBSITE_PRIMARY_LOCALE", "it")])
+        .with_envs([("ERACMS_LANG_ENABLED", "false"), ("WEBSITE_PRIMARY_LOCALE", "it")])
         .create()
 }
 
-fn italian_first() -> Application {
-    app::testing::configure()
-        .with_envs([("WEBSITE_LOCALES", "it,en"), ("WEBSITE_PRIMARY_LOCALE", "it")])
+/// A language without sample texts of its own, as the Primary Locale.
+fn french_first() -> Application {
+    with_active_languages(app::testing::configure(), &["en", "it", "fr"])
+        .with_env("WEBSITE_PRIMARY_LOCALE", "fr")
+        .create()
+}
+
+fn french_only() -> Application {
+    with_active_languages(app::testing::configure(), &["en", "it", "fr"])
+        .with_envs([("ERACMS_LANG_ENABLED", "false"), ("WEBSITE_PRIMARY_LOCALE", "fr")])
         .create()
 }
 
 fn english_only() -> Application {
     app::testing::configure()
-        .with_envs([("WEBSITE_LOCALES", "en"), ("WEBSITE_PRIMARY_LOCALE", "en")])
+        .with_envs([("ERACMS_LANG_ENABLED", "false"), ("WEBSITE_PRIMARY_LOCALE", "en")])
         .create()
 }
 
@@ -691,7 +699,7 @@ async fn the_menu_and_the_home_are_complete_in_both_locales(app: Application) ->
     Ok(())
 }
 
-#[laravel::test(app = italian_first)]
+#[laravel::test(app = primary_italian)]
 async fn the_menu_and_the_home_are_complete_with_italian_first(app: Application) -> laravel::Result<()> {
     let _disk = storage::fake("media")?;
     app.seed(seeders::dummy).await;
@@ -707,12 +715,39 @@ async fn the_menu_and_the_home_are_complete_in_english_only(app: Application) ->
     let _disk = storage::fake("media")?;
     app.seed(seeders::dummy).await;
 
+    assert_home_and_menus(&app, "/", english_menu_under(""), "/contacts").await;
+    Ok(())
+}
+
+fn english_menu_under(prefix: &str) -> Links {
     let menu: Vec<_> = ENGLISH_MENU
         .iter()
-        .map(|(label, href)| (*label, href.strip_prefix("/en").unwrap_or(href)))
+        .map(|(label, href)| match href.strip_prefix("/en") {
+            Some(path) => (*label, &*format!("{prefix}{path}").leak()),
+            None => (*label, *href),
+        })
         .collect();
-    assert_home_and_menus(&app, "/", menu.leak(), "/contacts").await;
-    Ok(())
+    menu.leak()
+}
+
+#[laravel::test(app = french_first)]
+async fn a_language_without_sample_texts_gets_the_english_ones(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("media")?;
+    app.seed(seeders::dummy).await;
+
+    app.get("/").await.assert_redirect_to("/fr/");
+    assert_home_and_menus(&app, "/fr", english_menu_under("/fr"), "/fr/contacts").await;
+    assert_home_and_menus(&app, "/it", ITALIAN_MENU, "/it/contatti").await;
+    assert_every_page_opens(&app).await
+}
+
+#[laravel::test(app = french_only)]
+async fn the_only_website_locale_can_be_one_without_sample_texts(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("media")?;
+    app.seed(seeders::dummy).await;
+
+    assert_home_and_menus(&app, "/", english_menu_under(""), "/contacts").await;
+    assert_every_page_opens(&app).await
 }
 
 #[laravel::test(app = italian_only)]

@@ -1,40 +1,59 @@
-use laravel::config::Section;
-
-use crate::languages::find_language;
+use laravel::config::Env;
 
 /// What the `locale` columns hold.
 const MAX_CODE_LENGTH: usize = 10;
 
-#[derive(Clone, Section)]
+/// The Website Locales: the languages marked active in `resources/languages.json`, or the Primary Locale alone when the
+/// installation turns the multilingual website off.
+#[derive(Clone)]
 pub(crate) struct WebsiteLocales {
-    #[env("WEBSITE_LOCALES", separator = ",", default = vec!["en".into(), "it".into()])]
+    /// The active languages, whether or not the website is multilingual.
+    pub active: Vec<String>,
     pub locales: Vec<String>,
-    #[env("WEBSITE_PRIMARY_LOCALE", default = "en")]
     pub primary: String,
 }
 
 impl WebsiteLocales {
+    /// Panics on a leftover `WEBSITE_LOCALES`: ignoring it would turn a website in one language into a multilingual one
+    /// and change its addresses.
+    pub fn from_env(env: &Env, active: Vec<String>) -> Self {
+        assert!(
+            env.get::<String>("WEBSITE_LOCALES").is_none(),
+            "WEBSITE_LOCALES is no longer used: the website languages are the ones marked active in \
+             resources/languages.json. Remove it and set ERACMS_LANG_ENABLED (`false` for a website in one language, \
+             `true` for all the active ones) and WEBSITE_PRIMARY_LOCALE (the only or first language) instead",
+        );
+        let primary = env
+            .get("WEBSITE_PRIMARY_LOCALE")
+            .unwrap_or_else(|| default_primary(&active));
+        let locales = if env.get("ERACMS_LANG_ENABLED").unwrap_or(true) {
+            active.clone()
+        } else {
+            vec![primary.clone()]
+        };
+
+        Self {
+            active,
+            locales,
+            primary,
+        }
+    }
+
     /// Refuses at start what the website could not serve.
     pub fn validate(&self) {
-        assert!(!self.locales.is_empty(), "WEBSITE_LOCALES must list a language");
-        for (position, locale) in self.locales.iter().enumerate() {
+        for code in &self.active {
             assert!(
-                find_language(locale).is_some(),
-                "WEBSITE_LOCALES: `{locale}` is not a language of resources/languages.json",
-            );
-            assert!(
-                locale.len() <= MAX_CODE_LENGTH,
-                "WEBSITE_LOCALES: `{locale}` is longer than the {MAX_CODE_LENGTH} characters a language code is stored in",
-            );
-            assert!(
-                !self.locales[..position].contains(locale),
-                "WEBSITE_LOCALES lists `{locale}` more than once",
+                code.len() <= MAX_CODE_LENGTH,
+                "resources/languages.json: `{code}` cannot be active, it is longer than the {MAX_CODE_LENGTH} \
+                 characters a language code is stored in",
             );
         }
         assert!(
-            self.locales.contains(&self.primary),
-            "WEBSITE_PRIMARY_LOCALE `{}` must be listed in WEBSITE_LOCALES",
+            self.active.contains(&self.primary),
+            "WEBSITE_PRIMARY_LOCALE `{}` is not an active language. Set one of: {}. To use another, mark it active in \
+             resources/languages.json and rebuild",
             self.primary,
+            self.active.join(", "),
         );
     }
 
@@ -70,4 +89,13 @@ impl WebsiteLocales {
         }
         (&self.primary, path)
     }
+}
+
+/// English, or the first active language where English is not active.
+fn default_primary(active: &[String]) -> String {
+    active
+        .iter()
+        .find(|code| *code == "en")
+        .or(active.first())
+        .map_or_else(|| "en".to_owned(), Clone::clone)
 }

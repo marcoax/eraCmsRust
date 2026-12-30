@@ -4,6 +4,7 @@ use app::models::{
     Faq, FaqTranslation, HpSlider, HpSliderTranslation, Metric, MetricTranslation, News, NewsTranslation, Project,
     ProjectTranslation, Tag, TagTranslation, Widget, WidgetTranslation,
 };
+use app::testing::with_active_languages;
 use laravel::model::{create, update};
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -113,9 +114,7 @@ async fn the_article_list_names_the_parent_in_the_primary_locale(app: Applicatio
 }
 
 fn three_website_locales() -> Application {
-    app::testing::configure()
-        .with_env("WEBSITE_LOCALES", "en,it,fr")
-        .create()
+    with_active_languages(app::testing::configure(), &["en", "it", "fr"]).create()
 }
 
 #[laravel::test(app = three_website_locales)]
@@ -135,7 +134,7 @@ async fn clearing_one_secondary_locale_keeps_the_others(app: Application) -> lar
         .with_cookies_from(&session)
         .await
         .assert_inertia()
-        .equals("locales", json!(["en", "it", "fr"]))
+        .equals("locales", json!(["en", "fr", "it"]))
         .equals("values.secondary.it.slug", "benvenuto")
         .equals("values.secondary.fr.slug", "bienvenue");
 

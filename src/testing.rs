@@ -2,6 +2,9 @@ use laravel::Application;
 use laravel::config::database::{ConnectionConfig, Database, Source};
 use laravel::foundation::ApplicationBuilder;
 
+use crate::config::website_locales::WebsiteLocales;
+use crate::languages::languages;
+
 /// Create a fresh application for tests, reading `.env.testing` or `.env` with the overrides below.
 pub fn create() -> Application {
     configure().create()
@@ -13,6 +16,21 @@ pub fn configure() -> ApplicationBuilder {
 
 pub fn with_sections(sections: &'static [&'static crate::admin_list::ListSection]) -> ApplicationBuilder {
     without_database(sections).refresh_database()
+}
+
+/// The active languages of a test application, whichever ones `resources/languages.json` marks.
+const WEBSITE_LANGUAGES: &[&str] = &["en", "it"];
+
+/// `builder` as if `resources/languages.json` marked only `codes` active. The last call wins.
+pub fn with_active_languages(builder: ApplicationBuilder, codes: &'static [&'static str]) -> ApplicationBuilder {
+    builder.with_config(move |config, env| {
+        let active = languages()
+            .iter()
+            .filter(|language| codes.contains(&language.code.as_str()))
+            .map(|language| language.code.clone())
+            .collect();
+        config.set(WebsiteLocales::from_env(env, active));
+    })
 }
 
 /// Selects a declared filter by key when a test customizes a section.
@@ -57,7 +75,8 @@ pub fn on_committed_database_with_sections(
 }
 
 fn without_database(sections: &'static [&'static crate::admin_list::ListSection]) -> ApplicationBuilder {
-    crate::app::configure_sections(crate::admin_list::Sections(sections))
+    let builder = crate::app::configure_sections(crate::admin_list::Sections(sections));
+    with_active_languages(builder, WEBSITE_LANGUAGES)
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_envs([
             ("APP_ENV", "testing"),
@@ -66,6 +85,7 @@ fn without_database(sections: &'static [&'static crate::admin_list::ListSection]
             ("BROADCAST_CONNECTION", "discard"),
             ("CACHE_STORE", "memory"),
             ("ERACMS_PLACEHOLDER_CONTENT", "false"),
+            ("ERACMS_LANG_ENABLED", "true"),
             ("ERACMS_PASSWORD_MIN_LENGTH", "10"),
             ("ERACMS_TRUSTED_FORWARDED_HEADERS", ""),
             ("ERACMS_TRUSTED_PROXIES", ""),
@@ -77,7 +97,8 @@ fn without_database(sections: &'static [&'static crate::admin_list::ListSection]
             ("SEARCH_ENGINE", "database"),
             ("SESSION_DRIVER", "memory"),
             ("SMS_SENDER", "log"),
-            ("WEBSITE_LOCALES", "en,it"),
+            // Blank counts as unset: a leftover of the developer's `.env` would stop every test application.
+            ("WEBSITE_LOCALES", ""),
             ("WEBSITE_PRIMARY_LOCALE", "en"),
             ("WORKFLOW_STORE", "memory"),
         ])
@@ -86,7 +107,7 @@ fn without_database(sections: &'static [&'static crate::admin_list::ListSection]
 /// An application in `environment` on an empty in-memory database, for commands that depend on either: the database
 /// helpers of `configure` only run in `testing`, on a migrated database.
 pub fn on_empty_database(environment: &str) -> ApplicationBuilder {
-    crate::app::configure()
+    with_active_languages(crate::app::configure(), WEBSITE_LANGUAGES)
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_envs([
             ("APP_ENV", environment),
@@ -97,12 +118,14 @@ pub fn on_empty_database(environment: &str) -> ApplicationBuilder {
             // Blank counts as unset: inherited, these would send the test's queries to another database.
             ("DB_READ_HOSTS", ""),
             ("DB_WRITE_URL", ""),
+            ("ERACMS_LANG_ENABLED", "true"),
             ("ERACMS_PASSWORD_MIN_LENGTH", "10"),
             ("ERACMS_TRUSTED_FORWARDED_HEADERS", ""),
             ("ERACMS_TRUSTED_PROXIES", ""),
             ("INERTIA_SSR", "false"),
             ("SESSION_DRIVER", "memory"),
-            ("WEBSITE_LOCALES", "en,it"),
+            // Blank counts as unset: a leftover of the developer's `.env` would stop every test application.
+            ("WEBSITE_LOCALES", ""),
             ("WEBSITE_PRIMARY_LOCALE", "en"),
         ])
 }

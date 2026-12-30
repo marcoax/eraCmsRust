@@ -26,7 +26,9 @@ const LOGIN: &str = "/admin-era/login";
 pub const PASSWORD: &str = "Str0ng!Passw0rd";
 
 pub fn single_website_locale() -> Application {
-    app::testing::configure().with_env("WEBSITE_LOCALES", "en").create()
+    app::testing::configure()
+        .with_env("ERACMS_LANG_ENABLED", "false")
+        .create()
 }
 
 pub fn primary_italian() -> Application {
