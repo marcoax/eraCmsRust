@@ -45,7 +45,13 @@ pub fn find_admin_locale(code: &str) -> Option<&'static AdminLocale> {
 
 /// The Label `<group>.<key>` in `locale`, else in English: for what the server writes itself, such as page titles.
 pub fn admin_label<'a>(locale: &str, group: &str, key: &str, fallback: &'a str) -> &'a str {
-    catalog_translation(locale, |code| find_admin_locale(code)?.catalog[group][key].as_str()).unwrap_or(fallback)
+    label_in(admin_locales(), locale, group, key).unwrap_or(fallback)
+}
+
+fn label_in<'a>(locales: &'a [AdminLocale], locale: &str, group: &str, key: &str) -> Option<&'a str> {
+    catalog_translation(locale, |code| {
+        locales.iter().find(|locale| locale.code == code)?.catalog[group][key].as_str()
+    })
 }
 
 /// A browser tag such as `it-CH` selects `it`. Use English without a matching language.
@@ -76,7 +82,7 @@ pub fn preferred_admin_locale(accept_language: &str) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use super::{locales_with_catalogs, preferred_admin_locale};
+    use super::{label_in, locales_with_catalogs, preferred_admin_locale};
     use crate::languages::Language;
 
     #[test]
@@ -92,6 +98,32 @@ mod tests {
             locales.iter().map(|locale| locale.code.as_str()).collect::<Vec<_>>(),
             ["fr"]
         );
+    }
+
+    #[test]
+    fn a_missing_or_blank_label_is_shown_in_english() {
+        let languages = ["en", "it"].map(|code| Language {
+            code: code.into(),
+            native: code.into(),
+            active: false,
+        });
+        let catalogs = [
+            (
+                "en",
+                r#"{"section":{"missing":"News","empty":"Tags","spaces":"Roles","valid":"Articles"}}"#,
+            ),
+            ("it", r#"{"section":{"empty":"","spaces":" \t","valid":"Articoli"}}"#),
+        ];
+        let locales = locales_with_catalogs(&languages, &catalogs);
+        for (key, expected) in [
+            ("missing", Some("News")),
+            ("empty", Some("Tags")),
+            ("spaces", Some("Roles")),
+            ("valid", Some("Articoli")),
+            ("unknown", None),
+        ] {
+            assert_eq!(label_in(&locales, "it", "section", key), expected, "{key}");
+        }
     }
 
     #[test]

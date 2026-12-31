@@ -49,6 +49,29 @@ async fn laravel_request_locale_follows_each_public_address(app: Application) {
     }
 }
 
+#[laravel::test(app = multilingual)]
+async fn laravel_request_locale_matches_only_whole_literal_prefixes(app: Application) {
+    for (path, expected) in [
+        ("/it//news", "it"),
+        ("/it/admin-era/missing", "it"),
+        ("/it/api/missing", "it"),
+        ("/it/a%00", "it"),
+        ("/it%2Fnews", "en"),
+        ("/%69t/news", "en"),
+        ("/admin-era//missing", "fr"),
+        ("/admin-era/missing/", "fr"),
+        ("/admin-era/a%00", "fr"),
+        ("/admin-era-x/missing", "en"),
+        ("/admin-era%2Fmissing", "en"),
+        ("/%61dmin-era/missing/page", "en"),
+    ] {
+        app.get(path)
+            .await
+            .assert_not_found()
+            .assert_header("x-request-locale", expected);
+    }
+}
+
 #[laravel::test]
 async fn website_addresses_and_metadata_follow_the_url(app: Application) {
     app.get("/").await.assert_found().assert_redirect_to("/en/");
