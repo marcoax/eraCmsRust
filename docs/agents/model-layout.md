@@ -53,7 +53,7 @@ Every model follows the same steps, one model per PR, with no change in behaviou
 3. Declare every field with `.add(Field::…)` or `.row([…])`.
 4. Move the input, its `From<&Model>` and `ValidatesRequest` to `input.rs`, and the factory to `factory.rs`.
 5. Re-export from `mod.rs` every symbol callers imported before, and nothing more.
-6. Update the model's row in the [adoption matrix](../architecture/admin.html#adozione) and add its second-use paragraph.
+6. Update the model's row in the [capability matrix](../architecture/admin.html#matrice).
 
 Media ids follow [Attach media](admin-sections-forms.md#attach-media).
 
@@ -63,6 +63,6 @@ Media ids follow [Attach media](admin-sections-forms.md#attach-media).
 - **Checkbox defaults** come from the spec: the input's `Default` reads `Model::field_spec().checkbox_default(key)`, as `CountryInput` does, so the default lives only in `fields.rs`.
 - **A shared item whose last caller was this model** is removed in the same PR, after a search shows no caller left, as #289 did with `RequiredRelationField::rules`.
 
-## Which sections are done
+## Reference models
 
-The [adoption matrix](../architecture/admin.html#adozione) records each section's state and its exceptions, and the checklist of [#262](https://github.com/marcoax/eraCmsRust/issues/262) mirrors it. Country is the reference for a form section and Newsletter for a list-only one.
+Every section declares its fields once ([ADR 0004](../adr/0004-model-field-specification.md)). Country is the reference for a form section and Newsletter for a list-only one.
