@@ -96,4 +96,6 @@ it('links every language including the current one on a missing page', () => {
     flushSync(() => root.render(<FullScreenWebsiteLayout>{PAGE}</FullScreenWebsiteLayout>));
 
     expect(links('nav')).toEqual(['/en/', '/it/']);
+    expect(container.querySelector('nav [aria-current]')?.textContent).toBe('it');
+    expect(container.querySelector('nav [hreflang]')).toBeNull();
 });

@@ -73,7 +73,8 @@ export default function LanguageSelector({
                             hrefLang={missing ? undefined : locale}
                             lang={locale}
                             title={name}
-                            className={LOOKS[look].other}
+                            aria-current={locale === websiteLocale ? 'true' : undefined}
+                            className={locale === websiteLocale ? LOOKS[look].current : LOOKS[look].other}
                         >
                             {locale}
                         </Link>
