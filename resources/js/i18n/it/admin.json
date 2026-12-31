@@ -2,7 +2,7 @@
     "title": "eraCms",
     "footer": "© {{year}} Era Cms",
     "label": {
-        "logout": "Logout",
+        "logout": "Esci",
         "profile": "Profilo",
         "goToSite": "Vai al sito",
         "dashboard": "Dashboard",
@@ -20,15 +20,16 @@
         "failed": "Nessun Record trovato con le tue  credenziali.",
         "emailRequired": "Il campo email è richiesto.",
         "throttle_one": "Troppi tentativi di login. Riprova tra {{count}} secondo.",
+        "throttle_many": "Troppi tentativi di login. Riprova tra {{count}} secondi.",
         "throttle_other": "Troppi tentativi di login. Riprova tra {{count}} secondi.",
         "passwordRequired": "Il campo password è richiesto."
     },
     "passwordReset": {
         "forgot": "Hai dimenticato la password?",
         "sendLink": "Invia Link per reset password",
-        "submit": "Reset Password",
+        "submit": "Reimposta la password",
         "backToLogin": "Torna al login",
-        "emailPlaceholder": "E-Mail Address",
+        "emailPlaceholder": "Indirizzo email",
         "password": "Password",
         "sent": "Se presente nel nostro database, abbiamo inviato all'indirizzo email da voi inserito un link per il reset della password!",
         "token": "Token per il reset della password non valido",
@@ -47,8 +48,8 @@
         "all": "Tutte",
         "filterBySection": "Filtra per sezione",
         "noMatch": "Nessuna sezione corrisponde",
-        "website": "Website",
-        "seeWebsite": "See website"
+        "website": "Sito web",
+        "seeWebsite": "Visita il sito"
     },
     "sidebar": {
         "footer": "eraCms {{cms}} · Rust {{rust}}"
@@ -77,7 +78,7 @@
     },
     "group": {
         "cms": "Cms",
-        "shop": "Shop",
+        "shop": "Negozio",
         "communications": "Comunicazioni",
         "example": "Esempi",
         "admincms": "Amministrazione"
@@ -85,8 +86,8 @@
     "column": {
         "code": "Codice",
         "isoCode": "ISO CODE 2 digit",
-        "vat": "Vat",
-        "eu": "Eu",
+        "vat": "IVA",
+        "eu": "UE",
         "roles": "Ruoli",
         "firstName": "Nome",
         "lastName": "Cognome",
@@ -111,8 +112,8 @@
         "article": "Articolo",
         "article2": "Articolo 2",
         "image": "Immagine",
-        "readonly": "Readonly",
-        "custom": "Custom",
+        "readonly": "Sola lettura",
+        "custom": "Personalizzato",
         "color": "Colore",
         "domain": "Dominio",
         "value": "Valore",
@@ -126,16 +127,16 @@
         "message": "Messaggio",
         "status": "Stato",
         "publishedAt": "Data di pubblicazione",
-        "tags": "Tags",
+        "tags": "Tag",
         "category": "Categoria",
-        "price": "Price",
+        "price": "Prezzo",
         "fullPrice": "Prezzo pieno",
         "onSale": "In saldo",
         "product": "Prodotto",
         "products": "Prodotti"
     },
     "placeholderContent": {
-        "open": "Dummy item",
+        "open": "Elementi di esempio",
         "title": "Genera dummy item",
         "intro": "Gli elementi vengono salvati non pubblicati, compilati in ogni lingua.",
         "quantity": "Elementi",
@@ -244,10 +245,10 @@
     },
     "field": {
         "alt": "Alternative attributo",
-        "mediaCategory": "Media Category",
+        "mediaCategory": "Categoria media",
         "isoCode": "ISO CODE 2 digit",
-        "vat": "Vat %",
-        "eu": "EU",
+        "vat": "IVA %",
+        "eu": "UE",
         "passwordConfirmation": "Conferma password",
         "role": "Ruolo",
         "code": "Codice",
@@ -301,13 +302,13 @@
         "key": "Chiave",
         "unit": "Unità di misura",
         "publishedAt": "Data di pubblicazione",
-        "tags": "Tags",
+        "tags": "Tag",
         "category": "Categoria",
         "abstract": "Introduzione",
         "permalink": "Permalink",
         "sku": "SKU/Codice",
         "ean13": "EAN13",
-        "price": "Price",
+        "price": "Prezzo",
         "fullPrice": "Prezzo pieno",
         "onSale": "In saldo",
         "quantity": "Quantità",
@@ -353,8 +354,8 @@
         "deleted": "Il file è stato eliminato"
     },
     "form": {
-        "modalTitle": "EDIT - {{model}}",
-        "modalRecordTitle": "EDIT - {{model}}: {{title}}",
+        "modalTitle": "MODIFICA - {{model}}",
+        "modalRecordTitle": "MODIFICA - {{model}}: {{title}}",
         "expandModal": "Ingrandisci modale",
         "collapseModal": "Ripristina dimensione modale",
         "invalidRoles": "Seleziona almeno un ruolo consentito.",
@@ -445,7 +446,7 @@
     "cropper": {
         "zoomIn": "Ingrandisci",
         "zoomOut": "Riduci",
-        "preview": "Preview",
+        "preview": "Anteprima",
         "invalid": "L'immagine ritagliata non può essere salvata: sceglila e ritagliala di nuovo."
     }
 }
