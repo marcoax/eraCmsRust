@@ -14,8 +14,8 @@ use crate::config::company::Company;
 use crate::config::website_locales::WebsiteLocales;
 use crate::config::website_routes::CONTACTS;
 use crate::http::captcha;
-use crate::http::middleware::language_links;
 use crate::http::page_meta::{content_page_meta, title_page_meta};
+use crate::http::website_page::{Destinations, WebsitePage};
 use crate::mail::ContactRequestEmail;
 use crate::models::{Article, ArticleTranslation, Contact, ContactRequest, Setting, drop_blank};
 
@@ -38,7 +38,7 @@ struct Form {
     captcha_key: Option<String>,
 }
 
-pub async fn show(request: Request) -> laravel::Result<inertia::Page> {
+pub(crate) async fn show(request: Request) -> laravel::Result<WebsitePage> {
     let config = laravel::config();
     let locales = config.section::<WebsiteLocales>();
     let (locale, _) = locales.for_path(request.path());
@@ -51,13 +51,6 @@ pub async fn show(request: Request) -> laravel::Result<inertia::Page> {
     let title = article
         .as_ref()
         .map_or_else(|| lang::get!("Contacts"), |text| text.title.clone());
-    let website_locales = locales.is_multilingual().then(|| {
-        let pages = locales
-            .locales
-            .iter()
-            .filter_map(|code| Some((code.as_str(), locales.address(code, &CONTACTS.resolve(code, &[])?))));
-        language_links(&request, locale, pages)
-    });
     let form = match config.section::<Capabilities>().contact_form {
         true => Some(Form {
             action: locales.address(locale, &slug),
@@ -72,12 +65,12 @@ pub async fn show(request: Request) -> laravel::Result<inertia::Page> {
         None => title_page_meta(&title),
     });
 
-    Ok(inertia::render(
+    Ok(WebsitePage::render(
+        &request,
+        Destinations::Route(CONTACTS, ""),
+        &[],
         "Contacts",
         props! {
-            if let Some(links) = website_locales {
-                "websiteLocales" => inertia::always(links),
-            }
             if let Some(text) = &article {
                 "currentArticle.id" => text.article_id,
                 if let Some(parent_id) = text.article.parent_id {

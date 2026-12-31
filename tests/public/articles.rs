@@ -276,7 +276,7 @@ async fn the_breadcrumb_skips_a_published_parent_without_text_in_the_website_loc
 
 #[laravel::test]
 async fn the_language_links_lead_to_the_same_article_in_each_website_locale(app: Application) -> laravel::Result<()> {
-    Article::compose(ArticleInput {
+    let article = Article::compose(ArticleInput {
         secondary: italian("Chi siamo", "chi-siamo"),
         ..about_us()
     })
@@ -303,6 +303,16 @@ async fn the_language_links_lead_to_the_same_article_in_each_website_locale(app:
             .component("Article")
             .equals("websiteLocales", links.clone());
     }
+
+    let mut italian = article.translation_in("it").await?.unwrap();
+    update!(italian { slug: None }).await?;
+    app.get("/en/about-us")
+        .await
+        .assert_ok()
+        .assert_dont_see_html("rel=\"alternate\"")
+        .assert_inertia()
+        .equals("websiteLocales.0.href", "/en/about-us")
+        .missing("websiteLocales.1");
 
     Ok(())
 }

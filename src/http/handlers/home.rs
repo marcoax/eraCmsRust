@@ -1,17 +1,18 @@
 use laravel::head::{self, Head, Robots};
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::props;
 use laravel::prelude::Request;
 
 use crate::config::website_locales::WebsiteLocales;
 use crate::http::page_meta::content_page_meta;
 use crate::http::website_home;
+use crate::http::website_page::{Destinations, WebsitePage};
 use crate::models::{Article, drop_blank};
 
-pub async fn show(request: Request) -> laravel::Result<Page> {
+pub(crate) async fn show(request: Request) -> laravel::Result<WebsitePage> {
     let config = laravel::config();
     let (locale, _) = config.section::<WebsiteLocales>().for_path(request.path());
     let Some(text) = Article::home(locale).first().await? else {
-        return Ok(coming_soon());
+        return Ok(coming_soon(&request));
     };
 
     let subtitle = drop_blank(text.subtitle.as_deref());
@@ -25,7 +26,10 @@ pub async fn show(request: Request) -> laravel::Result<Page> {
 
     head::merge(content_page_meta(&request, (&text).into(), None));
 
-    Ok(inertia::render(
+    Ok(WebsitePage::render(
+        &request,
+        Destinations::Unchanged,
+        &[],
         "Home",
         props! {
             "currentArticle.id" => text.article_id,
@@ -55,8 +59,14 @@ pub async fn show(request: Request) -> laravel::Result<Page> {
     ))
 }
 
-fn coming_soon() -> Page {
+fn coming_soon(request: &Request) -> WebsitePage {
     head::merge(Head::new().exact_title("").robots([Robots::NoIndex]));
 
-    inertia::render("ComingSoon", props! { year => laravel::now().year() })
+    WebsitePage::render(
+        request,
+        Destinations::Unchanged,
+        &[],
+        "ComingSoon",
+        props! { year => laravel::now().year() },
+    )
 }

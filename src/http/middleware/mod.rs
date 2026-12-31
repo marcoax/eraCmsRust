@@ -10,7 +10,6 @@ pub use admin::{
     reset_locale,
 };
 pub use handle_inertia_requests::HandleInertiaRequests;
-pub(crate) use handle_inertia_requests::language_links;
 pub(crate) use website::{limit_submissions, require_capability, set_website_locale};
 
 #[middleware]

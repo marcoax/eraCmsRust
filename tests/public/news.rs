@@ -304,18 +304,33 @@ async fn the_language_selector_leads_to_the_same_news_where_it_is_visible(app: A
     let mut text = news("english", day(1)).await?.translation_in("it").await?.unwrap();
     update!(text { title: "" }).await?;
 
-    let response = app.get("/en/news/both").await;
+    let mut unslugged = news("unslugged", day(1)).await?.translation_in("it").await?.unwrap();
+    update!(unslugged { slug: None }).await?;
+
+    let response = app.get("/en/news/both?page=1").await;
     response
         .assert_inertia()
         .equals("websiteLocales.0.href", "/en/news/both")
         .equals("websiteLocales.1.href", "/it/news/it-both");
-    response.assert_see("/it/news/it-both");
+    response
+        .assert_head()
+        .link("alternate", &format!("{}/it/news/it-both", laravel::config().app.url));
 
-    app.get("/en/news/english")
-        .await
-        .assert_inertia()
-        .equals("websiteLocales.0.href", "/en/news/english")
-        .missing("websiteLocales.1");
+    for slug in ["english", "unslugged"] {
+        let path = format!("/en/news/{slug}");
+        let response = app.get(&path).await;
+        response.assert_dont_see_html("rel=\"alternate\"");
+        response
+            .assert_ok()
+            .assert_inertia()
+            .equals("websiteLocales.0.href", path)
+            .missing("websiteLocales.1");
+        app.get(format!("/it/news/it-{slug}"))
+            .await
+            .assert_not_found()
+            .assert_inertia()
+            .missing("websiteLocales");
+    }
     app.get("/en/news?page=1")
         .await
         .assert_inertia()

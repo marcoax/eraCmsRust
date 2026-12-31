@@ -1,4 +1,6 @@
 use std::panic::catch_unwind;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use crate::common::{PASSWORD, authenticated, edit_article, primary_italian};
 use app::models::{AdminUser, Article, ArticleInput, News, NewsTranslation, Tag, TagTranslation, sent};
@@ -47,7 +49,14 @@ async fn website_addresses_and_metadata_follow_the_url(app: Application) {
 }
 
 #[laravel::test]
-async fn alternate_addresses_keep_the_rest_of_the_page_url(app: Application) {
+async fn missing_pages_keep_the_path_but_drop_the_query(app: Application) {
+    app.get("/admin-era/missing/page")
+        .await
+        .assert_not_found()
+        .assert_dont_see_html("rel=\"alternate\"")
+        .assert_inertia()
+        .missing("websiteLocales");
+
     app.get("/it/missing/page?tab=2")
         .await
         .assert_not_found()
@@ -57,8 +66,8 @@ async fn alternate_addresses_keep_the_rest_of_the_page_url(app: Application) {
         .equals(
             "websiteLocales",
             json!([
-                {"locale": "en", "name": "English", "href": "/en/missing/page?tab=2"},
-                {"locale": "it", "name": "italiano", "href": "/it/missing/page?tab=2"}
+                {"locale": "en", "name": "English", "href": "/en/missing/page"},
+                {"locale": "it", "name": "italiano", "href": "/it/missing/page"}
             ]),
         );
 }
@@ -137,9 +146,9 @@ async fn every_website_locale_has_its_addresses_and_the_selector_links_them(app:
     }
 
     for (path, links) in [
-        ("/ia/", selector(["/en/", "/it/", "/ia/"])),
+        ("/ia/?page=1", selector(["/en/", "/it/", "/ia/"])),
         (
-            "/ia/news?page=1",
+            "/ia/news?tracking=x&page=1&sort=y",
             selector(["/en/news?page=1", "/it/news?page=1", "/ia/news?page=1"]),
         ),
         (
@@ -147,11 +156,11 @@ async fn every_website_locale_has_its_addresses_and_the_selector_links_them(app:
             selector(["/en/news/tags/events", "/it/news/tags/events", "/ia/news/tags/events"]),
         ),
         (
-            "/ia/news/opening-ia",
+            "/ia/news/opening-ia?page=1",
             selector(["/en/news/opening-en", "/it/news/opening-it", "/ia/news/opening-ia"]),
         ),
         (
-            "/ia/contacts",
+            "/ia/contacts?page=1",
             selector(["/en/contacts", "/it/contatti", "/ia/contacts"]),
         ),
         (
@@ -178,6 +187,77 @@ async fn every_website_locale_has_its_addresses_and_the_selector_links_them(app:
         .equals("footer.newsletter.action", "/ia/api/newsletter");
 
     Ok(())
+}
+
+#[laravel::test]
+async fn tag_links_preserve_the_encoded_segment_and_only_pagination(app: Application) {
+    for tag in ["a%2Fb", "a%252Fb", "%6Eews", "a%00", "two%20words"] {
+        let response = app.get(format!("/en/news/tags/{tag}?x=3&page=1&lang=en")).await;
+        let other = format!("/it/news/tags/{tag}?page=1");
+        response
+            .assert_ok()
+            .assert_inertia()
+            .equals("websiteLocales.1.href", other.clone());
+        response
+            .assert_head()
+            .link("alternate", &format!("{}{other}", laravel::config().app.url));
+    }
+}
+
+#[laravel::test]
+async fn news_detail_query_count_is_independent_of_the_number_of_website_locales() -> laravel::Result<()> {
+    let directory = tempfile::tempdir().unwrap();
+    let database = format!("sqlite://{}?mode=rwc", directory.path().join("news.sqlite").display());
+    let app = restarted_on(&database, &["en", "it"], "true");
+    app.command("migrate --force").await.assert_successful();
+    app.scope(async || {
+        let news = create!(News { is_active: true }).await?;
+        for (locale, slug) in [("en", "opening"), ("it", "apertura"), ("fr", "ouverture")] {
+            create!(NewsTranslation {
+                news_id: news.id,
+                locale: locale,
+                title: "Opening",
+                slug: slug,
+            })
+            .await?;
+        }
+        Ok::<_, laravel::Error>(())
+    })
+    .await?;
+    let two = detail_queries(&app, false).await;
+    let more = restarted_on(&database, &["en", "it", "ia"], "true");
+    assert_eq!(two, detail_queries(&more, false).await);
+    let four = restarted_on(&database, &["en", "it", "ia", "fr"], "true");
+    assert_eq!(two, detail_queries(&four, true).await);
+    Ok(())
+}
+
+async fn detail_queries(app: &Application, french: bool) -> usize {
+    let count = Arc::new(AtomicUsize::new(0));
+    let queries = count.clone();
+    app.scope(async move || {
+        laravel::db::listen(move |_| {
+            queries.fetch_add(1, Ordering::Relaxed);
+        });
+    })
+    .await;
+    let response = app.get("/en/news/opening").await;
+    let links = response.assert_ok().assert_inertia();
+    links.equals("websiteLocales.0.href", "/en/news/opening");
+    if french {
+        links
+            .equals("websiteLocales.1.href", "/fr/news/ouverture")
+            .equals("websiteLocales.2.href", "/it/news/apertura")
+            .missing("websiteLocales.3");
+    } else {
+        links
+            .equals("websiteLocales.1.href", "/it/news/apertura")
+            .missing("websiteLocales.2");
+    }
+    response.assert_dont_see_html("hreflang=\"ia\"");
+    let total = count.load(Ordering::Relaxed);
+    assert!(total > 0);
+    total
 }
 
 /// The same site started again, with other languages: `database` outlives each start.

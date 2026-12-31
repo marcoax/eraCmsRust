@@ -65,12 +65,21 @@ impl News {
     }
 
     /// Active, its publication date missing or reached, and with a title in this locale: there is no fallback.
+    /// Keep the conditions on the text the same as in [`News::visible_text`].
     pub(super) fn visible_in(locale: &str) -> laravel::Result<Condition> {
         let reached = News::published_at.is_null() | News::published_at.le(crate::admin_list::today()?);
         let titled =
             News::translations.exists_where(NewsTranslation::locale.eq(locale) & NewsTranslation::title.ne(""));
 
         Ok(News::is_active.eq(true) & reached & titled)
+    }
+
+    /// The text that shows this News in this Website Locale, for a News already read as visible in another one: the
+    /// part of [`News::visible_in`] that depends on the locale. It needs the translations loaded.
+    pub(crate) fn visible_text(&self, locale: &str) -> Option<&NewsTranslation> {
+        self.translations
+            .iter()
+            .find(|text| text.locale == locale && !text.title.is_empty())
     }
 }
 

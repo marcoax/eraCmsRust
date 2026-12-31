@@ -9,3 +9,4 @@ pub(crate) mod website_home;
 pub(crate) mod website_media;
 mod website_menu;
 pub(crate) mod website_news;
+pub(crate) mod website_page;
