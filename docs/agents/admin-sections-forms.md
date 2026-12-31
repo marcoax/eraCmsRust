@@ -17,30 +17,71 @@ A column without an upload field, such as a crop, only keeps the media it alread
 Every section with a form implements `AdminForm` (`src/admin_form/mod.rs`). The module re-exports field definitions from `fields.rs`, upload and crop helpers from `media.rs`, and tree helpers from `parent_tree.rs`. Setting, Country and Role fill their own columns only and declare them in `field_spec`: start from them. Domain adds translated titles; Article and Example add the shared translated text, media and relations.
 
 1. In the model's `input.rs`, derive `Default` and `Serialize` on the input. `Default` is what Create shows, unless `extra_values` says otherwise.
-2. Declare each optional column on the input as `Sometimes<Option<T>>` with `#[serde(serialize_with = "serialize_optional")]`: a field the request leaves out keeps its value, an empty one clears it. The corresponding model column keeps `Option<T>`. Keep required inputs plain unless the shared field must report its own validation message.
-   - For `RequiredTextField`, follow `RoleInput.name`. Decode into `Option<String>` so missing and blank values reach the shared required rule. Use `RequiredTextField::serialize` to show an empty string on create. In the save, read it in `prepare` with `submitted_text`.
-   - For unique text, declare the typed column in the field’s `unique` function. Use `rules_for(current_id)` in the form and bind the same field to the list writer. Test creation, retaining the current value and rejecting another record’s value.
-   - For an optional one-line text like `Setting.value`, declare the field once as `TextField` and add it with `.add(Field::text(..))` (`Field::textarea` for a textarea). The form, the rules and the inline writer use that one constant. Decode it as `Sometimes<Option<String>>`, as above. For unique text with its own messages, follow `setting::KEY`: `RequiredTextField` with a `unique` function, decoded as `Option<String>` and read with `submitted_text`. Where the list column is read-only like `Setting.key`, the list writer is omitted.
-   - For an optional text that must be unique, follow `CODE` in `src/models/widget/fields.rs`: chain `.unique(..)` on the `TextField`, add it with `Field::unique_text` and bind the same constant to the list writer where the column is editable. An empty value is stored as NULL, which any number of records may share.
-   - For text saved in upper case, follow `country::ISO_CODE`. Declare `.uppercase()` once, register it with `.add(Field::transformed_text(..))` and bind the same definition to the authorized writer. Form middleware and inline parsing transform before the uniqueness check.
-   - For `DecimalField`, follow `CountryInput.vat`: decode into `Option<Value>`, so that text that is not a number reaches the shared rules and their message, then read the number in `prepare` with `submitted_decimal`. An optional one sets `required: false`, decodes into `Sometimes<Option<Value>>` and is read with `submitted_optional_decimal`; its column sorts with `nulls_lowest_decimal`.
-   - For a relation of one record, chain `.exists(Model::id, message)` on its declaration: `FieldSpec` refuses a chosen record that is not stored, so `input.rs` adds no rule for it. For a required one, follow `country_id` in `src/models/state/fields.rs`: decode into `Option<T>`, declare it with `Field::required_relation` and read the ID with `submitted_relation` in `prepare`.
-   - For a required date, a `NOT NULL` column, declare `Field::required_date(key, message)`. Decode into `Option<String>`, so that a missing or blank date reaches the rule and its message, and read the date with `submitted_date` in `prepare`. The model column is a plain `Date`, ordered with `direction.of(..)`; show it with `date_text(Some(..))` in the form and `calendar_date(Some(..))` in the list.
-   - For a relation whose options depend on the record or the Admin User, follow `role` in `src/models/admin_user/fields.rs`. Declare the key once with `Field::relation` and, where access differs, chain `readable_by` and `writable_by` on that field. `fields` loads the options only when `can_read` allows and passes the Field Kind to `form_fields_with`, with no options otherwise. The shared page omits an unreadable key from `fields` and `values` through `omit_unreadable`, also after a refused save. Before validation the form request drops every declared key the Admin User may not write, so the input must keep the stored value of an omitted key (`Sometimes`). Where omission alone would change stored data, as `role` decoded into a `Vec`, also check `can_write` in the save. Never rely on the layout.
-   - For a scalar form like Country or Role, declare fields in display order in the model's `fields.rs` and return them from `AdminSection::field_spec`. Use `form_fields()` for rendering, `rules(rules, current_id)` for validation and `checkbox_default` for creation. Labels default to `field.<camelCaseKey>`. Chain `.label(...)` on a field to override its translation key. Declare the position with `Field::sort()`: its input is 80px wide like the one of the list's `SORT` column. `.class("...")` adds CSS classes to the control itself, `.width("...")` sets the grid width of its cell. Role uses `.row([Field::required_text(...).span(6), ...])` for the names and `.add(Field::integer("level", LEVEL))` outside the row. Each cell includes its label, hint and errors. The default span is 12, as it is on mobile. Uploads use `.add(Field::upload("image_media_id", UploadField::image))` and still need record-specific population.
-   - For a form with relations, uploads or crops, follow Example: declare every field in display order in `src/models/example/fields.rs`, with `Field::relation`, `Field::upload` and `Field::image_crop`. In `fields`, build only their Field Kinds for the record and the actor and pass them to `form_fields_with([(key, kind), ...])`, which keeps the declared order, label and requiredness. A populated key that is missing, undeclared or of a fixed kind panics. `Field::date`, `Field::time`, `Field::link`, `Field::colour` and `Field::slug` own their rules, and `Field::required_relation(key, message)` refuses a missing relation: keep no `#[validate]` on the input for a field whose rules the spec owns, so each rule is declared once. A value that cannot be decoded stops the spec rules from running, and the form shows only part of the errors: a required text therefore decodes into `Option<String>`, as `ExampleInput.title`. `Field::control(key, || FieldKind::X)` draws a fixed Field Kind with no rules, such as a value never saved: there `.required()` only draws the asterisk, and the input declares any rule the field needs, as `AdminUserInput` does for `password`. `.kind(...)` redraws a field keeping its rules (Example's copyable title), and `.tip`, `.width` and `.saved_record_only` set the layout.
-   - New sections use `.row([...])` with `span` for shared rows and `.add(Field::x(..))` for single fields.
-   - On a website with several locales, the form draws all the translated fields together in the locale panels, where the first of them is declared. Declare them next to each other, or the page order differs from the declared one.
-   - Article and Example declare `.group(Fields::seo)`. Both get the group in declaration order from `form_fields_with`. Use the same spec for primary input rules. Secondary Locale rules stay in the translated text block.
-   - Example declares `.add(Field::date_range(DateRange::new()))` and `.add(Field::coordinates(Coordinates::new()))`. Each control owns two input keys. Use `date_range!("stay")` or `coordinates!("departure")` for prefixes, or override keys individually with `start_key`, `end_key`, `lat_key` and `lng_key`. Match the typed input and record bindings to those keys. In Example omitting both or clearing both clears a saved range. A missing partner fails validation.
+2. Declare the fields in display order in the model's `fields.rs`, return them from `AdminSection::field_spec`, and give each key the input type of [Decode and read each field](#decode-and-read-each-field). [Admin fields](../admin-fields.md) lists the constructors, controls, options, rows and groups.
 3. Implement `From<&Model>` for the input in `input.rs`. It is what Edit shows.
-   - Error messages: our own are Label keys, added to the English and Italian admin catalogs. The framework uses `lang/<code>.json` for the [Admin Locale](../installation.md#adding-an-admin-locale). Add each input key to `lang/it.json` in words (`menu_title` is `menu title`; a field of `text_fields` also declares it as `#[validate(label = "menu title")]`, so every Secondary Locale panel uses the same name) with the wording of its Italian form Label. When another section already uses the key with a different Label, give the input field its own English name with `#[validate(label = "social link")]`, as `SocialInput.link`, and translate that. `tests/admin/validation_messages.rs` reports a missing one.
 4. In `form.rs`, implement `AdminForm` for `fields` and [`AdminFormProcessor`](#save-through-the-shared-process) for the save, as Country and State do. Its `insert` and `change` use `create!` and `update!`, which keep the columns checked by the compiler. Only a save that also changes the session of the Admin User who saves supplies `update_from_request`, as `src/models/admin_user/form.rs` does.
-5. Use `translated_fields!` in the model for translated text. The macro takes some names from the scope of `mod.rs`: import `Rule` and `Validate` from `laravel::validation`, and `BelongsTo` from `laravel::model`, with `Changes` and `Draft` when it declares `rich_text`, as `src/models/hp_slider/mod.rs` does. Declare `slug_and_seo` only when the section uses a slug or SEO texts, and `rich_text` only for the fields to sanitize: each works without the other. To fill a text the user leaves blank, add `generated_when_blank: { permalink: Product::full_slug }` after `slug_and_seo`: any field of `text_fields` can name an `async fn(&Record, locale, slug) -> laravel::Result<Option<String>>`, which runs in the save of each locale written, only while the field is blank. Pass the generated `TRANSLATED_ATTRIBUTES` to `FieldSpec::translated`. The form derives `perLocale` for every matching key. A required field needs a value only in the Primary Locale unless the declaration uses `required_in_each_locale()`, as Tag and Example do. For another optional translated string, add its identifier to `text_fields`, its primary input as `Sometimes<Option<String>>` with `serialize_optional`, and its form control locally. The form middleware drops translated keys the Admin User may not write from every panel. Their values stay unless the whole Secondary Locale translation is removed by clearing the title and all other writable content (#272). Each Secondary Locale has its own panel, posted as `secondary.<locale>.<field>`: loop over `WebsiteLocales::secondary()` and never name a language in the code. Test the panels, including omission and clearing. Keep uploads separate.
-   For translations or relations, mark the Secondary Locale input `#[serde(skip_serializing)]`, return those values from `extra_values`, and save them in the same transaction as the record.
-6. Test create, reopen, edit, a refused submission, and an optional field both omitted and cleared. With dependent writes, make one fail and check that nothing was saved.
+5. Name the fields for the [validation messages](#name-the-fields-in-validation-messages), and add the [translated text](#translated-text) when the section has some.
+6. Test create, reopen, edit, a refused submission, and an optional field both omitted and cleared. For unique text, test creation, retaining the current value and rejecting another record's value. With dependent writes, make one fail and check that nothing was saved.
 
 The handlers in `sections.rs` need no change.
+
+### Decode and read each field
+
+`prepare` names each key once and takes the rule from the section's `FieldSpec` (`src/field_spec/submitted.rs`):
+
+| Declared as | Input type | Read in `prepare` with | Follow |
+| --- | --- | --- | --- |
+| `required_text`, `transformed_text` | `Option<String>`, serialized with `RequiredTextField::serialize` | `submitted_text`: the transformed text | `role::NAME`, `setting::KEY` (unique), `country::ISO_CODE` (upper case) |
+| Any optional column, as `text` or `unique_text` | `Sometimes<Option<T>>` with `#[serde(serialize_with = "serialize_optional")]` | Passed as it is: omitted keeps the stored value, empty clears it | `Setting.value`, `CODE` in `src/models/widget/fields.rs` |
+| `decimal` | `Option<Value>` | `submitted_decimal` | `CountryInput.vat` |
+| `decimal` with `required: false` | `Sometimes<Option<Value>>` | `submitted_optional_decimal`: nothing when cleared, the stored number when omitted | Its column sorts with `nulls_lowest_decimal` |
+| `required_date` | `Option<String>` | `submitted_date` | The model column is a plain `Date`, ordered with `direction.of(..)`, shown with `date_text(Some(..))` in the form and `calendar_date(Some(..))` in the list |
+| `required_relation` | `Option<T>` | `submitted_relation` | `country_id` in `src/models/state/fields.rs` |
+| `checkbox` | `bool`, which refuses a missing one | Passed as it is | |
+| `checkbox` with `writable_by` | `Sometimes<bool>` | `submitted_checkbox`: the stored flag, or the declared default on a new record, when the actor may not write it or leaves it out | |
+
+The `submitted_*` readers of a required field refuse a missing value with the field's message. The loose types let a missing or malformed value reach that rule: a value that cannot be decoded stops the spec rules, and the form shows only part of the errors.
+
+- **One declaration per rule**: the form, the rules and the inline writer use the same constant. Keep no `#[validate]` on the input for a field whose rules the spec owns; `Field::control` owns none, so the input declares them, as `AdminUserInput` does for `password`.
+- **Unique text**: pass `current_id` to `rules(rules, current_id)`. An empty `unique_text` is stored as NULL, which any number of records may share.
+- **Transformed text**: the form middleware and the inline parsing transform before the uniqueness check.
+- **Relation of one record**: chain `.exists(Model::id, message)`, so `input.rs` adds no rule for it.
+- **Date range, coordinates**: each control owns two input keys: match the input and the record bindings to both. Omitting or clearing both clears a saved range in Example; a missing partner fails validation.
+
+### Populate relations, uploads and crops
+
+Follow Example. In `fields`, build only the Field Kinds that depend on the record or the actor and pass them to `form_fields_with([(key, kind), ...])`, which keeps the declared order, label and requiredness. A populated key that is missing, undeclared or of a fixed kind panics. A form with none, like Country or Role, uses `form_fields()`.
+
+### Fields only some Admin Users see or write
+
+Follow `role` in `src/models/admin_user/fields.rs`: declare the key once and chain `readable_by` and `writable_by`. Never rely on the layout.
+
+- **Reading**: `fields` loads the options only when `can_read` allows, and passes the Field Kind with no options otherwise. The shared page omits an unreadable key from `fields` and `values`, also after a refused save.
+- **Writing**: the form request drops every key the Admin User may not write before validation, so the input must keep the stored value of an omitted key (`Sometimes`). Where omission alone would change stored data, as `role` decoded into a `Vec`, also check `can_write` in the save.
+- **Limit**: a required text, decimal, date or relation cannot be protected with `writable_by` yet: its rules still ask a value of an Admin User whose key was dropped.
+
+### Name the fields in validation messages
+
+Our own messages are Label keys, added to the English and Italian admin catalogs. The framework uses `lang/<code>.json` for the [Admin Locale](../installation.md#adding-an-admin-locale).
+
+- Add each input key to `lang/it.json` in words (`menu_title` is `menu title`), with the wording of its Italian form Label. `tests/admin/validation_messages.rs` reports a missing one.
+- A field of `text_fields` also declares it as `#[validate(label = "menu title")]`, so every Secondary Locale panel uses the same name.
+- When another section already uses the key with a different Label, give the input field its own English name with `#[validate(label = "social link")]`, as `SocialInput.link`, and translate that.
+
+### Translated text
+
+Use `translated_fields!` in the model, as `src/models/hp_slider/mod.rs` does, and pass the generated `TRANSLATED_ATTRIBUTES` to `FieldSpec::translated`.
+
+- **Imports**: the macro takes `Rule` and `Validate` from `laravel::validation` and `BelongsTo` from `laravel::model` in the scope of `mod.rs`, with `Changes` and `Draft` when it declares `rich_text`.
+- **Optional parts**: declare `slug_and_seo` only when the section uses a slug or SEO texts, and `rich_text` only for the fields to sanitize. Each works without the other.
+- **Text generated when blank**: add `generated_when_blank: { permalink: Product::full_slug }` after `slug_and_seo`. Any field of `text_fields` can name an `async fn(&Record, locale, slug) -> laravel::Result<Option<String>>`, which runs in the save of each locale written, only while the field is blank.
+- **Another optional string**: add its identifier to `text_fields`, its primary input as an optional column and its form control.
+- **Order**: declare the translated fields next to each other. The locale panels draw them together, where the first of them is declared.
+- **Requiredness**: a required field needs a value only in the Primary Locale, unless it declares `required_in_each_locale()`, as Tag and Example do. The spec holds the primary rules, `Fields::seo` included; the Secondary Locale rules stay in the translated text block.
+- **Secondary Locales**: each has its own panel, posted as `secondary.<locale>.<field>`. Loop over `WebsiteLocales::secondary()` and never name a language in the code. Test the panels, including omission and clearing.
+- **Dropped keys**: the form middleware drops the translated keys the Admin User may not write from every panel. Their values stay unless the whole Secondary Locale translation is removed by clearing the title and all other writable content (#272).
+
+Mark the Secondary Locale input, and the input of a relation of several records, `#[serde(skip_serializing)]`, return those values from `extra_values`, and save them in the same transaction as the record. Keep uploads separate.
 
 ### Save through the shared process
 
@@ -54,18 +95,7 @@ The handlers in `sections.rs` need no change.
 | `insert`, `change` | `create!(Model { ..values })` and `update!(self { ..values })`: the columns are named once, in the struct | In the transaction |
 | `write_dependents` | Relations of the saved record. Left out when there are none | In the same transaction, after the record and its texts |
 
-`prepare` names each key once and takes the rule from the section's `FieldSpec` (`src/field_spec/submitted.rs`):
-
-| Declared as | Read with | Result |
-| --- | --- | --- |
-| `required_text`, `transformed_text` | `submitted_text` | The text with its transformation, refused with its message when missing |
-| `decimal` | `submitted_decimal` | The number, refused with its message when missing or not a number |
-| `decimal` with `required: false`, input `Sometimes<Option<Value>>` | `submitted_optional_decimal` | The number, nothing when cleared, the stored one when omitted |
-| `required_date` | `submitted_date` | The date, refused with its message when missing |
-| `required_relation` | `submitted_relation` | The related id, refused with its message when missing |
-| `checkbox` with `writable_by`, input `Sometimes<bool>` | `submitted_checkbox` | The stored flag, or the declared default on a new record, when the actor may not write it or leaves it out |
-
-A checkbox everyone writes stays a plain `bool` on the input, which refuses a missing one: pass it as it is. A required text, decimal, date or relation cannot be protected with `writable_by` yet: its rules still ask a value of an Admin User whose key was dropped.
+`prepare` reads the input as [Decode and read each field](#decode-and-read-each-field) says.
 
 `create_record` and `update_record` run them in one transaction. An operation that takes a lock or retries overrides those two, calls `prepare_save` first, opens its own transaction and calls `write_new` or `write_changes` inside, loading the record it changes in each attempt: calling the default `create_record` or `update_record` there would nest a transaction. `prepare_save_with` takes a `Prepared` made without an Admin User, as `src/models/article/form.rs` does. Effects outside the database go in `prepare` or after the commit.
 
