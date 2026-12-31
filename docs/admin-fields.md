@@ -145,7 +145,7 @@ The example builds the form controls. Add the matching input and save logic when
 
 - For a translated field, the form has one panel per Website Locale: the Primary Locale posts the field as its key, and each Secondary Locale as `secondary.<locale>.<field>`. A field of `text_fields` also declares its `label`, such as `#[validate(label = "subtitle")]`, so `lang/it.json` names it the same way in every panel.
 - For the translated RichText field `description`, declare `rich_text: [description]` in the model's translation declaration. The translation hooks then sanitize the HTML on create and update. Follow the [Example model](../src/models/example/mod.rs), which registers `description_2`.
-- For the protected optional field `internal_note`, use `Sometimes<Option<String>>` in the input and keep the stored value when the field is omitted. An explicit empty value from an authorized user clears it. If omission would otherwise change stored data, guard the write with `spec.can_write("internal_note", actor)`. Use this pattern with optional fields. Required text, decimal, date and relation rules still reject a missing value after the request drops the key. See [Opting a section into the form flow](agents/admin-sections.md#opting-a-section-into-the-form-flow) for the typed input and validation rules.
+- For the protected optional field `internal_note`, use `Sometimes<Option<String>>` in the input and keep the stored value when the field is omitted. An explicit empty value from an authorized user clears it. If omission would otherwise change stored data, guard the write with `spec.can_write("internal_note", actor)`. Use this pattern with optional fields. Required text, decimal, date and relation rules still reject a missing value after the request drops the key. See [Opting a section into the form flow](agents/admin-sections-forms.md#opting-a-section-into-the-form-flow) for the typed input and validation rules.
 
 ## Field constructors
 
@@ -179,7 +179,7 @@ The example builds the form controls. Add the matching input and save logic when
 
 `DateRange::new()` uses the keys `date_start` and `date_end`, and `Coordinates::new()` uses `lat` and `lng`. For other keys use `date_range!("booking")`, which gives `booking_date_start` and `booking_date_end`, `coordinates!("departure")`, or `.start_key(…)`, `.end_key(…)`, `.lat_key(…)` and `.lng_key(…)`.
 
-How `input.rs` decodes each value is in [Opting a section into the form flow](agents/admin-sections.md#opting-a-section-into-the-form-flow).
+How `input.rs` decodes each value is in [Opting a section into the form flow](agents/admin-sections-forms.md#opting-a-section-into-the-form-flow).
 
 ## Controls
 
@@ -305,4 +305,4 @@ async fn populated(
 
 `options` holds one `RelationOption { value, label }` per record that can be chosen, and `tree` comes from `admin_form::parent_tree(nodes, record_id)`. Use `admin_form::media_uploads(record)` to build all upload controls together, as in [Article](../src/models/article/form.rs). Populate the crop separately with `admin_form::image_crop`, as in [Example](../src/models/example/form.rs).
 
-Register every column that refers to media in `AdminSection::ATTACHED_MEDIA` in `list.rs`, including the column that stores the crop. The form processor claims what the input submits for each of those columns, so name the input key after the column. These steps let the shared save check for attachments across sections and claim the media before writing the record. They apply whether you populate the controls with `media_uploads(record)` or build them individually. See [Attach media](agents/admin-sections.md#attach-media) for the full save contract.
+Register every column that refers to media in `AdminSection::ATTACHED_MEDIA` in `list.rs`, including the column that stores the crop. The form processor claims what the input submits for each of those columns, so name the input key after the column. These steps let the shared save check for attachments across sections and claim the media before writing the record. They apply whether you populate the controls with `media_uploads(record)` or build them individually. See [Attach media](agents/admin-sections-forms.md#attach-media) for the full save contract.
