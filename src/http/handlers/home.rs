@@ -28,7 +28,7 @@ pub(crate) async fn show(request: Request) -> laravel::Result<WebsitePage> {
 
     Ok(WebsitePage::render(
         &request,
-        Some(Destinations::Unchanged),
+        Destinations::Unchanged,
         &[],
         "Home",
         props! {
@@ -64,7 +64,7 @@ fn coming_soon(request: &Request) -> WebsitePage {
 
     WebsitePage::render(
         request,
-        Some(Destinations::Unchanged),
+        Destinations::Unchanged,
         &[],
         "ComingSoon",
         props! { year => laravel::now().year() },

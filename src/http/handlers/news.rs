@@ -92,7 +92,7 @@ pub(super) async fn list(request: Request, tag: Option<String>) -> laravel::Resu
 
     Ok(WebsitePage::render(
         &request,
-        Some(Destinations::Route(NEWS_LIST, suffix)),
+        Destinations::Route(NEWS_LIST, suffix),
         &["page"],
         "News/Index",
         props! {
@@ -159,12 +159,7 @@ pub(crate) async fn show(request: Request) -> laravel::Result<WebsitePage> {
 
     Ok(WebsitePage::render(
         &request,
-        Some(Destinations::Record(&|code| {
-            // The record already passed the publication checks. Only the title varies by locale in News::visible_in.
-            website_news::text_in(&news, code)
-                .filter(|text| !text.title.is_empty())?
-                .page_path()
-        })),
+        Destinations::Record(&|code| news.visible_text(code)?.page_path()),
         &[],
         "News/Show",
         props! {

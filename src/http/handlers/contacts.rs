@@ -67,7 +67,7 @@ pub(crate) async fn show(request: Request) -> laravel::Result<WebsitePage> {
 
     Ok(WebsitePage::render(
         &request,
-        Some(Destinations::Route(CONTACTS, "")),
+        Destinations::Route(CONTACTS, ""),
         &[],
         "Contacts",
         props! {

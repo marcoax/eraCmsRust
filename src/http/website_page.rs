@@ -44,13 +44,13 @@ impl IntoResponse for WebsitePage {
 impl WebsitePage {
     pub(crate) fn render(
         request: &Request,
-        destinations: Option<Destinations<'_>>,
+        destinations: Destinations<'_>,
         allowed_query: &[&str],
         component: &str,
         props: impl IntoProps,
     ) -> Self {
         let mut page = inertia::render(component, props);
-        if let Some(links) = destinations.and_then(|paths| paths.links(request, allowed_query)) {
+        if let Some(links) = destinations.links(request, allowed_query) {
             page = page.with("websiteLocales", inertia::always(links));
         }
         Self(page.into_response())
@@ -65,13 +65,16 @@ pub(crate) enum Destinations<'a> {
     Unchanged,
     Route(RoutePattern, &'a str),
     Record(&'a dyn Fn(&str) -> Option<String>),
+    /// The page exists in its own language only: no selector and no alternates.
+    #[cfg_attr(not(test), expect(dead_code, reason = "no page needs it yet"))]
+    NoAlternatives,
 }
 
 impl Destinations<'_> {
     fn links(&self, request: &Request, allowed_query: &[&str]) -> Option<Vec<serde_json::Value>> {
         let config = laravel::config();
         let locales = config.section::<WebsiteLocales>();
-        if !locales.is_multilingual() {
+        if !locales.is_multilingual() || matches!(self, Self::NoAlternatives) {
             return None;
         }
         let (current, path) = locales.for_path(request.path());
@@ -96,6 +99,7 @@ impl Destinations<'_> {
                     .resolve(code, &[])
                     .map(|path| format!("{}{suffix}", locales.address(code, &path))),
                 Self::Record(address) => address(code),
+                Self::NoAlternatives => None,
             };
             let Some(mut href) = href else { continue };
             if !query.is_empty() {
@@ -121,4 +125,19 @@ pub(crate) async fn missing(request: Request) -> laravel::Result<WebsitePage> {
         inertia::share("websiteLocales", inertia::always(links))?;
     }
     Err(laravel::abort(404))
+}
+
+#[cfg(test)]
+mod tests {
+    use laravel::prelude::*;
+
+    use super::{Destinations, WebsiteLocales};
+
+    #[laravel::test(app = crate::testing::create)]
+    async fn a_page_without_alternatives_has_no_language_links(_app: Application) {
+        let request = Request::from_http(laravel::axum::http::Request::new(Default::default()));
+
+        assert!(laravel::config().section::<WebsiteLocales>().is_multilingual());
+        assert!(Destinations::NoAlternatives.links(&request, &[]).is_none());
+    }
 }

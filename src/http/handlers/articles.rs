@@ -58,9 +58,7 @@ pub(crate) async fn show(request: Request) -> laravel::Result<WebsitePage> {
 
     Ok(WebsitePage::render(
         &request,
-        Some(Destinations::Record(&|code| {
-            texts.iter().find(|text| text.locale == code)?.page_path()
-        })),
+        Destinations::Record(&|code| texts.iter().find(|text| text.locale == code)?.page_path()),
         &[],
         "Article",
         props! {
