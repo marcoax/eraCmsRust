@@ -115,6 +115,29 @@ pub fn absolute(path: &str) -> String {
     format!("{}{path}", laravel::config().app.url)
 }
 
+/// Checks that the head holds exactly the `expected` hreflang links, given as language and path.
+pub fn assert_hreflang(response: &TestResponse, expected: &[(&str, &str)]) {
+    let html = response.text();
+    let (head, _) = html.split_once("</head>").expect("rendered head");
+    let links: Vec<_> = head
+        .split('<')
+        .filter_map(|tag| tag.strip_prefix("link ")?.split_once('>'))
+        .map(|(attributes, _)| attributes)
+        .filter(|attributes| attributes.contains("hreflang="))
+        .collect();
+    assert_eq!(links.len(), expected.len(), "{links:?}");
+    for (locale, path) in expected {
+        let language = format!(r#"hreflang="{locale}""#);
+        let href = format!(r#"href="{}""#, absolute(path));
+        assert!(
+            links
+                .iter()
+                .any(|link| link.contains(r#"rel="alternate""#) && link.contains(&language) && link.contains(&href)),
+            "missing {language} {href} in {links:?}"
+        );
+    }
+}
+
 /// The ids of the list's rows, in the order shown.
 pub fn ids(page: &TestResponse) -> Vec<u64> {
     let page = page.assert_inertia();

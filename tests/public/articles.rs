@@ -1,8 +1,7 @@
-use super::website_locales::assert_hreflang;
 use std::collections::BTreeMap;
 use std::io::Cursor;
 
-use crate::common::absolute;
+use crate::common::{absolute, assert_hreflang};
 use app::admin_form::AdminSection;
 use app::models::{Article, ArticleInput, ArticleTextInput, DOCS, Domain, IMAGES, Media, MediaTranslation, sent};
 use laravel::model::{create, update};

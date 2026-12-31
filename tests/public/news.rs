@@ -1,7 +1,6 @@
 //! The News pages of the website.
 
-use super::website_locales::assert_hreflang;
-use crate::common::{primary_italian, single_website_locale};
+use crate::common::{assert_hreflang, primary_italian, single_website_locale};
 use app::admin_list::today;
 use app::models::{Article, ArticleInput, News, NewsTranslation, Tag, TagTranslation, sent};
 use laravel::model::{create, update};
@@ -328,6 +327,33 @@ async fn news_hreflang_is_reciprocal_for_translated_slugs_and_pagination(app: Ap
             ],
         );
     }
+    Ok(())
+}
+
+#[laravel::test(app = primary_italian)]
+async fn news_without_primary_locale_text_has_no_x_default(app: Application) -> laravel::Result<()> {
+    let news = create!(News { is_active: true }).await?;
+    for (locale, title, slug) in [("en", "Opening", "opening"), ("it", "", "apertura")] {
+        create!(NewsTranslation {
+            news_id: news.id,
+            locale: locale,
+            title: title,
+            slug: slug,
+        })
+        .await?;
+    }
+    let response = app.get("/en/news/opening").await;
+    assert_hreflang(response.assert_ok(), &[("en", "/en/news/opening")]);
+    response.assert_inertia().equals(
+        "websiteLocales",
+        json!([
+            {"locale": "en", "name": "English", "href": "/en/news/opening"}
+        ]),
+    );
+    app.get("/it/news/apertura")
+        .await
+        .assert_not_found()
+        .assert_dont_see_html("hreflang=");
     Ok(())
 }
 
