@@ -13,8 +13,9 @@ This is a full-stack Laravel for Rust application with an Inertia + React + Type
 ## Conventions
 
 - Keep `tests/integration.rs` as the only integration target. Extend the existing resource module first. Register a new responsibility in `tests/<area>/mod.rs` and a new area in `tests/integration.rs`. Import shared helpers from `crate::common`. This placement rule applies to the framework testing skill's examples too.
-- Before any work on an Admin Section, admin route, form, list, field or save operation, read [Extending Admin Sections](docs/agents/admin-sections.md): the second use of a capability must stay local.
-- Consult the [Admin architecture map](docs/architecture/admin.html) and check `docs/architecture-reviews/` for relevant local reviews when available.
+- Before any work on an Admin Section, admin route, form, list, field or save operation, read [Extending Admin Sections](docs/agents/admin-sections.md): the second use of a capability must stay local. Its table says which part to read for a list, a form or a new section.
+- Read narrowly: search with `grep -n` first, then read only the lines you need. Read a whole file only when the change needs all of it, one file per command, and cap long command output with `head` or `tail`.
+- For admin work, consult the part of the [Admin architecture map](docs/architecture/admin.html) the change touches, by id as [Extending Admin Sections](docs/agents/admin-sections.md) shows, and check `docs/architecture-reviews/` for relevant local reviews when available.
 - Take the behaviour of a change from the request, the sibling sections and the current code.
 - `CODING_STANDARDS.md` holds the judgement rules reviews check.
 - Check the installed framework docs first. Never guess Laravel for Rust APIs from Laravel PHP or other Rust frameworks—use the `writing-laravel-rust-apps` skill to locate and read the exact Markdown docs for the installed `laravel-rust` version.
