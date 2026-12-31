@@ -1,6 +1,6 @@
 //! The head metadata that website pages take from the SEO fields of an Article or News.
 
-use app::models::{Article, ArticleInput, ArticleTextInput, News, NewsTranslation, sent};
+use app::models::{Article, ArticleInput, ArticleTextInput, News, NewsTranslation, Tag, sent};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::validation::Sometimes::Present;
@@ -133,7 +133,7 @@ async fn the_search_engine_exclusion_applies_to_its_own_website_locale(app: Appl
 }
 
 #[laravel::test]
-async fn the_canonical_url_keeps_a_query_only_with_a_page(app: Application) -> laravel::Result<()> {
+async fn the_canonical_url_keeps_only_the_page_of_the_query(app: Application) -> laravel::Result<()> {
     Article::compose(article("home")).await?;
     Article::compose(article("about-us")).await?;
 
@@ -142,10 +142,7 @@ async fn the_canonical_url_keeps_a_query_only_with_a_page(app: Application) -> l
         ("/en/about-us", "/en/about-us"),
         ("/en/about-us/", "/en/about-us"),
         ("/en/about-us?utm_source=mail&homepage=2", "/en/about-us"),
-        (
-            "/en/about-us?page=2&utm_source=mail",
-            "/en/about-us?page=2&utm_source=mail",
-        ),
+        ("/en/about-us?page=2&utm_source=mail", "/en/about-us?page=2"),
     ] {
         app.get(path).await.assert_head().link("canonical", &url(canonical));
     }
@@ -165,6 +162,33 @@ async fn the_contacts_page_and_the_news_list_use_their_article(app: Application)
             .title(&site("Search title"))
             .meta("description", "Search description")
             .link("canonical", &url(path));
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_canonical_url_of_a_paginated_news_list_drops_other_parameters(app: Application) -> laravel::Result<()> {
+    Article::compose(article("news")).await?;
+    let tag = create!(Tag { slug: "alpha/beta" }).await?;
+    for number in 1..=5 {
+        let news = create!(News { is_active: true }).await?;
+        create!(NewsTranslation {
+            news_id: news.id,
+            locale: "en",
+            title: format!("Opening {number}"),
+            slug: format!("opening-{number}"),
+        })
+        .await?;
+        news.tags().attach(tag.id).await?;
+    }
+
+    for path in ["/en/news", "/en/news/tags/alpha%2Fbeta"] {
+        app.get(format!("{path}?utm_source=mail&page=2&sort=title"))
+            .await
+            .assert_ok()
+            .assert_head()
+            .link("canonical", &url(&format!("{path}?page=2")));
     }
 
     Ok(())

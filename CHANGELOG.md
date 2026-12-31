@@ -8,6 +8,7 @@
 
 ### Fixed
 
+- The canonical address of a website page keeps only `page` from the query string. Tracking parameters no longer make a second address of a paginated News list.
 - The Italian messages of the framework that were still in English, such as the ones about too many login attempts, are translated.
 
 ## 0.2.0-beta.1

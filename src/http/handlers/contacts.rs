@@ -61,7 +61,7 @@ pub(crate) async fn show(request: Request) -> laravel::Result<WebsitePage> {
     let map = map().await?;
 
     head::merge(match &article {
-        Some(text) => content_page_meta(&request, text.into(), None),
+        Some(text) => content_page_meta(text.into(), None),
         None => title_page_meta(&title),
     });
 

@@ -24,7 +24,7 @@ pub(crate) async fn show(request: Request) -> laravel::Result<WebsitePage> {
     let news = website_home::latest_news(locale).await?;
     let banner = website_home::banner(locale).await?;
 
-    head::merge(content_page_meta(&request, (&text).into(), None));
+    head::merge(content_page_meta((&text).into(), None));
 
     Ok(WebsitePage::render(
         &request,

@@ -1,7 +1,6 @@
 //! The head metadata of the website pages.
 
 use laravel::head::{Head, OgImage, Robots, TwitterCard};
-use laravel::prelude::Request;
 
 use crate::http::plain_text::plain_text;
 use crate::models::{ArticleTranslation, NewsTranslation, drop_blank};
@@ -37,7 +36,7 @@ macro_rules! page_meta_content {
 page_meta_content!(ArticleTranslation, NewsTranslation);
 
 /// The metadata of the page of this content: its SEO fields, or else its title and description.
-pub(crate) fn content_page_meta(request: &Request, content: PageMetaContent, title_suffix: Option<&str>) -> Head {
+pub(crate) fn content_page_meta(content: PageMetaContent, title_suffix: Option<&str>) -> Head {
     let mut title = plain_text(drop_blank(content.seo_title).unwrap_or(content.title));
     if let Some(suffix) = title_suffix {
         title = format!("{title} - {suffix}");
@@ -47,17 +46,8 @@ pub(crate) fn content_page_meta(request: &Request, content: PageMetaContent, tit
         .map(|description| limit(plain_text(description)))
         .filter(|description| !description.is_empty());
 
-    let mut head = title_page_meta(&title);
     // Only the `page` query string changes the content of a page.
-    head = if request
-        .full_url()
-        .split_once('?')
-        .is_some_and(|(_, query)| has_page(query))
-    {
-        head.canonical_url(request.full_url())
-    } else {
-        head.canonical()
-    };
+    let mut head = title_page_meta(&title).canonical_with_query(["page"]);
     if let Some(description) = description {
         head = head.description(description);
     }
@@ -74,12 +64,6 @@ pub(crate) fn title_page_meta(title: &str) -> Head {
         .title(title)
         .og_image(OgImage::new(DEFAULT_SOCIAL_IMAGE).size(1200, 630))
         .twitter_card(TwitterCard::SummaryLargeImage)
-}
-
-fn has_page(query: &str) -> bool {
-    query
-        .split('&')
-        .any(|pair| pair.split_once('=').map_or(pair, |(name, _)| name) == "page")
 }
 
 /// The first characters of `text`, closed by an ellipsis when some are left out.
