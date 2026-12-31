@@ -387,8 +387,10 @@ async fn the_language_selector_leads_to_the_same_news_where_it_is_visible(app: A
         app.get(format!("/it/news/it-{slug}"))
             .await
             .assert_not_found()
+            .assert_dont_see_html("hreflang=")
             .assert_inertia()
-            .missing("websiteLocales");
+            .equals("websiteLocales.0.href", "/en/")
+            .equals("websiteLocales.1.href", "/it/");
     }
     app.get("/en/news?page=1")
         .await

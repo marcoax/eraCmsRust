@@ -159,9 +159,11 @@ async fn an_unknown_slug_is_not_found_and_the_home_keeps_its_own_address(app: Ap
     app.get("/en/missing")
         .await
         .assert_not_found()
+        .assert_dont_see_html("hreflang=")
         .assert_inertia()
         .component("Error")
-        .missing("websiteLocales");
+        .equals("websiteLocales.0.href", "/en/")
+        .equals("websiteLocales.1.href", "/it/");
     app.get("/en/home").await.assert_not_found();
     app.get("/en/")
         .await

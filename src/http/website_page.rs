@@ -1,6 +1,7 @@
 //! Website pages declare the destinations shared by the language selector and the head.
 
 use laravel::head::{self, Head};
+use laravel::http::{Next, middleware};
 use laravel::inertia::{self, IntoProps};
 use laravel::prelude::*;
 use laravel::routing::{Handler, Route};
@@ -23,14 +24,14 @@ impl<'a> WebsiteRoutes<'a> {
     where
         F: Future<Output = laravel::Result<WebsitePage>>,
     {
-        self.0.get(uri, handler)
+        self.0.get(uri, handler).middleware(missing_page_links)
     }
 
     pub(crate) fn fallback<F, T: 'static>(&mut self, handler: impl Handler<T> + Fn(Request) -> F)
     where
         F: Future<Output = laravel::Result<WebsitePage>>,
     {
-        self.0.fallback(handler);
+        self.0.fallback(handler).middleware(missing_page_links);
     }
 }
 
@@ -124,25 +125,42 @@ impl Destinations<'_> {
                 href.push('?');
                 href.push_str(&query);
             }
-            let name = find_language(code).map_or(code, |language| &language.native);
-            links.push(LanguageLink {
-                locale: code.clone(),
-                name: name.clone(),
-                href,
-            });
+            links.push(LanguageLink::new(code, href));
         }
         Some(links)
     }
 }
 
-/// An unmatched path has no record to translate. Keep the path on the framework's error page.
-pub(crate) async fn missing(request: Request) -> laravel::Result<WebsitePage> {
-    if !laravel::config().section::<AdminPath>().prefix.contains(request.path())
-        && let Some(links) = Destinations::Unchanged.links(&request, &[])
-    {
+impl LanguageLink {
+    fn new(code: &str, href: String) -> Self {
+        let name = find_language(code).map_or(code, |language| &language.native);
+        Self {
+            locale: code.to_owned(),
+            name: name.to_owned(),
+            href,
+        }
+    }
+}
+
+pub(crate) async fn missing(_request: Request) -> laravel::Result<WebsitePage> {
+    Err(laravel::abort(404))
+}
+
+#[middleware]
+async fn missing_page_links(request: Request, next: Next) -> laravel::Result<Response> {
+    let config = laravel::config();
+    let locales = config.section::<WebsiteLocales>();
+    let is_admin = config.section::<AdminPath>().prefix.contains(request.path());
+    let response = next.run(request).await;
+    if response.status() == 404 && !is_admin && locales.is_multilingual() {
+        let links = locales
+            .locales
+            .iter()
+            .map(|code| LanguageLink::new(code, locales.address(code, "")))
+            .collect::<Vec<_>>();
         inertia::share("websiteLocales", inertia::always(links))?;
     }
-    Err(laravel::abort(404))
+    Ok(response)
 }
 
 #[cfg(test)]

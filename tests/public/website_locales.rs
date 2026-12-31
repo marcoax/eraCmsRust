@@ -49,7 +49,7 @@ async fn website_addresses_and_metadata_follow_the_url(app: Application) {
 }
 
 #[laravel::test]
-async fn missing_pages_keep_the_path_but_drop_the_query(app: Application) {
+async fn missing_website_pages_link_to_each_home_without_alternates(app: Application) {
     app.get("/admin-era/missing/page")
         .await
         .assert_not_found()
@@ -57,7 +57,7 @@ async fn missing_pages_keep_the_path_but_drop_the_query(app: Application) {
         .assert_inertia()
         .missing("websiteLocales");
 
-    app.get("/it/missing/page?tab=2")
+    app.get("/it/missing/page?page=2&tab=3")
         .await
         .assert_not_found()
         .assert_dont_see_html("hreflang=")
@@ -67,8 +67,8 @@ async fn missing_pages_keep_the_path_but_drop_the_query(app: Application) {
         .equals(
             "websiteLocales",
             json!([
-                {"locale": "en", "name": "English", "href": "/en/missing/page"},
-                {"locale": "it", "name": "italiano", "href": "/it/missing/page"}
+                {"locale": "en", "name": "English", "href": "/en/"},
+                {"locale": "it", "name": "italiano", "href": "/it/"}
             ]),
         );
 }
@@ -95,6 +95,12 @@ async fn a_single_website_locale_keeps_unprefixed_addresses_without_alternates(a
         .assert_inertia()
         .component("ComingSoon")
         .equals("websiteLocale", "it")
+        .missing("websiteLocales");
+    app.get("/missing/page?tab=2")
+        .await
+        .assert_not_found()
+        .assert_dont_see_html("hreflang=")
+        .assert_inertia()
         .missing("websiteLocales");
     app.get("/it/").await.assert_not_found();
     app.get("/en/").await.assert_not_found();
