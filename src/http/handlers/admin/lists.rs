@@ -10,7 +10,10 @@ use laravel::prelude::*;
 use serde::Serialize;
 use serde_json::Value;
 
-use super::{admin_label, list_changes, list_selections, list_suggestions, placeholder_content, sections};
+use super::{
+    admin_label, list_changes, list_exports, list_selections, list_suggestions, placeholder_content, sections,
+};
+use crate::admin_list::export::EXPORT_FORMATS;
 use crate::admin_list::{
     AdminList, Column, ColumnKind, Direction, FilterKind, FilterOption, ListPage, ListSection, ListSort, MobileRole,
     SearchField, Sections,
@@ -90,6 +93,16 @@ struct Action {
     mode: &'static str,
     url: Option<String>,
     method: &'static str,
+    /// The entries of the menu the action opens; its own `url` stays empty.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    options: Vec<ActionOption>,
+}
+
+#[derive(Serialize)]
+struct ActionOption {
+    key: &'static str,
+    label: &'static str,
+    url: String,
 }
 
 impl Action {
@@ -107,6 +120,7 @@ impl Action {
             mode: "link",
             method,
             url,
+            options: Vec::new(),
         }
     }
 }
@@ -140,10 +154,9 @@ pub async fn index<S: AdminList>(
         .filter(|size| config.page_sizes.contains(size))
         .unwrap_or(config.default_page_size);
 
-    let filtered = search.iter().try_fold(S::list_query(&admin_user), |query, field| {
-        field.apply::<S>(query, &filters)
-    })?;
-    let records = ordered::<S>(filtered, &sorts, config).paginate(per_page).await?;
+    let records = matching_records::<S>(config, &admin_user, &list, &filters)?
+        .paginate(per_page)
+        .await?;
     if records.items().is_empty() && records.total() > 0 {
         let last_page = records.last_page().to_string();
         return Ok(Redirect::to(request.full_url_with_query([("page", last_page.as_str())])).into_response());
@@ -177,7 +190,7 @@ pub async fn index<S: AdminList>(
             columns => column_props(&columns, &sorts),
             search => search_fields::<S>(&search, &filters, &page).await?,
             selectable => config.is_selectable_by(&admin_user),
-            actions => page_actions(config, &admin_user)?,
+            actions => page_actions::<S>(config, &admin_user)?,
             rows,
             "customTitles" => S::custom_titles(&page),
             pagination,
@@ -186,6 +199,25 @@ pub async fn index<S: AdminList>(
         },
     )
     .into_response())
+}
+
+/// The records of the list the query string asks for, in its order. Filters and sorts the Admin User's roles do not
+/// allow are ignored.
+pub(super) fn matching_records<S: AdminList>(
+    config: &ListSection,
+    admin_user: &AdminUser,
+    list: &ListQuery,
+    filters: &S::Filters,
+) -> laravel::Result<Builder<S>> {
+    let filtered = config
+        .search_for(admin_user)
+        .iter()
+        .try_fold(S::list_query(admin_user), |query, field| {
+            field.apply::<S>(query, filters)
+        })?;
+    let sorts = config.sorts_for(&list.order_by, &list.order_type, admin_user);
+
+    Ok(ordered::<S>(filtered, &sorts, config))
 }
 
 fn ordered<S: AdminList>(query: Builder<S>, sorts: &[ListSort], config: &ListSection) -> Builder<S> {
@@ -273,8 +305,7 @@ async fn search_fields<S: AdminList>(
     Ok(serde_json::json!({ "fields": fields, "activeCount": active_count }))
 }
 
-fn page_actions(config: &ListSection, admin_user: &AdminUser) -> laravel::Result<Vec<Action>> {
-    let actions = &config.actions;
+fn page_actions<S: AdminList>(config: &ListSection, admin_user: &AdminUser) -> laravel::Result<Vec<Action>> {
     let mut page = Vec::new();
 
     if config.can_generate_placeholder_content(admin_user) {
@@ -285,10 +316,25 @@ fn page_actions(config: &ListSection, admin_user: &AdminUser) -> laravel::Result
             mode: "dialog",
             method: "POST",
             url: Some(route!(placeholder_content::store)?),
+            options: Vec::new(),
         });
     }
-    if actions.export.allows(admin_user) {
-        page.push(Action::link("export", "list.export", "fa-file-excel", "GET", None));
+    if config.can_export(admin_user) {
+        let options = EXPORT_FORMATS
+            .iter()
+            .map(|format| {
+                Ok(ActionOption {
+                    key: format.key(),
+                    label: format.label(),
+                    url: route!(list_exports::show::<S>, format.key())?,
+                })
+            })
+            .collect::<laravel::Result<_>>()?;
+        page.push(Action {
+            mode: "menu",
+            options,
+            ..Action::link("export", "list.export", "fa-file-excel", "GET", None)
+        });
     }
     if let Some(url) = config.create_url(admin_user)? {
         page.push(Action::link("create", "list.new", "fa-plus", "GET", Some(url)));

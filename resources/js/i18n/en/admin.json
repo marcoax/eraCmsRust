@@ -218,6 +218,8 @@
         "close": "Close",
         "new": "New",
         "export": "Export",
+        "exportCsv": "CSV",
+        "exportXlsx": "Excel (.xlsx)",
         "edit": "Edit",
         "copy": "Copy",
         "view": "View",

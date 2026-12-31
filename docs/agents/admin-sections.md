@@ -69,6 +69,7 @@ What a second use declares, all in the model's own files:
 | --- | --- | --- |
 | Translated title, lookup, search and list | `TRANSLATION = Some(Translated::RECORD)` in `list.rs`, with no `title` or `list_query` | `src/models/faq/list.rs` |
 | Thumbnail column | `type Page = Thumbnails` and `thumbnails.cell(self)`; `THUMBNAIL` when `ATTACHED_MEDIA` has several columns | `src/models/faq/list.rs`, `src/models/news/list.rs` |
+| Download of the list | `EXPORT_COLUMNS` in `impl AdminList` and `export: ActionAvailability::Enabled` in `src/config/admin_list.rs`. The shared owner is `src/admin_list/export/`, where a new file format is a module, its entry in `EXPORT_FORMATS` and its label | `src/models/news/list.rs` |
 | Create and update | `impl AdminFormProcessor` in `form.rs` | `src/models/country/form.rs` |
 | Submitted values | `field_spec().submitted_*` in `prepare` | `src/models/state/form.rs` |
 | Attached Media | `ATTACHED_MEDIA`, `media_uploads(record)` in `fields` | `src/models/social/form.rs` |

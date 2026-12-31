@@ -41,6 +41,7 @@ Paths below are relative to the configured Admin Path. Substitute the section ke
 | PATCH `/list/{section}/{record}` | Every list | `edit` and an editable column visible to the Admin User |
 | DELETE `/list/{section}/{record}` | Every list | `delete` |
 | DELETE `/list/{section}` | Every list | Both `delete` and `selectable` |
+| GET `/exportlist/{section}/{format}` | Every list | `export` and declared export columns. An unknown format is a 404 |
 | GET and POST `/create/{section}` | Enabled form | `create` for opening and storing |
 | GET and PUT `/edit/{section}/{record}` | Enabled form | `edit` for opening and updating. `AdminSection::is_own_record` replaces the section role: Admin User uses it for the Profile |
 
@@ -72,7 +73,7 @@ Use `ActionAvailability` consistently. `Enabled` still requires the applicable s
 | `copy` | Disabled | Also requires `create`. No copy endpoint in #140. |
 | `view` | Disabled | Keep unavailable in all sections pending separate work. |
 | `impersonate` | Disabled | Admin Users only, `su`. `can_impersonate` decides for the list and the start request; a row shows it only where `AdminList::impersonation_url` answers. |
-| `export` | Disabled | No export endpoint in #140. |
+| `export` | Disabled | Also requires `EXPORT_COLUMNS` in the model: `can_export` decides for the list and the download. |
 | `placeholder_content` | Disabled when absent | Requires explicit configuration, the global feature switch, creation permission and the configured roles. |
 
 For Domain Value, disabling `delete` also removes selection. For Example, restrict `delete` to the current roles once and let `selectable` inherit that restriction. To allow only single deletion, disable `selectable` alone. An existing disabled placeholder for an unimplemented action must never acquire a working URL through a default.

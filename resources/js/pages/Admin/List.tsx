@@ -1,6 +1,6 @@
 // One page draws the list of every Admin Section, built from the section's entry in the central list configuration
 // (src/config/admin_list.rs). The server filters, sorts and pages: the page only builds the addresses. An action
-// without a url (export, copy, view, and create and edit of a section without a form) is drawn but stays disabled until
+// without a url (copy, view, and create and edit of a section without a form) is drawn but stays disabled until
 // it exists. "Nuovo" and "Modifica" carry the list's query string, for the form's "Torna alla lista" to come back to
 // it.
 import { Link, router, usePage } from '@inertiajs/react';
@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { leaveIfSessionEnded } from '../../components/admin/leaveIfSessionEnded';
 import { notifyAdmin, useAdminConfirm } from '../../components/admin/AdminNotifier';
 import { CELL_KINDS, cellText, type ColumnKind, type ListCell } from '../../components/admin/list/cells';
+import ExportMenu, { type ExportFormatLink } from '../../components/admin/list/ExportMenu';
 import PlaceholderContentDialog from '../../components/admin/list/PlaceholderContentDialog';
 import SearchableSelect from '../../components/admin/SearchableSelect';
 import AdminLayout from '../../layouts/AdminLayout';
@@ -53,9 +54,11 @@ type Action = {
     key: string;
     label: string;
     icon: string;
-    mode: 'link' | 'dialog';
+    mode: 'link' | 'dialog' | 'menu';
     url: string | null;
     method: 'GET' | 'POST' | 'DELETE';
+    /** The entries of a menu, their labels as Label keys. */
+    options?: ExportFormatLink[];
 };
 type ListVisitOptions = Pick<
     ComponentProps<typeof Link>,
@@ -359,18 +362,14 @@ export default function List({
                                     onGenerated={() => router.reload(listVisitOptions)}
                                 />
                             )}
-                            {exportAction && (
-                                <div className="btn-group">
-                                    <button
-                                        type="button"
-                                        className="btn btn-outline dropdown-toggle"
-                                        aria-label={label(exportAction.label)}
-                                        disabled
-                                    >
-                                        <i className={`fa-solid ${exportAction.icon}`} aria-hidden="true" />
-                                        <span className="max-md:sr-only">{label(exportAction.label)}</span>
-                                    </button>
-                                </div>
+                            {exportAction?.options && (
+                                <ExportMenu
+                                    label={label(exportAction.label)}
+                                    icon={exportAction.icon}
+                                    formats={exportAction.options}
+                                    listSearch={appliedUrl.search}
+                                    disabled={isBlocked}
+                                />
                             )}
                             {createAction?.url && (
                                 <Link

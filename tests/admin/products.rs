@@ -198,7 +198,6 @@ async fn the_list_shows_the_columns_actions_and_values(app: Application) -> lara
                 .collect::<Vec<_>>()
                 == ["export", "create"]
         })
-        .equals("actions.0.url", Value::Null)
         .satisfies("rows.0.actions", |actions: Vec<Value>| {
             actions
                 .iter()

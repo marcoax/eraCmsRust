@@ -73,6 +73,7 @@ These hold for every Admin Section that has the behaviour, unless its issue says
 - **Sort parameters**: at most three distinct sort columns. An unknown column is ignored, and a missing or unknown direction is ascending ([#234](https://github.com/marcoax/eraCmsRust/issues/234)).
 - **Missing values**: they sort below every other value, first ascending and last descending.
 - **Inline edits**: only the declared editable columns are written, with the rules of the form and the column's role checks ([#146](https://github.com/marcoax/eraCmsRust/issues/146)). An inline edit cannot empty the position.
+- **Download**: every record that matches the list's filters, in its order, without paging. Headings are written as declared, untranslated, and texts use the Primary Locale. A filter or sort closed to the role is ignored, as in the list ([#54](https://github.com/marcoax/eraCmsRust/issues/54)).
 - **Single delete**: leads back to the previous page.
 - **Bulk delete**: one request, one transaction per record. A record that cannot be deleted counts as not deleted while the others stay deleted, and the notice gives both counts. A selection holding every active superuser is partly deleted: the last one always stays (#234).
 - **Failed requests**: an HTTP or network error shows an alert inside the list, with the rows kept. After a failed delete or inline edit the alert has a "Refresh list" action and the edited cell returns to its value. The action and the refresh are one Inertia visit, so the alert claims neither outcome (#234).

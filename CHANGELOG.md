@@ -4,6 +4,8 @@
 
 ### Added
 
+- The admin lists of Pages, News, Products and Examples can be downloaded. The Export button, until now disabled, opens a menu with CSV and Excel (`.xlsx`). The file holds every record that matches the filters of the list, in the order shown and across all its pages, and is named after the section and the day, such as `news-2026-12-31.xlsx`. The CSV opens in Excel with its accents intact, and a text that starts like a formula is never run.
+- A section offers the download by declaring `EXPORT_COLUMNS` in its model and enabling the `export` action. See [Extending Admin Sections](docs/agents/admin-sections.md#the-second-use-stays-local).
 - The `eracms-rust-adding-a-language` skill lets a coding agent translate the admin, the website or both into a new language, or complete one that is partly translated. See [Available skills](docs/skills.md), a new page that lists the skills of the repository.
 
 ### Fixed

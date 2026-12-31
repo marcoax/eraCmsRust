@@ -13,6 +13,7 @@ name = "app"
 ammonia = "4"
 base64 = "0.23"
 cfb = "0.17"
+csv = "1"
 # The parser the framework reads `.env` with, which it does not re-export.
 dotenvy = "0.15"
 fast_image_resize = { version = "6", features = ["image"] }
@@ -22,6 +23,7 @@ image = { version = "0.25.10", default-features = false, features = ["jpeg", "pn
 laravel-rust = { version = "0.7", features = ["database-sqlite", "database-postgres", "redis", "sqs"] }
 mimalloc = "0.1"
 percent-encoding = "2"
+rust_xlsxwriter = "0.108"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"
@@ -32,6 +34,7 @@ tokio = { version = "1", features = ["fs", "io-util", "macros"] }
 tracing = "0.1"
 
 [dev-dependencies]
+calamine = "0.41"
 syn = { version = "2", features = ["full"] }
 tracing-subscriber = "0.3"
 tokio = { version = "1", features = ["sync"] }

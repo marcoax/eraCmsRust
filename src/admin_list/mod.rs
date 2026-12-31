@@ -6,6 +6,7 @@
 
 mod actions;
 mod columns;
+pub mod export;
 mod filters;
 mod sections;
 
@@ -24,6 +25,7 @@ pub use columns::{
 pub(crate) use columns::{
     cell_writer, created_at_column, id_column, is_active_column, list_columns, updated_at_column,
 };
+pub use export::ExportColumn;
 pub(crate) use filters::{DateFilter, DateMode, Filter, FilterOperation, FilterOptions, list_filters};
 pub use filters::{FilterKind, FilterOption, NoFilters, SearchField, Suggestion, Suggestions};
 pub use sections::{DashboardGroup, FormUrls, ListSection, SectionMenu, SectionRoutes, Sections, TopBar};
@@ -43,6 +45,9 @@ pub trait AdminList: AdminSection + ListColumns {
     /// The Attached Media whose image the list shows. A section with several must choose one: the build fails when a
     /// list with [`Thumbnails`] does not.
     const THUMBNAIL: ModelColumn<Self, Option<u64>> = only_attached_media(Self::ATTACHED_MEDIA);
+
+    /// The columns of the downloaded list, in order; a section without any cannot be exported.
+    const EXPORT_COLUMNS: &'static [ExportColumn<Self>] = &[];
 
     /// Every record the list may show, with what its cells read loaded. By default, those of a section with
     /// `AdminSection::TRANSLATION` that have a Primary Locale translation, joined for filters and ordering.

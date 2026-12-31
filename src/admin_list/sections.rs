@@ -84,6 +84,7 @@ pub struct SectionRoutes {
     pub(crate) parameter: &'static str,
     pub(crate) is_own_record: fn(&AdminUser, u64) -> bool,
     pub(crate) attached_media: AttachedMediaColumns,
+    pub(crate) has_export_columns: bool,
     pub(crate) register: fn(&mut Router, &'static ListSection),
 }
 
@@ -98,6 +99,7 @@ impl SectionRoutes {
             parameter: S::PARAMETER,
             is_own_record: S::is_own_record,
             attached_media: AttachedMediaColumns::of::<S>(),
+            has_export_columns: !S::EXPORT_COLUMNS.is_empty(),
             register: register_list_routes::<S>,
             field_spec: S::field_spec,
         }
