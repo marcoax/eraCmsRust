@@ -1,16 +1,16 @@
 //! The News pages of the website.
 
 use laravel::head;
-use laravel::inertia::{self, props};
+use laravel::inertia::props;
 use laravel::pagination::Paginator;
 use laravel::prelude::*;
 
 use crate::config::media::{CARD, LARGE, MEDIUM, SMALL};
 use crate::config::website_locales::WebsiteLocales;
-use crate::config::website_routes::{NEWS_LIST, NEWS_TAG};
-use crate::http::middleware::language_links;
+use crate::config::website_routes::NEWS_LIST;
 use crate::http::page_meta::{content_page_meta, title_page_meta};
 use crate::http::website_news::{self, TagLink};
+use crate::http::website_page::{Destinations, WebsitePage};
 use crate::models::{Article, ArticleTranslation, Media, News, NewsTranslation, Tag, drop_blank};
 
 /// The name of the list without an Article at its address.
@@ -21,12 +21,12 @@ const LATEST: u64 = 6;
 const FEATURED_EXCERPT: usize = 200;
 const GRID_EXCERPT: usize = 120;
 
-pub async fn index(request: Request) -> laravel::Result<Response> {
+pub(crate) async fn index(request: Request) -> laravel::Result<WebsitePage> {
     list(request, None).await
 }
 
 /// The list, of the News with exactly this tag slug when one is given.
-pub(super) async fn list(request: Request, tag: Option<String>) -> laravel::Result<Response> {
+pub(super) async fn list(request: Request, tag: Option<String>) -> laravel::Result<WebsitePage> {
     let config = laravel::config();
     let locales = config.section::<WebsiteLocales>();
     let (locale, _) = locales.for_path(request.path());
@@ -40,8 +40,7 @@ pub(super) async fn list(request: Request, tag: Option<String>) -> laravel::Resu
     }
     let page: Paginator<News> = query.paginate(PER_PAGE).await?;
     if page.current_page() > page.last_page() {
-        let path = request.path().to_owned();
-        return Ok(Redirect::to(path).into_response());
+        return Ok(WebsitePage::redirect(request.path()));
     }
 
     let first_page = page.current_page() == 1;
@@ -80,37 +79,23 @@ pub(super) async fn list(request: Request, tag: Option<String>) -> laravel::Resu
         }),
     });
 
-    let website_locales = locales.is_multilingual().then(|| {
-        let query = request
-            .uri()
-            .query()
-            .map_or_else(String::new, |query| format!("?{query}"));
-        let pages = locales.locales.iter().filter_map(|code| {
-            let path = match tag {
-                Some(_) => {
-                    // The tag stays as the address carries it, encoded.
-                    let path = NEWS_TAG.resolve(code, &[("tag", "tag")])?;
-                    let segment = request
-                        .path()
-                        .trim_end_matches('/')
-                        .rsplit('/')
-                        .next()
-                        .unwrap_or_default();
-                    format!("{}{segment}", path.strip_suffix("tag")?)
-                }
-                None => NEWS_LIST.resolve(code, &[])?,
-            };
-            Some((code.as_str(), format!("{}{query}", locales.address(code, &path))))
-        });
-        language_links(&request, locale, pages)
-    });
+    // Keep the tag exactly as encoded in the request, including any encoded slash.
+    let suffix = if tag.is_some() {
+        request
+            .path()
+            .strip_prefix(&list_url)
+            .or_abort(404)?
+            .trim_end_matches('/')
+    } else {
+        ""
+    };
 
-    Ok(inertia::render(
+    Ok(WebsitePage::render(
+        &request,
+        Some(Destinations::Route(NEWS_LIST, suffix)),
+        &["page"],
         "News/Index",
         props! {
-            if let Some(links) = website_locales {
-                "websiteLocales" => inertia::always(links),
-            }
             if let Some(text) = &article {
                 "currentArticle.id" => text.article_id,
                 if let Some(parent_id) = text.article.parent_id {
@@ -131,11 +116,10 @@ pub(super) async fn list(request: Request, tag: Option<String>) -> laravel::Resu
                 pagination => links,
             }
         },
-    )
-    .into_response())
+    ))
 }
 
-pub async fn show(request: Request) -> laravel::Result<inertia::Page> {
+pub(crate) async fn show(request: Request) -> laravel::Result<WebsitePage> {
     let config = laravel::config();
     let locales = config.section::<WebsiteLocales>();
     let (locale, _) = locales.for_path(request.path());
@@ -153,21 +137,6 @@ pub async fn show(request: Request) -> laravel::Result<inertia::Page> {
         .or_abort(404)?;
     let text = website_news::text_in(&news, locale).or_abort(404)?;
     let path = text.page_path().or_abort(404)?;
-
-    let website_locales = if locales.is_multilingual() {
-        let mut pages = Vec::new();
-        for code in &locales.locales {
-            let visible = News::visible(code)?.filter(News::id.eq(news.id)).exists().await?;
-            if let Some(page) = website_news::text_in(&news, code).and_then(NewsTranslation::page_path)
-                && visible
-            {
-                pages.push((code.as_str(), page));
-            }
-        }
-        Some(language_links(&request, locale, pages))
-    } else {
-        None
-    };
 
     let image = match media(news.image_media_id).await? {
         Some(media) => media.variant_url(LARGE).await,
@@ -188,12 +157,17 @@ pub async fn show(request: Request) -> laravel::Result<inertia::Page> {
 
     head::merge(content_page_meta(&request, text.into(), None));
 
-    Ok(inertia::render(
+    Ok(WebsitePage::render(
+        &request,
+        Some(Destinations::Record(&|code| {
+            // The record already passed the publication checks. Only the title varies by locale in News::visible_in.
+            website_news::text_in(&news, code)
+                .filter(|text| !text.title.is_empty())?
+                .page_path()
+        })),
+        &[],
         "News/Show",
         props! {
-            if let Some(links) = website_locales {
-                "websiteLocales" => inertia::always(links),
-            }
             if let Some(text) = &article {
                 "currentArticle.id" => text.article_id,
                 if let Some(parent_id) = text.article.parent_id {

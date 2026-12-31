@@ -1,16 +1,16 @@
 use std::borrow::Cow;
 
 use laravel::head;
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::props;
 use laravel::prelude::*;
 use percent_encoding::percent_decode_str;
 
 use crate::admin_form::AdminSection;
 use crate::config::media::MEDIUM;
 use crate::config::website_locales::WebsiteLocales;
-use crate::http::middleware::language_links;
 use crate::http::page_meta::content_page_meta;
 use crate::http::website_media::{Gallery, SideMedia};
+use crate::http::website_page::{Destinations, WebsitePage};
 use crate::models::{Article, ArticleTranslation, HOME_SLUG, Media, drop_blank, is_reserved_slug};
 
 /// An Article's page on the website.
@@ -19,7 +19,7 @@ use crate::models::{Article, ArticleTranslation, HOME_SLUG, Media, drop_blank, i
 /// With a single Website Locale this is the web fallback, which has no `{slug}` parameter, so the slug is the whole
 /// path, percent-decoded as route parameters are. A reserved slug belongs to another route there, even encoded.
 /// A decoded NUL is no slug: PostgreSQL refuses it in text, so it never reaches the lookup.
-pub async fn show(request: Request) -> laravel::Result<Page> {
+pub(crate) async fn show(request: Request) -> laravel::Result<WebsitePage> {
     let config = laravel::config();
     let locales = config.section::<WebsiteLocales>();
     let (locale, path) = locales.for_path(request.path());
@@ -34,15 +34,10 @@ pub async fn show(request: Request) -> laravel::Result<Page> {
         .await?
         .or_abort(404)?;
     let parent = parent_crumb(text.article.parent_id, locale).await?;
-    let website_locales = if locales.is_multilingual() {
-        let texts = text.article.translations().get().await?;
-        let pages = locales.locales.iter().filter_map(|code| {
-            let page = texts.iter().find(|text| &text.locale == code)?.page_path()?;
-            Some((code.as_str(), page))
-        });
-        Some(language_links(&request, locale, pages))
+    let texts = if locales.is_multilingual() {
+        text.article.translations().get().await?
     } else {
-        None
+        Vec::new()
     };
 
     let article = &text.article;
@@ -61,12 +56,14 @@ pub async fn show(request: Request) -> laravel::Result<Page> {
 
     head::merge(content_page_meta(&request, (&text).into(), None));
 
-    Ok(inertia::render(
+    Ok(WebsitePage::render(
+        &request,
+        Some(Destinations::Record(&|code| {
+            texts.iter().find(|text| text.locale == code)?.page_path()
+        })),
+        &[],
         "Article",
         props! {
-            if let Some(links) = website_locales {
-                "websiteLocales" => inertia::always(links),
-            }
             if let Some((title, url)) = parent {
                 "parent.title" => title,
                 "parent.url" => url,

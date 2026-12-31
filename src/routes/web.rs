@@ -6,6 +6,7 @@ use crate::config::website_locales::WebsiteLocales;
 use crate::config::website_routes::{CONTACTS, NEWS_LIST};
 use crate::http::handlers::{articles, contacts, home, news, news_tags, newsletter_subscriptions};
 use crate::http::middleware::{limit_submissions, require_capability, require_csrf_token, set_website_locale};
+use crate::http::website_page::{self, WebsiteRoutes};
 use crate::routes::admin;
 
 pub(crate) fn routes(
@@ -18,39 +19,45 @@ pub(crate) fn routes(
 
     if locales.is_multilingual() {
         route.redirect("/", &format!("/{}/", locales.primary));
-        for locale in &locales.locales {
-            route.get(&format!("/{locale}/"), home::show);
-            news_routes(route, locale, &format!("/{locale}"));
-            contact_routes(route, locale, &format!("/{locale}"));
-            newsletter_routes(route, &format!("/{locale}"));
-            route.get(&format!("/{locale}/{{slug}}"), articles::show);
+    }
+    for locale in &locales.locales {
+        let prefix = if locales.is_multilingual() {
+            format!("/{locale}")
+        } else {
+            String::new()
+        };
+        let contacts = CONTACTS.resolve(locale, &[]).map(|path| locales.address(locale, &path));
+        pages(&mut WebsiteRoutes::new(route), locale, &prefix, contacts.as_deref());
+        if let Some(path) = contacts {
+            contact_form(route, &path);
         }
-        route.fallback(async || laravel::abort(404));
+        newsletter_routes(route, &prefix);
+    }
+    let mut pages = WebsiteRoutes::new(route);
+    if locales.is_multilingual() {
+        pages.fallback(website_page::missing);
     } else {
-        route.get("/", home::show);
-        news_routes(route, &locales.primary, "");
-        contact_routes(route, &locales.primary, "");
-        newsletter_routes(route, "");
         // As the fallback, the Article lookup comes after the files in `public/`, which share its root.
-        route.fallback(articles::show);
+        pages.fallback(articles::show);
     }
 }
 
-fn news_routes(route: &mut Router, locale: &str, prefix: &str) {
-    let Some(path) = NEWS_LIST.resolve(locale, &[]) else {
-        return;
-    };
-    route.get(&format!("{prefix}/{path}"), news::index);
-    route.get(&format!("{prefix}/{path}/tags/{{tag}}"), news_tags::show);
-    route.get(&format!("{prefix}/{path}/{{slug}}"), news::show);
+fn pages(route: &mut WebsiteRoutes<'_>, locale: &str, prefix: &str, contacts: Option<&str>) {
+    route.get(&format!("{prefix}/"), home::show);
+    if let Some(path) = NEWS_LIST.resolve(locale, &[]) {
+        route.get(&format!("{prefix}/{path}"), news::index);
+        route.get(&format!("{prefix}/{path}/tags/{{tag}}"), news_tags::show);
+        route.get(&format!("{prefix}/{path}/{{slug}}"), news::show);
+    }
+    if let Some(path) = contacts {
+        route.get(path, contacts::show).middleware(set_website_locale);
+    }
+    if !prefix.is_empty() {
+        route.get(&format!("{prefix}/{{slug}}"), articles::show);
+    }
 }
 
-fn contact_routes(route: &mut Router, locale: &str, prefix: &str) {
-    let Some(path) = CONTACTS.resolve(locale, &[]) else {
-        return;
-    };
-    let path = format!("{prefix}/{path}");
-    route.get(&path, contacts::show).middleware(set_website_locale);
+fn contact_form(route: &mut Router, path: &str) {
     route
         .without_middleware::<PreventRequestForgery>()
         .middleware((
@@ -60,7 +67,7 @@ fn contact_routes(route: &mut Router, locale: &str, prefix: &str) {
             set_website_locale,
         ))
         .group(|route| {
-            route.post(&path, contacts::store);
+            route.post(path, contacts::store);
         });
 }
 
