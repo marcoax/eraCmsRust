@@ -65,6 +65,10 @@ jobs:
             - name: Test
               run: cargo test
 
+            # After the tests, to reuse their build of the application.
+            - name: Check that no Italian translation is missing
+              run: node .agents/skills/eracms-rust-adding-a-language/scripts/missing-translations.mjs it both
+
     frontend:
         name: Frontend
         runs-on: ubuntu-latest
