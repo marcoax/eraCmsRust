@@ -54,7 +54,7 @@ pub(crate) async fn show(request: Request) -> laravel::Result<WebsitePage> {
     };
     let url = text.page_path().map(|path| format!("{}{path}", request.origin()));
 
-    head::merge(content_page_meta(&request, (&text).into(), None));
+    head::merge(content_page_meta((&text).into(), None));
 
     Ok(WebsitePage::render(
         &request,

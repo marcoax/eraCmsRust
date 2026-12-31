@@ -72,7 +72,7 @@ pub(super) async fn list(request: Request, tag: Option<String>) -> laravel::Resu
     let article = list_article(locale).await?;
     let title = list_title(article.as_ref());
     head::merge(match &article {
-        Some(text) => content_page_meta(&request, text.into(), tag.as_deref()),
+        Some(text) => content_page_meta(text.into(), tag.as_deref()),
         None => title_page_meta(&match &tag {
             Some(tag) => format!("{title} - {tag}"),
             None => title.clone(),
@@ -155,7 +155,7 @@ pub(crate) async fn show(request: Request) -> laravel::Result<WebsitePage> {
     let article = list_article(locale).await?;
     let title = list_title(article.as_ref());
 
-    head::merge(content_page_meta(&request, text.into(), None));
+    head::merge(content_page_meta(text.into(), None));
 
     Ok(WebsitePage::render(
         &request,
