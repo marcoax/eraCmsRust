@@ -32,6 +32,7 @@ const LOOKS = {
 };
 
 interface Props {
+    error?: { status: number };
     websiteLocale: string;
     websiteLocales?: { locale: string; name: string; href: string }[];
 }
@@ -44,7 +45,8 @@ export default function LanguageSelector({
     look?: keyof typeof LOOKS;
     className?: string;
 }) {
-    const { websiteLocale, websiteLocales } = usePage<Props & Record<string, unknown>>().props;
+    const { websiteLocale, websiteLocales, error } = usePage<Props & Record<string, unknown>>().props;
+    const missing = error?.status === 404;
     const { t } = useTranslation('website');
 
     return (
@@ -54,7 +56,7 @@ export default function LanguageSelector({
                 className={`inline-flex flex-wrap items-center font-mono uppercase ${LOOKS[look].nav} ${className}`}
             >
                 {websiteLocales.map(({ locale, name, href }) =>
-                    locale === websiteLocale ? (
+                    locale === websiteLocale && !missing ? (
                         <span
                             key={locale}
                             lang={locale}
@@ -68,7 +70,7 @@ export default function LanguageSelector({
                         <Link
                             key={locale}
                             href={href}
-                            hrefLang={locale}
+                            hrefLang={missing ? undefined : locale}
                             lang={locale}
                             title={name}
                             className={LOOKS[look].other}

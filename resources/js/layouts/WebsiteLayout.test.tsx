@@ -90,3 +90,10 @@ it('keeps only the language selector around a full screen page', () => {
     expect(container.querySelector('header, footer')).toBeNull();
     expect(links('nav')).toEqual(['/en/']);
 });
+
+it('links every language including the current one on a missing page', () => {
+    inertia.props = { ...site, error: { status: 404 } };
+    flushSync(() => root.render(<FullScreenWebsiteLayout>{PAGE}</FullScreenWebsiteLayout>));
+
+    expect(links('nav')).toEqual(['/en/', '/it/']);
+});
