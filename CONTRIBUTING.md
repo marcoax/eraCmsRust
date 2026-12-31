@@ -14,9 +14,10 @@ npm test
 npm run build
 node scripts/check-migrations.mjs
 node scripts/check-lockfile-bundles.mjs
+node .agents/skills/eracms-rust-adding-a-language/scripts/missing-translations.mjs it both
 ```
 
-`cargo test` needs a running PostgreSQL server even if your site uses SQLite: some tests create and drop their own databases on it. Set `DATABASE_URL` to an account that can create databases, for example `DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres cargo test`. The Rust CI job uses PostgreSQL too. For the pre-commit hook, run `npx vp hooks enable` once per clone. See the [project conventions](AGENTS.md), [coding standards](CODING_STANDARDS.md) and [glossary](GLOSSARY.md). Keep changes focused and include regression coverage for behavior changes.
+`cargo test` needs a running PostgreSQL server even if your site uses SQLite: some tests create and drop their own databases on it. Set `DATABASE_URL` to an account that can create databases, for example `DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres cargo test`. The Rust CI job uses PostgreSQL too. The last command fails when the interface catalogs or the messages of the installed framework have no Italian translation: a new English text needs its Italian one in the same pull request. For the pre-commit hook, run `npx vp hooks enable` once per clone. See the [project conventions](AGENTS.md), [coding standards](CODING_STANDARDS.md) and [glossary](GLOSSARY.md). Keep changes focused and include regression coverage for behavior changes.
 
 Follow the [Code of Conduct](CODE_OF_CONDUCT.md) and report vulnerabilities privately as described in the [security policy](SECURITY.md).
 
