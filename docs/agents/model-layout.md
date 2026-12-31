@@ -65,4 +65,4 @@ Media ids follow [Attach media](admin-sections-forms.md#attach-media).
 
 ## Reference models
 
-Every section declares its fields once ([ADR 0004](../adr/0004-model-field-specification.md)). Country is the reference for a form section and Newsletter for a list-only one. The [capability matrix](../architecture/admin.html#matrice) records what each section declares and its exceptions.
+Every section declares its fields once ([ADR 0004](../adr/0004-model-field-specification.md)). Country is the reference for a form section and Newsletter for a list-only one.

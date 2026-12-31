@@ -127,7 +127,8 @@ flowchart LR
                                 <td class="px-3 py-2">
                                     <code>AdminList</code> in <code>mod.rs</code>; registro in <code>sections.rs</code>,
                                     colonne e formati di cella in <code>columns.rs</code>, filtri in
-                                    <code>filters.rs</code> (<code>list_filters!</code>, <code>NoFilters</code>), <code>Actions</code> e permessi in <code>actions.rs</code>.
+                                    <code>filters.rs</code> (<code>list_filters!</code>, <code>NoFilters</code>), <code>Actions</code> e permessi in <code>actions.rs</code>,
+                                    download in <code>export/</code> (dati e formati in <code>mod.rs</code>, <code>csv.rs</code>, <code>xlsx.rs</code>).
                                 </td>
                                 <td class="px-3 py-2">
                                     Un file per responsabilità.
@@ -140,7 +141,8 @@ flowchart LR
                                 <td class="px-3 py-2">
                                     <code>AdminSection</code> e <code>AdminForm</code> in <code>mod.rs</code>; campi,
                                     tab e righe in <code>fields.rs</code>, upload e ritaglio in <code>media.rs</code>,
-                                    albero dei genitori in <code>parent_tree.rs</code>.
+                                    albero dei genitori in <code>parent_tree.rs</code>, tab Media in <code>gallery.rs</code>,
+                                    salvataggio condiviso <code>AdminFormProcessor</code> in <code>processor.rs</code>.
                                 </td>
                                 <td class="px-3 py-2">
                                     Un file per responsabilità.
@@ -673,7 +675,7 @@ flowchart LR
             </section>
             <section id="matrice" class="space-y-5">
                 <h2 class="font-serif text-3xl"><span class="text-emerald-700">2.</span> Matrice delle capacità</h2>
-                <p>Una riga per voce di <code>SECTIONS</code> (<code>src/config/admin_list.rs</code>), aggiornata quando una sezione acquista una capacità o un’eccezione. Dice cosa dichiara ogni sezione. Le colonne centrali dicono quale capacità comune la sezione dichiara; l’ultima elenca le eccezioni, che restano nei file del modello. Tutte le sezioni con form usano <code>AdminFormProcessor</code>: 15 con <code>create_record</code> e <code>update_record</code> del processo, Article, Example e Admin User con una transazione propria.</p>
+                <p>Una riga per voce di <code>SECTIONS</code> (<code>src/config/admin_list.rs</code>), aggiornata quando una sezione acquista una capacità o un’eccezione. Le colonne centrali dicono quale capacità comune la sezione dichiara; l’ultima elenca le eccezioni, che restano nei file del modello. Tutte le sezioni con form usano <code>AdminFormProcessor</code>: 15 con <code>create_record</code> e <code>update_record</code> del processo, Article, Example e Admin User con una transazione propria.</p>
                 <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
                     <table class="w-full min-w-[980px] text-sm">
                         <thead class="bg-slate-100 text-slate-700">
@@ -862,8 +864,18 @@ flowchart LR
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
                                 <td class="px-3 py-2">Domain: <code>sort</code> e <code>is_active</code> su righe separate</td>
-                                <td class="px-3 py-2">Annulla la riga comune scelta in <a href="https://github.com/marcoax/eraCmsRust/issues/141">#141</a></td>
+                                <td class="px-3 py-2">Scelta del maintainer; annulla la riga comune scelta in <a href="https://github.com/marcoax/eraCmsRust/issues/141">#141</a></td>
                                 <td class="px-3 py-2">PR <a href="https://github.com/marcoax/eraCmsRust/issues/294">#294</a></td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Un <code>title</code> mancante in Article e un <code>domain</code> mancante in Domain compaiono insieme agli altri errori (<code>list.titleRequired</code>, <code>list.domainRequired</code>)</td>
+                                <td class="px-3 py-2">Il campo sta fuori da <code>#[validate]</code>, che fermerebbe la validazione prima</td>
+                                <td class="px-3 py-2">PR <a href="https://github.com/marcoax/eraCmsRust/issues/307">#307</a>, PR <a href="https://github.com/marcoax/eraCmsRust/issues/294">#294</a></td>
+                            </tr>
+                            <tr class="border-t border-slate-200 align-top">
+                                <td class="px-3 py-2">Nessuna tabella registra l’autore di una modifica (<code>created_by</code>, <code>updated_by</code>)</td>
+                                <td class="px-3 py-2"><strong>Motivo non documentato</strong> per Setting, Domain e Country; in Faq le colonne non erano compilate</td>
+                                <td class="px-3 py-2"><a href="https://github.com/marcoax/eraCmsRust/issues/142">#142</a>, <a href="https://github.com/marcoax/eraCmsRust/issues/143">#143</a>, <a href="https://github.com/marcoax/eraCmsRust/issues/203">#203</a></td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">
                                 <td class="px-3 py-2">Tag non usa <code>Field::slug</code> per lo slug</td>
