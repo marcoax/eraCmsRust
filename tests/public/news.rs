@@ -1,6 +1,7 @@
 //! The News pages of the website.
 
-use crate::common::single_website_locale;
+use super::website_locales::assert_hreflang;
+use crate::common::{primary_italian, single_website_locale};
 use app::admin_list::today;
 use app::models::{Article, ArticleInput, News, NewsTranslation, Tag, TagTranslation, sent};
 use laravel::model::{create, update};
@@ -298,6 +299,38 @@ async fn the_detail_lists_only_the_six_latest_news(app: Application) -> laravel:
     Ok(())
 }
 
+#[laravel::test(app = primary_italian)]
+async fn news_hreflang_is_reciprocal_for_translated_slugs_and_pagination(app: Application) -> laravel::Result<()> {
+    for number in 1..=5 {
+        news(&format!("opening-{number}"), day(number)).await?;
+    }
+
+    for path in ["/en/news/opening-1?tracking=x", "/it/news/it-opening-1"] {
+        let response = app.get(path).await;
+        assert_hreflang(
+            response.assert_ok(),
+            &[
+                ("en", "/en/news/opening-1"),
+                ("it", "/it/news/it-opening-1"),
+                ("x-default", "/it/news/it-opening-1"),
+            ],
+        );
+    }
+
+    for path in ["/en/news?tracking=x&page=2", "/it/news?page=2&sort=y"] {
+        let response = app.get(path).await;
+        assert_hreflang(
+            response.assert_ok(),
+            &[
+                ("en", "/en/news?page=2"),
+                ("it", "/it/news?page=2"),
+                ("x-default", "/it/news?page=2"),
+            ],
+        );
+    }
+    Ok(())
+}
+
 #[laravel::test]
 async fn the_language_selector_leads_to_the_same_news_where_it_is_visible(app: Application) -> laravel::Result<()> {
     news("both", day(1)).await?;
@@ -319,7 +352,7 @@ async fn the_language_selector_leads_to_the_same_news_where_it_is_visible(app: A
     for slug in ["english", "unslugged"] {
         let path = format!("/en/news/{slug}");
         let response = app.get(&path).await;
-        response.assert_dont_see_html("rel=\"alternate\"");
+        assert_hreflang(&response, &[("en", &path), ("x-default", &path)]);
         response
             .assert_ok()
             .assert_inertia()

@@ -12,6 +12,56 @@ use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
+pub(super) fn assert_hreflang(response: &TestResponse, expected: &[(&str, &str)]) {
+    let html = response.text();
+    let (head, _) = html.split_once("</head>").expect("rendered head");
+    let origin = &laravel::config().app.url;
+    let links: Vec<_> = head
+        .split('<')
+        .filter_map(|tag| tag.strip_prefix("link ")?.split_once('>'))
+        .map(|(attributes, _)| attributes)
+        .filter(|attributes| attributes.contains("hreflang="))
+        .collect();
+    assert_eq!(links.len(), expected.len(), "{links:?}");
+    for (locale, path) in expected {
+        let language = format!(r#"hreflang="{locale}""#);
+        let href = format!(r#"href="{origin}{path}""#);
+        assert!(
+            links
+                .iter()
+                .any(|link| link.contains(r#"rel="alternate""#) && link.contains(&language) && link.contains(&href)),
+            "missing {language} {href} in {links:?}"
+        );
+    }
+}
+
+#[laravel::test(app = three_languages)]
+async fn invisible_primary_news_has_no_default_destination(app: Application) -> laravel::Result<()> {
+    let news = create!(News { is_active: true }).await?;
+    for (locale, title, slug) in [("en", "Opening", "opening"), ("it", "", "apertura")] {
+        create!(NewsTranslation {
+            news_id: news.id,
+            locale: locale,
+            title: title,
+            slug: slug,
+        })
+        .await?;
+    }
+    let response = app.get("/en/news/opening").await;
+    assert_hreflang(response.assert_ok(), &[("en", "/en/news/opening")]);
+    response.assert_inertia().equals(
+        "websiteLocales",
+        json!([
+            {"locale": "en", "name": "English", "href": "/en/news/opening"}
+        ]),
+    );
+    app.get("/it/news/apertura")
+        .await
+        .assert_not_found()
+        .assert_dont_see_html("hreflang=");
+    Ok(())
+}
+
 #[laravel::test]
 async fn website_addresses_and_metadata_follow_the_url(app: Application) {
     app.get("/").await.assert_found().assert_redirect_to("/en/");
@@ -60,6 +110,7 @@ async fn missing_pages_keep_the_path_but_drop_the_query(app: Application) {
     app.get("/it/missing/page?tab=2")
         .await
         .assert_not_found()
+        .assert_dont_see_html("hreflang=")
         .assert_inertia()
         .component("Error")
         .equals("websiteLocale", "it")
