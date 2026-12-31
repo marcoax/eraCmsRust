@@ -1,4 +1,4 @@
-// The open state and keyboard behaviour of the admin navbar's dropdown menus.
+// The open state and keyboard behaviour of the admin's dropdown menus.
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
 export function useDropdownMenu() {

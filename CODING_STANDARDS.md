@@ -6,6 +6,18 @@ Judgement rules a reviewer checks on every change. Mechanical rules (formatting,
 
 Ask what a second section using the same capability would change, and check it against [The second use stays local](docs/agents/admin-sections.md#the-second-use-stays-local). Each exception to the common save flow needs an observable domain reason.
 
+## Interchangeable variants share one data source
+
+When a capability has several interchangeable variants (the file formats of an export, payment methods, shipping types), keep three parts apart:
+
+- **One source of data.** The input is prepared once, in a neutral type that names no variant. Variants never query or reshape it on their own.
+- **One implementation per variant**, in its own module, behind a common trait. A rule that belongs to one variant lives in its implementation.
+- **One registry.** Accepted keys, routes, menus and options derive from the list of implementations.
+
+A new variant costs its module, its registry entry and its labels. A `match` on the variant in a handler, or a second preparation of the same data, is the signal that a part is in the wrong place. Introduce the trait when at least two variants exist or are part of the agreed scope, not for a single one.
+
+Why: a variant added later must not put the existing ones at risk (#54).
+
 ## A comment states only what the code guarantees
 
 A doc comment or comment may claim a guarantee (an order, a uniqueness, an invariant, a security property) only when the code or a test enforces it; otherwise rewrite it as an intention or drop it.

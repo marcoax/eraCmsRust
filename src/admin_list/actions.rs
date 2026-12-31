@@ -5,8 +5,8 @@ use laravel::errors::Status;
 use super::ListSection;
 use crate::models::AdminUser;
 
-/// The row and list actions of a section. `export` (#54), `copy` (#60) and `view` are drawn as configured but stay
-/// disabled until they exist.
+/// The row and list actions of a section. `copy` (#60) and `view` are drawn as configured but stay disabled until they
+/// exist.
 pub struct Actions {
     /// Storing asks for edit access, unless creation requires a section role even for `su`.
     pub store_requires_section_role: bool,
@@ -91,6 +91,8 @@ pub enum SectionAccess {
     ListEdit,
     Delete,
     DeleteSelection,
+    /// Download the list.
+    Export,
 }
 
 /// A request the roles of an Admin User do not allow.
@@ -124,6 +126,7 @@ impl ListSection {
             SectionAccess::ListEdit => self.can_edit(user),
             SectionAccess::Delete => self.can_delete(user),
             SectionAccess::DeleteSelection => self.is_selectable_by(user),
+            SectionAccess::Export => self.can_export(user),
         };
         if allowed {
             return Ok(());
@@ -191,6 +194,11 @@ impl ListSection {
     /// Whether the Admin User may impersonate from this section; `AdminList::impersonation_url` then decides each row.
     pub fn can_impersonate(&self, user: &AdminUser) -> bool {
         self.is_open_to(user) && self.actions.impersonate.allows(user)
+    }
+
+    /// Whether the Admin User may download the list, which needs the columns of `AdminList::EXPORT_COLUMNS`.
+    pub fn can_export(&self, user: &AdminUser) -> bool {
+        self.routes.has_export_columns && self.is_open_to(user) && self.actions.export.allows(user)
     }
 
     pub(crate) fn can_generate_placeholder_content(&self, user: &AdminUser) -> bool {

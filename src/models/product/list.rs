@@ -7,8 +7,8 @@ use super::{Category, Product, ProductTranslation};
 use crate::admin_fields::{BooleanField, SortField};
 use crate::admin_form::AdminSection;
 use crate::admin_list::{
-    self, AdminList, Column, ColumnKind, MobileRole, NoFilters, SORT, Thumbnails, cell_writer, created_at_column,
-    id_column, is_active_column, list_columns, updated_at_column,
+    self, AdminList, Column, ColumnKind, ExportColumn, MobileRole, NoFilters, SORT, Thumbnails, cell_writer,
+    created_at_column, id_column, is_active_column, list_columns, updated_at_column,
 };
 use crate::field_spec::FieldSpec;
 use crate::models::{AdminUser, HasTranslations, Translated, TranslationBuilder};
@@ -32,6 +32,11 @@ impl AdminList for Product {
     type Filters = NoFilters;
     type Page = Thumbnails;
     const THUMBNAIL: ModelColumn<Self, Option<u64>> = Self::image_media_id;
+    const EXPORT_COLUMNS: &'static [ExportColumn<Self>] = &[
+        ExportColumn::text("Code", |product| product.code.clone()),
+        ExportColumn::integer("id", |product| product.id),
+        ExportColumn::text("Title", |product| Some(product.translation.title.clone())),
+    ];
 
     fn list_query(_: &AdminUser) -> Builder<Self> {
         Self::query()

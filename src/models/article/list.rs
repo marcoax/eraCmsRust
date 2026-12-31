@@ -10,8 +10,8 @@ use super::{Article, ArticleHasChildren, ArticleTranslation};
 use crate::admin_fields::{BooleanField, SortField};
 use crate::admin_form::AdminSection;
 use crate::admin_list::{
-    self, AdminList, Column, ColumnKind, Filter, FilterOption, SORT, Thumbnails, cell_writer, created_at_column,
-    id_column, is_active_column, list_columns, list_filters, updated_at_column,
+    self, AdminList, Column, ColumnKind, ExportColumn, Filter, FilterOption, SORT, Thumbnails, cell_writer,
+    created_at_column, id_column, is_active_column, list_columns, list_filters, updated_at_column,
 };
 use crate::field_spec::FieldSpec;
 use crate::models::{Translated, TranslationBuilder};
@@ -64,6 +64,15 @@ impl AdminList for Article {
 
     type Page = Thumbnails;
     const THUMBNAIL: ModelColumn<Self, Option<u64>> = Article::image_media_id;
+    const EXPORT_COLUMNS: &'static [ExportColumn<Self>] = &[
+        ExportColumn::integer("id", |article| article.id),
+        ExportColumn::text("parent", |article| {
+            article.parent.as_ref().map(|parent| parent.translation.title.clone())
+        }),
+        ExportColumn::text("Title", |article| Some(article.translation.title.clone())),
+        ExportColumn::text("Slug", |article| article.translation.slug.clone()),
+        ExportColumn::text("Sort", |article| Some(article.sort.to_string())),
+    ];
 
     fn list_query(_user: &crate::models::AdminUser) -> Builder<Article> {
         Article::query()

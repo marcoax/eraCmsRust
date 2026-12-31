@@ -7,7 +7,7 @@ use super::{News, NewsTranslation, Tag};
 use crate::admin_fields::{BooleanField, SortField};
 use crate::admin_form::AdminSection;
 use crate::admin_list::{
-    self, AdminList, Column, ColumnKind, DateFilter, DateMode, Filter, SORT, Thumbnails, cell_writer,
+    self, AdminList, Column, ColumnKind, DateFilter, DateMode, ExportColumn, Filter, SORT, Thumbnails, cell_writer,
     created_at_column, is_active_column, list_columns, list_filters, updated_at_column,
 };
 use crate::field_spec::FieldSpec;
@@ -48,6 +48,15 @@ impl AdminList for News {
     type Filters = NewsFilters;
     type Page = Thumbnails;
     const THUMBNAIL: ModelColumn<Self, Option<u64>> = Self::image_media_id;
+    const EXPORT_COLUMNS: &'static [ExportColumn<Self>] = &[
+        ExportColumn::integer("id", |news| news.id),
+        ExportColumn::date("published_at", "%Y-%m-%d 00:00:00", |news| news.published_at),
+        ExportColumn::text("Title", |news| Some(news.translation.title.clone())),
+        ExportColumn::text("Description", |news| news.translation.description.clone()),
+        ExportColumn::text("Slug", |news| news.translation.slug.clone()),
+        ExportColumn::text("Sort", |news| news.sort.map(|sort| sort.to_string())),
+        ExportColumn::timestamp("created_at", "%Y-%m-%d %H:%M:%S", |news| news.created_at),
+    ];
 
     fn list_query(_: &AdminUser) -> Builder<Self> {
         Self::query().join_translation().with(Self::tags.with(Tag::translation))

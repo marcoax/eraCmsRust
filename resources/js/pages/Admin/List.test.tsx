@@ -279,3 +279,48 @@ it('the impersonate action posts to its address', () => {
     expect(button.getAttribute('aria-label')).toContain('Impersonate');
     expect(inertia.router.post).toHaveBeenCalledWith('/admin-era/impersonate/adminusers/7');
 });
+
+it('the export menu downloads each format with the filters and the sort, without the paging', () => {
+    inertia.url =
+        '/admin-era/list/articles?title=A%26B&order_by[]=title&order_type[]=desc&order_by[]=sort&order_type[]=asc&per_page=50&page=2';
+    const props = makeProps();
+    props.actions = [
+        {
+            key: 'export',
+            label: 'list.export',
+            icon: 'fa-file-excel',
+            mode: 'menu',
+            url: null,
+            method: 'GET',
+            options: [
+                { key: 'csv', label: 'list.exportCsv', url: '/admin-era/exportlist/articles/csv' },
+                { key: 'xlsx', label: 'list.exportXlsx', url: '/admin-era/exportlist/articles/xlsx' },
+            ],
+        },
+    ];
+    const container = renderList(props, createAdminI18n('it'));
+    const trigger = container.querySelector<HTMLButtonElement>('button[aria-label="Esporta"]')!;
+    const entries = () => Array.from(container.querySelectorAll<HTMLAnchorElement>('[role="menuitem"]'));
+    expect(entries()).toEqual([]);
+
+    flushSync(() => trigger.click());
+
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    expect(entries().map((entry) => entry.textContent)).toEqual(['CSV', 'Excel (.xlsx)']);
+    entries().forEach((entry, index) => {
+        const url = new URL(entry.getAttribute('href')!, 'http://admin.invalid');
+        expect(url.pathname).toBe(`/admin-era/exportlist/articles/${['csv', 'xlsx'][index]}`);
+        expect([...url.searchParams]).toEqual([
+            ['title', 'A&B'],
+            ['order_by[]', 'title'],
+            ['order_type[]', 'desc'],
+            ['order_by[]', 'sort'],
+            ['order_type[]', 'asc'],
+        ]);
+    });
+
+    const entry = entries()[0]!;
+    entry.addEventListener('click', (event) => event.preventDefault());
+    flushSync(() => entry.click());
+    expect(entries()).toEqual([]);
+});

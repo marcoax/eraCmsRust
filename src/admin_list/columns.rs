@@ -19,7 +19,7 @@ use crate::models::{AdminUser, IMAGES, Media};
 
 const DATE_FORMAT: &str = "%d/%m/%Y";
 /// The timezone of the dates the list shows.
-const TIME_ZONE: &str = "Europe/Rome";
+pub(super) const TIME_ZONE: &str = "Europe/Rome";
 
 pub type CellSave = Pin<Box<dyn Future<Output = laravel::Result<()>> + Send>>;
 

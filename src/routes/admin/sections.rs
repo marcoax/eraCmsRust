@@ -6,7 +6,7 @@ use crate::admin_form::{AdminForm, AdminFormProcessor};
 use crate::admin_list::{AdminList, ListSection, SectionAccess};
 use crate::field_spec::FieldSpec;
 use crate::http::handlers::admin::{
-    gallery_media, gallery_media_forms, gallery_orders, list_changes, list_selections, lists, sections,
+    gallery_media, gallery_media_forms, gallery_orders, list_changes, list_exports, list_selections, lists, sections,
 };
 use crate::http::middleware::require_section_role;
 use crate::models::{AdminUser, Media};
@@ -20,6 +20,12 @@ pub(crate) fn register_list_routes<S: AdminList>(route: &mut Router, section: &'
     route
         .get(&list, lists::index::<S>)
         .middleware(access(SectionAccess::List));
+    route
+        .get(
+            &format!("/exportlist/{}/{{format}}", S::SECTION),
+            list_exports::show::<S>,
+        )
+        .middleware(access(SectionAccess::Export));
     write_routes(route).group(|route| {
         route
             .patch(&record, list_changes::update::<S>)

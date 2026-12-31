@@ -219,6 +219,8 @@
         "close": "Chiudi",
         "new": "Nuovo",
         "export": "Esporta",
+        "exportCsv": "CSV",
+        "exportXlsx": "Excel (.xlsx)",
         "edit": "Modifica",
         "copy": "Copia",
         "view": "Vedi",

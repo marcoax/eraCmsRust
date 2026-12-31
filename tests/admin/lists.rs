@@ -210,7 +210,10 @@ async fn the_examples_list_is_drawn_from_its_configuration_entry(app: Applicatio
         .equals(
             "actions",
             json!([
-                { "key": "export", "label": "list.export", "icon": "fa-file-excel", "mode": "link", "url": null, "method": "GET" },
+                { "key": "export", "label": "list.export", "icon": "fa-file-excel", "mode": "menu", "url": null, "method": "GET", "options": [
+                    { "key": "csv", "label": "list.exportCsv", "url": absolute("/admin-era/exportlist/examples/csv") },
+                    { "key": "xlsx", "label": "list.exportXlsx", "url": absolute("/admin-era/exportlist/examples/xlsx") },
+                ] },
                 { "key": "create", "label": "list.new", "icon": "fa-plus", "mode": "link", "url": absolute("/admin-era/create/examples"), "method": "GET" },
             ]),
         )

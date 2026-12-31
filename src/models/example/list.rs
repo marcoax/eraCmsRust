@@ -6,9 +6,9 @@ use super::{Example, ExampleTranslation};
 use crate::admin_fields::SortField;
 use crate::admin_form::AdminSection;
 use crate::admin_list::{
-    self, AdminList, Column, ColumnKind, DateFilter, DateMode, Filter, FilterOption, FilterOptions, ListPage, SORT,
-    Suggestion, Thumbnails, cell_writer, created_at_column, id_column, is_active_column, list_columns, list_filters,
-    updated_at_column,
+    self, AdminList, Column, ColumnKind, DateFilter, DateMode, ExportColumn, Filter, FilterOption, FilterOptions,
+    ListPage, SORT, Suggestion, Thumbnails, cell_writer, created_at_column, id_column, is_active_column, list_columns,
+    list_filters, updated_at_column,
 };
 use crate::config::website_locales::WebsiteLocales;
 use crate::field_spec::FieldSpec;
@@ -108,6 +108,12 @@ impl AdminList for Example {
 
     type Page = ExamplesPage;
     const THUMBNAIL: ModelColumn<Self, Option<u64>> = Example::image_media_id;
+    const EXPORT_COLUMNS: &'static [ExportColumn<Self>] = &[
+        ExportColumn::integer("id", |example| example.id),
+        ExportColumn::text("Title", |example| Some(example.translation.title.clone())),
+        ExportColumn::text("Slug", |example| example.translation.slug.clone()),
+        ExportColumn::text("Sort", |example| Some(example.sort.to_string())),
+    ];
 
     fn custom_titles(page: &ExamplesPage) -> &[String] {
         &page.custom_titles
