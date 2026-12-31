@@ -16,7 +16,7 @@ A new section needs all three. The lists and forms parts each end with the *Deci
 
 Start with the part of the [Admin architecture map](../architecture/admin.html) the change touches. If `docs/architecture-reviews/` exists locally, read the reviews relevant to the issue or capability. Check their findings against the current code, ADRs and issue decisions before relying on them.
 
-The map is about 180 KB of HTML. Print one part as text, by its id:
+The map is about 75 KB of HTML. Print one part as text, by its id:
 
 ```sh
 awk -v id=matrice '/<(section|h3)[^>]* id="/{p=index($0,"id=\""id"\"")} p' docs/architecture/admin.html | sed 's/<[^>]*>//g' | grep '[^[:space:]]'
