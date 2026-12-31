@@ -25,8 +25,9 @@ jobs:
         runs-on: ubuntu-latest
         services:
             postgres:
-                # The official image's AWS mirror: Docker Hub rate-limits GitHub runners.
-                image: public.ecr.aws/docker/library/postgres:18-alpine
+                # Our copy of the official image, published by postgres-image.yml: Docker Hub and its AWS mirror
+                # limit downloads from GitHub runners.
+                image: ghcr.io/marcoax/eracmsrust-postgres:18-alpine
                 env:
                     POSTGRES_PASSWORD: password
                     POSTGRES_DB: laravel

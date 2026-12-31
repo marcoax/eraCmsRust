@@ -1,0 +1,39 @@
+name: PostgreSQL image
+
+# Copies the PostgreSQL image the CI tests with to this repository's registry: the public ones refuse downloads
+# from GitHub runners. Run it by hand to take a newer PostgreSQL 18.
+on:
+    workflow_dispatch:
+    push:
+        paths:
+            - .github/workflows/postgres-image.yml
+
+permissions:
+    packages: write
+
+concurrency:
+    group: ${{ github.workflow }}
+
+jobs:
+    copy:
+        name: Copy
+        runs-on: ubuntu-latest
+        env:
+            SOURCE: public.ecr.aws/docker/library/postgres:18-alpine
+            TARGET: ghcr.io/marcoax/eracmsrust-postgres:18-alpine
+        steps:
+            - name: Download the official image
+              run: |
+                  for wait in 30 60 120 240 0; do
+                      docker pull "$SOURCE" && exit 0
+                      sleep "$wait"
+                  done
+                  exit 1
+
+            - name: Publish the copy
+              env:
+                  GITHUB_TOKEN: ${{ github.token }}
+              run: |
+                  echo "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+                  docker tag "$SOURCE" "$TARGET"
+                  docker push "$TARGET"
