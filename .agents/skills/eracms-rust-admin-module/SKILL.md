@@ -5,7 +5,7 @@ description: Add a new Admin Section to eraCmsRust, for a new entity or an exist
 
 # New Admin Section
 
-Answer in the language of the request. [Extending Admin Sections](../../../docs/agents/admin-sections.md) is the **guide**: it owns the registration steps, action defaults, access rules, form flow and evidence. Read it in full first; this skill adds the order of work, the plan and the checks.
+Answer in the language of the request. [Extending Admin Sections](../../../docs/agents/admin-sections.md) is the **guide**: it owns the registration steps, action defaults, access rules, form flow and evidence. Read it in full first, with its three parts (new section, lists, forms); this skill adds the order of work, the plan and the checks.
 
 `--maintainer-test` adds a manual test by the user at the end of step 5. It is off by default.
 
