@@ -45,6 +45,13 @@ pub(crate) fn find_language(code: &str) -> Option<&'static Language> {
     languages().iter().find(|language| language.code == code)
 }
 
+/// Application catalogs fall back to English when a translation is missing or blank.
+pub(crate) fn catalog_translation<'a>(locale: &str, lookup: impl Fn(&str) -> Option<&'a str>) -> Option<&'a str> {
+    [locale, "en"]
+        .into_iter()
+        .find_map(|code| lookup(code).filter(|text| !text.trim().is_empty()))
+}
+
 /// The codes of the languages marked active, in the order of the list.
 pub(crate) fn active_languages() -> Vec<String> {
     languages()
@@ -58,7 +65,25 @@ pub(crate) fn active_languages() -> Vec<String> {
 mod tests {
     use std::collections::HashSet;
 
-    use super::{Language, languages};
+    use super::{Language, catalog_translation, languages};
+
+    #[test]
+    fn only_nonblank_catalog_translations_override_english() {
+        for (translation, expected) in [
+            (None, "contacts"),
+            (Some(""), "contacts"),
+            (Some("  \t\n"), "contacts"),
+            (Some("contatti"), "contatti"),
+        ] {
+            let path = catalog_translation("it", |code| match code {
+                "it" => translation,
+                "en" => Some("contacts"),
+                _ => None,
+            });
+            assert_eq!(path, Some(expected));
+        }
+        assert_eq!(catalog_translation("it", |_| Some(" ")), None);
+    }
 
     #[test]
     fn a_language_is_active_only_when_marked() {

@@ -17,6 +17,12 @@ pub(crate) fn routes(
 ) {
     admin::routes(route, &admin_path.prefix, sections);
 
+    route
+        .middleware(set_website_locale)
+        .group(|route| website(route, locales));
+}
+
+fn website(route: &mut Router, locales: &WebsiteLocales) {
     if locales.is_multilingual() {
         route.redirect("/", &format!("/{}/", locales.primary));
     }
@@ -50,7 +56,7 @@ fn pages(route: &mut WebsiteRoutes<'_>, locale: &str, prefix: &str, contacts: Op
         route.get(&format!("{prefix}/{path}/{{slug}}"), news::show);
     }
     if let Some(path) = contacts {
-        route.get(path, contacts::show).middleware(set_website_locale);
+        route.get(path, contacts::show);
     }
     if !prefix.is_empty() {
         route.get(&format!("{prefix}/{{slug}}"), articles::show);
@@ -64,7 +70,6 @@ fn contact_form(route: &mut Router, path: &str) {
             limit_submissions("contact-form", "default", 5),
             require_capability(|capabilities| capabilities.contact_form),
             require_csrf_token,
-            set_website_locale,
         ))
         .group(|route| {
             route.post(path, contacts::store);
@@ -79,7 +84,6 @@ fn newsletter_routes(route: &mut Router, prefix: &str) {
             limit_submissions("newsletter", "newsletter", 5),
             require_capability(|capabilities| capabilities.newsletter),
             require_csrf_token,
-            set_website_locale,
         ))
         .group(|route| {
             route.post(&path, newsletter_subscriptions::store);

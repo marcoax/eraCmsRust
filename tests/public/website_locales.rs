@@ -7,10 +7,70 @@ use app::models::{AdminUser, Article, ArticleInput, News, NewsTranslation, Tag, 
 use app::seeders;
 use app::testing::{on_empty_database_for_pages, with_active_languages};
 use laravel::foundation::ApplicationBuilder;
+use laravel::http::{Next, Request, Response, middleware};
 use laravel::model::create;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::Value;
+
+#[middleware]
+async fn report_locale(request: Request, next: Next) -> Response {
+    let response = next.run(request).await;
+    response.with_header("x-request-locale", laravel::lang::locale())
+}
+
+fn observing_locale() -> ApplicationBuilder {
+    app::testing::configure()
+        .with_env("APP_LOCALE", "fr")
+        .with_middleware(|middleware, _| {
+            middleware.web(|web| {
+                web.append(report_locale);
+            });
+        })
+}
+
+fn multilingual() -> Application {
+    observing_locale().create()
+}
+
+#[laravel::test(app = multilingual)]
+async fn laravel_request_locale_follows_each_public_address(app: Application) {
+    for (path, expected) in [
+        ("/it/", "it"),
+        ("/en/news", "en"),
+        ("/it/news/missing", "it"),
+        ("/en/missing", "en"),
+        ("/it/contatti", "it"),
+        ("/it/missing/page", "it"),
+        ("/admin-era/missing/page", "fr"),
+        ("/unknown/path", "en"),
+    ] {
+        app.get(path).await.assert_header("x-request-locale", expected);
+    }
+}
+
+#[laravel::test(app = multilingual)]
+async fn laravel_request_locale_matches_only_whole_literal_prefixes(app: Application) {
+    for (path, expected) in [
+        ("/it//news", "it"),
+        ("/it/admin-era/missing", "it"),
+        ("/it/api/missing", "it"),
+        ("/it/a%00", "it"),
+        ("/it%2Fnews", "en"),
+        ("/%69t/news", "en"),
+        ("/admin-era//missing", "fr"),
+        ("/admin-era/missing/", "fr"),
+        ("/admin-era/a%00", "fr"),
+        ("/admin-era-x/missing", "en"),
+        ("/admin-era%2Fmissing", "en"),
+        ("/%61dmin-era/missing/page", "en"),
+    ] {
+        app.get(path)
+            .await
+            .assert_not_found()
+            .assert_header("x-request-locale", expected);
+    }
+}
 
 #[laravel::test]
 async fn website_addresses_and_metadata_follow_the_url(app: Application) {
@@ -79,9 +139,19 @@ async fn the_root_redirect_uses_the_configured_primary_locale(app: Application) 
 }
 
 fn only_italian() -> Application {
-    app::testing::configure()
+    observing_locale()
         .with_envs([("ERACMS_LANG_ENABLED", "false"), ("WEBSITE_PRIMARY_LOCALE", "it")])
         .create()
+}
+
+#[laravel::test(app = only_italian)]
+async fn laravel_request_locale_on_unprefixed_pages_excludes_admin_errors(app: Application) {
+    for path in ["/", "/news", "/contatti", "/missing", "/missing/page"] {
+        app.get(path).await.assert_header("x-request-locale", "it");
+    }
+    app.get("/admin-era/missing/page")
+        .await
+        .assert_header("x-request-locale", "fr");
 }
 
 #[laravel::test(app = only_italian)]

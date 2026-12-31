@@ -261,6 +261,12 @@ async fn the_sixth_submission_in_a_minute_is_refused_with_a_message(app: Applica
             "errors.newsletter.form",
             "Too many requests. Please try again in a minute.",
         );
+    let response = submit_to(&app, PAGINA, "/it/api/newsletter", request()).await;
+    app.get(PAGINA)
+        .with_cookies_from(&response)
+        .await
+        .assert_inertia()
+        .equals("errors.newsletter.form", "Troppe richieste. Riprova tra un minuto.");
     app.assert_database_count("newsletters", 0).await;
     Ok(())
 }
