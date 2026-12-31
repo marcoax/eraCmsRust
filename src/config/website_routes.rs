@@ -3,11 +3,10 @@
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
+use crate::languages::catalog_translation;
+
 /// Each catalog as its language code and its JSON, written by `build.rs`.
 const CATALOGS: &[(&str, &str)] = include!(concat!(env!("OUT_DIR"), "/route_catalogs.rs"));
-
-/// The language of the paths a catalog does not translate.
-const FALLBACK: &str = "en";
 
 static PATHS: LazyLock<HashMap<&str, HashMap<String, String>>> = LazyLock::new(|| {
     CATALOGS
@@ -40,9 +39,7 @@ impl RoutePattern {
     /// The path in `locale`, without slashes around it, in English where `locale` does not translate it. `None` when a
     /// segment has no slug or the path is longer than a permalink may be: an address with a hole would lead nowhere.
     pub(crate) fn resolve(&self, locale: &str, slugs: &[(&str, &str)]) -> Option<String> {
-        let translated = [locale, FALLBACK]
-            .into_iter()
-            .find_map(|code| PATHS.get(code)?.get(self.key))?;
+        let translated = translated_path(locale, self.key)?;
         let pattern = format!("{translated}{}", self.tail);
         let segments: Option<Vec<&str>> = pattern
             .split('/')
@@ -64,6 +61,10 @@ impl RoutePattern {
     }
 }
 
+fn translated_path(locale: &str, key: &str) -> Option<&'static str> {
+    catalog_translation(locale, |code| PATHS.get(code)?.get(key).map(String::as_str))
+}
+
 /// Whether the slug stands as one path segment: it has the characters the slug fields accept.
 fn is_segment(slug: &str) -> bool {
     !slug.is_empty()
@@ -74,7 +75,7 @@ fn is_segment(slug: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{CONTACTS, PATHS, PRODUCT, PROJECT, is_segment};
+    use super::{CONTACTS, PATHS, PRODUCT, PROJECT, is_segment, translated_path};
     use crate::config::admin_path::RESERVED_PREFIXES;
 
     #[test]
@@ -94,13 +95,14 @@ mod tests {
     #[test]
     fn every_translated_path_is_a_safe_address() {
         for (code, paths) in PATHS.iter() {
-            for (key, path) in paths {
+            for key in paths.keys() {
                 let placeholders: &[&str] = match key.as_str() {
                     "contacts" | "news" => &[],
                     "products" => &["{category}", "{product}"],
                     "projects" => &["{project}"],
                     _ => panic!("{code}: unknown path `{key}`"),
                 };
+                let path = translated_path(code, key).expect("a translated path or an English fallback");
                 let segments: Vec<&str> = path.split('/').collect();
                 let (first, rest) = segments.split_first().expect("split gives a segment");
                 assert!(

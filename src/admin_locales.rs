@@ -4,7 +4,7 @@ use std::sync::LazyLock;
 
 use serde_json::Value;
 
-use crate::languages::{Language, languages};
+use crate::languages::{Language, catalog_translation, languages};
 
 /// Each catalog as its language code and its JSON, written by `build.rs`.
 const CATALOGS: &[(&str, &str)] = include!(concat!(env!("OUT_DIR"), "/admin_catalogs.rs"));
@@ -45,10 +45,7 @@ pub fn find_admin_locale(code: &str) -> Option<&'static AdminLocale> {
 
 /// The Label `<group>.<key>` in `locale`, else in English: for what the server writes itself, such as page titles.
 pub fn admin_label<'a>(locale: &str, group: &str, key: &str, fallback: &'a str) -> &'a str {
-    [locale, "en"]
-        .into_iter()
-        .find_map(|code| find_admin_locale(code)?.catalog[group][key].as_str())
-        .unwrap_or(fallback)
+    catalog_translation(locale, |code| find_admin_locale(code)?.catalog[group][key].as_str()).unwrap_or(fallback)
 }
 
 /// A browser tag such as `it-CH` selects `it`. Use English without a matching language.

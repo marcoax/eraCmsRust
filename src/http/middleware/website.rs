@@ -7,6 +7,7 @@ use laravel::prelude::*;
 use laravel::rate_limit::TooManyAttempts;
 use laravel::validation::InvalidInput;
 
+use crate::config::admin_path::AdminPath;
 use crate::config::capabilities::Capabilities;
 use crate::config::website_locales::WebsiteLocales;
 
@@ -14,8 +15,11 @@ use crate::config::website_locales::WebsiteLocales;
 #[middleware]
 pub async fn set_website_locale(request: Request, next: Next) -> laravel::Result<Response> {
     let config = laravel::config();
-    let (locale, _) = config.section::<WebsiteLocales>().for_path(request.path());
-    lang::set_locale(locale);
+    // The website fallback also receives unmatched admin addresses.
+    if !config.section::<AdminPath>().prefix.contains(request.path()) {
+        let (locale, _) = config.section::<WebsiteLocales>().for_path(request.path());
+        lang::set_locale(locale);
+    }
 
     Ok(next.run(request).await)
 }
@@ -45,7 +49,6 @@ pub async fn limit_submissions(
     form: &'static str,
     per_minute: u32,
 ) -> laravel::Result<Response> {
-    let path = request.path().to_owned();
     let expects_json = request.expects_json();
     let result = Throttle::per_minute(per_minute)
         .bucket(bucket)
@@ -54,8 +57,6 @@ pub async fn limit_submissions(
 
     match result {
         Err(error) if !expects_json && error.downcast_ref::<TooManyAttempts>().is_some() => {
-            let config = laravel::config();
-            lang::set_locale(config.section::<WebsiteLocales>().for_path(&path).0);
             let mut errors = InvalidInput::new().for_form(form);
             errors.add("form", lang::get!("Too many requests. Please try again in a minute."));
 
