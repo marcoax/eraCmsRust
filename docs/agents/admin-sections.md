@@ -26,10 +26,8 @@ awk -v id=matrice '/<(section|h3)[^>]* id="/{p=index($0,"id=\""id"\"")} p' docs/
 | --- | --- |
 | Request flow, registry and shared owners | `architettura` |
 | Inline edits, form flow | `inline`, `form` |
-| State of each area, adoption by section | `stato`, `adozione` |
-| What each section declares, second use of a capability | `matrice`, `dichiarazioni`, `secondo-uso` |
+| What each section declares | `matrice` |
 | Decisions taken, intended differences, open decisions | `decisioni`, `differenze`, `aperte` |
-| History of the migration | `arrivo`, `verifica-319` |
 
 1. Trace the operation from section configuration and field spec through rendering, authorization, validation and the database write. For a changed field, follow both the form and the list.
 2. Identify the shared behaviour, the declaration that enables it and any genuine exception. Check a second section with the same capability. State which files the second use would touch.
@@ -79,7 +77,7 @@ What a second use declares, all in the model's own files:
 | Many-to-many relation | `sync` in `write_dependents` | `src/models/example/form.rs` |
 | Own locks or retries | own transaction around `write_new` and `write_changes` | `src/models/example/form.rs` |
 
-The map shows the [merged diff of each second use](../architecture/admin.html#secondo-uso). Update the matrix row when a section gains a capability or an exception.
+Update the matrix row when a section gains a capability or an exception.
 
 ## Registration and access
 
@@ -87,6 +85,6 @@ The map shows the [merged diff of each second use](../architecture/admin.html#se
 
 ## Evidence for review
 
-When a change affects responsibilities, request flows, architectural decisions or migration status, update the corresponding sections and diagrams in the [Admin architecture map](../architecture/admin.html). Keep proposals separate from verified behaviour and identify the revision covered by any test results.
+When a change affects responsibilities, request flows or architectural decisions, update the corresponding sections and diagrams in the [Admin architecture map](../architecture/admin.html). Keep proposals separate from verified behaviour. The map holds no status or history: that stays in the issues.
 
 Use the existing HTTP feature suites for admin sections, forms, lists and the affected models. Take login, authenticated requests and list rows from `tests/common/mod.rs`: a helper stays in its own file only when it differs on purpose. Assert visible values, errors, redirects and reloaded records, including unchanged siblings on failure. Verify authorization through direct requests. Include the second-use diff and explain any new shared capability. Passing tests alone cannot establish that the second use stays local.
