@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::io::Cursor;
 
-use crate::common::absolute;
+use crate::common::{absolute, assert_hreflang};
 use app::admin_form::AdminSection;
 use app::models::{Article, ArticleInput, ArticleTextInput, DOCS, Domain, IMAGES, Media, MediaTranslation, sent};
 use laravel::model::{create, update};
@@ -288,15 +288,21 @@ async fn the_language_links_lead_to_the_same_article_in_each_website_locale(app:
         ..Default::default()
     })
     .await?;
-    let origin = &laravel::config().app.url;
     let links = json!([
         {"locale": "en", "name": "English", "href": "/en/about-us"},
         {"locale": "it", "name": "italiano", "href": "/it/chi-siamo"}
     ]);
 
-    for (path, other) in [("/en/about-us", "/it/chi-siamo"), ("/it/chi-siamo", "/en/about-us")] {
+    for path in ["/en/about-us", "/it/chi-siamo"] {
         let response = app.get(path).await;
-        response.assert_head().link("alternate", &format!("{origin}{other}"));
+        assert_hreflang(
+            &response,
+            &[
+                ("en", "/en/about-us"),
+                ("it", "/it/chi-siamo"),
+                ("x-default", "/en/about-us"),
+            ],
+        );
         response
             .assert_ok()
             .assert_inertia()
@@ -306,10 +312,10 @@ async fn the_language_links_lead_to_the_same_article_in_each_website_locale(app:
 
     let mut italian = article.translation_in("it").await?.unwrap();
     update!(italian { slug: None }).await?;
-    app.get("/en/about-us")
-        .await
+    let response = app.get("/en/about-us").await;
+    assert_hreflang(&response, &[("en", "/en/about-us"), ("x-default", "/en/about-us")]);
+    response
         .assert_ok()
-        .assert_dont_see_html("rel=\"alternate\"")
         .assert_inertia()
         .equals("websiteLocales.0.href", "/en/about-us")
         .missing("websiteLocales.1");
@@ -324,7 +330,7 @@ async fn the_language_links_leave_out_a_website_locale_without_the_article_page(
     Article::compose(about_us()).await?;
 
     let response = app.get("/en/about-us?tab=2").await;
-    response.assert_dont_see_html("rel=\"alternate\"");
+    assert_hreflang(&response, &[("en", "/en/about-us"), ("x-default", "/en/about-us")]);
     response.assert_ok().assert_inertia().equals(
         "websiteLocales",
         json!([{"locale": "en", "name": "English", "href": "/en/about-us"}]),

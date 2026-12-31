@@ -60,6 +60,7 @@ async fn missing_pages_keep_the_path_but_drop_the_query(app: Application) {
     app.get("/it/missing/page?tab=2")
         .await
         .assert_not_found()
+        .assert_dont_see_html("hreflang=")
         .assert_inertia()
         .component("Error")
         .equals("websiteLocale", "it")

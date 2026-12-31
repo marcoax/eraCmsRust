@@ -4,6 +4,7 @@ use laravel::head::{self, Head};
 use laravel::inertia::{self, IntoProps};
 use laravel::prelude::*;
 use laravel::routing::{Handler, Route};
+use serde::Serialize;
 
 use crate::config::admin_path::AdminPath;
 use crate::config::website_locales::WebsiteLocales;
@@ -51,6 +52,18 @@ impl WebsitePage {
     ) -> Self {
         let mut page = inertia::render(component, props);
         if let Some(links) = destinations.links(request, allowed_query) {
+            let origin = request.origin();
+            let config = laravel::config();
+            let primary = &config.section::<WebsiteLocales>().primary;
+            let mut head = Head::new();
+            for link in &links {
+                let url = format!("{origin}{}", link.href);
+                head = head.alternate(&link.locale, &url);
+                if &link.locale == primary {
+                    head = head.alternate("x-default", url);
+                }
+            }
+            head::merge(head);
             page = page.with("websiteLocales", inertia::always(links));
         }
         Self(page.into_response())
@@ -70,14 +83,21 @@ pub(crate) enum Destinations<'a> {
     NoAlternatives,
 }
 
+#[derive(Serialize)]
+struct LanguageLink {
+    locale: String,
+    name: String,
+    href: String,
+}
+
 impl Destinations<'_> {
-    fn links(&self, request: &Request, allowed_query: &[&str]) -> Option<Vec<serde_json::Value>> {
+    fn links(&self, request: &Request, allowed_query: &[&str]) -> Option<Vec<LanguageLink>> {
         let config = laravel::config();
         let locales = config.section::<WebsiteLocales>();
         if !locales.is_multilingual() || matches!(self, Self::NoAlternatives) {
             return None;
         }
-        let (current, path) = locales.for_path(request.path());
+        let (_, path) = locales.for_path(request.path());
         let query = request
             .uri()
             .query()
@@ -89,8 +109,6 @@ impl Destinations<'_> {
             })
             .collect::<Vec<_>>()
             .join("&");
-        let origin = request.origin();
-        let mut head = Head::new();
         let mut links = Vec::new();
         for code in &locales.locales {
             let href = match self {
@@ -106,13 +124,13 @@ impl Destinations<'_> {
                 href.push('?');
                 href.push_str(&query);
             }
-            if code != current {
-                head = head.alternate(code, format!("{origin}{href}"));
-            }
             let name = find_language(code).map_or(code, |language| &language.native);
-            links.push(serde_json::json!({"locale": code, "name": name, "href": href}));
+            links.push(LanguageLink {
+                locale: code.clone(),
+                name: name.clone(),
+                href,
+            });
         }
-        head::merge(head);
         Some(links)
     }
 }
