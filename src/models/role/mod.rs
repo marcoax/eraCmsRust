@@ -1,12 +1,13 @@
 use laravel::db::Builder;
 use laravel::errors::Status;
-use laravel::model::{Changes, Hooks, model};
+use laravel::model::model;
 use laravel::time::Timestamp;
 
 mod builder;
 mod factory;
 mod fields;
 mod form;
+mod hooks;
 mod input;
 mod list;
 
@@ -52,21 +53,3 @@ impl Role {
 #[error("The su role cannot be deleted.")]
 #[status(403)]
 pub struct SuRoleProtected;
-
-// Renaming or deleting the seeded role would remove all superusers at once.
-impl Hooks for Role {
-    async fn updating(&mut self, changes: &Changes<Self>) -> laravel::Result<()> {
-        laravel::abort_if(
-            changes.has(Role::name) && changes.old(Role::name) == Role::SU && !self.is_su(),
-            403,
-        )
-    }
-
-    async fn deleting(&self) -> laravel::Result<()> {
-        if self.is_su() {
-            return Err(SuRoleProtected.into());
-        }
-
-        Ok(())
-    }
-}

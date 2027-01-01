@@ -1,6 +1,6 @@
 use laravel::db::{self, Builder, Condition};
 use laravel::errors::Status;
-use laravel::model::{BelongsTo, Changes, Draft, HasMany, HasOne, Hooks, model};
+use laravel::model::{BelongsTo, Changes, Draft, HasMany, HasOne, model};
 use laravel::time::Timestamp;
 use laravel::validation::{InvalidInput, Rule, Validate};
 
@@ -14,6 +14,7 @@ mod builder;
 mod factory;
 mod fields;
 mod form;
+mod hooks;
 mod input;
 mod list;
 pub(crate) mod placeholder_content;
@@ -170,18 +171,6 @@ impl Article {
 #[error("An Article with children cannot be deleted.")]
 #[status(409)]
 pub struct ArticleHasChildren;
-
-impl Hooks for Article {
-    async fn deleting(&self) -> laravel::Result<()> {
-        let has_children = Article::query().filter(sits_under(Some(self.id))).exists().await?;
-
-        if has_children {
-            return Err(ArticleHasChildren.into());
-        }
-
-        Ok(())
-    }
-}
 
 /// Before reading ancestors, sibling order, or available slugs.
 pub(super) async fn lock_article_writes() -> laravel::Result<()> {
