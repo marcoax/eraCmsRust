@@ -1,4 +1,4 @@
-use app::models::{AdminUser, Role};
+use app::models::{AdminUser, AdminUserBuilder, Role};
 use laravel::model::create;
 use laravel::testing::{TestCommand, prelude::*};
 use laravel::{db, hash};
@@ -36,7 +36,7 @@ async fn creates_the_first_administrator_in_production(app: Application) -> lara
         .assert_error_output_contains("ada@example.com");
 
     app.assert_database_count("admin_users", 1).await;
-    let admin = AdminUser::with_roles().first_or_fail().await?;
+    let admin = AdminUser::query().with_roles().first_or_fail().await?;
     assert_eq!(admin.first_name, "Ada");
     assert_eq!(admin.last_name, "Lovelace");
     assert_eq!(admin.email, "ada@example.com");

@@ -1,4 +1,4 @@
-use app::models::{AdminUser, Role};
+use app::models::{AdminUser, AdminUserBuilder, Role};
 use laravel::db;
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
@@ -89,8 +89,8 @@ async fn only_an_admin_user_linked_to_the_su_role_is_su(_app: Application) -> la
     let su = AdminUser::factory().su().create().await?;
     let plain = AdminUser::factory().create().await?;
 
-    assert!(AdminUser::with_roles().find_or_fail(su.id).await?.is_su());
-    assert!(!AdminUser::with_roles().find_or_fail(plain.id).await?.is_su());
+    assert!(AdminUser::query().with_roles().find_or_fail(su.id).await?.is_su());
+    assert!(!AdminUser::query().with_roles().find_or_fail(plain.id).await?.is_su());
     assert!(
         !AdminUser::find_or_fail(su.id).await?.is_su(),
         "an Admin User read without its roles is never su"
@@ -116,7 +116,7 @@ async fn deleting_an_admin_user_removes_its_role_links_and_keeps_the_su_role(app
 #[laravel::test]
 async fn a_serialized_admin_user_carries_no_password_and_no_remember_token(_app: Application) -> laravel::Result<()> {
     let created = AdminUser::factory().su().create().await?;
-    let admin_user = AdminUser::with_roles().find_or_fail(created.id).await?;
+    let admin_user = AdminUser::query().with_roles().find_or_fail(created.id).await?;
 
     let serialized = serde_json::to_value(&admin_user)?;
     let fields = serialized.as_object().expect("an Admin User serializes to an object");

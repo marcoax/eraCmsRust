@@ -6,8 +6,8 @@ use laravel::validation::ValidRequest;
 
 use crate::http::handlers::admin::password_resets;
 use crate::mail::AdminResetPasswordEmail;
-use crate::models::AdminUser;
 use crate::models::admin_user::password_reset;
+use crate::models::{AdminUser, AdminUserBuilder, StatusBuilder};
 
 /// Messages are Label keys of the admin interface, translated by the page.
 #[laravel::input]
@@ -25,7 +25,14 @@ pub async fn create() -> Page {
 
 /// Answers the same whether or not an email was sent, so that it does not tell who has an account.
 pub async fn store(session: Session, form: ValidRequest<ResetLinkRequest>) -> laravel::Result<Redirect> {
-    if let Some(admin_user) = AdminUser::find_active_by_email(&form.email).await?
+    let admin_user = AdminUser::query()
+        .active()
+        .by_email(&form.email)
+        // A replica could still hold an account since deactivated.
+        .use_write_connection()
+        .first()
+        .await?;
+    if let Some(admin_user) = admin_user
         && send_link(&admin_user, form.request()).await.is_err()
     {
         // Mail errors can include the recipient or the reset URL.

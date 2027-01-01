@@ -7,7 +7,7 @@ use crate::admin_form::AdminSection;
 use crate::admin_list::Sections;
 use crate::http::guards::AdminSession;
 use crate::http::handlers::admin::dashboard;
-use crate::models::AdminUser;
+use crate::models::{AdminUser, AdminUserBuilder};
 
 /// Who is not `su` goes back to the dashboard before the target is looked up.
 pub async fn store(
@@ -26,7 +26,8 @@ pub async fn store(
         .route("admin_user")
         .and_then(|id| id.parse().ok())
         .or_abort(404)?;
-    let target = AdminUser::with_roles()
+    let target = AdminUser::query()
+        .with_roles()
         // A replica could still hold the old password, or an account since deactivated.
         .use_write_connection()
         .filter(AdminUser::id.eq(id))

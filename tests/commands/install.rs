@@ -5,7 +5,7 @@ use std::net::TcpListener;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::common::{Installed, authenticated, database_name, environment_of, installable, on_server};
-use app::models::{AdminUser, Article, ArticleTranslation, Role};
+use app::models::{AdminUser, AdminUserBuilder, Article, ArticleTranslation, Role};
 use app::seeders;
 use app::testing::{on_empty_database, on_empty_database_for_pages, with_active_languages};
 use laravel::db::{self, Driver};
@@ -92,7 +92,7 @@ async fn assert_skeleton(app: &Application) -> laravel::Result<()> {
 
     assert!(!Article::query().sole().await?.is_active);
 
-    let admin = AdminUser::with_roles().sole().await?;
+    let admin = AdminUser::query().with_roles().sole().await?;
     assert_eq!(admin.email, "ada@example.org");
     assert!(admin.is_active);
     assert_eq!(

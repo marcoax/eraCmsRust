@@ -9,7 +9,7 @@ use std::task::Poll;
 
 use app::Installation;
 use app::models::{AdminUser, ArticleInput};
-use app::testing::SERVER_CONNECTION;
+use app::testing::{SERVER_CONNECTION, on_empty_database};
 use laravel::Application;
 use laravel::foundation::ApplicationBuilder;
 use laravel::http::client::Attachment;
@@ -19,6 +19,7 @@ use laravel::testing::{TestRequest, TestResponse};
 use laravel::time::{Timestamp, ToSpan};
 use laravel::{db, task};
 use serde_json::Value;
+use tempfile::TempDir;
 
 pub const PDF: &[u8] = b"%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n";
 
@@ -42,6 +43,35 @@ pub fn with_store() -> Application {
     app::testing::configure()
         .with_env("ERACMS_STORE_ENABLED", "true")
         .create()
+}
+
+const REPLICA: &str = "replica.sqlite";
+
+/// Reads from a replica, empty until `copy_to_replica`, unless a query asks for the writer. Migrate it first.
+pub fn with_a_replica() -> Application {
+    let directory = tempfile::tempdir().expect("a temporary directory");
+    let url = |file| {
+        format!(
+            "sqlite://{}?mode=rwc&journal_mode=delete",
+            directory.path().join(file).display()
+        )
+    };
+    let (writer, replica) = (url("writer.sqlite"), url(REPLICA));
+    on_empty_database("testing")
+        .with_envs([("DATABASE_URL", writer), ("DB_READ_HOSTS", replica)])
+        // The application owns the directory, which goes away with it.
+        .with_services(|app| {
+            app.instance(directory);
+        })
+        .create()
+}
+
+/// Gives the replica the rows written so far. It stays behind every later write.
+pub async fn copy_to_replica(app: &Application) -> laravel::Result<()> {
+    let replica = app.resolve::<TempDir>().await.path().join(REPLICA);
+    let replica = replica.display().to_string();
+    db::query!("VACUUM INTO {replica}").statement().await?;
+    Ok(())
 }
 
 /// Logs in a new Admin User holding `role`.

@@ -6,7 +6,7 @@ use laravel::prelude::*;
 use serde::{Deserialize, Serialize};
 use sha2::Sha256;
 
-use crate::models::AdminUser;
+use crate::models::{AdminUser, AdminUserBuilder, StatusBuilder};
 
 mod remember;
 
@@ -208,10 +208,11 @@ async fn find_logged_in(
     // The admin middleware and `Authenticate::via` both ask, so the request queries once. The fingerprint is part
     // of the key because a request that changes the password must not check its new one against the old user.
     let admin_user = laravel::once_for((id, password_fingerprint.clone()), async |(id, _)| {
-        AdminUser::active()
+        AdminUser::query()
+            .active()
             // A replica could still hold the old password, or an account since deactivated.
             .use_write_connection()
-            .with(AdminUser::roles)
+            .with_roles()
             .filter(AdminUser::id.eq(id))
             .first()
             .await

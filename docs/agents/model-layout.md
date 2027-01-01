@@ -4,6 +4,8 @@ Mandatory for every model with an Admin Section. Decided in [#260](https://githu
 
 A model without an Admin Section may stay in one file, `src/models/<model>.rs`, with its factory, until it needs a second file. From then on it follows this layout.
 
+AdminUser already follows the layout of [#473](https://github.com/marcoax/eraCmsRust/issues/473), which splits hooks and domain behaviour into files of their own; every other model follows this document until [#474](https://github.com/marcoax/eraCmsRust/issues/474) updates it.
+
 ## One place for each thing
 
 The model lives in `src/models/<model>/`. Each file exists only when it has content: never create an empty one. When the content exists, it goes in the file below and nowhere else.

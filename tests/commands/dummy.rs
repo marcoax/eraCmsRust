@@ -5,10 +5,10 @@ use std::collections::HashSet;
 use crate::common::{environment_of, installable, primary_italian};
 use app::config::media::{ADMIN, MEDIUM};
 use app::models::{
-    AdminUser, Article, ArticleTranslation, Category, CategoryTranslation, Domain, Example, ExampleTranslation, Faq,
-    FaqTranslation, HasTranslations, HpSlider, HpSliderTranslation, Media, Metric, MetricTranslation, News,
-    NewsTranslation, Product, Project, ProjectTranslation, Role, Setting, Social, Tag, TagTranslation, Widget,
-    WidgetTranslation,
+    AdminUser, AdminUserBuilder, Article, ArticleTranslation, Category, CategoryTranslation, Domain, Example,
+    ExampleTranslation, Faq, FaqTranslation, HasTranslations, HpSlider, HpSliderTranslation, Media, Metric,
+    MetricTranslation, News, NewsTranslation, Product, Project, ProjectTranslation, Role, Setting, Social, Tag,
+    TagTranslation, Widget, WidgetTranslation,
 };
 use app::seeders;
 use app::testing::with_active_languages;
@@ -127,7 +127,7 @@ async fn the_installer_offers_dummy_and_keeps_one_home(app: Application) -> lara
         roles.iter().map(|role| role.name.as_str()).collect::<Vec<_>>(),
         ["su", "admin", "user", "Guest"]
     );
-    let admin = AdminUser::with_roles().sole().await?;
+    let admin = AdminUser::query().with_roles().sole().await?;
     assert_eq!(admin.email, "ada@example.org");
     assert_eq!(admin.roles.len(), 1);
     assert!(admin.is_su());
