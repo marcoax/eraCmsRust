@@ -5,7 +5,7 @@ use laravel::model::{Fill, create, update};
 use laravel::validation::InvalidInput;
 use serde_json::{Map, Value, json};
 
-use super::{AdminUser, AdminUserInput, reject_taken_email};
+use super::{AdminUser, AdminUserInput};
 use crate::admin_form::{AdminForm, AdminFormProcessor, AdminSection, FieldKind, FormField, RelationOption};
 use crate::admin_list::SectionAccess;
 use crate::http::guards::AdminSession;
@@ -191,4 +191,13 @@ impl AdminUser {
         .map_err(reject_taken_email)?;
         Ok(self)
     }
+}
+
+/// The error of a save that lost the email to another one after the form rules found it free.
+pub(super) fn reject_taken_email(error: laravel::Error) -> laravel::Error {
+    if !db::is_unique_violation(&error) {
+        return error;
+    }
+
+    InvalidInput::new().with("email", "list.emailTaken").into()
 }

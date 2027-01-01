@@ -2,8 +2,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, LazyLock};
 
 use crate::common;
-use app::models::{AdminUser, Role, User};
-use app::testing::{on_committed_database, on_empty_database};
+use app::models::{AdminUser, AdminUserBuilder, Example, Role, StatusBuilder, User};
+use app::testing::on_committed_database;
 use laravel::auth::Auth;
 use laravel::db::DatabaseError;
 use laravel::model::{create, update};
@@ -12,7 +12,6 @@ use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
 use laravel::{db, hash};
 use serde_json::Value;
-use tempfile::TempDir;
 use tokio::sync::Semaphore;
 
 const CREATE: &str = "/admin-era/create/adminusers";
@@ -154,7 +153,8 @@ async fn changing_the_password_of_another_admin_user_ends_only_their_sessions(ap
 #[laravel::test]
 async fn a_save_authenticated_before_a_password_change_is_refused(app: Application) -> laravel::Result<()> {
     let (ada, grace) = (superuser().await?, superuser().await?);
-    let before_the_change = AdminUser::with_roles()
+    let before_the_change = AdminUser::query()
+        .with_roles()
         .filter(AdminUser::id.eq(ada.id))
         .first_or_fail()
         .await?;
@@ -465,7 +465,7 @@ async fn writes_overtaken_by_a_role_change(
         assert_logged_in(app, &session).await;
     }
 
-    let kept = AdminUser::with_roles().find_or_fail(grace.id).await?;
+    let kept = AdminUser::query().with_roles().find_or_fail(grace.id).await?;
     assert!(kept.is_su());
     assert_eq!(kept.first_name, grace.first_name);
     assert!(!AdminUser::find_or_fail(accomplice.id).await?.is_active);
@@ -475,35 +475,13 @@ async fn writes_overtaken_by_a_role_change(
     Ok(())
 }
 
-const REPLICA: &str = "replica.sqlite";
-
-fn with_a_replica() -> Application {
-    let directory = tempfile::tempdir().expect("a temporary directory");
-    let url = |file| {
-        format!(
-            "sqlite://{}?mode=rwc&journal_mode=delete",
-            directory.path().join(file).display()
-        )
-    };
-    let (writer, replica) = (url("writer.sqlite"), url(REPLICA));
-    on_empty_database("testing")
-        .with_envs([("DATABASE_URL", writer), ("DB_READ_HOSTS", replica)])
-        // The application owns the directory, which goes away with it.
-        .with_services(|app| {
-            app.instance(directory);
-        })
-        .create()
-}
-
-#[laravel::test(app = with_a_replica)]
+#[laravel::test(app = common::with_a_replica)]
 async fn a_replica_behind_the_password_change_lets_nobody_in_with_the_old_password(
     app: Application,
 ) -> laravel::Result<()> {
     app.command("migrate --force").await.assert_successful();
     let mut ada = superuser().await?;
-    let replica = app.resolve::<TempDir>().await.path().join(REPLICA);
-    let replica = replica.display().to_string();
-    db::query!("VACUUM INTO {replica}").statement().await?;
+    common::copy_to_replica(&app).await?;
     let before_the_change = log_in(&app, &ada).await;
 
     update!(ada { password: NEW_PASSWORD }).await?;
@@ -637,7 +615,7 @@ async fn a_session_whose_id_now_belongs_to_another_admin_user_is_refused(app: Ap
         .filter(db::col("id").eq(grace.id))
         .update(db::values! { id: id })
         .await?;
-    assert_eq!(AdminUser::active().first_or_fail().await?.id, id);
+    assert_eq!(AdminUser::query().active().first_or_fail().await?.id, id);
 
     assert_logged_out(&app, &session).await;
 
@@ -738,19 +716,29 @@ async fn a_user_and_an_admin_user_with_the_same_id_and_email_stay_separate(app: 
 }
 
 #[laravel::test]
-async fn checking_the_session_reads_the_admin_user_once(app: Application) -> laravel::Result<()> {
+async fn a_page_reads_the_admin_user_and_its_roles_once_however_many_permissions_it_checks(
+    app: Application,
+) -> laravel::Result<()> {
     let login = log_in(&app, &superuser().await?).await;
-    let queries = Arc::new(AtomicUsize::new(0));
-    let counter = Arc::clone(&queries);
+    let example = Example::factory().create().await?;
+    let (admin_users, roles) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
+    let (admin_user_reads, role_reads) = (Arc::clone(&admin_users), Arc::clone(&roles));
     db::listen(move |query| {
-        if query.sql.contains("\"admin_users\"") {
-            counter.fetch_add(1, Ordering::SeqCst);
+        if query.sql.contains("from \"admin_users\"") {
+            admin_user_reads.fetch_add(1, Ordering::SeqCst);
+        }
+        if query.sql.contains("from \"roles\"") {
+            role_reads.fetch_add(1, Ordering::SeqCst);
         }
     });
 
-    assert_logged_in(&app, &login).await;
+    let edit = format!("/admin-era/edit/examples/{}", example.id);
+    for page in [DASHBOARD, "/admin-era/list/examples", &edit] {
+        app.get(page).with_cookies_from(&login).await.assert_ok();
 
-    assert_eq!(queries.load(Ordering::SeqCst), 1);
+        let reads = (admin_users.swap(0, Ordering::SeqCst), roles.swap(0, Ordering::SeqCst));
+        assert_eq!(reads, (1, 1), "{page}");
+    }
 
     Ok(())
 }

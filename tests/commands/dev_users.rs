@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use app::models::{AdminUser, Role, User};
+use app::models::{AdminUser, AdminUserBuilder, Role, User};
 use app::seeders;
 use app::testing::on_empty_database;
 use laravel::db;
@@ -47,7 +47,8 @@ async fn an_installed_local_site_gets_one_login_per_role_and_a_website_user(app:
     app.command(CREATE).await.assert_successful();
 
     for (email, role) in ADMIN_USERS {
-        let admin_user = AdminUser::with_roles()
+        let admin_user = AdminUser::query()
+            .with_roles()
             .filter(AdminUser::email.eq(email))
             .sole()
             .await?;
@@ -87,7 +88,7 @@ async fn running_it_again_keeps_existing_accounts_and_creates_the_missing_ones(
 
     app.assert_database_count("admin_users", 5).await;
     app.assert_database_count("users", 1).await;
-    let kept = AdminUser::with_roles().find_or_fail(mine.id).await?;
+    let kept = AdminUser::query().with_roles().find_or_fail(mine.id).await?;
     assert_eq!(kept.password.as_str(), mine.password.as_str());
     assert!(kept.has_role(&["user"]) && !kept.is_su());
     assert_eq!(kept.roles.len(), 1);
@@ -393,7 +394,7 @@ async fn a_failed_deletion_restores_the_accounts_already_deleted(app: Applicatio
 
     remove_both(&app, &admin, &visitor).await.assert_failed();
 
-    let kept = AdminUser::with_roles().find_or_fail(admin.id).await?;
+    let kept = AdminUser::query().with_roles().find_or_fail(admin.id).await?;
     assert!(kept.has_role(&["admin"]));
     app.assert_database_count("users", 1).await;
     Ok(())
@@ -404,7 +405,7 @@ const CHECK: &str = "eracms:check-dev-users";
 /// Every account with its password hash and its roles. Only the remember token is left out: models never serialize it.
 async fn stored_accounts() -> laravel::Result<Vec<(Value, String)>> {
     let mut stored = Vec::new();
-    for user in AdminUser::with_roles().order_by(AdminUser::id).get().await? {
+    for user in AdminUser::query().with_roles().order_by(AdminUser::id).get().await? {
         stored.push((serde_json::to_value(&user)?, user.password.as_str().to_owned()));
     }
     for user in User::query().order_by(User::id).get().await? {

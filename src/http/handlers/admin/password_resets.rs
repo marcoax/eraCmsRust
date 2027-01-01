@@ -8,8 +8,8 @@ use laravel::validation::{ValidRequest, invalid};
 use crate::config::password_policy::PasswordPolicy;
 use crate::http::guards::AdminSession;
 use crate::http::handlers::admin::dashboard;
-use crate::models::AdminUser;
 use crate::models::admin_user::password_reset;
+use crate::models::{AdminUser, AdminUserBuilder, StatusBuilder};
 
 #[laravel::query]
 pub struct ResetLinkQuery {
@@ -44,7 +44,14 @@ pub async fn edit(Params(token): Params<String>, Query(query): Query<ResetLinkQu
 
 pub async fn update(form: ValidRequest<AdminPasswordReset>) -> laravel::Result<Redirect> {
     let request = form.request();
-    let Some(mut admin_user) = AdminUser::find_active_by_email(&form.email).await? else {
+    let admin_user = AdminUser::query()
+        .active()
+        .by_email(&form.email)
+        // A replica could still hold the old password, or an account since deactivated.
+        .use_write_connection()
+        .first()
+        .await?;
+    let Some(mut admin_user) = admin_user else {
         invalid!(email => "passwordReset.token");
     };
     if !password_reset::redeem(&admin_user, request.encrypter()?.keys(), &form.token).await? {

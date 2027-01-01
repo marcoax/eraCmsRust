@@ -48,7 +48,7 @@ pub use state::{State, StateFactory};
 pub(crate) mod role;
 mod user;
 
-pub use admin_user::{AdminUser, AdminUserFactory};
+pub use admin_user::{AdminUser, AdminUserBuilder, AdminUserFactory};
 pub(crate) use article::is_reserved_slug;
 pub use article::{
     Article, ArticleFactory, ArticleHasChildren, ArticleInput, ArticleTextInput, ArticleTranslation, HOME_SLUG,

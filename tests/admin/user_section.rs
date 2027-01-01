@@ -1,5 +1,5 @@
 use crate::common::authenticated;
-use app::models::{AdminUser, Role};
+use app::models::{AdminUser, AdminUserBuilder, Role};
 use app::seeders;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -155,7 +155,7 @@ async fn a_user_saves_their_own_profile_but_never_their_roles(app: Application) 
         .await;
 
     saved_page.assert_redirect_to(&url);
-    let saved = AdminUser::with_roles().find_or_fail(actor.id).await?;
+    let saved = AdminUser::query().with_roles().find_or_fail(actor.id).await?;
     assert_eq!(saved.first_name, "Ada");
     assert!(laravel::hash::check(new_password, &saved.password).await);
     assert!(saved.has_role(&["user"]) && !saved.is_su());
@@ -168,7 +168,7 @@ async fn a_user_saves_their_own_profile_but_never_their_roles(app: Application) 
         .header("Accept", "text/html")
         .await
         .assert_redirect_to(&url);
-    let saved = AdminUser::with_roles().find_or_fail(actor.id).await?;
+    let saved = AdminUser::query().with_roles().find_or_fail(actor.id).await?;
     assert_eq!(saved.first_name, "Grace");
     assert!(saved.has_role(&["user"]) && !saved.is_su());
     Ok(())
@@ -206,7 +206,8 @@ async fn the_modal_creates_and_edits_admin_users(app: Application) -> laravel::R
             saved.json(),
             json!({"kind": "success", "label": "message.itemCreated", "params": {"record": email}})
         );
-        let user = AdminUser::with_roles()
+        let user = AdminUser::query()
+            .with_roles()
             .filter(AdminUser::email.eq(&email))
             .first_or_fail()
             .await?;
@@ -256,7 +257,7 @@ async fn the_profile_modal_hides_and_ignores_roles_and_keeps_the_session(app: Ap
     saved.assert_ok();
     assert_eq!(saved.json()["label"], "message.dataUpdated");
 
-    let stored = AdminUser::with_roles().find_or_fail(actor.id).await?;
+    let stored = AdminUser::query().with_roles().find_or_fail(actor.id).await?;
     assert_eq!(stored.first_name, "Ada");
     assert!(laravel::hash::check(new_password, &stored.password).await);
     assert!(stored.has_role(&["user"]) && !stored.is_su());
@@ -294,7 +295,7 @@ async fn the_modal_refuses_what_the_pages_refuse(app: Application) -> laravel::R
         .assert_forbidden();
 
     assert_eq!(AdminUser::find_or_fail(other.id).await?.email, other.email);
-    let stored = AdminUser::with_roles().find_or_fail(last_su.id).await?;
+    let stored = AdminUser::query().with_roles().find_or_fail(last_su.id).await?;
     assert!(stored.is_su() && stored.email == last_su.email);
     Ok(())
 }
@@ -344,7 +345,7 @@ async fn admins_cannot_reactivate_an_inactive_admin_who_also_has_su(app: Applica
         .await
         .assert_forbidden();
 
-    let saved = AdminUser::with_roles().find_or_fail(target.id).await?;
+    let saved = AdminUser::query().with_roles().find_or_fail(target.id).await?;
     assert!(!saved.is_active);
     assert!(saved.has_role(&["admin"]));
     assert!(saved.is_su());
@@ -597,7 +598,7 @@ async fn admins_create_reopen_and_edit_users_with_roles(app: Application) -> lar
         .header("Accept", "text/html")
         .await
         .assert_redirect_to(&url);
-    let saved = AdminUser::with_roles().find_or_fail(user.id).await?;
+    let saved = AdminUser::query().with_roles().find_or_fail(user.id).await?;
     assert_eq!(saved.locale, "en");
     assert!(saved.has_role(&["admin"]) && saved.has_role(&["editor"]));
     assert_eq!(saved.password.as_ref(), user.password.as_ref());
@@ -632,7 +633,7 @@ async fn forged_user_changes_leave_the_user_and_roles_untouched(app: Application
             .await
             .assert_invalid(&[field]);
     }
-    let saved = AdminUser::with_roles().find_or_fail(target.id).await?;
+    let saved = AdminUser::query().with_roles().find_or_fail(target.id).await?;
     assert_eq!(saved.email, target.email);
     assert_eq!(saved.password.as_ref(), target.password.as_ref());
     assert!(saved.has_role(&["editor"]) && !saved.has_role(&["admin", "su"]));
@@ -643,7 +644,7 @@ async fn forged_user_changes_leave_the_user_and_roles_untouched(app: Application
         .json(user_form(admin.id))
         .await
         .assert_forbidden();
-    let saved = AdminUser::with_roles().find_or_fail(hidden.id).await?;
+    let saved = AdminUser::query().with_roles().find_or_fail(hidden.id).await?;
     assert!(saved.is_su());
     assert_eq!(saved.email, hidden.email);
     Ok(())
@@ -662,7 +663,7 @@ async fn who_assigns_roles_cannot_leave_them_out(app: Application) -> laravel::R
         .await
         .assert_invalid(&["role"]);
 
-    let saved = AdminUser::with_roles().find_or_fail(target.id).await?;
+    let saved = AdminUser::query().with_roles().find_or_fail(target.id).await?;
     assert_eq!(saved.email, target.email);
     assert!(saved.has_role(&["user"]));
     Ok(())
@@ -683,7 +684,7 @@ async fn the_last_active_su_cannot_be_demoted_or_disabled_by_form(app: Applicati
             .await
             .assert_forbidden();
     }
-    let saved = AdminUser::with_roles().find_or_fail(actor.id).await?;
+    let saved = AdminUser::query().with_roles().find_or_fail(actor.id).await?;
     assert!(saved.is_su() && saved.is_active);
     assert_eq!(saved.email, actor.email);
     Ok(())
@@ -759,7 +760,7 @@ async fn a_superuser_can_assign_su_and_change_a_password(app: Application) -> la
         .header("Accept", "text/html")
         .await
         .assert_redirect_to(&url);
-    let saved = AdminUser::with_roles().find_or_fail(target.id).await?;
+    let saved = AdminUser::query().with_roles().find_or_fail(target.id).await?;
     assert!(saved.is_su() && !saved.has_role(&["admin"]));
     assert!(laravel::hash::check(PASSWORD, &saved.password).await);
     Ok(())
@@ -781,7 +782,7 @@ async fn a_failed_role_sync_rolls_back_the_user_and_previous_memberships(app: Ap
             .assert_status(500);
     }
     assert_eq!(AdminUser::query().count().await?, 2);
-    let saved = AdminUser::with_roles().find_or_fail(target.id).await?;
+    let saved = AdminUser::query().with_roles().find_or_fail(target.id).await?;
     assert_eq!(saved.email, target.email);
     assert_eq!(saved.password.as_ref(), target.password.as_ref());
     assert!(saved.has_role(&["admin"]) && !saved.has_role(&["editor"]));
@@ -860,7 +861,7 @@ async fn roles_are_shown_with_their_options_and_values_only_to_who_may_assign_th
             fields.iter().all(|field| field["key"] != "role")
         });
     assert!(!reopened.text().contains("Secret Role Name"));
-    let stored = AdminUser::with_roles().find_or_fail(member.id).await?;
+    let stored = AdminUser::query().with_roles().find_or_fail(member.id).await?;
     assert!(stored.has_role(&["user", "secret-role"]) && !stored.is_su());
     Ok(())
 }

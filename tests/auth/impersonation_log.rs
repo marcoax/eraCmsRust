@@ -4,7 +4,7 @@ use std::io::Write;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::common::{PASSWORD, authenticated, logged_in};
-use app::models::AdminUser;
+use app::models::{AdminUser, AdminUserBuilder};
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 
@@ -38,7 +38,7 @@ async fn the_start_and_every_end_are_logged_with_both_ids(app: Application) -> l
     let _disabled = tracing::Dispatch::new(tracing::subscriber::NoSubscriber::new());
     let _guard = tracing::subscriber::set_default(subscriber);
     logged_in(&app).await?;
-    let operator = AdminUser::find_active_by_email("ada@example.com").await?.expect("Ada");
+    let operator = AdminUser::query().by_email("ada@example.com").first_or_fail().await?;
 
     for end in ["stop", "interruption", "logout"] {
         let session = app

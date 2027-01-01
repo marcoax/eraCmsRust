@@ -28,7 +28,6 @@ pub struct AdminUserInput {
     pub is_active: bool,
 }
 
-/// What Create shows.
 impl Default for AdminUserInput {
     fn default() -> Self {
         Self {

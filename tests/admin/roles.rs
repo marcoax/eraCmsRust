@@ -5,7 +5,7 @@ use crate::common::authenticated;
 use app::admin_form::AdminSection;
 use app::admin_list::{ActionAvailability, Actions, Column, ColumnKind, ListSection};
 use app::config::admin_list::EXAMPLES;
-use app::models::{AdminUser, Article, Example, ExampleTranslation};
+use app::models::{AdminUser, AdminUserBuilder, Article, Example, ExampleTranslation};
 use app::testing::list_filter;
 use laravel::model::create;
 use laravel::testing::TestResponse;
@@ -34,7 +34,8 @@ async fn logged_in(app: &Application, role: Option<&'static str>) -> laravel::Re
 async fn admin_user(role: &'static str) -> laravel::Result<AdminUser> {
     let created = AdminUser::factory().role(role).create().await?;
 
-    AdminUser::with_roles()
+    AdminUser::query()
+        .with_roles()
         .filter(AdminUser::id.eq(created.id))
         .first_or_fail()
         .await

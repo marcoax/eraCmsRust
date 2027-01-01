@@ -511,3 +511,35 @@ async fn a_reset_ends_the_remembered_logins(app: Application) -> laravel::Result
 
     Ok(())
 }
+
+#[laravel::test(app = common::with_a_replica)]
+async fn a_replica_behind_the_deactivation_sends_no_link(app: Application) -> laravel::Result<()> {
+    app.command("migrate --force").await.assert_successful();
+    let mut ada = ada().await?;
+    common::copy_to_replica(&app).await?;
+    let mail = mail::fake();
+
+    update!(ada { is_active: false }).await?;
+    ask_link(&app, &ada.email).await.assert_redirect_to(FORGOT);
+
+    assert!(links(&mail).is_empty());
+
+    Ok(())
+}
+
+#[laravel::test(app = common::with_a_replica)]
+async fn a_replica_behind_the_deactivation_resets_no_password(app: Application) -> laravel::Result<()> {
+    app.command("migrate --force").await.assert_successful();
+    let mut ada = ada().await?;
+    common::copy_to_replica(&app).await?;
+    let mail = mail::fake();
+    ask_link(&app, &ada.email).await;
+    let link = links(&mail).remove(0);
+
+    update!(ada { is_active: false }).await?;
+    let response = reset(&app, &ada.email, token_of(&link), NEW_PASSWORD).await;
+
+    assert_refused(&app, &response).await;
+
+    Ok(())
+}

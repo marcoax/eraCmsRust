@@ -4,7 +4,8 @@ use laravel::prelude::route;
 use serde_json::{Value, json};
 
 use super::fields::{Email, FIRST_NAME, LAST_NAME};
-use super::{AdminUser, reject_taken_email};
+use super::form::reject_taken_email;
+use super::{AdminUser, AdminUserBuilder};
 use crate::admin_fields::BooleanField;
 use crate::admin_form::AdminSection;
 use crate::admin_list::{
@@ -56,7 +57,6 @@ impl AdminSection for AdminUser {
         Ok(())
     }
 
-    /// The Admin User's own record, the Profile.
     fn is_own_record(user: &AdminUser, id: u64) -> bool {
         user.id == id
     }
@@ -67,7 +67,7 @@ impl AdminList for AdminUser {
     type Page = ();
 
     fn list_query(user: &AdminUser) -> Builder<Self> {
-        let query = Self::with_roles();
+        let query = Self::query().with_roles();
         if user.is_su() {
             query
         } else {
