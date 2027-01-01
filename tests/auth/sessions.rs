@@ -80,6 +80,7 @@ fn row_url(admin_user: &AdminUser) -> String {
     format!("/admin-era/list/adminusers/{}", admin_user.id)
 }
 
+/// Saves from the edit page, which is answered with a redirect.
 async fn save(
     app: &Application,
     session: &TestResponse,
@@ -87,7 +88,10 @@ async fn save(
     password: Option<&str>,
 ) -> laravel::Result<TestResponse> {
     let form = edit_form(target, password).await?;
-    Ok(with_token(app.put(edit_url(target)), session).json(form).await)
+    Ok(with_token(app.put(edit_url(target)), session)
+        .json(form)
+        .header("Accept", "text/html")
+        .await)
 }
 
 async fn assert_logged_in(app: &Application, session: &TestResponse) {
@@ -363,12 +367,12 @@ enum Answer {
 }
 
 impl Answer {
-    fn assert(self, response: &TestResponse, own_page: &str) {
+    fn assert(self, response: &TestResponse) {
         match self {
             Self::Dashboard => response.assert_redirect_to(DASHBOARD),
             Self::Forbidden => response.assert_forbidden(),
             Self::InvalidRoles => response.assert_unprocessable().assert_see("form.invalidRoles"),
-            Self::Saved => response.assert_redirect_to(own_page),
+            Self::Saved => response.assert_ok(),
         };
     }
 }
@@ -450,14 +454,14 @@ async fn writes_overtaken_by_a_role_change(
             assert_serialization_failure(&response);
             assert_eq!(AdminUser::find_or_fail(ada.id).await?.first_name, ada.first_name);
         } else {
-            answer.assert(&response, &own_page);
+            answer.assert(&response);
             assert_eq!(
                 AdminUser::find_or_fail(ada.id).await?.first_name == "Renamed",
                 answer == Answer::Saved
             );
         }
         assert_eq!(ada.roles().query().pluck(Role::id).await?, left);
-        answer.assert(&request().await, &own_page);
+        answer.assert(&request().await);
         assert_logged_in(app, &session).await;
     }
 

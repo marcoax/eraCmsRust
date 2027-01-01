@@ -8,9 +8,10 @@ import { useTranslation } from 'react-i18next';
 import Sortable from 'sortablejs';
 import AdminImagePreview from '../AdminImagePreview';
 import { notifyAdmin, useAdminConfirm } from '../AdminNotifier';
-import ModalForm, { loadModalForm, type ModalFormData } from '../form/ModalForm';
+import ModalForm, { type ModalFormData } from '../form/ModalForm';
 import { dropzoneLabel, fileSize } from '../form/SavedFile';
 import { LIST_SEPARATOR, UPLOAD_FIELD, uploadRefusal, uploadRequest } from '../form/uploadRequest';
+import { useModalFormLoader } from '../form/useModalFormLoader';
 import { leaveIfSessionEnded } from '../leaveIfSessionEnded';
 import { xsrfToken } from '../xsrfToken';
 import {
@@ -57,7 +58,7 @@ export default function GalleryTab({ gallery }: { gallery: Gallery }) {
     const [saving, setSaving] = useState<Record<Kind, boolean>>({ images: false, documents: false });
     const [publishing, setPublishing] = useState<number[]>([]);
     const [editing, setEditing] = useState<{ url: string; form: ModalFormData } | null>(null);
-    const opening = useRef(false);
+    const loadForm = useModalFormLoader(t('media.error'));
 
     function change(kind: Kind, update: (items: GalleryItem[]) => GalleryItem[]) {
         setLists((current) => ({ ...current, [kind]: update(current[kind]) }));
@@ -98,12 +99,8 @@ export default function GalleryTab({ gallery }: { gallery: Gallery }) {
     }
 
     async function edit({ actionUrl: url }: GalleryItem) {
-        if (opening.current) return;
-        opening.current = true;
-        const form = await loadModalForm(url);
-        opening.current = false;
+        const form = await loadForm(url);
         if (form) setEditing({ url, form });
-        else notifyAdmin(t('media.error'), 'error');
     }
 
     async function remove(kind: Kind, media: GalleryItem) {

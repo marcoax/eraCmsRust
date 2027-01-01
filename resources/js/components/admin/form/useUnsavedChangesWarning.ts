@@ -1,6 +1,6 @@
 // An Admin User with unsaved edits is asked before leaving the page, through a link of the admin, any other Inertia
-// visit, or closing and reloading the tab. The form's own save is not, nor is the reload of a page whose admin session
-// has ended.
+// visit, or closing and reloading the tab. The form's own save is not, nor is a reload of some props, which keeps the
+// edits, or the reload of a page whose admin session has ended.
 import { router } from '@inertiajs/react';
 import { useEffect, useRef } from 'react';
 import { adminSessionHasEnded } from '../leaveIfSessionEnded';
@@ -38,7 +38,7 @@ export function useUnsavedChangesWarning(dirty: boolean, question: string): (sav
         window.addEventListener('beforeunload', warnBeforeUnload);
         const stopVisits = router.on('before', (event) => {
             const { visit } = event.detail;
-            if (visit.prefetch || saving.current) return;
+            if (visit.prefetch || visit.only.length > 0 || saving.current) return;
             if (!window.confirm(question)) event.preventDefault();
         });
         return () => {

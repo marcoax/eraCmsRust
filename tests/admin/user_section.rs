@@ -2,8 +2,8 @@ use crate::common::authenticated;
 use app::models::{AdminUser, Role};
 use app::seeders;
 use laravel::model::create;
-use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
+use laravel::testing::{TestRequest, TestResponse};
 use serde_json::{Value, json};
 
 const LIST: &str = "/admin-era/list/adminusers";
@@ -56,7 +56,9 @@ async fn admins_see_form_actions_but_no_superusers(app: Application) -> laravel:
         .equals("rows.0.cells.1.value", "user")
         .equals("rows.1.id", actor.id)
         .has_count("actions", 1)
+        .equals("actions.0.mode", "modal")
         .equals("rows.0.actions.0.key", "edit")
+        .equals("rows.0.actions.0.mode", "modal")
         .equals("rows.0.actions.1.key", "delete");
     Ok(())
 }
@@ -119,7 +121,8 @@ async fn the_user_menu_leads_every_role_to_their_own_profile(app: Application) -
             .with_cookies_from(&session)
             .await
             .assert_inertia()
-            .equals("adminProfileUrl", &profile);
+            .equals("adminProfileUrl", &profile)
+            .equals("adminProfileOpensModal", true);
         app.get(&profile)
             .with_cookies_from(&session)
             .await
@@ -146,7 +149,10 @@ async fn a_user_saves_their_own_profile_but_never_their_roles(app: Application) 
     form["password"] = json!(new_password);
     form["password_confirmation"] = json!(new_password);
 
-    let saved_page = authenticated(app.put(&url), &session).json(&form).await;
+    let saved_page = authenticated(app.put(&url), &session)
+        .json(&form)
+        .header("Accept", "text/html")
+        .await;
 
     saved_page.assert_redirect_to(&url);
     let saved = AdminUser::with_roles().find_or_fail(actor.id).await?;
@@ -159,11 +165,137 @@ async fn a_user_saves_their_own_profile_but_never_their_roles(app: Application) 
     form["first_name"] = json!("Grace");
     authenticated(app.put(&url), &saved_page)
         .json(&form)
+        .header("Accept", "text/html")
         .await
         .assert_redirect_to(&url);
     let saved = AdminUser::with_roles().find_or_fail(actor.id).await?;
     assert_eq!(saved.first_name, "Grace");
     assert!(saved.has_role(&["user"]) && !saved.is_su());
+    Ok(())
+}
+
+/// The answer to the modal, which asks for JSON.
+async fn modal(request: TestRequest, session: &TestResponse) -> TestResponse {
+    authenticated(request, session)
+        .header("Accept", "application/json")
+        .await
+}
+
+#[laravel::test]
+async fn the_modal_creates_and_edits_admin_users(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::roles).await;
+    for role in ["admin", "su"] {
+        let (_, session) = login(&app, role).await?;
+        let user_role = Role::query().filter(Role::name.eq("user")).first_or_fail().await?;
+        let email = format!("{role}-new@example.com");
+        let mut form = user_form(user_role.id);
+        form["email"] = json!(email);
+
+        let shown = modal(app.get(CREATE), &session).await;
+        shown.assert_ok();
+        let fields = shown.json()["fields"].as_array().unwrap().clone();
+        assert!(fields.iter().any(|field| field["key"] == "role"));
+
+        let refused = modal(app.post(CREATE).json(json!({"is_active": true})), &session).await;
+        refused.assert_unprocessable();
+        assert_eq!(refused.json()["errors"]["first_name"][0], "list.firstNameRequired");
+
+        let saved = modal(app.post(CREATE).json(&form), &session).await;
+        saved.assert_ok();
+        assert_eq!(
+            saved.json(),
+            json!({"kind": "success", "label": "message.itemCreated", "params": {"record": email}})
+        );
+        let user = AdminUser::with_roles()
+            .filter(AdminUser::email.eq(&email))
+            .first_or_fail()
+            .await?;
+        assert!(user.has_role(&["user"]));
+
+        let url = format!("/admin-era/edit/adminusers/{}", user.id);
+        let values = modal(app.get(&url), &session).await.json()["values"].clone();
+        assert_eq!(values["email"], json!(email));
+        assert!(values.get("password").is_none());
+        form["first_name"] = json!("Grace");
+        modal(app.put(&url).json(&form), &session).await.assert_ok();
+        assert_eq!(AdminUser::find_or_fail(user.id).await?.first_name, "Grace");
+
+        app.get(format!("{CREATE}?copy_from={}", user.id))
+            .with_cookies_from(&session)
+            .await
+            .assert_forbidden();
+    }
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_profile_modal_hides_and_ignores_roles_and_keeps_the_session(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::roles).await;
+    let (actor, session) = login(&app, "user").await?;
+    let su = Role::su().first_or_fail().await?;
+    let url = format!("/admin-era/edit/adminusers/{}", actor.id);
+
+    let shown = modal(app.get(&url), &session).await;
+    shown.assert_ok();
+    let form = shown.json();
+    assert_eq!(form["values"]["email"], json!(actor.email));
+    assert!(form["values"].get("role").is_none());
+    assert!(
+        form["fields"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|field| field["key"] != "role")
+    );
+
+    let new_password = "N3w!Str0ngPassw0rd";
+    let mut changes = user_form(su.id);
+    changes["password"] = json!(new_password);
+    changes["password_confirmation"] = json!(new_password);
+    let saved = modal(app.put(&url).json(&changes), &session).await;
+    saved.assert_ok();
+    assert_eq!(saved.json()["label"], "message.dataUpdated");
+
+    let stored = AdminUser::with_roles().find_or_fail(actor.id).await?;
+    assert_eq!(stored.first_name, "Ada");
+    assert!(laravel::hash::check(new_password, &stored.password).await);
+    assert!(stored.has_role(&["user"]) && !stored.is_su());
+    app.get("/admin-era").with_cookies_from(&saved).await.assert_ok();
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_modal_refuses_what_the_pages_refuse(app: Application) -> laravel::Result<()> {
+    app.seed(seeders::roles).await;
+    let user_role = Role::query().filter(Role::name.eq("user")).first_or_fail().await?;
+    let other = AdminUser::factory().role("user").create().await?;
+    let (last_su, su_session) = login(&app, "su").await?;
+    let edit = |id: u64| format!("/admin-era/edit/adminusers/{id}");
+
+    let (_, session) = login(&app, "user").await?;
+    for request in [
+        app.get(CREATE),
+        app.get(edit(other.id)),
+        app.post(CREATE).json(user_form(user_role.id)),
+        app.put(edit(other.id)).json(user_form(user_role.id)),
+    ] {
+        let refused = modal(request, &session).await;
+        refused.assert_redirect_to("/admin-era");
+        assert!(!refused.text().contains(&other.email));
+    }
+
+    let (_, session) = login(&app, "admin").await?;
+    modal(app.get(edit(last_su.id)), &session).await.assert_forbidden();
+    modal(app.put(edit(last_su.id)).json(user_form(user_role.id)), &session)
+        .await
+        .assert_forbidden();
+    modal(app.put(edit(last_su.id)).json(user_form(user_role.id)), &su_session)
+        .await
+        .assert_forbidden();
+
+    assert_eq!(AdminUser::find_or_fail(other.id).await?.email, other.email);
+    let stored = AdminUser::with_roles().find_or_fail(last_su.id).await?;
+    assert!(stored.is_su() && stored.email == last_su.email);
     Ok(())
 }
 
@@ -432,7 +564,10 @@ async fn admins_create_reopen_and_edit_users_with_roles(app: Application) -> lar
         .equals("fields.5.required", true)
         .equals("fields.5.minLength", 10);
     let mut form = user_form(editor.id);
-    let response = authenticated(app.post(CREATE), &session).json(&form).await;
+    let response = authenticated(app.post(CREATE), &session)
+        .json(&form)
+        .header("Accept", "text/html")
+        .await;
     response.assert_redirect();
     let user = AdminUser::query()
         .filter(AdminUser::email.eq("ada@example.com"))
@@ -459,6 +594,7 @@ async fn admins_create_reopen_and_edit_users_with_roles(app: Application) -> lar
     form["password_confirmation"] = json!("");
     authenticated(app.put(&url), &session)
         .json(&form)
+        .header("Accept", "text/html")
         .await
         .assert_redirect_to(&url);
     let saved = AdminUser::with_roles().find_or_fail(user.id).await?;
@@ -620,6 +756,7 @@ async fn a_superuser_can_assign_su_and_change_a_password(app: Application) -> la
         });
     authenticated(app.put(&url), &session)
         .json(user_form(su.id))
+        .header("Accept", "text/html")
         .await
         .assert_redirect_to(&url);
     let saved = AdminUser::with_roles().find_or_fail(target.id).await?;

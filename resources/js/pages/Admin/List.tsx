@@ -5,7 +5,6 @@
 // the form in a modal, an ordinary click does so and a new tab gets the page.
 import { Link, router, usePage } from '@inertiajs/react';
 import {
-    useRef,
     useState,
     type ComponentProps,
     type CSSProperties,
@@ -17,11 +16,9 @@ import {
 import { useTranslation } from 'react-i18next';
 import { leaveIfSessionEnded } from '../../components/admin/leaveIfSessionEnded';
 import { type AdminNotice, notifyAdmin, useAdminConfirm } from '../../components/admin/AdminNotifier';
-import ModalForm, {
-    loadModalForm,
-    type ModalFormAction,
-    type ModalFormData,
-} from '../../components/admin/form/ModalForm';
+import ModalForm, { type ModalFormAction, type ModalFormData } from '../../components/admin/form/ModalForm';
+import { useModalFormLoader } from '../../components/admin/form/useModalFormLoader';
+import { isOrdinaryClick } from '../../components/admin/isOrdinaryClick';
 import { CELL_KINDS, cellText, type ColumnKind, type ListCell } from '../../components/admin/list/cells';
 import ExportMenu, { type ExportFormatLink } from '../../components/admin/list/ExportMenu';
 import PlaceholderContentDialog from '../../components/admin/list/PlaceholderContentDialog';
@@ -135,7 +132,7 @@ export default function List({
     const [loading, setLoading] = useState(false);
     const [failure, setFailure] = useState<Failure | null>(null);
     const [openForm, setOpenForm] = useState<OpenForm | null>(null);
-    const opening = useRef(false);
+    const loadForm = useModalFormLoader(t('list.requestFailed'));
     // Remounts the editable inputs, so a refused value gives way to the saved one.
     const [revision, setRevision] = useState(0);
 
@@ -186,16 +183,9 @@ export default function List({
     }
 
     async function openInModal({ key, url }: Action, recordTitle?: string) {
-        if (!url || opening.current) return;
-        opening.current = true;
-        const form = await loadModalForm(url);
-        opening.current = false;
-        if (form) {
-            // A copy saves where a new record does.
-            setOpenForm({ action: key as ModalFormAction, url: url.split('?')[0], form, recordTitle });
-        } else {
-            notifyAdmin(t('list.requestFailed'), 'error');
-        }
+        const form = url && (await loadForm(url));
+        // A copy saves where a new record does.
+        if (form) setOpenForm({ action: key as ModalFormAction, url: url.split('?')[0], form, recordTitle });
     }
 
     function saved(notice: AdminNotice) {
@@ -962,7 +952,7 @@ function FormLink({
     children: ReactNode;
 }) {
     function open(event: MouseEvent<Element>) {
-        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        if (!isOrdinaryClick(event)) return;
         event.preventDefault();
         onOpen();
     }
