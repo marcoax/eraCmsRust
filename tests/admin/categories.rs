@@ -536,19 +536,28 @@ async fn the_parent_tree_keeps_an_untitled_category_and_disables_the_record_and_
 #[laravel::test]
 async fn the_parent_tree_reads_the_categories_with_one_query(app: Application) -> laravel::Result<()> {
     let session = login(&app, "admin").await?;
+    let queries = Arc::new(Mutex::new(Vec::new()));
+    let seen = Arc::clone(&queries);
+    db::listen(move |query| seen.lock().expect("unpoisoned").push(query.sql.to_string()));
+    let load = async || {
+        queries.lock().expect("unpoisoned").clear();
+        app.get(CREATE).with_cookies_from(&session).await.assert_ok();
+        queries.lock().expect("unpoisoned").clone()
+    };
+
+    let alone = load().await.len();
     let root = category("Root", None, None).await?;
     category("Child", Some(root), None).await?;
-    let reads = Arc::new(Mutex::new(0));
-    let seen = Arc::clone(&reads);
-    db::listen(move |query| {
-        if query.sql.contains("categories") || query.sql.contains("category_translations") {
-            *seen.lock().expect("unpoisoned") += 1;
-        }
-    });
+    let reads = load().await;
 
-    app.get(CREATE).with_cookies_from(&session).await.assert_ok();
-
-    assert_eq!(*reads.lock().expect("unpoisoned"), 1);
+    assert_eq!(reads.len(), alone);
+    assert_eq!(
+        reads
+            .iter()
+            .filter(|sql| sql.contains("categories") || sql.contains("category_translations"))
+            .count(),
+        1
+    );
     Ok(())
 }
 

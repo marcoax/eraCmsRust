@@ -168,7 +168,7 @@ pub trait HasTree: Model {
     fn tree_query() -> Builder<Self>;
 
     /// The column of the sort position that orders siblings, a missing one first, then id. `None` for a model without
-    /// one, whose siblings stay in the order they are read in.
+    /// one, whose siblings stay in the order they are read in. The column must decode as `Option<i32>`.
     fn sort_position() -> Option<Selection> {
         None
     }
@@ -183,8 +183,7 @@ pub trait HasTree: Model {
     fn ancestor_ids(id: u64) -> impl Future<Output = laravel::Result<Vec<u64>>> + Send {
         async move {
             let links = Self::parent_links().await?;
-            let parent_of = |id| std::future::ready(Ok(links.get(&id).copied().flatten()));
-            ancestors_from(links.get(&id).copied().flatten(), parent_of).await
+            ancestors_from(links.get(&id).copied().flatten(), parent_lookup(&links)).await
         }
     }
 
@@ -212,8 +211,7 @@ pub trait HasTree: Model {
             if !links.contains_key(&parent_id) {
                 return rejected(Self::MISSING_PARENT);
             }
-            let parent_of = |id| std::future::ready(Ok(links.get(&id).copied().flatten()));
-            let chain = ancestors_from(Some(parent_id), parent_of).await?;
+            let chain = ancestors_from(Some(parent_id), parent_lookup(&links)).await?;
             if record.is_some_and(|record| chain.contains(&record)) {
                 return rejected(Self::PARENT_CYCLE);
             }
@@ -221,6 +219,12 @@ pub trait HasTree: Model {
             Ok(())
         }
     }
+}
+
+fn parent_lookup(
+    links: &HashMap<u64, Option<u64>>,
+) -> impl Fn(u64) -> std::future::Ready<laravel::Result<Option<u64>>> + '_ {
+    |id| std::future::ready(Ok(links.get(&id).copied().flatten()))
 }
 
 /// What `title_nodes` knows about a record.
@@ -237,34 +241,53 @@ pub struct NodeTitle {
 pub async fn title_nodes<T: HasTree + HasTranslations>() -> laravel::Result<Vec<TreeNode<NodeTitle>>> {
     let config = laravel::config();
     let locales = config.section::<WebsiteLocales>();
-    let position = T::sort_position();
-    let sorted = position.is_some();
-    // A model without a sort position reads the parent twice, to keep one shape of row.
-    let position = position.unwrap_or_else(|| T::parent_column().into());
+    let query = || {
+        T::tree_query()
+            .left_join(T::Translation::META.table, T::translation_link(&locales.primary))
+            .select_column(T::id_column())
+            .order_by(T::Translation::title_column())
+            .order_by(T::id_column())
+    };
     type TitleRow = (u64, Option<u64>, Option<i32>, Option<String>);
-    let rows: Vec<TitleRow> = T::tree_query()
-        .left_join(T::Translation::META.table, T::translation_link(&locales.primary))
-        .select_column(T::id_column())
-        .order_by(T::Translation::title_column())
-        .order_by(T::id_column())
-        .select((
-            T::id_column(),
-            T::parent_column(),
-            position,
-            T::Translation::title_column(),
-        ))
-        .get()
-        .await?;
+    let nodes = match T::sort_position() {
+        Some(position) => {
+            let rows: Vec<TitleRow> = query()
+                .select((
+                    T::id_column(),
+                    T::parent_column(),
+                    position,
+                    T::Translation::title_column(),
+                ))
+                .get()
+                .await?;
+            rows.into_iter()
+                .map(|(id, parent_id, position, title)| TreeNode {
+                    id,
+                    parent_id,
+                    data: NodeTitle {
+                        title,
+                        sibling_key: Some((position, id)),
+                    },
+                })
+                .collect()
+        }
+        None => {
+            let rows: Vec<(u64, Option<u64>, Option<String>)> = query()
+                .select((T::id_column(), T::parent_column(), T::Translation::title_column()))
+                .get()
+                .await?;
+            rows.into_iter()
+                .map(|(id, parent_id, title)| TreeNode {
+                    id,
+                    parent_id,
+                    data: NodeTitle {
+                        title,
+                        sibling_key: None,
+                    },
+                })
+                .collect()
+        }
+    };
 
-    Ok(rows
-        .into_iter()
-        .map(|(id, parent_id, position, title)| TreeNode {
-            id,
-            parent_id,
-            data: NodeTitle {
-                title,
-                sibling_key: sorted.then_some((position, id)),
-            },
-        })
-        .collect())
+    Ok(nodes)
 }

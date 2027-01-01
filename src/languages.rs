@@ -54,15 +54,19 @@ pub(crate) fn catalog_translation<'a>(locale: &str, lookup: impl Fn(&str) -> Opt
 
 /// The website Label `<group>.<key>` in `locale`, else in English: for what the server writes itself.
 pub(crate) fn website_label(locale: &str, group: &str, key: &str) -> Option<String> {
-    let label = |code: &str| {
-        let (_, json) = WEBSITE_CATALOGS.iter().find(|(catalog, _)| *catalog == code)?;
-        let catalog: serde_json::Value = serde_json::from_str(json).ok()?;
-        catalog[group][key].as_str().map(str::to_owned)
-    };
-    [locale, "en"]
-        .into_iter()
-        .find_map(|code| label(code).filter(|text| !text.trim().is_empty()))
+    catalog_translation(locale, |code| {
+        let (_, catalog) = WEBSITE_LABELS.iter().find(|(catalog, _)| *catalog == code)?;
+        catalog[group][key].as_str()
+    })
+    .map(str::to_owned)
 }
+
+static WEBSITE_LABELS: LazyLock<Vec<(&'static str, serde_json::Value)>> = LazyLock::new(|| {
+    WEBSITE_CATALOGS
+        .iter()
+        .filter_map(|(code, json)| Some((*code, serde_json::from_str(json).ok()?)))
+        .collect()
+});
 
 /// The codes of the languages marked active, in the order of the list.
 pub(crate) fn active_languages() -> Vec<String> {

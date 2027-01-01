@@ -1,10 +1,9 @@
-use laravel::db::{Builder, Selection};
-use laravel::model::{BelongsTo, Changes, Column, Draft, HasMany, HasOne, model};
+use laravel::model::{BelongsTo, Changes, Draft, HasMany, HasOne, model};
 use laravel::time::Timestamp;
 use laravel::validation::{Rule, Validate};
 
 use super::translated_text::{no_reserved_slug, translated_fields};
-use super::{HasTree, Product, TranslationBuilder};
+use super::{Product, TranslationBuilder};
 use crate::admin_form::RelationOption;
 use crate::config::website_locales::WebsiteLocales;
 
@@ -13,6 +12,7 @@ mod fields;
 mod form;
 mod input;
 mod list;
+mod tree;
 
 pub use input::CategoryInput;
 
@@ -46,31 +46,6 @@ translated_fields! {
     },
     slug_and_seo: slug(Some(no_reserved_slug)),
     rich_text: [description],
-}
-
-impl HasTree for Category {
-    const MISSING_PARENT: &'static str = "form.invalidCategory";
-    const PARENT_CYCLE: &'static str = "form.categoryCycle";
-
-    fn id_column() -> Column<Self, u64> {
-        Self::id
-    }
-
-    fn parent_column() -> Column<Self, Option<u64>> {
-        Self::parent_id
-    }
-
-    fn node_id(&self) -> u64 {
-        self.id
-    }
-
-    fn tree_query() -> Builder<Self> {
-        Self::query()
-    }
-
-    fn sort_position() -> Option<Selection> {
-        Some(Self::sort.into())
-    }
 }
 
 impl Category {

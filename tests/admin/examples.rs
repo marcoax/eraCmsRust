@@ -1726,19 +1726,29 @@ async fn the_example_form_offers_every_article_from_one_query_and_disables_none(
     .await?;
     let reads = Arc::new(Mutex::new(Vec::new()));
     let seen = Arc::clone(&reads);
-    db::listen(move |query| {
-        if query.sql.contains("article_translations") {
-            seen.lock().expect("unpoisoned").push(query.sql.to_string());
-        }
-    });
+    db::listen(move |query| seen.lock().expect("unpoisoned").push(query.sql.to_string()));
+    let load = async || {
+        reads.lock().expect("unpoisoned").clear();
+        let page = app
+            .get(edit(example.id))
+            .with_cookies_from(&login)
+            .await
+            .assert_inertia();
+        (page, reads.lock().expect("unpoisoned").clone())
+    };
 
-    let page = app
-        .get(edit(example.id))
-        .with_cookies_from(&login)
-        .await
-        .assert_inertia();
-
-    assert_eq!(reads.lock().expect("unpoisoned").len(), 1);
+    let (page, first) = load().await;
+    assert_eq!(
+        first.iter().filter(|sql| sql.contains("article_translations")).count(),
+        1
+    );
+    // The same queries whatever the number of Articles.
+    Article::compose(ArticleInput {
+        is_active: false,
+        ..ArticleInput::titled("Third")
+    })
+    .await?;
+    assert_eq!(load().await.1.len(), first.len());
     let placeholder = format!("Senza titolo #{}", example.id);
     let flat = json!([{ "value": child.id, "label": "Child" }, { "value": example.id, "label": placeholder }]);
     let tree = json!([

@@ -48,6 +48,10 @@ impl AdminFormProcessor for Category {
     }
 
     async fn insert(values: &CategoryValues) -> laravel::Result<Self> {
+        if let Sometimes::Present(parent_id) = values.parent_id {
+            lock_table_writes::<Category>().await?;
+            Category::reject_invalid_parent(None, parent_id).await?;
+        }
         create!(Category { ..values }).await
     }
 
