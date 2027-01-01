@@ -2,7 +2,6 @@ use laravel::db::Builder;
 use laravel::model::Column;
 
 use super::{Article, ArticleTranslation};
-use crate::config::website_locales::WebsiteLocales;
 use crate::models::HasActiveStatus;
 
 impl HasActiveStatus for Article {
@@ -47,30 +46,5 @@ impl ArticleTranslationBuilder for Builder<ArticleTranslation> {
 
     fn by_slug(self, slug: &str) -> Self {
         self.filter(ArticleTranslation::slug.eq(slug))
-    }
-}
-
-impl ArticleTranslation {
-    /// The text in `locale` of the Published Article with this slug in the Primary Locale, without content fallback.
-    pub async fn page_by_primary_slug(locale: &str, primary_slug: &str) -> laravel::Result<Option<ArticleTranslation>> {
-        let config = laravel::config();
-        let primary = &config.section::<WebsiteLocales>().primary;
-        let Some(page) = ArticleTranslation::query()
-            .published_in(primary)
-            .by_slug(primary_slug)
-            .first()
-            .await?
-        else {
-            return Ok(None);
-        };
-        if locale == primary {
-            return Ok(Some(page));
-        }
-
-        ArticleTranslation::query()
-            .published_in(locale)
-            .filter(ArticleTranslation::article_id.eq(page.article_id))
-            .first()
-            .await
     }
 }

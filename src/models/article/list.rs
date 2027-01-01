@@ -57,6 +57,8 @@ list_filters!(
     sort: i32 => Filter::number("column.sort", |query, sort| query.filter(Article::sort.eq(sort))),
 );
 
+/// The Articles list reads each Article with its text in the Primary Locale, which its title and slug filter and
+/// order on.
 impl AdminList for Article {
     type Filters = ArticleFilters;
 
