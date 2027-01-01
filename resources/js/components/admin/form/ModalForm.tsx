@@ -1,4 +1,4 @@
-// A record edited in a modal over the page, any record whose handler answers a `ModalForm` (src/admin_form/mod.rs). It
+// A record created, edited or copied in a modal over the page, any record whose handler answers a `ModalForm` (src/admin_form/mod.rs). It
 // keeps its own values and saves by itself: the form of the page beneath never sees them.
 import { type FormEvent, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -17,6 +17,15 @@ export type ModalFormData = {
     /** The Website Locales, the Primary Locale first. */
     locales: string[];
 };
+
+/** What the modal does with the record: a copy is saved as a new one. */
+export type ModalFormAction = 'create' | 'edit' | 'copy';
+
+const HEADINGS = {
+    create: { titled: 'form.modalCreateTitle', untitled: 'form.modalCreateTitle' },
+    edit: { titled: 'form.modalRecordTitle', untitled: 'form.modalTitle' },
+    copy: { titled: 'form.modalCopyTitle', untitled: 'form.modalCopyTitle' },
+} as const;
 
 const FORM_ID = `${MODAL_ID_PREFIX}form`;
 
@@ -42,15 +51,20 @@ function withValue(values: AdminFormValues, name: string, value: FieldValue): Ad
 export default function ModalForm<Saved>({
     form,
     url,
+    action = 'edit',
     model,
+    recordTitle,
     onSaved,
     onClose,
 }: {
     form: ModalFormData;
     /** Where the form saves. */
     url: string;
+    action?: ModalFormAction;
     /** What is edited, before the record's title in the heading. */
     model: string;
+    /** The title of the record in the list, or of the source of a copy. Without it the heading follows the form's own. */
+    recordTitle?: string;
     /** Receives what the server answered; the modal stays open until `onClose`. */
     onSaved: (saved: Saved) => void;
     onClose: () => void;
@@ -64,8 +78,9 @@ export default function ModalForm<Saved>({
 
     function refuse(refused: Errors) {
         const first = firstError(fields, locales, refused);
-        // The field's locale must be shown before the field can take the focus.
+        // The field must be enabled, and its locale shown, before it can take the focus.
         flushSync(() => {
+            setSaving(false);
             setErrors(refused);
             if (first?.locale) setLocale(first.locale);
         });
@@ -77,7 +92,7 @@ export default function ModalForm<Saved>({
         setErrors({});
         try {
             const response = await fetch(url, {
-                method: 'PUT',
+                method: action === 'edit' ? 'PUT' : 'POST',
                 headers: {
                     Accept: 'application/json',
                     'Content-Type': 'application/json',
@@ -108,15 +123,21 @@ export default function ModalForm<Saved>({
         if (!saving) void save();
     }
 
-    const title = typeof values.title === 'string' ? values.title : '';
+    const title = recordTitle ?? (typeof values.title === 'string' ? values.title : '');
 
     return (
         <ModalDialog
-            title={t(title ? 'form.modalRecordTitle' : 'form.modalTitle', { model, title })}
+            title={t(HEADINGS[action][title ? 'titled' : 'untitled'], { model, title })}
+            locked={saving}
             onClose={onClose}
             footer={
                 <>
-                    <button type="button" className="btn btn-outline max-md:h-[48px] max-md:flex-1" onClick={onClose}>
+                    <button
+                        type="button"
+                        className="btn btn-outline max-md:h-[48px] max-md:flex-1"
+                        disabled={saving}
+                        onClick={onClose}
+                    >
                         {t('list.cancel')}
                     </button>
                     <button
@@ -130,7 +151,7 @@ export default function ModalForm<Saved>({
                 </>
             }
         >
-            <form id={FORM_ID} noValidate aria-busy={saving} onSubmit={submit}>
+            <form id={FORM_ID} noValidate aria-busy={saving} inert={saving} onSubmit={submit}>
                 <ModalFields
                     fields={fields}
                     values={values}

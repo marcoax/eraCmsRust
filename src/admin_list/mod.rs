@@ -17,7 +17,9 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-pub use actions::{AccessRefused, ActionAvailability, Actions, MediaTab, SectionAccess};
+pub use actions::{
+    AccessRefused, ActionAvailability, Actions, COPY_SOURCE, FormView, FormViews, MediaTab, SectionAccess,
+};
 pub use columns::{
     CellSave, CellWriter, Column, ColumnBinding, ColumnKind, Direction, ListColumns, ListSort, MobileRole, SORT,
     Thumbnails, calendar_date, date, today,

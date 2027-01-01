@@ -36,7 +36,7 @@ Keep existing domain modules, such as `article/placeholder_content.rs`.
 
 ## What stays central
 
-Shared mechanisms stay in shared code: a model declares data, never a second implementation. Copying a record, when it is implemented, works the same way: the model declares what is copied, a shared mechanism copies it. Today the `copy` action is disabled in every section.
+Shared mechanisms stay in shared code: a model declares data, never a second implementation. Copying a record works the same way: the model declares in `form.rs` what a Copy leaves out and which relations it takes along, and `src/admin_form/copy.rs` copies it.
 
 `src/config/admin_list.rs` keeps the `SECTIONS` registry and each section's `ListSection`: routes, menu, search fields, actions, order, page sizes and roles. It points to the columns and filters the model declares (`columns: Country::COLUMNS`, `search: Country::FILTERS`).
 

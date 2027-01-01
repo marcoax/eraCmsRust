@@ -174,6 +174,7 @@
         "pagination": "Pagination Navigation",
         "recordAction": "{{action}} «{{record}}»",
         "requestFailed": "Something went wrong",
+        "savedNotRefreshed": "The data has been saved, but the list could not be refreshed.",
         "refresh": "Refresh list",
         "deleteRecord": "Delete «{{record}}»?",
         "selectRecord": "Select «{{record}}»",
@@ -357,6 +358,8 @@
     "form": {
         "modalTitle": "EDIT - {{model}}",
         "modalRecordTitle": "EDIT - {{model}}: {{title}}",
+        "modalCreateTitle": "NEW - {{model}}",
+        "modalCopyTitle": "COPY - {{model}}: {{title}}",
         "expandModal": "Expand modal",
         "collapseModal": "Restore modal size",
         "invalidRoles": "Select at least one permitted role.",

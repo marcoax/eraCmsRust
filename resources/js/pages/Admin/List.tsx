@@ -1,20 +1,27 @@
 // One page draws the list of every Admin Section, built from the section's entry in the central list configuration
 // (src/config/admin_list.rs). The server filters, sorts and pages: the page only builds the addresses. An action
-// without a url (copy, view, and create and edit of a section without a form) is drawn but stays disabled until
-// it exists. "Nuovo" and "Modifica" carry the list's query string, for the form's "Torna alla lista" to come back to
-// it.
+// without a url (view, and copy of a section that cannot be copied yet) is drawn but stays disabled until it exists. The
+// links to a form carry the list's query string, for its "Torna alla lista" to come back to it. Where the section opens
+// the form in a modal, an ordinary click does so and a new tab gets the page.
 import { Link, router, usePage } from '@inertiajs/react';
 import {
+    useRef,
     useState,
     type ComponentProps,
     type CSSProperties,
     type FormEvent,
     type KeyboardEvent,
     type MouseEvent,
+    type ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { leaveIfSessionEnded } from '../../components/admin/leaveIfSessionEnded';
-import { notifyAdmin, useAdminConfirm } from '../../components/admin/AdminNotifier';
+import { type AdminNotice, notifyAdmin, useAdminConfirm } from '../../components/admin/AdminNotifier';
+import ModalForm, {
+    loadModalForm,
+    type ModalFormAction,
+    type ModalFormData,
+} from '../../components/admin/form/ModalForm';
 import { CELL_KINDS, cellText, type ColumnKind, type ListCell } from '../../components/admin/list/cells';
 import ExportMenu, { type ExportFormatLink } from '../../components/admin/list/ExportMenu';
 import PlaceholderContentDialog from '../../components/admin/list/PlaceholderContentDialog';
@@ -54,7 +61,7 @@ type Action = {
     key: string;
     label: string;
     icon: string;
-    mode: 'link' | 'dialog' | 'menu';
+    mode: 'link' | 'modal' | 'dialog' | 'menu';
     url: string | null;
     method: 'GET' | 'POST' | 'DELETE';
     /** The entries of a menu, their labels as Label keys. */
@@ -64,8 +71,15 @@ type ListVisitOptions = Pick<
     ComponentProps<typeof Link>,
     'preserveScroll' | 'onStart' | 'onFinish' | 'onSuccess' | 'onHttpException' | 'onNetworkError'
 >;
-/** What failed: loading the list keeps the rows, an action may or may not have been applied. */
-type Failure = 'load' | 'action';
+/** What failed: loading the list keeps the rows, an action may or may not have been applied, a refresh follows a save. */
+type Failure = 'load' | 'action' | 'refresh';
+
+type OpenForm = { action: ModalFormAction; url: string; form: ModalFormData; recordTitle?: string };
+
+/** The address of a form with the list's query string, beside the source of a copy. */
+function withListSearch(url: string, search: string): string {
+    return url.includes('?') ? url + search.replace('?', '&') : url + search;
+}
 
 type Row = { id: number; label: string; cells: ListCell[]; actions: Action[] };
 
@@ -120,6 +134,8 @@ export default function List({
     const [busy, setBusy] = useState(false);
     const [loading, setLoading] = useState(false);
     const [failure, setFailure] = useState<Failure | null>(null);
+    const [openForm, setOpenForm] = useState<OpenForm | null>(null);
+    const opening = useRef(false);
     // Remounts the editable inputs, so a refused value gives way to the saved one.
     const [revision, setRevision] = useState(0);
 
@@ -167,6 +183,30 @@ export default function List({
 
     function visit(url: string) {
         router.get(url, {}, listVisitOptions);
+    }
+
+    async function openInModal({ key, url }: Action, recordTitle?: string) {
+        if (!url || opening.current) return;
+        opening.current = true;
+        const form = await loadModalForm(url);
+        opening.current = false;
+        if (form) {
+            // A copy saves where a new record does.
+            setOpenForm({ action: key as ModalFormAction, url: url.split('?')[0], form, recordTitle });
+        } else {
+            notifyAdmin(t('list.requestFailed'), 'error');
+        }
+    }
+
+    function saved(notice: AdminNotice) {
+        setOpenForm(null);
+        notifyAdmin(String(t(notice.label, notice.params)), notice.kind);
+        refreshAfterSave();
+    }
+
+    /** Reloads the applied list. It never sends the save again, so a failure can be retried. */
+    function refreshAfterSave() {
+        router.reload({ ...listVisitOptions, ...failureOptions('refresh') });
     }
 
     function search(event: FormEvent<HTMLFormElement>) {
@@ -372,14 +412,16 @@ export default function List({
                                 />
                             )}
                             {createAction?.url && (
-                                <Link
-                                    href={createAction.url + appliedUrl.search}
+                                <FormLink
+                                    action={createAction}
+                                    search={appliedUrl.search}
                                     className="btn btn-primary btn-new"
-                                    aria-label={label(createAction.label)}
+                                    label={label(createAction.label)}
+                                    onOpen={() => void openInModal(createAction)}
                                 >
                                     <i className={`fa-solid ${createAction.icon}`} aria-hidden="true" />
                                     <span className="max-md:sr-only">{label(createAction.label)}</span>
-                                </Link>
+                                </FormLink>
                             )}
                             {createAction && !createAction.url && (
                                 <button
@@ -454,9 +496,13 @@ export default function List({
 
                     {failure && (
                         <div className="alert alert-danger mt-3 flex items-center justify-between gap-3" role="alert">
-                            {t('list.requestFailed')}
-                            {failure === 'action' && (
-                                <button type="button" className="btn btn-outline" onClick={() => visit(page.url)}>
+                            {t(failure === 'refresh' ? 'list.savedNotRefreshed' : 'list.requestFailed')}
+                            {failure !== 'load' && (
+                                <button
+                                    type="button"
+                                    className="btn btn-outline"
+                                    onClick={() => (failure === 'refresh' ? refreshAfterSave() : visit(page.url))}
+                                >
                                     {t('list.refresh')}
                                 </button>
                             )}
@@ -671,6 +717,7 @@ export default function List({
                                                                     })}
                                                                     onDelete={() => remove([row.id], false)}
                                                                     onPost={(url) => router.post(url)}
+                                                                    onOpen={() => void openInModal(action, row.label)}
                                                                 />
                                                             ))}
                                                         </div>
@@ -779,6 +826,14 @@ export default function List({
                     </div>
                 )}
             </section>
+            {openForm && (
+                <ModalForm<AdminNotice>
+                    {...openForm}
+                    model={label(section.label)}
+                    onSaved={saved}
+                    onClose={() => setOpenForm(null)}
+                />
+            )}
         </main>
     );
 }
@@ -890,22 +945,63 @@ function SearchInput({ field, label }: { field: SearchField; label: (key: string
     );
 }
 
+/** A link to a form, which an ordinary click opens in a modal where the section asks for one. */
+function FormLink({
+    action,
+    search,
+    className,
+    label,
+    onOpen,
+    children,
+}: {
+    action: Action;
+    search: string;
+    className: string;
+    label: string;
+    onOpen: () => void;
+    children: ReactNode;
+}) {
+    function open(event: MouseEvent<Element>) {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        onOpen();
+    }
+
+    return (
+        <Link
+            href={withListSearch(action.url ?? '', search)}
+            className={className}
+            aria-label={label}
+            {...(action.mode === 'modal' && { 'aria-haspopup': 'dialog' as const, onClick: open })}
+        >
+            {children}
+        </Link>
+    );
+}
+
 function RowAction(props: {
     action: Action;
     search: string;
     label: string;
     onDelete: () => void;
     onPost: (url: string) => void;
+    onOpen: () => void;
 }) {
     const { action } = props;
     const icon = <i className={`fa-solid ${action.icon}`} aria-hidden="true" />;
     const canDelete = action.method === 'DELETE' && Boolean(action.url);
 
-    if (action.mode === 'link' && action.method === 'GET' && action.url) {
+    if ((action.mode === 'link' || action.mode === 'modal') && action.method === 'GET' && action.url) {
         return (
-            <Link href={action.url + props.search} className="btn btn-outline" aria-label={props.label}>
+            <FormLink
+                action={action}
+                search={props.search}
+                className="btn btn-outline"
+                label={props.label}
+                onOpen={props.onOpen}
+            >
                 {icon}
-            </Link>
+            </FormLink>
         );
     }
 

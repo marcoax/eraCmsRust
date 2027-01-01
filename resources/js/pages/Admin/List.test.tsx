@@ -113,6 +113,8 @@ afterEach(() => {
     inertia.router.get.mockReset();
     inertia.router.patch.mockReset();
     inertia.router.delete.mockReset();
+    inertia.router.reload.mockReset();
+    vi.unstubAllGlobals();
     inertia.url = '/admin-era/list/articles?page=2';
     ask.mockReset();
     notify.mockClear();
@@ -323,4 +325,95 @@ it('the export menu downloads each format with the filters and the sort, without
     entry.addEventListener('click', (event) => event.preventDefault());
     flushSync(() => entry.click());
     expect(entries()).toEqual([]);
+});
+
+const COPY_URL = '/admin-era/create/settings?copy_from=7';
+
+/** A list whose row can be copied in a modal, and the requests its modal makes. */
+function renderCopyList(answers: Response[]) {
+    const request = vi.fn<typeof fetch>(async () => answers.shift()!);
+    vi.stubGlobal('fetch', request);
+    const props = makeProps();
+    props.rows[0]!.actions = [
+        { key: 'copy', label: 'list.copy', icon: 'fa-copy', mode: 'modal', url: COPY_URL, method: 'GET' },
+    ];
+    const container = renderList(props);
+    const link = container.querySelector<HTMLAnchorElement>('td.list-actions a')!;
+    return { container, link, request };
+}
+
+const copyForm = () =>
+    Response.json({
+        fields: [
+            {
+                key: 'key',
+                kind: 'input',
+                label: 'field.key',
+                required: true,
+                perLocale: false,
+                width: null,
+                modalWidth: null,
+                tab: 'content',
+            },
+        ],
+        values: { key: '' },
+        locales: ['en'],
+    });
+const openDialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
+const dialogButton = (text: string) =>
+    [...openDialog()!.querySelectorAll('button')].find((button) => button.textContent === text)!;
+
+it('an ordinary click opens the modal and any other click keeps the link, which carries the list', async () => {
+    const { link, request } = renderCopyList([copyForm(), copyForm()]);
+    expect(link.getAttribute('href')).toBe(`${COPY_URL}&page=2`);
+
+    flushSync(() => link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true })));
+    await settle();
+    expect(request).not.toHaveBeenCalled();
+
+    flushSync(() => link.click());
+    await settle();
+    expect(request.mock.calls[0]![0]).toBe(COPY_URL);
+    expect(openDialog()?.textContent).toContain('Saved title');
+
+    flushSync(() => dialogButton('Cancel').click());
+    expect(openDialog()).toBeNull();
+    expect(inertia.router.reload).not.toHaveBeenCalled();
+
+    flushSync(() => link.click());
+    await settle();
+    expect(request).toHaveBeenCalledTimes(2);
+});
+
+it('a save closes the modal and refreshes the list, and a failed refresh retries only the refresh', async () => {
+    const { container, link, request } = renderCopyList([
+        copyForm(),
+        Response.json({ kind: 'success', label: 'message.itemCreated', params: { record: 'mail_to' } }),
+    ]);
+    flushSync(() => link.click());
+    await settle();
+    flushSync(() => dialogButton('Save').click());
+    await settle();
+
+    const [url, options] = request.mock.calls[1]!;
+    expect([url, options?.method]).toEqual(['/admin-era/create/settings', 'POST']);
+    expect(openDialog()).toBeNull();
+    expect(notify).toHaveBeenCalledExactlyOnceWith('The item "mail_to" has been created!', 'success');
+    expect(inertia.router.reload).toHaveBeenCalledOnce();
+
+    const refresh = inertia.router.reload.mock.calls[0]![0] as VisitOptions;
+    expect(invoke(() => refresh.onNetworkError?.(new Error('offline')))).toBe(false);
+    expect(alertText(container)).toContain('The data has been saved, but the list could not be refreshed.');
+
+    flushSync(() => refreshButton(container)!.click());
+    expect(inertia.router.reload).toHaveBeenCalledTimes(2);
+    expect(request).toHaveBeenCalledTimes(2);
+});
+
+it('a form that cannot be read opens nothing and says so', async () => {
+    const { link } = renderCopyList([new Response(null, { status: 404 })]);
+    flushSync(() => link.click());
+    await settle();
+    expect(openDialog()).toBeNull();
+    expect(notify).toHaveBeenCalledWith('Something went wrong', 'error');
 });

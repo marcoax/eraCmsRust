@@ -1,9 +1,10 @@
 use crate::common::{PDF, authenticated, login, upload_media, uploaded_id};
 use app::admin_list::{
-    ActionAvailability, Actions, FilterKind, ListSection, SearchField, SectionMenu, SectionRoutes, Sections,
+    ActionAvailability, Actions, FilterKind, FormView, FormViews, ListSection, SearchField, SectionMenu, SectionRoutes,
+    Sections,
 };
 use app::config::admin_list::{
-    ADMIN_CMS_GROUP, ARTICLES, COMMUNICATIONS_GROUP, EXAMPLES, NEWSLETTERS, ROLES, SECTIONS, SETTINGS,
+    ADMIN_CMS_GROUP, ADMIN_USERS, ARTICLES, COMMUNICATIONS_GROUP, EXAMPLES, NEWSLETTERS, ROLES, SECTIONS, SETTINGS,
 };
 use app::models::{AdminUser, Role, Setting};
 use laravel::model::create;
@@ -313,6 +314,100 @@ async fn disabled_create_blocks_both_requests_and_dependent_copy_but_allows_edit
         .await
         .assert_inertia()
         .equals("createUrl", Value::Null);
+    Ok(())
+}
+
+/// Edit alone opens in a modal, and both sections can be copied from a page.
+fn copied_from_pages() -> Application {
+    const FORMS: FormViews = FormViews {
+        edit: FormView::Modal,
+        copy: Some(FormView::Page),
+        ..FormViews::PAGES
+    };
+    const SECTIONS: &[&ListSection] = &[
+        &ListSection {
+            actions: Actions {
+                copy: ActionAvailability::Enabled,
+                forms: FORMS,
+                ..ADMIN_USERS.actions
+            },
+            ..ADMIN_USERS
+        },
+        &ListSection {
+            actions: Actions {
+                forms: FORMS,
+                ..EXAMPLES.actions
+            },
+            ..EXAMPLES
+        },
+    ];
+    app::testing::with_sections(SECTIONS).create()
+}
+
+#[laravel::test(app = copied_from_pages)]
+async fn each_form_opens_in_the_view_its_section_declares(app: Application) -> laravel::Result<()> {
+    let session = login(&app, "su").await?;
+    let example = app::models::Example::factory().create().await?;
+    app.get("/admin-era/list/examples")
+        .with_cookies_from(&session)
+        .await
+        .assert_inertia()
+        .satisfies("actions", |actions: Vec<Value>| {
+            actions
+                .iter()
+                .any(|action| action["key"] == "create" && action["mode"] == "link")
+        })
+        .satisfies("rows.0.actions", |actions: Vec<Value>| {
+            let mode = |key: &str| actions.iter().find(|action| action["key"] == key).unwrap()["mode"].clone();
+            mode("edit") == "modal" && mode("copy") == "link"
+        });
+
+    for (url, is_modal) in [
+        ("/admin-era/create/examples".to_owned(), false),
+        (format!("/admin-era/create/examples?copy_from={}", example.id), false),
+        (format!("/admin-era/edit/examples/{}", example.id), true),
+    ] {
+        let form = authenticated(app.get(&url), &session)
+            .header("Accept", "application/json")
+            .await;
+        form.assert_ok();
+        let is_json = form.header("content-type").unwrap().contains("json");
+        assert_eq!(is_json, is_modal, "{url}");
+    }
+    Ok(())
+}
+
+#[laravel::test(app = copied_from_pages)]
+async fn a_copy_leaves_undeclared_relations_and_protected_sources(app: Application) -> laravel::Result<()> {
+    let session = login(&app, "admin").await?;
+    let admin = create!(AdminUser::factory().role("admin") { first_name: "Grace" }).await?;
+    let superuser = create!(AdminUser::factory().role("su") { first_name: "Ada" }).await?;
+    let copy = |id: u64| format!("/admin-era/create/adminusers?copy_from={id}");
+
+    app.get(copy(admin.id))
+        .with_cookies_from(&session)
+        .await
+        .assert_inertia()
+        .equals("values.first_name", "Grace")
+        .satisfies("values", |values: Value| {
+            values["role"].as_array().is_none_or(Vec::is_empty)
+        });
+    let refused = app.get(copy(superuser.id)).with_cookies_from(&session).await;
+    refused.assert_forbidden();
+    assert!(!refused.text().contains("Ada"));
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_section_without_a_copy_refuses_a_direct_one(app: Application) -> laravel::Result<()> {
+    let session = login(&app, "su").await?;
+    let article = app::models::Article::factory().create().await?;
+    authenticated(
+        app.get(format!("/admin-era/create/articles?copy_from={}", article.id)),
+        &session,
+    )
+    .await
+    .assert_forbidden();
     Ok(())
 }
 

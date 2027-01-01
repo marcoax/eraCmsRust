@@ -695,3 +695,159 @@ async fn a_field_omitted_from_the_form_keeps_its_value(app: Application) -> lara
     assert_eq!(setting.description.as_deref(), Some("Sender"));
     Ok(())
 }
+
+fn copy(id: u64) -> String {
+    format!("{CREATE}?copy_from={id}")
+}
+
+#[laravel::test]
+async fn the_three_forms_open_in_a_modal_with_their_values(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "admin").await?;
+    let setting = create!(Setting::factory() {
+        domain: "mail",
+        key: "mail_from",
+        value: "info@example.com",
+        description: "Sender",
+    })
+    .await?;
+    let root = &laravel::config().app.url;
+    app.get(LIST)
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("actions.0.mode", "modal")
+        .equals("actions.0.url", format!("{root}{CREATE}"))
+        .equals("rows.0.actions.0.mode", "modal")
+        .equals(
+            "rows.0.actions.1",
+            json!({
+                "key": "copy", "label": "list.copy", "icon": "fa-copy", "mode": "modal", "method": "GET",
+                "url": format!("{root}{}", copy(setting.id)),
+            }),
+        );
+
+    let values = |domain, key, value, description| json!({"domain": domain, "key": key, "value": value, "description": description});
+    for (url, expected) in [
+        (CREATE.to_owned(), values("", "", "", "")),
+        (
+            edit(setting.id),
+            values("mail", "mail_from", "info@example.com", "Sender"),
+        ),
+        (copy(setting.id), values("mail", "", "info@example.com", "Sender")),
+    ] {
+        let form = authenticated(app.get(&url), &login)
+            .header("Accept", "application/json")
+            .await;
+        form.assert_ok();
+        assert_eq!(form.header("cache-control"), Some("no-store"), "{url}");
+        let form = form.json();
+        for (key, value) in expected.as_object().unwrap() {
+            assert_eq!(form["values"][key].as_str().unwrap_or_default(), value, "{url} {key}");
+        }
+        assert_eq!(form["values"].as_object().unwrap().len(), 4, "{url}");
+        assert_eq!(form["fields"].as_array().unwrap().len(), 4, "{url}");
+
+        authenticated(app.get(&url), &login)
+            .await
+            .assert_inertia()
+            .component("Admin/Edit")
+            .equals("values", form["values"].clone());
+    }
+    assert_eq!(Setting::query().count().await?, 1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_copy_page_keeps_the_list_query_and_saves_as_a_new_record(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "admin").await?;
+    let setting = Setting::factory().create().await?;
+    let query = "order_by%5B%5D=key&page=2";
+    let action = crate::common::absolute(&format!("{CREATE}?{query}"));
+
+    app.get(format!("{}&{query}", copy(setting.id)))
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("method", "post")
+        .equals("title", Value::Null)
+        .equals("action", action.clone())
+        .equals("createUrl", action)
+        .equals("listUrl", crate::common::absolute(&format!("{LIST}?{query}")));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_modal_saves_a_copy_once_and_refuses_an_empty_or_taken_key(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "admin").await?;
+    let setting = create!(Setting::factory() { key: "mail_from", value: "info@example.com" }).await?;
+    let source = Setting::find_or_fail(setting.id).await?;
+
+    for (key, message) in [("", "list.keyRequired"), ("mail_from", "list.keyTaken")] {
+        let refused = authenticated(app.post(CREATE), &login)
+            .json(json!({"domain": "mail", "key": key, "value": "", "description": ""}))
+            .await;
+        refused.assert_unprocessable();
+        assert_eq!(refused.json()["errors"]["key"][0], message);
+    }
+    assert_eq!(Setting::query().count().await?, 1);
+
+    let saved = authenticated(app.post(CREATE), &login)
+        .json(json!({"domain": "mail", "key": "mail_to", "value": "info@example.com", "description": ""}))
+        .await;
+    saved.assert_ok();
+    assert_eq!(
+        saved.json(),
+        json!({"kind": "success", "label": "message.itemCreated", "params": {"record": "mail_to"}})
+    );
+    assert_eq!(Setting::query().count().await?, 2);
+
+    let updated = authenticated(app.put(edit(setting.id)), &login)
+        .json(json!({"domain": source.domain, "key": "mail_from", "value": source.value, "description": source.description}))
+        .await;
+    updated.assert_ok();
+    assert_eq!(updated.json()["label"], "message.dataUpdated");
+    let kept = Setting::find_or_fail(setting.id).await?;
+    assert_eq!(
+        (kept.domain, kept.key, kept.value),
+        (source.domain, source.key, source.value)
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_refused_copy_discloses_nothing(app: Application) -> laravel::Result<()> {
+    let setting = create!(Setting::factory() { value: "secret-value" }).await?;
+    let editor = logged_in_as(&app, "editor").await?;
+    for url in [copy(setting.id), edit(setting.id)] {
+        let refused = authenticated(app.get(&url), &editor)
+            .header("Accept", "application/json")
+            .await;
+        refused.assert_redirect_to("/admin-era");
+        assert!(!refused.text().contains("secret-value"));
+    }
+    authenticated(app.get(copy(setting.id)), &editor)
+        .await
+        .assert_redirect_to("/admin-era");
+    authenticated(app.post(CREATE), &editor)
+        .json(json!({"domain": "mail", "key": "stolen"}))
+        .await
+        .assert_redirect_to("/admin-era");
+    assert_eq!(Setting::query().count().await?, 1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_copy_of_a_missing_or_malformed_source_is_not_found(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "admin").await?;
+    for source in ["999999", "abc", "-1", "1%20OR%201"] {
+        authenticated(app.get(format!("{CREATE}?copy_from={source}")), &login)
+            .await
+            .assert_not_found();
+    }
+
+    Ok(())
+}

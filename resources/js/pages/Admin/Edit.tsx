@@ -1,6 +1,6 @@
 // The create and edit page of any Admin Section, its fields drawn from the section's declaration. The Content and SEO
 // tabs, and the Media tab of the sections that have one: Blocks have no fields yet.
-import { Link, useForm } from '@inertiajs/react';
+import { Link, useForm, usePage } from '@inertiajs/react';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -82,7 +82,8 @@ function useTabState(primaryLocale: string): TabState {
 }
 
 export default function Edit(props: Props) {
-    return <EditRecord key={props.action} {...props} />;
+    // The address, not `action`: a Copy and a new record save to the same one.
+    return <EditRecord key={usePage().url} {...props} />;
 }
 
 function EditRecord(props: Props) {

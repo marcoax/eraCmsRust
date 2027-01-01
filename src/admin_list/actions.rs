@@ -5,8 +5,11 @@ use laravel::errors::Status;
 use super::ListSection;
 use crate::models::AdminUser;
 
-/// The row and list actions of a section. `copy` (#60) and `view` are drawn as configured but stay disabled until they
-/// exist.
+/// The query parameter that names the record a Copy starts from.
+pub const COPY_SOURCE: &str = "copy_from";
+
+/// The row and list actions of a section. `view` is drawn as configured but stays disabled until it exists, and so does
+/// `copy` in a section whose `forms` open no Copy.
 pub struct Actions {
     /// Storing asks for edit access, unless creation requires a section role even for `su`.
     pub store_requires_section_role: bool,
@@ -19,8 +22,40 @@ pub struct Actions {
     pub export: ActionAvailability,
     pub copy: ActionAvailability,
     pub view: ActionAvailability,
+    /// How the list opens the section's form.
+    pub forms: FormViews,
     /// The galleries of the edit form's Media tab.
     pub media_tab: MediaTab,
+}
+
+/// How the list opens a form on an ordinary click. Its address always answers the page to a direct visit.
+#[derive(Clone, Copy, PartialEq)]
+pub enum FormView {
+    Page,
+    Modal,
+}
+
+/// The view of each action that opens the form.
+#[derive(Clone, Copy)]
+pub struct FormViews {
+    pub create: FormView,
+    pub edit: FormView,
+    /// `None` while the section cannot be copied: its `copy` button stays disabled and a direct request is refused.
+    pub copy: Option<FormView>,
+}
+
+impl FormViews {
+    pub const PAGES: Self = Self {
+        create: FormView::Page,
+        edit: FormView::Page,
+        copy: None,
+    };
+
+    pub const MODALS: Self = Self {
+        create: FormView::Modal,
+        edit: FormView::Modal,
+        copy: Some(FormView::Modal),
+    };
 }
 
 /// What a section's Media tab holds; without images or documents the section has no tab.
@@ -56,6 +91,7 @@ impl Actions {
         export: ActionAvailability::Disabled,
         copy: ActionAvailability::Disabled,
         view: ActionAvailability::Disabled,
+        forms: FormViews::PAGES,
         media_tab: MediaTab::NONE,
     };
 }
@@ -83,6 +119,8 @@ pub enum SectionAccess {
     List,
     /// Open the new record form.
     Create,
+    /// Open the new record form with the values of another record.
+    Copy,
     /// Save a new record.
     Store,
     /// Open the edit form or save changes to an existing record.
@@ -114,6 +152,7 @@ impl ListSection {
         let allowed = match access {
             SectionAccess::List => self.is_open_to(user),
             SectionAccess::Create => self.can_create(user),
+            SectionAccess::Copy => self.can_copy(user),
             SectionAccess::Store => {
                 self.actions.create.allows(user)
                     && if self.actions.store_requires_section_role {
@@ -166,6 +205,19 @@ impl ListSection {
             .filter(|_| self.can_create(user))
             .map(|form| (form.create)())
             .transpose()
+    }
+
+    /// Whether the Admin User may start a new record from another one, from the list or with a direct request.
+    pub fn can_copy(&self, user: &AdminUser) -> bool {
+        self.actions.forms.copy.is_some() && self.can_create(user) && self.actions.copy.allows(user)
+    }
+
+    /// The new record form with the values of the record `id`.
+    pub fn copy_url(&self, user: &AdminUser, id: u64) -> laravel::Result<Option<String>> {
+        Ok(self
+            .create_url(user)?
+            .filter(|_| self.can_copy(user))
+            .map(|url| format!("{url}?{COPY_SOURCE}={id}")))
     }
 
     pub fn edit_url(&self, user: &AdminUser, id: u64) -> laravel::Result<Option<String>> {
