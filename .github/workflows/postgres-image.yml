@@ -4,9 +4,6 @@ name: PostgreSQL image
 # from GitHub runners. Run it by hand to take a newer PostgreSQL 18.
 on:
     workflow_dispatch:
-    push:
-        paths:
-            - .github/workflows/postgres-image.yml
 
 permissions:
     packages: write
