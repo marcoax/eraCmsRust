@@ -26,7 +26,7 @@ Without `TRANSLATION`, a missing `title` or `list_query` fails `cargo build`, th
 
 ## Query the Primary Locale translation
 
-`translated_fields!` implements `HasTranslations`, which gives every query of the model the three methods of `TranslationBuilder` (`src/models/builder.rs`). They derive the table, key and locale: never write that join in a section.
+`translated_fields!` implements `HasTranslations`, which gives every query of the model the methods of `TranslationBuilder` (`src/models/builder.rs`). Those for the Primary Locale derive the table, key and locale: never write that join in a section.
 
 | Method | Records without a primary translation | Use it for |
 | --- | --- | --- |
@@ -35,6 +35,8 @@ Without `TRANSLATION`, a missing `title` or `list_query` fails `cargo build`, th
 | `left_join_translation()` | Kept, provided the model declares `HasOne<Option<..>>` | The same, for a list that must show them, as Tag |
 
 Both joins also load the relation. None filters by publication or by title.
+
+Website queries name their locale instead: `has_translation(locale)` keeps the records with an Available Translation and loads nothing, `with_locale(locale)` loads `localized_translation` and keeps every record. The second needs that relation on the model and `localized:` in `translated_fields!`, as in Article and News.
 
 Code that needs only the titles of a translated model, as options, suggestions or labels, uses the shared read, never `with(translation)` or a query of its own. It takes one query with an inner join on the Primary Locale translation, reads only the columns named, leaves out the records without it and orders by title, then `id`. Add filters and `limit` before the call.
 

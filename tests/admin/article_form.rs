@@ -2089,3 +2089,19 @@ async fn a_created_article_leaves_the_omitted_optional_fields_empty(_app: Applic
 
     Ok(())
 }
+
+#[laravel::test]
+async fn editing_keeps_a_translation_with_a_blank_title(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let about = bilingual().await?;
+    let mut italian = about.translation_in("it").await?.unwrap();
+    update!(italian { title: "  " }).await?;
+    app.get(edit(about.id))
+        .with_cookies_from(&login)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("values.secondary.it.title", "  ")
+        .equals("values.secondary.it.slug", "chi-siamo");
+    Ok(())
+}

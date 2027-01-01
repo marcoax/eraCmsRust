@@ -12,7 +12,8 @@ use crate::http::page_meta::content_page_meta;
 use crate::http::website_media::{Gallery, SideMedia};
 use crate::http::website_page::{Destinations, WebsitePage};
 use crate::models::{
-    Article, ArticleTranslation, ArticleTranslationBuilder, HOME_SLUG, Media, drop_blank, is_reserved_slug,
+    Article, ArticleBuilder, ArticleTranslation, ArticleTranslationBuilder, HOME_SLUG, Media, TranslationQuery,
+    drop_blank, is_reserved_slug,
 };
 
 /// An Article's page on the website.
@@ -30,23 +31,21 @@ pub(crate) async fn show(request: Request) -> laravel::Result<WebsitePage> {
         None => fallback_slug(path)?,
     };
     laravel::abort_if(slug == HOME_SLUG || slug.contains('\0'), 404)?;
-    let text = ArticleTranslation::query()
-        .published_in(locale)
-        .by_slug(&slug)
-        .with(ArticleTranslation::article)
+    let article = Article::query()
+        .published(locale)
+        .has_where(
+            Article::translations,
+            ArticleTranslation::locale.eq(locale) & ArticleTranslation::slug.eq(slug.as_ref()),
+        )
+        .with(Article::translations)
         .first()
         .await?
         .or_abort(404)?;
-    let parent = parent_crumb(text.article.parent_id, locale).await?;
-    let texts = if locales.is_multilingual() {
-        text.article.translations().get().await?
-    } else {
-        Vec::new()
-    };
-
-    let article = &text.article;
+    let texts = &article.translations;
+    let text = texts.iter().find(|text| text.locale == locale).or_abort(404)?;
+    let parent = parent_crumb(article.parent_id, locale).await?;
     let gallery = Gallery::of(Article::SECTION, text.article_id, locale).await?;
-    let side = side_media(article, &gallery).await?;
+    let side = side_media(&article, &gallery).await?;
     let grid = gallery.grid().await?;
     let documents = gallery.documents().await?;
     let document = match article.doc_media_id {
@@ -58,7 +57,7 @@ pub(crate) async fn show(request: Request) -> laravel::Result<WebsitePage> {
     };
     let url = text.page_path().map(|path| format!("{}{path}", request.origin()));
 
-    head::merge(content_page_meta((&text).into(), None));
+    head::merge(content_page_meta(text.into(), None));
 
     Ok(WebsitePage::render(
         &request,
@@ -71,7 +70,7 @@ pub(crate) async fn show(request: Request) -> laravel::Result<WebsitePage> {
                 "parent.url" => url,
             }
             "currentArticle.id" => text.article_id,
-            if let Some(parent_id) = text.article.parent_id {
+            if let Some(parent_id) = article.parent_id {
                 "currentArticle.parentId" => parent_id,
             }
             "article.title" => &text.title,
@@ -135,7 +134,8 @@ async fn parent_crumb(parent_id: Option<u64>, locale: &str) -> laravel::Result<O
         return Ok(None);
     };
     let Some(parent) = ArticleTranslation::query()
-        .published_in(locale)
+        .for_locale(locale)
+        .published()
         .filter(ArticleTranslation::article_id.eq(parent_id))
         .first()
         .await?

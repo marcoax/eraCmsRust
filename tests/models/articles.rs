@@ -4,11 +4,12 @@ use std::sync::{Arc, LazyLock};
 use crate::common::{self, primary_italian};
 use app::models::{
     Article, ArticleBuilder, ArticleHasChildren, ArticleInput, ArticleTextInput, ArticleTranslation,
-    ArticleTranslationBuilder, Example, ExampleInput, StatusBuilder, TranslationBuilder, sent,
+    ArticleTranslationBuilder, Example, ExampleInput, SlugBuilder, StatusBuilder, TranslationBuilder, TranslationQuery,
+    sent,
 };
 use app::testing::on_committed_database;
 use laravel::db;
-use laravel::model::create;
+use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 use laravel::validation::InvalidInput;
 use laravel::validation::Sometimes::Present;
@@ -824,7 +825,7 @@ async fn only_published_articles_are_read_as_published(_app: Application) -> lar
     })
     .await?;
 
-    let published = Article::query().with_translation().active().get().await?;
+    let published = Article::query().with_translation().published("en").get().await?;
 
     let titles: Vec<&str> = published
         .iter()
@@ -1367,7 +1368,8 @@ async fn the_article_scopes_keep_the_filters_already_on_the_query(_app: Applicat
 
     let unpublished = ArticleTranslation::query()
         .filter(ArticleTranslation::article_id.eq(company.id))
-        .published_in("en")
+        .for_locale("en")
+        .published()
         .first()
         .await?;
     assert!(unpublished.is_none());
@@ -1467,4 +1469,133 @@ async fn a_cancelled_article_write_is_tried_three_times_taking_the_lock_each_tim
         }),
     )
     .await
+}
+
+#[laravel::test]
+async fn filtering_and_loading_are_independent_and_batch_the_requested_locale(
+    _app: Application,
+) -> laravel::Result<()> {
+    let first = published_with_italian("Company", "company", Some("azienda")).await?;
+    published_with_italian("History", "history", Some("storia")).await?;
+    published_with_italian("English", "english", None).await?;
+    let count = Arc::new(AtomicUsize::new(0));
+    let queries = count.clone();
+    db::listen(move |_| {
+        queries.fetch_add(1, Ordering::Relaxed);
+    });
+    let filtered = Article::query().published("it").get().await?;
+    assert_eq!(filtered.len(), 2);
+    assert_eq!(count.swap(0, Ordering::Relaxed), 1);
+    for size in [1, 2] {
+        let rows = Article::query()
+            .published("it")
+            .with_locale("it")
+            .order_by(Article::id)
+            .limit(size)
+            .get()
+            .await?;
+        assert_eq!(rows.len(), size as usize);
+        assert_eq!(rows[0].localized_translation.as_ref().unwrap().locale, "it");
+        assert_eq!(count.swap(0, Ordering::Relaxed), 2);
+    }
+    let record = Article::query()
+        .with_locale("it")
+        .with_translation()
+        .with(Article::translations)
+        .find_or_fail(first.id)
+        .await?;
+    assert_eq!(record.translation.locale, "en");
+    assert_eq!(record.localized_translation.as_ref().unwrap().locale, "it");
+    assert_eq!(record.translations.len(), 2);
+    assert_eq!(count.swap(0, Ordering::Relaxed), 4);
+    let direct = ArticleTranslation::query()
+        .for_locale("it")
+        .by_slug("azienda")
+        .published()
+        .first()
+        .await?
+        .unwrap();
+    assert_eq!(direct.article_id, first.id);
+    assert_eq!(count.swap(0, Ordering::Relaxed), 1);
+    let localized = ArticleTranslation::page_by_primary_slug("it", "company")
+        .await?
+        .unwrap();
+    assert_eq!(localized.id, direct.id);
+    assert_eq!(count.load(Ordering::Relaxed), 1);
+    Ok(())
+}
+
+#[laravel::test(app = primary_italian)]
+async fn primary_slug_uses_the_configured_language_even_when_another_article_has_the_same_leaf(
+    _app: Application,
+) -> laravel::Result<()> {
+    let company = Article::compose(ArticleInput {
+        is_active: true,
+        secondary: Some([("en".into(), secondary_text("Company", Some("company")))].into()),
+        ..ArticleInput::titled("Azienda")
+    })
+    .await?;
+    Article::compose(ArticleInput {
+        is_active: true,
+        secondary: Some([("en".into(), secondary_text("Other", Some("azienda")))].into()),
+        ..ArticleInput::titled("Altro")
+    })
+    .await?;
+    let text = ArticleTranslation::page_by_primary_slug("en", "azienda")
+        .await?
+        .unwrap();
+    assert_eq!(text.article_id, company.id);
+    assert_eq!(text.slug.as_deref(), Some("company"));
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_published_article_without_a_slug_is_readable_by_id_but_has_no_page(
+    _app: Application,
+) -> laravel::Result<()> {
+    let article = create!(Article::factory() { is_active: true }).await?;
+    create!(article.translations() { locale: "it", title: "Testo" }).await?;
+    let found = Article::query()
+        .published("it")
+        .with_locale("it")
+        .find_or_fail(article.id)
+        .await?;
+    assert!(found.localized_translation.as_ref().unwrap().page_path().is_none());
+    Ok(())
+}
+
+#[laravel::test]
+async fn loading_a_locale_keeps_missing_and_blank_translations(_app: Application) -> laravel::Result<()> {
+    let missing = published_with_italian("Alone", "alone", None).await?;
+    let blank = published_with_italian("Blank", "blank", Some("vuoto")).await?;
+    let mut text = blank.translation_in("it").await?.unwrap();
+    update!(text { title: " \t" }).await?;
+
+    let loaded = Article::query().with_locale("it").order_by(Article::id).get().await?;
+
+    assert_eq!(
+        loaded.iter().map(|article| article.id).collect::<Vec<_>>(),
+        [missing.id, blank.id]
+    );
+    assert!(loaded[0].localized_translation.is_none());
+    assert_eq!(loaded[1].localized_translation.as_ref().unwrap().title, " \t");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_blank_primary_title_still_identifies_the_article_in_another_language(
+    _app: Application,
+) -> laravel::Result<()> {
+    let privacy = published_with_italian("Privacy", "privacy", Some("riservatezza")).await?;
+    let mut text = privacy.translation_in("en").await?.unwrap();
+    update!(text { title: "  " }).await?;
+
+    let italian = ArticleTranslation::page_by_primary_slug("it", "privacy").await?;
+    assert_eq!(italian.and_then(|text| text.slug).as_deref(), Some("riservatezza"));
+    assert!(
+        ArticleTranslation::page_by_primary_slug("en", "privacy")
+            .await?
+            .is_none()
+    );
+    Ok(())
 }

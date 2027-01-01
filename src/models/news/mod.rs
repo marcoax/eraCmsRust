@@ -1,5 +1,4 @@
-use laravel::db::{self, Builder, Condition};
-use laravel::model::{BelongsTo, BelongsToMany, Changes, Draft, HasMany, HasOne, Relation, model};
+use laravel::model::{BelongsTo, BelongsToMany, Changes, Draft, HasMany, HasOne, model};
 use laravel::time::{Timestamp, civil::Date};
 use laravel::validation::{Rule, Validate};
 
@@ -7,14 +6,16 @@ use super::Tag;
 use super::tag::taggable;
 use super::translated_text::{no_reserved_slug, translated_fields};
 use crate::config::website_locales::WebsiteLocales;
-use crate::config::website_routes;
 
+mod builder;
 mod factory;
 mod fields;
 mod form;
 mod input;
 mod list;
+mod presenter;
 
+pub use builder::{NewsBuilder, NewsTranslationBuilder};
 pub use input::NewsInput;
 
 #[model(table = "news")]
@@ -30,6 +31,8 @@ pub struct News {
     pub is_active: bool,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+    #[has_one]
+    pub localized_translation: HasOne<Option<NewsTranslation>>,
     #[has_many]
     pub translations: HasMany<NewsTranslation>,
     #[has_one(filter = NewsTranslation::locale.eq(&laravel::config().section::<WebsiteLocales>().primary))]
@@ -43,6 +46,7 @@ taggable!(News);
 translated_fields! {
     record: News,
     translation: NewsTranslation(news_id, news),
+    localized: localized_translation,
     text_input: NewsTextInput,
     input: NewsInput,
     text_fields: {
@@ -55,43 +59,12 @@ translated_fields! {
     rich_text: [description],
 }
 
-impl News {
-    /// The News visible in this Website Locale, newest first: an undated one by its creation date, then by id.
-    pub fn visible(locale: &str) -> laravel::Result<Builder<News>> {
-        Ok(News::query()
-            .filter(News::visible_in(locale)?)
-            .order_by(db::raw!("coalesce(news.published_at, news.created_at)").desc())
-            .order_by(News::id.desc()))
+impl super::Sluggable for NewsTranslation {
+    fn slug_column() -> laravel::model::Column<Self, Option<String>> {
+        Self::slug
     }
 
-    /// Active, its publication date missing or reached, and with a title in this locale: there is no fallback.
-    /// Keep the conditions on the text the same as in [`News::visible_text`].
-    pub(super) fn visible_in(locale: &str) -> laravel::Result<Condition> {
-        let reached = News::published_at.is_null() | News::published_at.le(crate::admin_list::today()?);
-        let titled =
-            News::translations.exists_where(NewsTranslation::locale.eq(locale) & NewsTranslation::title.ne(""));
-
-        Ok(News::is_active.eq(true) & reached & titled)
-    }
-
-    /// The text that shows this News in this Website Locale, for a News already read as visible in another one: the
-    /// part of [`News::visible_in`] that depends on the locale. It needs the translations loaded.
-    pub(crate) fn visible_text(&self, locale: &str) -> Option<&NewsTranslation> {
-        self.translations
-            .iter()
-            .find(|text| text.locale == locale && !text.title.is_empty())
-    }
-}
-
-impl NewsTranslation {
-    /// The address of this text's page on the website, `None` without a slug. The page shows only while visible.
-    pub fn page_path(&self) -> Option<String> {
-        let path = website_routes::NEWS.resolve(&self.locale, &[("news", self.slug.as_deref()?)])?;
-
-        Some(
-            laravel::config()
-                .section::<WebsiteLocales>()
-                .address(&self.locale, &path),
-        )
+    fn slug(&self) -> Option<&str> {
+        self.slug.as_deref()
     }
 }

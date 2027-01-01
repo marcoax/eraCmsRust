@@ -53,6 +53,8 @@ pub struct Article {
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
+    #[has_one]
+    pub localized_translation: HasOne<Option<ArticleTranslation>>,
     #[has_many]
     pub translations: HasMany<ArticleTranslation>,
     #[has_one(filter = ArticleTranslation::locale.eq(&laravel::config().section::<WebsiteLocales>().primary))]
@@ -68,6 +70,7 @@ pub struct Article {
 translated_fields! {
     record: Article,
     translation: ArticleTranslation(article_id, article),
+    localized: localized_translation,
     text_input: ArticleTextInput,
     input: ArticleInput,
     text_fields: {
@@ -82,4 +85,14 @@ translated_fields! {
     },
     slug_and_seo: slug(Some(is_reserved_slug)),
     rich_text: [r#abstract, description],
+}
+
+impl super::Sluggable for ArticleTranslation {
+    fn slug_column() -> laravel::model::Column<Self, Option<String>> {
+        Self::slug
+    }
+
+    fn slug(&self) -> Option<&str> {
+        self.slug.as_deref()
+    }
 }

@@ -49,7 +49,7 @@ A page of website content, always carrying its text in the Primary Locale and op
 _Avoid_: Page, post
 
 **Published**:
-The state of an Article an operator has made active, and so visible on the website. There is no publication date: an Article is Published or not.
+The state of an Article an operator has made active, and so visible on the website. There is no publication date: an Article is Published or not. A News is Published when it is active and its publication date, if it has one, has been reached. In a Website Locale, either one shows only with an Available Translation.
 _Avoid_: Active, online, visible
 
 **Copy**:
@@ -94,6 +94,10 @@ _Avoid_: String, translation, text
 **Website Locale**:
 A language the website is offered in to its visitors. The repository declares the languages, marking them active in `resources/languages.json`; an installation chooses the Primary Locale among them and whether the website is multilingual. When it is, every active language is a Website Locale and every address of the website carries its own; when it is not, the Primary Locale is the only one.
 _Avoid_: Site language, supported language
+
+**Available Translation**:
+The text of a record in one Website Locale, with a title that is not blank. Another language never takes its place, and it can lack a slug: the record then has no address in that locale.
+_Avoid_: Valid translation, complete translation
 
 **Primary Locale**:
 The Website Locale every Article always has its text in, and the one the root of the website leads to.

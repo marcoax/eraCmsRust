@@ -99,3 +99,54 @@ async fn titles_with_reads_the_named_columns_after_the_title(_app: Application) 
 
     Ok(())
 }
+
+#[laravel::test]
+async fn availability_matches_rust_trim_without_a_slug_or_language_fallback(_app: Application) -> laravel::Result<()> {
+    use app::models::{Faq, FaqTranslation, Translation, TranslationQuery};
+
+    let faq = create!(Faq {}).await?;
+    create!(faq.translations() { locale: "en", title: "Answer" }).await?;
+    assert!(!Faq::query().has_translation("it").exists().await?);
+
+    for title in [
+        "",
+        " ",
+        "\t",
+        "\r\n",
+        "\u{b}\u{c}\u{85}\u{a0}\u{1680}\u{2002}\u{2028}\u{2029}\u{202f}\u{205f}\u{3000}",
+        "\u{200b}",
+        "  Risposta\t",
+    ] {
+        let faq = create!(Faq {}).await?;
+        let text = create!(faq.translations() { locale: "it", title: title }).await?;
+        let expected = !title.trim().is_empty();
+        assert_eq!(text.is_available(), expected);
+        assert_eq!(
+            FaqTranslation::query()
+                .for_locale("it")
+                .available()
+                .filter(FaqTranslation::id.eq(text.id))
+                .exists()
+                .await?,
+            expected
+        );
+        assert_eq!(
+            Faq::query()
+                .has_translation("it")
+                .filter(Faq::id.eq(faq.id))
+                .exists()
+                .await?,
+            expected
+        );
+    }
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_tag_slug_belongs_to_the_record_even_without_translations(_app: Application) -> laravel::Result<()> {
+    use app::models::SlugBuilder;
+    let tag = create!(Tag { slug: "city" }).await?;
+    assert_eq!(Tag::query().by_slug("city").first().await?.unwrap().id, tag.id);
+    assert!(!Tag::query().by_slug("city").has_translation("en").exists().await?);
+    Ok(())
+}

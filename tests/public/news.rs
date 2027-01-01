@@ -1,8 +1,12 @@
 //! The News pages of the website.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use crate::common::{assert_hreflang, primary_italian, single_website_locale};
 use app::admin_list::today;
 use app::models::{Article, ArticleInput, News, NewsTranslation, Tag, TagTranslation, sent};
+use laravel::db;
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
@@ -120,7 +124,11 @@ async fn only_visible_news_are_listed_newest_first_and_have_a_page(app: Applicat
     news("future", Some(today()?.checked_add(1.day())?)).await?;
     let mut inactive = news("inactive", day(1)).await?;
     update!(inactive { is_active: false }).await?;
-    for (name, title) in [("untitled", Some("")), ("untranslated", None)] {
+    for (name, title) in [
+        ("untitled", Some("")),
+        ("whitespace", Some(" \t\n\u{3000}")),
+        ("untranslated", None),
+    ] {
         let news = news(name, day(1)).await?;
         let mut text = news.translation_in("en").await?.unwrap();
         match title {
@@ -148,6 +156,7 @@ async fn only_visible_news_are_listed_newest_first_and_have_a_page(app: Applicat
         "future",
         "inactive",
         "untitled",
+        "whitespace",
         "untranslated",
         "unknown",
         "a%00",
@@ -445,5 +454,84 @@ async fn with_one_website_locale_the_news_pages_have_no_prefix(app: Application)
         .equals("featured.href", "/news/one");
     app.get("/news/unknown").await.assert_not_found();
 
+    Ok(())
+}
+
+#[laravel::test]
+async fn news_publication_agrees_in_both_directions_and_for_tags(_app: Application) -> laravel::Result<()> {
+    use app::models::{NewsBuilder, NewsTranslationBuilder, SlugBuilder, TranslationBuilder, TranslationQuery};
+
+    let tag = tag("hidden").await?;
+    let blank = news("blank", None).await?;
+    blank.tags().attach(tag.id).await?;
+    let mut text = blank.translation_in("it").await?.unwrap();
+    update!(text { title: " \t\n" }).await?;
+    assert!(!Tag::with_visible_news("it")?.exists().await?);
+    assert!(Tag::with_visible_news("en")?.exists().await?);
+
+    let mut inactive = news("inactive", None).await?;
+    update!(inactive { is_active: false }).await?;
+    news("future", Some(today()?.checked_add(1.day())?)).await?;
+    news("today", Some(today()?)).await?;
+    news("undated", None).await?;
+    for (name, expected) in [
+        ("inactive", false),
+        ("future", false),
+        ("today", true),
+        ("undated", true),
+        ("blank", false),
+    ] {
+        let found = NewsTranslation::query()
+            .for_locale("it")
+            .by_slug(&format!("it-{name}"))
+            .published()?
+            .first()
+            .await?;
+        assert_eq!(found.is_some(), expected, "{name}");
+    }
+    assert_eq!(News::query().published("it")?.count().await?, 2);
+    let mut unslugged = blank.translation_in("en").await?.unwrap();
+    update!(unslugged { slug: None }).await?;
+    let loaded = News::query()
+        .published("en")?
+        .with_locale("en")
+        .find_or_fail(blank.id)
+        .await?;
+    assert!(loaded.localized_translation.as_ref().unwrap().page_path().is_none());
+    Ok(())
+}
+
+/// The SELECTs on this table alone while `path` is requested.
+async fn reads_of(app: &Application, path: &str, table: &str) -> usize {
+    let count = Arc::new(AtomicUsize::new(0));
+    let counter = count.clone();
+    let from = format!("from {table} ");
+    db::listen(move |query| {
+        let sql = format!("{} ", query.sql.to_lowercase().replace('"', ""));
+        // The first `from` is the table read, a later one belongs to a subquery.
+        if sql.find(" from ").is_some_and(|at| sql[at + 1..].starts_with(&from)) {
+            counter.fetch_add(1, Ordering::Relaxed);
+        }
+    });
+    app.get(path).await.assert_ok();
+    count.load(Ordering::Relaxed)
+}
+
+#[laravel::test]
+async fn the_list_reads_the_texts_once_for_one_or_many_news(app: Application) -> laravel::Result<()> {
+    news("one", day(1)).await?;
+    assert_eq!(reads_of(&app, "/en/news", "news_translations").await, 1);
+    for n in 2..=4 {
+        news(&format!("n{n}"), day(n)).await?;
+    }
+    assert_eq!(reads_of(&app, "/en/news", "news_translations").await, 1);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_detail_page_reads_its_texts_once(app: Application) -> laravel::Result<()> {
+    news("one", day(1)).await?;
+    // One read for the News itself, one for the latest News beside it.
+    assert_eq!(reads_of(&app, "/en/news/one", "news_translations").await, 2);
     Ok(())
 }

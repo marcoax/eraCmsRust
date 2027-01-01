@@ -659,3 +659,19 @@ async fn the_documents_of_the_article_can_be_downloaded(app: Application) -> lar
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_blank_translation_has_no_page_or_language_link(app: Application) -> laravel::Result<()> {
+    let article = Article::compose(ArticleInput {
+        secondary: italian("Azienda", "azienda"),
+        ..about_us()
+    })
+    .await?;
+    let mut text = article.translation_in("it").await?.unwrap();
+    update!(text { title: " \t\n\u{3000}" }).await?;
+    app.get("/it/azienda").await.assert_not_found();
+    let page = app.get("/en/about-us").await;
+    page.assert_ok().assert_inertia().missing("websiteLocales.1");
+    assert_hreflang(&page, &[("en", "/en/about-us"), ("x-default", "/en/about-us")]);
+    Ok(())
+}

@@ -1,6 +1,6 @@
 use std::pin::Pin;
 
-use laravel::db::{Builder, Condition, Decode, Selection};
+use laravel::db::{self, Builder, Condition, Decode, Selection};
 use laravel::model::{Column, Model};
 
 use crate::admin_list::Direction;
@@ -53,7 +53,9 @@ where
 
 /// A record with a translation per Website Locale. `translated_fields!` and `translation_model!` implement it.
 pub trait HasTranslations: Model {
-    type Translation: Model;
+    type Translation: Translation;
+
+    fn available_in(locale: &str) -> Condition;
 
     /// Matches a record with its translation in `locale`.
     fn translation_link(locale: &str) -> Condition;
@@ -62,7 +64,9 @@ pub trait HasTranslations: Model {
 
     fn key_column() -> Column<Self, u64>;
 
-    fn title_column() -> Column<Self::Translation, String>;
+    fn title_column() -> Column<Self::Translation, String> {
+        Self::Translation::title_column()
+    }
 
     /// The loaded Primary Locale title, empty for a record without that translation.
     fn primary_title(&self) -> &str;
@@ -128,10 +132,54 @@ impl<T: 'static, A: Decode + Send + 'static, B: Decode + Send + 'static> TitleCo
     }
 }
 
-/// The Primary Locale translation of the records of a query, whatever the Admin Locale. A joined translation also has
-/// its columns available to filters and ordering. None of these looks at publication or at the title.
+pub trait Translation: Model {
+    fn locale_column() -> Column<Self, String>;
+    fn title_column() -> Column<Self, String>;
+    fn title(&self) -> &str;
+
+    fn is_available(&self) -> bool {
+        !self.title().trim().is_empty()
+    }
+
+    fn available_title() -> Condition {
+        // SQL trim defaults to spaces alone. Pass the Unicode White_Space set used by str::trim.
+        let whitespace = concat!(
+            "\t\n\u{b}\u{c}\r \u{85}\u{a0}\u{1680}",
+            "\u{2000}\u{2001}\u{2002}\u{2003}\u{2004}\u{2005}\u{2006}\u{2007}\u{2008}\u{2009}\u{200a}",
+            "\u{2028}\u{2029}\u{202f}\u{205f}\u{3000}"
+        );
+        let title = Self::title_column();
+        db::raw!("trim({title}, {whitespace}) <> ''").into()
+    }
+}
+
+pub trait TranslationQuery {
+    fn for_locale(self, locale: &str) -> Self;
+    fn available(self) -> Self;
+}
+
+impl<T: Translation> TranslationQuery for Builder<T> {
+    fn for_locale(self, locale: &str) -> Self {
+        self.filter(T::locale_column().eq(locale))
+    }
+
+    fn available(self) -> Self {
+        self.filter(T::available_title())
+    }
+}
+
+pub trait HasLocalizedTranslation: HasTranslations {
+    fn load_locale(query: Builder<Self>, locale: &str) -> Builder<Self>;
+}
+
 pub trait TranslationBuilder: Sized {
     type Record: HasTranslations;
+
+    fn has_translation(self, locale: &str) -> Self;
+
+    fn with_locale(self, locale: &str) -> Self
+    where
+        Self::Record: HasLocalizedTranslation;
 
     /// The id and Primary Locale title of the records that have one, by title then id, read with one query of those
     /// columns alone. Add filters, `limit` and any order that comes first before the call.
@@ -155,6 +203,17 @@ pub trait TranslationBuilder: Sized {
 
 impl<T: HasTranslations> TranslationBuilder for Builder<T> {
     type Record = T;
+
+    fn has_translation(self, locale: &str) -> Self {
+        self.filter(T::available_in(locale))
+    }
+
+    fn with_locale(self, locale: &str) -> Self
+    where
+        T: HasLocalizedTranslation,
+    {
+        T::load_locale(self, locale)
+    }
 
     fn titles(self) -> impl Future<Output = laravel::Result<Vec<(u64, String)>>> + Send {
         let query = title_rows(self);

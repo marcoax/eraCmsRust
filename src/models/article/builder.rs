@@ -1,8 +1,8 @@
-use laravel::db::Builder;
+use laravel::db::{Builder, Condition};
 use laravel::model::Column;
 
 use super::{Article, ArticleTranslation};
-use crate::models::HasActiveStatus;
+use crate::models::{HasActiveStatus, TranslationBuilder, TranslationQuery};
 
 impl HasActiveStatus for Article {
     fn active_column() -> Column<Self, bool> {
@@ -10,7 +10,15 @@ impl HasActiveStatus for Article {
     }
 }
 
+impl Article {
+    fn publication_condition() -> Condition {
+        Self::is_active.eq(true)
+    }
+}
+
 pub trait ArticleBuilder {
+    fn published(self, locale: &str) -> Self;
+
     /// `None` keeps the root Articles, those without a parent.
     fn children_of(self, parent_id: Option<u64>) -> Self;
 
@@ -19,6 +27,10 @@ pub trait ArticleBuilder {
 }
 
 impl ArticleBuilder for Builder<Article> {
+    fn published(self, locale: &str) -> Self {
+        self.filter(Article::publication_condition()).has_translation(locale)
+    }
+
     fn children_of(self, parent_id: Option<u64>) -> Self {
         self.filter(match parent_id {
             Some(parent_id) => Article::parent_id.eq(parent_id),
@@ -32,19 +44,12 @@ impl ArticleBuilder for Builder<Article> {
 }
 
 pub trait ArticleTranslationBuilder {
-    /// The texts in this Website Locale of the Published Articles: an Article without one does not exist in that locale.
-    fn published_in(self, locale: &str) -> Self;
-
-    fn by_slug(self, slug: &str) -> Self;
+    fn published(self) -> Self;
 }
 
 impl ArticleTranslationBuilder for Builder<ArticleTranslation> {
-    fn published_in(self, locale: &str) -> Self {
-        self.filter(ArticleTranslation::locale.eq(locale))
-            .has_where(ArticleTranslation::article, Article::is_active.eq(true))
-    }
-
-    fn by_slug(self, slug: &str) -> Self {
-        self.filter(ArticleTranslation::slug.eq(slug))
+    fn published(self) -> Self {
+        self.available()
+            .has_where(ArticleTranslation::article, Article::publication_condition())
     }
 }

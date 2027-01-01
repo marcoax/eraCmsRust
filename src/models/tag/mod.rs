@@ -44,3 +44,13 @@ super::translated_text::translated_fields! {
     input: TagInput,
     text_fields: {},
 }
+
+impl super::Sluggable for Tag {
+    fn slug_column() -> laravel::model::Column<Self, Option<String>> {
+        Self::slug
+    }
+
+    fn slug(&self) -> Option<&str> {
+        self.slug.as_deref()
+    }
+}

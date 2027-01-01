@@ -1,15 +1,14 @@
 //! The parts of the Home below and around its Article. Each is read in one Website Locale without fallback: a record
 //! without a text there is left out.
 
-use laravel::model::Relation;
 use serde::Serialize;
 
 use crate::config::media::{CARD, LARGE};
 use crate::config::website_locales::WebsiteLocales;
 use crate::http::website_news::{self, NewsCard};
 use crate::models::{
-    Article, ArticleTranslation, HpSlider, HpSliderTranslation, Media, Metric, News, PageLink, Setting, SortedBuilder,
-    StatusBuilder, Tag, drop_blank,
+    Article, ArticleTranslation, HpSlider, HpSliderTranslation, Media, Metric, News, NewsBuilder, PageLink, Setting,
+    SortedBuilder, StatusBuilder, drop_blank,
 };
 
 const SLIDER_TYPE: &str = "HP_SLIDER_TYPE";
@@ -200,8 +199,10 @@ async fn feature(text: ArticleTranslation, href: Option<String>) -> laravel::Res
 }
 
 pub(crate) async fn latest_news(locale: &str) -> laravel::Result<Vec<NewsCard>> {
-    let news = News::visible(locale)?
-        .with((News::translations, News::tags.with(Tag::translations)))
+    let news = News::query()
+        .published(locale)?
+        .newest_first()
+        .with_card_texts(locale)
         .limit(LATEST_NEWS)
         .get()
         .await?;

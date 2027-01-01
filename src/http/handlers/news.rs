@@ -11,7 +11,10 @@ use crate::config::website_routes::NEWS_LIST;
 use crate::http::page_meta::{content_page_meta, title_page_meta};
 use crate::http::website_news::{self, TagLink};
 use crate::http::website_page::{Destinations, WebsitePage};
-use crate::models::{ArticleTranslation, ArticleTranslationBuilder, Media, News, NewsTranslation, Tag, drop_blank};
+use crate::models::{
+    ArticleTranslation, ArticleTranslationBuilder, Media, News, NewsBuilder, NewsTranslation, SlugBuilder, Tag,
+    TranslationQuery, drop_blank,
+};
 
 /// The name of the list without an Article at its address.
 const LIST_LABEL: &str = "News";
@@ -32,7 +35,7 @@ pub(super) async fn list(request: Request, tag: Option<String>) -> laravel::Resu
     let (locale, _) = locales.for_path(request.path());
     let list_url = website_news::list_url(locale);
 
-    let mut query = News::visible(locale)?.with((News::translations, News::tags.with(Tag::translations)));
+    let mut query = News::query().published(locale)?.newest_first().with_card_texts(locale);
     if let Some(tag) = &tag {
         // PostgreSQL refuses a NUL in text, and no slug has one.
         let slug = tag.replace('\0', " ");
@@ -126,7 +129,8 @@ pub(crate) async fn show(request: Request) -> laravel::Result<WebsitePage> {
     let slug = request.route("slug").or_abort(404)?;
     laravel::abort_if(slug.contains('\0'), 404)?;
 
-    let news = News::visible(locale)?
+    let news = News::query()
+        .published(locale)?
         .has_where(
             News::translations,
             NewsTranslation::locale.eq(locale) & NewsTranslation::slug.eq(slug),
@@ -146,8 +150,10 @@ pub(crate) async fn show(request: Request) -> laravel::Result<WebsitePage> {
         Some(media) => Some(media.url().await?),
         None => None,
     };
-    let latest = News::visible(locale)?
-        .with((News::translations, News::tags.with(Tag::translations)))
+    let latest = News::query()
+        .published(locale)?
+        .newest_first()
+        .with_card_texts(locale)
         .limit(LATEST)
         .get()
         .await?;
@@ -159,7 +165,7 @@ pub(crate) async fn show(request: Request) -> laravel::Result<WebsitePage> {
 
     Ok(WebsitePage::render(
         &request,
-        Destinations::Record(&|code| news.visible_text(code)?.page_path()),
+        Destinations::Record(&|code| website_news::text_in(&news, code)?.page_path()),
         &[],
         "News/Show",
         props! {
@@ -203,7 +209,8 @@ async fn list_article(locale: &str) -> laravel::Result<Option<ArticleTranslation
         return Ok(None);
     };
     ArticleTranslation::query()
-        .published_in(locale)
+        .for_locale(locale)
+        .published()
         .by_slug(&slug)
         .with(ArticleTranslation::article)
         .first()
