@@ -283,6 +283,22 @@ async fn five_failures_lock_registered_and_unknown_emails_until_the_first_failur
 }
 
 #[laravel::test]
+async fn simultaneous_failures_all_count_towards_the_lock(app: Application) -> laravel::Result<()> {
+    ada().await?;
+    app.freeze_second();
+    let fail = || log_in(&app, "ada@example.com", "wrong");
+
+    let (first, second, third, fourth, fifth) = tokio::join!(fail(), fail(), fail(), fail(), fail());
+
+    for response in [first, second, third, fourth, fifth] {
+        assert_login_error(&app, &response, "login.failed", None).await;
+    }
+    let response = log_in(&app, "ada@example.com", PASSWORD).await;
+    assert_login_error(&app, &response, "login.throttle", Some(60)).await;
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_successful_login_clears_previous_failures(app: Application) -> laravel::Result<()> {
     ada().await?;
     app.freeze_second();

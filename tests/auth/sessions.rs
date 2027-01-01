@@ -662,31 +662,32 @@ fn with_website_login() -> Application {
         .create()
 }
 
+async fn website_user(app: &Application, session: &TestResponse) -> String {
+    let response = app.get("/website-user").with_cookies_from(session).await;
+    response.assert_ok();
+    response.text()
+}
+
 #[laravel::test(app = with_website_login)]
 async fn ending_an_admin_session_leaves_the_website_login_untouched(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
     let ada = superuser().await?;
-    let website_user = async |session: &TestResponse| {
-        let response = app.get("/website-user").with_cookies_from(session).await;
-        response.assert_ok();
-        response.text()
-    };
 
     let login = log_in(&app, &ada).await;
-    assert_eq!(website_user(&login).await, "guest");
+    assert_eq!(website_user(&app, &login).await, "guest");
     let both = app
         .get(format!("/website-login/{}", user.id))
         .with_cookies_from(&login)
         .await;
     both.assert_successful();
     assert_logged_in(&app, &both).await;
-    assert_eq!(website_user(&both).await, user.email);
+    assert_eq!(website_user(&app, &both).await, user.email);
 
     let mut changed = AdminUser::find_or_fail(ada.id).await?;
     update!(changed { password: NEW_PASSWORD }).await?;
     let ended = app.get(DASHBOARD).with_cookies_from(&both).await;
     ended.assert_redirect_to(LOGIN);
-    assert_eq!(website_user(&ended).await, user.email);
+    assert_eq!(website_user(&app, &ended).await, user.email);
 
     let login = app
         .post(LOGIN)
@@ -697,7 +698,41 @@ async fn ending_an_admin_session_leaves_the_website_login_untouched(app: Applica
     let logout = with_token(app.post(LOGOUT), &login).await;
     logout.assert_redirect_to(LOGIN);
     assert_eq!(logout.session(ADMIN_SESSION), None::<&Value>);
-    assert_eq!(website_user(&logout).await, user.email);
+    assert_eq!(website_user(&app, &logout).await, user.email);
+
+    Ok(())
+}
+
+#[laravel::test(app = with_website_login)]
+async fn a_user_and_an_admin_user_with_the_same_id_and_email_stay_separate(app: Application) -> laravel::Result<()> {
+    let ada = superuser().await?;
+    let user = create!(User::factory() {
+        id: ada.id,
+        email: ada.email.as_str(),
+    })
+    .await?;
+
+    let admin_only = log_in(&app, &ada).await;
+    assert_eq!(website_user(&app, &admin_only).await, "guest");
+
+    let website_only = app.get(format!("/website-login/{}", user.id)).await;
+    website_only.assert_successful();
+    assert_eq!(website_user(&app, &website_only).await, user.email);
+    assert_logged_out(&app, &website_only).await;
+
+    let both = app
+        .post(LOGIN)
+        .with_cookies_from(&website_only)
+        .form([("email", ada.email.as_str()), ("password", PASSWORD)])
+        .await;
+    both.assert_redirect_to(DASHBOARD);
+    assert_logged_in(&app, &both).await;
+    assert_eq!(website_user(&app, &both).await, user.email);
+
+    let logout = with_token(app.post(LOGOUT), &both).await;
+    logout.assert_redirect_to(LOGIN);
+    assert_logged_out(&app, &logout).await;
+    assert_eq!(website_user(&app, &logout).await, user.email);
 
     Ok(())
 }
