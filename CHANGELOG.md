@@ -4,6 +4,7 @@
 
 ### Added
 
+- The pre-commit hook and CI now check that Cargo discovers exactly one integration test target, `tests/integration.rs`.
 - The admin lists of Pages, News, Products and Examples can be downloaded. The Export button, until now disabled, opens a menu with CSV and Excel (`.xlsx`). The file holds every record that matches the filters of the list, in the order shown and across all its pages, and is named after the section and the day, such as `news-2026-12-31.xlsx`. The CSV opens in Excel with its accents intact, and a text that starts like a formula is never run.
 - Settings and Domains are created, edited and copied in a dialog over their list, which then shows the saved record with the same filters, order and page. Opened in a new tab, the same links still show the full page. A copy starts from the values and translations of its source and saves a new record; for a Setting, the key starts empty. If the list cannot be refreshed after a save, the admin says so and offers to refresh it again, without saving twice.
 - Admin Users are created and edited in a dialog over their list, and Profile, in the menu at the top right, opens the same dialog over any admin page. The page beneath keeps its unsaved edits, also after the Profile is saved. Opened in a new tab, the links still show the full page.

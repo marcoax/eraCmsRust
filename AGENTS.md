@@ -7,7 +7,7 @@ This is a full-stack Laravel for Rust application with an Inertia + React + Type
 - Run Rust tests with `cargo test` or just integration tests with `cargo test --test integration`. Filter by area (`admin::`) or resource (`auth::login::`) after `integration`. See [test selection](CONTRIBUTING.md#rust-integration-tests) for prerequisites and exact names.
 - Run app commands: `laravel <command>` (e.g. `laravel route:list`, `laravel list`, `laravel migrate`), or `cargo run -- <command>` if the `laravel` CLI is not installed
 - Test frontend: `npm test` (Vitest via `vp test`, files `resources/js/**/*.test.{ts,tsx}` and `scripts/**/*.test.mjs`)
-- Install the pre-commit hook once per clone: `npx vp hooks enable` (runs `.vite-hooks/pre-commit`: Rust format and clippy, `vp check`, the lockfile check `scripts/check-lockfile-bundles.mjs` and the migration check `scripts/check-migrations.mjs`)
+- Install the pre-commit hook once per clone: `npx vp hooks enable` (runs `.vite-hooks/pre-commit`: Rust integration target, format and clippy, `vp check`, the lockfile check `scripts/check-lockfile-bundles.mjs` and the migration check `scripts/check-migrations.mjs`)
 - Run the app and log in to the admin: see the `running-the-app` skill
 
 ## Conventions

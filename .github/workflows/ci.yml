@@ -53,6 +53,9 @@ jobs:
               with:
                   components: rustfmt, clippy
 
+            - name: Check the Rust integration test target
+              run: node scripts/check-integration-target.mjs
+
             - name: Check formatting
               run: cargo fmt --check
 
