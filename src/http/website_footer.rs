@@ -8,7 +8,7 @@ use crate::config::website_locales::WebsiteLocales;
 use crate::http::captcha;
 use crate::http::handlers::newsletter_subscriptions;
 use crate::http::website_menu::{MenuEntry, support_links};
-use crate::models::{Article, Setting, Social, SortedBuilder};
+use crate::models::{ArticleTranslation, Setting, Social, SortedBuilder};
 
 /// These pages are found by their slug in the Primary Locale.
 const PRIVACY_SLUG: &str = "privacy";
@@ -108,7 +108,7 @@ async fn social_links() -> laravel::Result<Vec<SocialLink>> {
 }
 
 async fn page_url(primary_slug: &str, locale: &str) -> laravel::Result<Option<String>> {
-    let text = Article::page_by_primary_slug(locale, primary_slug).await?;
+    let text = ArticleTranslation::page_by_primary_slug(locale, primary_slug).await?;
 
     Ok(text.and_then(|text| text.page_path()))
 }

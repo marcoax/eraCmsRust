@@ -1,5 +1,13 @@
-use crate::common::primary_italian;
-use app::models::{Article, ArticleHasChildren, ArticleInput, ArticleTextInput, ArticleTranslation, sent};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, LazyLock};
+
+use crate::common::{self, primary_italian};
+use app::models::{
+    Article, ArticleBuilder, ArticleHasChildren, ArticleInput, ArticleTextInput, ArticleTranslation,
+    ArticleTranslationBuilder, Example, ExampleInput, StatusBuilder, TranslationBuilder, sent,
+};
+use app::testing::on_committed_database;
+use laravel::db;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::validation::InvalidInput;
@@ -26,7 +34,7 @@ fn rejected_fields<T: std::fmt::Debug>(result: laravel::Result<T>) -> Vec<String
 async fn an_article_created_with_only_a_title_has_its_english_translation(_app: Application) -> laravel::Result<()> {
     let created = Article::compose(ArticleInput::titled("Chi siamo")).await?;
 
-    let article = Article::with_translation().find_or_fail(created.id).await?;
+    let article = Article::query().with_translation().find_or_fail(created.id).await?;
 
     assert_eq!(article.translation.title, "Chi siamo");
     assert_eq!(article.translation.locale, "en");
@@ -181,7 +189,7 @@ async fn slug_generation_and_uniqueness_are_scoped_to_the_text_locale(app: Appli
         })
         .await;
     assert_eq!(rejected_fields(conflict), ["secondary.it.slug"]);
-    let saved = Article::with_translation().find_or_fail(other.id).await?;
+    let saved = Article::query().with_translation().find_or_fail(other.id).await?;
     assert!(!saved.is_active);
     assert_eq!(saved.translation.title, "Another English title");
     assert_eq!(
@@ -232,7 +240,7 @@ async fn the_configured_primary_locale_is_written_and_cannot_be_deleted(app: App
         ..ArticleInput::titled("Testo italiano")
     })
     .await?;
-    let article = Article::with_translation().find_or_fail(article.id).await?;
+    let article = Article::query().with_translation().find_or_fail(article.id).await?;
     assert_eq!(article.translation.locale, "it");
     assert_eq!(article.translation.title, "Testo italiano");
     assert!((*article.translation).clone().delete().await.is_err());
@@ -413,7 +421,7 @@ async fn two_articles_cannot_share_a_slug(_app: Application) -> laravel::Result<
 }
 
 async fn slug_of(article: &Article) -> laravel::Result<Option<String>> {
-    let article = Article::with_translation().find_or_fail(article.id).await?;
+    let article = Article::query().with_translation().find_or_fail(article.id).await?;
 
     Ok(article.translation.slug.clone())
 }
@@ -729,7 +737,11 @@ async fn retrying_a_revision_after_a_duplicate_slug_publishes_the_article(_app: 
         })
         .await?;
 
-    let saved = Article::published().find_or_fail(article.id).await?;
+    let saved = Article::query()
+        .with_translation()
+        .active()
+        .find_or_fail(article.id)
+        .await?;
     assert_eq!(saved.translation.title, "Contatti");
     assert_eq!(saved.translation.slug.as_deref(), Some("contatti"));
 
@@ -742,7 +754,7 @@ async fn revising_an_article_with_its_own_slug_is_accepted(_app: Application) ->
 
     article.revise(with_slug("La nostra storia", "chi-siamo")).await?;
 
-    let article = Article::with_translation().find_or_fail(article.id).await?;
+    let article = Article::query().with_translation().find_or_fail(article.id).await?;
     assert_eq!(article.translation.slug.as_deref(), Some("chi-siamo"));
     assert_eq!(article.translation.title, "La nostra storia");
 
@@ -794,7 +806,7 @@ async fn revising_an_article_changes_it_and_its_translation_together(_app: Appli
         })
         .await?;
 
-    let article = Article::with_translation().find_or_fail(article.id).await?;
+    let article = Article::query().with_translation().find_or_fail(article.id).await?;
 
     assert_eq!(article.color.as_deref(), Some("#112233"));
     assert_eq!(article.translation.title, "La nostra storia");
@@ -812,7 +824,7 @@ async fn only_published_articles_are_read_as_published(_app: Application) -> lar
     })
     .await?;
 
-    let published = Article::published().get().await?;
+    let published = Article::query().with_translation().active().get().await?;
 
     let titles: Vec<&str> = published
         .iter()
@@ -853,7 +865,7 @@ async fn deleting_an_article_removes_its_translation(app: Application) -> larave
 #[laravel::test]
 async fn the_english_translation_cannot_be_deleted_on_its_own(app: Application) -> laravel::Result<()> {
     let created = Article::compose(ArticleInput::titled("Chi siamo")).await?;
-    let article = Article::with_translation().find_or_fail(created.id).await?;
+    let article = Article::query().with_translation().find_or_fail(created.id).await?;
     let translation: ArticleTranslation = (*article.translation).clone();
 
     let result = translation.delete().await;
@@ -872,7 +884,12 @@ fn under(parent: &Article, title: &str) -> ArticleInput {
 }
 
 async fn child_titles(parent: Option<&Article>) -> laravel::Result<Vec<String>> {
-    let children = Article::children_of(parent.map(|parent| parent.id)).get().await?;
+    let children = Article::query()
+        .children_of(parent.map(|parent| parent.id))
+        .in_reading_order()
+        .with_translation()
+        .get()
+        .await?;
 
     Ok(children
         .iter()
@@ -1078,7 +1095,7 @@ fn described(description: &str) -> ArticleInput {
 }
 
 async fn description_of(article: &Article) -> laravel::Result<Option<String>> {
-    let article = Article::with_translation().find_or_fail(article.id).await?;
+    let article = Article::query().with_translation().find_or_fail(article.id).await?;
 
     Ok(article.translation.description.clone())
 }
@@ -1178,7 +1195,7 @@ async fn the_abstract_is_cleaned_like_the_description(_app: Application) -> lara
     })
     .await?;
 
-    let article = Article::with_translation().find_or_fail(created.id).await?;
+    let article = Article::query().with_translation().find_or_fail(created.id).await?;
 
     assert_eq!(article.translation.r#abstract.as_deref(), Some("<p>In breve</p>"));
 
@@ -1196,7 +1213,7 @@ async fn the_titles_are_plain_text_saved_as_they_are_written(_app: Application) 
     };
     let mut created = Article::compose(written.clone()).await?;
 
-    let article = Article::with_translation().find_or_fail(created.id).await?;
+    let article = Article::query().with_translation().find_or_fail(created.id).await?;
 
     assert_eq!(Some(&article.translation.title), written.title.as_ref());
     assert_eq!(
@@ -1216,7 +1233,7 @@ async fn the_titles_are_plain_text_saved_as_they_are_written(_app: Application) 
     };
     created.revise(rewritten.clone()).await?;
 
-    let article = Article::with_translation().find_or_fail(created.id).await?;
+    let article = Article::query().with_translation().find_or_fail(created.id).await?;
 
     assert_eq!(Some(&article.translation.title), rewritten.title.as_ref());
     assert_eq!(
@@ -1251,7 +1268,7 @@ async fn revising_an_article_cleans_its_abstract_and_description(_app: Applicati
         })
         .await?;
 
-    let article = Article::with_translation().find_or_fail(article.id).await?;
+    let article = Article::query().with_translation().find_or_fail(article.id).await?;
 
     assert_eq!(article.translation.r#abstract.as_deref(), Some("<p>In breve</p>"));
     assert_eq!(
@@ -1270,7 +1287,11 @@ async fn saving_cleaned_text_again_does_not_change_it(_app: Application) -> lara
         ..described(&written)
     })
     .await?;
-    let cleaned = Article::with_translation().find_or_fail(article.id).await?.translation;
+    let cleaned = Article::query()
+        .with_translation()
+        .find_or_fail(article.id)
+        .await?
+        .translation;
     let cleaned_again = |title: &str| ArticleInput {
         r#abstract: Present(cleaned.r#abstract.clone()),
         description: Present(cleaned.description.clone()),
@@ -1279,14 +1300,14 @@ async fn saving_cleaned_text_again_does_not_change_it(_app: Application) -> lara
 
     // An update where nothing changed runs no hook, so the title changes...
     article.revise(cleaned_again("Dove siamo")).await?;
-    let revised = Article::with_translation().find_or_fail(article.id).await?;
+    let revised = Article::query().with_translation().find_or_fail(article.id).await?;
 
     assert_eq!(revised.translation.title, "Dove siamo");
     assert_eq!(revised.translation.r#abstract, cleaned.r#abstract);
     assert_eq!(revised.translation.description, cleaned.description);
 
     let composed = Article::compose(cleaned_again("Contatti")).await?;
-    let composed = Article::with_translation().find_or_fail(composed.id).await?;
+    let composed = Article::query().with_translation().find_or_fail(composed.id).await?;
 
     assert_eq!(composed.translation.r#abstract, cleaned.r#abstract);
     assert_eq!(composed.translation.description, cleaned.description);
@@ -1318,4 +1339,132 @@ async fn a_translation_created_outside_compose_is_cleaned(_app: Application) -> 
 async fn the_database_rejects_a_negative_article_sort(_app: Application) {
     let error = create!(Article::factory() { sort: -1 }).await.unwrap_err();
     assert!(error.to_string().contains("articles_sort_non_negative"), "{error}");
+}
+
+#[laravel::test]
+async fn the_article_scopes_keep_the_filters_already_on_the_query(_app: Application) -> laravel::Result<()> {
+    let company = Article::compose(ArticleInput::titled("Company")).await?;
+    let history = Article::compose(ArticleInput {
+        is_active: true,
+        ..under(&company, "History")
+    })
+    .await?;
+    Article::compose(under(&company, "Team")).await?;
+
+    let published = Article::query().active().children_of(Some(company.id)).get().await?;
+    assert_eq!(
+        published.iter().map(|article| article.id).collect::<Vec<_>>(),
+        [history.id]
+    );
+    assert_eq!(Article::query().children_of(Some(company.id)).count().await?, 2);
+
+    let of_company = ArticleTranslation::query()
+        .filter(ArticleTranslation::article_id.eq(company.id))
+        .by_slug("history")
+        .first()
+        .await?;
+    assert!(of_company.is_none());
+
+    let unpublished = ArticleTranslation::query()
+        .filter(ArticleTranslation::article_id.eq(company.id))
+        .published_in("en")
+        .first()
+        .await?;
+    assert!(unpublished.is_none());
+
+    Ok(())
+}
+
+async fn published_with_italian(title: &str, slug: &str, italian_slug: Option<&str>) -> laravel::Result<Article> {
+    Article::compose(ArticleInput {
+        is_active: true,
+        slug: Present(Some(slug.into())),
+        secondary: italian_slug.map(|slug| {
+            [(
+                "it".to_owned(),
+                ArticleTextInput {
+                    title: Present(Some(title.into())),
+                    slug: Present(Some(slug.into())),
+                    ..Default::default()
+                },
+            )]
+            .into()
+        }),
+        ..ArticleInput::titled(title)
+    })
+    .await
+}
+
+#[laravel::test]
+async fn a_page_found_by_its_primary_slug_is_the_text_of_that_article(_app: Application) -> laravel::Result<()> {
+    let company = published_with_italian("Company", "company", Some("azienda")).await?;
+    published_with_italian("Other", "other", Some("company")).await?;
+    published_with_italian("Alone", "alone", None).await?;
+
+    let italian = ArticleTranslation::page_by_primary_slug("it", "company")
+        .await?
+        .expect("the Italian text of the Article");
+    assert_eq!(
+        (italian.article_id, italian.slug.as_deref()),
+        (company.id, Some("azienda"))
+    );
+    assert!(ArticleTranslation::page_by_primary_slug("it", "alone").await?.is_none());
+    assert!(
+        ArticleTranslation::page_by_primary_slug("en", "azienda")
+            .await?
+            .is_none()
+    );
+
+    Ok(())
+}
+
+static COMMITTED_DATABASE: LazyLock<String> = LazyLock::new(common::database_name);
+
+fn with_committed_articles() -> Application {
+    on_committed_database(&COMMITTED_DATABASE).create()
+}
+
+#[laravel::test(app = with_committed_articles)]
+async fn a_cancelled_article_write_is_tried_three_times_taking_the_lock_each_time(
+    app: Application,
+) -> laravel::Result<()> {
+    common::on_created_database(
+        &COMMITTED_DATABASE,
+        Box::pin(async {
+            app.command("migrate --force").await.assert_successful();
+            let article = Article::compose(ArticleInput::titled("Company")).await?;
+            db::query!(
+                "CREATE FUNCTION cancel() RETURNS trigger LANGUAGE plpgsql AS \
+                 $$ BEGIN RAISE EXCEPTION 'cancelled' USING ERRCODE = '40001'; END $$"
+            )
+            .statement()
+            .await?;
+            db::query!("CREATE TRIGGER cancel BEFORE INSERT ON examples FOR EACH ROW EXECUTE FUNCTION cancel()")
+                .statement()
+                .await?;
+            db::query!("CREATE TRIGGER cancel BEFORE INSERT ON articles FOR EACH ROW EXECUTE FUNCTION cancel()")
+                .statement()
+                .await?;
+            let locks = Arc::new(AtomicUsize::new(0));
+            let counter = Arc::clone(&locks);
+            db::listen(move |query| {
+                if query.sql.starts_with("LOCK TABLE \"articles\"") {
+                    counter.fetch_add(1, Ordering::SeqCst);
+                }
+            });
+
+            assert!(Article::compose(ArticleInput::titled("Team")).await.is_err());
+            assert_eq!(locks.swap(0, Ordering::SeqCst), 3);
+
+            let example = ExampleInput {
+                article_2_id: Some(article.id),
+                ..ExampleInput::titled("Example")
+            };
+            assert!(Example::save_form(None, example).await.is_err());
+            assert_eq!(locks.load(Ordering::SeqCst), 3);
+
+            Ok(())
+        }),
+    )
+    .await
 }

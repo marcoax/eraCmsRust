@@ -7,7 +7,7 @@ use laravel::validation::InvalidInput;
 use laravel::validation::Sometimes::Present;
 use serde::{Deserialize, Serialize};
 
-use super::{Article, ArticleInput, ArticleTextInput, ArticleTranslation, WebsiteLocales, db, lock_article_writes};
+use super::{Article, ArticleInput, ArticleTextInput, ArticleTranslation, WebsiteLocales, with_article_write_lock};
 use crate::config::placeholder_content::PlaceholderContent;
 
 const MARKER: &str = "Lorem ipsum";
@@ -149,8 +149,7 @@ impl Article {
         }
 
         // Reserve titles under the same write lock that compose uses for slugs.
-        db::transaction_with_attempts(3, async |_| {
-            lock_article_writes().await?;
+        with_article_write_lock(async || {
             let text = primary.text(&locales.primary, size).await?;
             let mut panels = std::collections::BTreeMap::new();
             for (locale, pool) in &secondary {

@@ -5,7 +5,7 @@ use crate::common::authenticated;
 use app::admin_form::AdminSection;
 use app::admin_list::{ActionAvailability, Actions, Column, ColumnKind, ListSection};
 use app::config::admin_list::EXAMPLES;
-use app::models::{AdminUser, AdminUserBuilder, Article, Example, ExampleTranslation};
+use app::models::{AdminUser, AdminUserBuilder, Article, Example, ExampleTranslation, TranslationBuilder};
 use app::testing::list_filter;
 use laravel::model::create;
 use laravel::testing::TestResponse;
@@ -190,7 +190,7 @@ async fn an_admin_user_without_roles_cannot_create_update_or_reorder_articles(ap
         .assert_forbidden();
 
     assert_eq!(Article::query().count().await?, 1);
-    let saved = Article::with_translation().find_or_fail(article.id).await?;
+    let saved = Article::query().with_translation().find_or_fail(article.id).await?;
     assert_eq!(saved.translation.title, article.translation.title);
     assert_eq!(saved.sort, 3);
     Ok(())

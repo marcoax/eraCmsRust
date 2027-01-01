@@ -11,7 +11,7 @@ use crate::config::website_routes::NEWS_LIST;
 use crate::http::page_meta::{content_page_meta, title_page_meta};
 use crate::http::website_news::{self, TagLink};
 use crate::http::website_page::{Destinations, WebsitePage};
-use crate::models::{Article, ArticleTranslation, Media, News, NewsTranslation, Tag, drop_blank};
+use crate::models::{ArticleTranslation, ArticleTranslationBuilder, Media, News, NewsTranslation, Tag, drop_blank};
 
 /// The name of the list without an Article at its address.
 const LIST_LABEL: &str = "News";
@@ -202,7 +202,9 @@ async fn list_article(locale: &str) -> laravel::Result<Option<ArticleTranslation
     let Some(slug) = NEWS_LIST.resolve(locale, &[]) else {
         return Ok(None);
     };
-    Article::page(locale, &slug)
+    ArticleTranslation::query()
+        .published_in(locale)
+        .by_slug(&slug)
         .with(ArticleTranslation::article)
         .first()
         .await

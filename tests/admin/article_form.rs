@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex};
 
 use crate::common::{absolute, article, edit_article as edit, italian_superuser as logged_in, single_website_locale};
-use app::models::{Article, ArticleInput, ArticleTextInput, Domain, sent};
+use app::models::{Article, ArticleInput, ArticleTextInput, Domain, TranslationBuilder, sent};
 use laravel::db;
 use laravel::model::{create, update};
 use laravel::testing::TestResponse;
@@ -32,7 +32,8 @@ fn filled_in() -> Vec<(&'static str, String)> {
 }
 
 async fn title_of(id: u64) -> laravel::Result<String> {
-    Ok(Article::with_translation()
+    Ok(Article::query()
+        .with_translation()
         .find_or_fail(id)
         .await?
         .translation
@@ -433,7 +434,8 @@ async fn store_creates_the_article_and_leads_to_its_edit_page(app: Application) 
         .form(filled_in())
         .await;
 
-    let article = Article::with_translation()
+    let article = Article::query()
+        .with_translation()
         .first()
         .await?
         .expect("the Article was created");
@@ -493,7 +495,7 @@ async fn update_saves_and_stays_on_the_edit_page_with_the_notice(app: Applicatio
         .equals("values.top_menu", false)
         .equals("values.title", "Chi siamo davvero");
 
-    let history = Article::with_translation().find_or_fail(history.id).await?;
+    let history = Article::query().with_translation().find_or_fail(history.id).await?;
     assert_eq!(history.parent_id, Some(company.id));
     assert_eq!(history.sort, 7);
     assert!(history.is_active);
@@ -530,7 +532,8 @@ async fn store_and_update_save_the_rich_text_cleaned_by_the_translation_hooks(ap
         .form(input)
         .await
         .assert_redirect();
-    let stored = Article::with_translation()
+    let stored = Article::query()
+        .with_translation()
         .first()
         .await?
         .expect("the Article was created");
@@ -547,7 +550,7 @@ async fn store_and_update_save_the_rich_text_cleaned_by_the_translation_hooks(ap
         .form(input)
         .await
         .assert_redirect();
-    let updated = Article::with_translation().find_or_fail(stored.id).await?;
+    let updated = Article::query().with_translation().find_or_fail(stored.id).await?;
     assert_eq!(
         updated.translation.description.as_deref(),
         Some("<p>Nuova <em>descrizione</em></p>")
@@ -586,7 +589,8 @@ async fn the_rich_text_toolbar_markup_is_kept_on_store_and_update(app: Applicati
         .form(input)
         .await
         .assert_redirect();
-    let stored = Article::with_translation()
+    let stored = Article::query()
+        .with_translation()
         .first()
         .await?
         .expect("the Article was created");
@@ -603,7 +607,7 @@ async fn the_rich_text_toolbar_markup_is_kept_on_store_and_update(app: Applicati
         .form(input)
         .await
         .assert_redirect();
-    let updated = Article::with_translation().find_or_fail(stored.id).await?;
+    let updated = Article::query().with_translation().find_or_fail(stored.id).await?;
     assert_eq!(updated.translation.description.as_deref(), Some(TINYMCE_MARKUP));
     assert_eq!(updated.translation.r#abstract.as_deref(), Some(TOOLBAR_MARKUP));
 
@@ -634,7 +638,8 @@ async fn the_images_tables_and_block_styles_the_editor_keeps_are_saved_unchanged
         .form(input)
         .await
         .assert_redirect();
-    let stored = Article::with_translation()
+    let stored = Article::query()
+        .with_translation()
         .first()
         .await?
         .expect("the Article was created");
@@ -665,7 +670,8 @@ async fn urls_with_a_scheme_outside_the_allowlist_are_dropped(app: Application) 
         .form(input)
         .await
         .assert_redirect();
-    let stored = Article::with_translation()
+    let stored = Article::query()
+        .with_translation()
         .first()
         .await?
         .expect("the Article was created");
@@ -699,7 +705,8 @@ async fn styles_and_comments_the_toolbar_does_not_write_are_dropped(app: Applica
         .form(input)
         .await
         .assert_redirect();
-    let stored = Article::with_translation()
+    let stored = Article::query()
+        .with_translation()
         .first()
         .await?
         .expect("the Article was created");
@@ -1007,7 +1014,7 @@ async fn a_cyclic_parent_posted_anyway_is_refused_on_the_parent_field(app: Appli
             .assert_redirect_back_with_errors(&["parent_id"]);
     }
 
-    let team = Article::with_translation().find_or_fail(team.id).await?;
+    let team = Article::query().with_translation().find_or_fail(team.id).await?;
     assert_eq!(team.parent_id, Some(company.id));
     assert_eq!(team.translation.title, "Team");
 
@@ -1512,6 +1519,32 @@ async fn the_form_picks_changes_and_clears_a_published_template(app: Application
 }
 
 #[laravel::test]
+async fn an_unchanged_or_cleared_template_is_not_looked_up(_app: Application) -> laravel::Result<()> {
+    let normal = template("Normal", "template", true).await?;
+    let mut about = Article::compose(article("About us", 0)).await?;
+    let lookups = Arc::new(Mutex::new(0));
+    let seen = Arc::clone(&lookups);
+    db::listen(move |query| {
+        if query.sql.contains("from \"domains\"") {
+            *seen.lock().expect("unpoisoned") += 1;
+        }
+    });
+
+    // Picked, kept, cleared.
+    for (sent, expected) in [(Some(normal.id), 1), (Some(normal.id), 1), (None, 1)] {
+        about
+            .revise(ArticleInput {
+                template_id: Present(sent),
+                ..article("About us", 0)
+            })
+            .await?;
+        assert_eq!(*lookups.lock().expect("unpoisoned"), expected);
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_template_that_is_not_a_published_template_value_is_refused(app: Application) -> laravel::Result<()> {
     let login = logged_in(&app).await?;
     let normal = template("Normal", "template", true).await?;
@@ -1810,7 +1843,8 @@ async fn the_seo_fields_are_saved_and_read_back_in_the_primary_and_the_secondary
         ))
         .await
         .assert_redirect();
-    let created = Article::with_translation()
+    let created = Article::query()
+        .with_translation()
         .first()
         .await?
         .expect("the Article was created");
@@ -1893,7 +1927,8 @@ async fn seo_text_past_the_recommended_length_is_saved_up_to_the_column_length(
         ))
         .await
         .assert_redirect();
-    let created = Article::with_translation()
+    let created = Article::query()
+        .with_translation()
         .first()
         .await?
         .expect("the Article was created");
@@ -1979,7 +2014,7 @@ async fn an_update_keeps_the_omitted_fields_and_clears_the_empty_ones(app: Appli
         serde_json::json!({ "title": "Nuova storia", "is_active": true }),
     )
     .await;
-    let kept = Article::with_translation().find_or_fail(page.id).await?;
+    let kept = Article::query().with_translation().find_or_fail(page.id).await?;
     assert_eq!(
         (kept.color.as_deref(), kept.link.as_deref(), kept.video.as_deref()),
         (
@@ -2012,7 +2047,7 @@ async fn an_update_keeps_the_omitted_fields_and_clears_the_empty_ones(app: Appli
         serde_json::json!({ "title": "Nuova storia", "is_active": true, "color": "", "video": "", "subtitle": "", "slug": "", "seo_no_index": false }),
     )
     .await;
-    let cleared = Article::with_translation().find_or_fail(page.id).await?;
+    let cleared = Article::query().with_translation().find_or_fail(page.id).await?;
     assert_eq!(
         (
             cleared.color.as_deref(),
@@ -2038,7 +2073,7 @@ async fn an_update_keeps_the_omitted_fields_and_clears_the_empty_ones(app: Appli
 #[laravel::test]
 async fn a_created_article_leaves_the_omitted_optional_fields_empty(_app: Application) -> laravel::Result<()> {
     let page = Article::compose(ArticleInput::titled("Storia")).await?;
-    let page = Article::with_translation().find_or_fail(page.id).await?;
+    let page = Article::query().with_translation().find_or_fail(page.id).await?;
     let text = &*page.translation;
 
     assert_eq!((page.color, page.link, page.video), (None, None, None));
