@@ -3,7 +3,7 @@ use laravel::db;
 use laravel::model::create;
 
 use super::{DEV_ADMIN_USERS, DEV_WEBSITE_USER, DevAdminUser, PUBLIC_PASSWORD};
-use crate::models::{AdminUser, Role, User};
+use crate::models::{AdminUser, AdminUserBuilder, Role, User};
 
 /// Create one development login per role and a website user, all with a public password. Local environment only.
 #[command("eracms:create-dev-users")]
@@ -54,11 +54,7 @@ async fn is_installed() -> laravel::Result<bool> {
 
 async fn create_admin_user(account: &DevAdminUser) -> laravel::Result<bool> {
     let email = account.email;
-    if AdminUser::query()
-        .filter(db::raw!("lower(trim(email)) = {email}"))
-        .exists()
-        .await?
-    {
+    if AdminUser::query().by_email(email).exists().await? {
         return Ok(false);
     }
 

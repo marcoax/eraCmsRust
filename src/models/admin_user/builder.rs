@@ -11,7 +11,7 @@ impl HasActiveStatus for AdminUser {
 }
 
 pub trait AdminUserBuilder {
-    /// Matches the email however it is typed or stored: rows written without the hooks are not normalized.
+    /// Ignores letter case and surrounding spaces: rows written without the hooks are not normalized.
     fn by_email(self, email: &str) -> Self;
 
     fn with_roles(self) -> Self;

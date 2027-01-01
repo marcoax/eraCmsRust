@@ -26,7 +26,8 @@ impl AdminUser {
     }
 
     /// Whether `impersonator` may start to impersonate this Admin User. The caller first asks
-    /// `ListSection::can_impersonate`.
+    /// `ListSection::can_impersonate`. Both Admin Users need their roles loaded: a target without them
+    /// is not seen as `su`.
     pub fn may_be_impersonated_by(&self, impersonator: &AdminUser, impersonating: bool) -> bool {
         !impersonating && impersonator.is_su() && impersonator.id != self.id && self.is_active && !self.is_su()
     }
