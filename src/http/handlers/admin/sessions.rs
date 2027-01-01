@@ -65,6 +65,8 @@ pub async fn destroy(
     Ok(redirect!(create))
 }
 
+/// Five failures lock the login until a minute after the first. `laravel::rate_limit` can't keep that window: it gives
+/// attempts back one at a time, so a sixth would be allowed after 12 seconds.
 #[derive(Serialize, Deserialize)]
 struct FailedLoginWindow {
     failures: u8,
