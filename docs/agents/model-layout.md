@@ -17,7 +17,7 @@ The model lives in `src/models/<model>/`. Each file exists only when it has cont
 | `list.rs` | `impl AdminSection` (section key, page title, `field_spec()` delegating to `super::fields::field_spec()`, id, title, deletion, `ATTACHED_MEDIA`), then the list's page data and filters, declared with `list_filters!`, `impl AdminList` (query, cells, selection, export columns) and its helpers, and last the section's columns with `list_columns!` (`id`, `is_active` and the timestamps from their [shared macros](admin-sections-new.md#add-a-list-then-enable-its-form)), whose writable cells reuse the constants of `fields.rs`. Methods whose [trait default](admin-sections-lists.md#write-only-what-differs-from-the-trait-defaults) fits are left out. |
 | `presenter.rs` | What a record looks like when it is shown: ordinary methods that format or combine its values. See [Presenters](#presenters). |
 | `builder.rs` | Typed query extensions of the model, such as `RoleBuilder`: every chainable scope. |
-| `hooks.rs` | `impl Hooks`, whatever its size, and what only the hooks use. Hooks that `translated_fields!` generates stay in the macro. |
+| `hooks.rs` | `impl Hooks`, whatever its size, what only the hooks use, and a function through which other code applies the same rule as a hook, such as `AdminUser::normalize_email`. Hooks that `translated_fields!` generates stay in the macro. |
 | `roles.rs` | Which roles a record holds: membership questions and changes. |
 | `acl.rs` | Admin permissions: who may do what to whom. |
 | `auth.rs` | Credentials and signing in. |
