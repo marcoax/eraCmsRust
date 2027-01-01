@@ -120,7 +120,11 @@ async fn only_visible_news_are_listed_newest_first_and_have_a_page(app: Applicat
     news("future", Some(today()?.checked_add(1.day())?)).await?;
     let mut inactive = news("inactive", day(1)).await?;
     update!(inactive { is_active: false }).await?;
-    for (name, title) in [("untitled", Some("")), ("untranslated", None)] {
+    for (name, title) in [
+        ("untitled", Some("")),
+        ("whitespace", Some(" \t\n\u{3000}")),
+        ("untranslated", None),
+    ] {
         let news = news(name, day(1)).await?;
         let mut text = news.translation_in("en").await?.unwrap();
         match title {
@@ -148,6 +152,7 @@ async fn only_visible_news_are_listed_newest_first_and_have_a_page(app: Applicat
         "future",
         "inactive",
         "untitled",
+        "whitespace",
         "untranslated",
         "unknown",
         "a%00",
@@ -445,5 +450,49 @@ async fn with_one_website_locale_the_news_pages_have_no_prefix(app: Application)
         .equals("featured.href", "/news/one");
     app.get("/news/unknown").await.assert_not_found();
 
+    Ok(())
+}
+
+#[laravel::test]
+async fn news_publication_agrees_in_both_directions_and_for_tags(_app: Application) -> laravel::Result<()> {
+    use app::models::{NewsBuilder, NewsTranslationBuilder, SlugBuilder, TranslationBuilder, TranslationQuery};
+
+    let tag = tag("hidden").await?;
+    let blank = news("blank", None).await?;
+    blank.tags().attach(tag.id).await?;
+    let mut text = blank.translation_in("it").await?.unwrap();
+    update!(text { title: " \t\n" }).await?;
+    assert!(!Tag::with_visible_news("it")?.exists().await?);
+    assert!(Tag::with_visible_news("en")?.exists().await?);
+
+    let mut inactive = news("inactive", None).await?;
+    update!(inactive { is_active: false }).await?;
+    news("future", Some(today()?.checked_add(1.day())?)).await?;
+    news("today", Some(today()?)).await?;
+    news("undated", None).await?;
+    for (name, expected) in [
+        ("inactive", false),
+        ("future", false),
+        ("today", true),
+        ("undated", true),
+        ("blank", false),
+    ] {
+        let found = NewsTranslation::query()
+            .for_locale("it")
+            .by_slug(&format!("it-{name}"))
+            .published()?
+            .first()
+            .await?;
+        assert_eq!(found.is_some(), expected, "{name}");
+    }
+    assert_eq!(News::query().published("it")?.count().await?, 2);
+    let mut unslugged = blank.translation_in("en").await?.unwrap();
+    update!(unslugged { slug: None }).await?;
+    let loaded = News::query()
+        .published("en")?
+        .with_locale("en")
+        .find_or_fail(blank.id)
+        .await?;
+    assert!(loaded.localized_translation.as_ref().unwrap().page_path().is_none());
     Ok(())
 }

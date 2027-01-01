@@ -4,7 +4,7 @@
 use laravel::http::client::reqwest::Url;
 use laravel::validation::{Field, RuleError, ValidationRule};
 
-use super::{Article, ArticleTranslation, ArticleTranslationBuilder};
+use super::{Article, ArticleTranslation, ArticleTranslationBuilder, TranslationQuery};
 
 /// A full `http` or `https` URL, or the id of an existing Article.
 pub struct PageLink;
@@ -42,7 +42,8 @@ impl PageLink {
             return Ok(None);
         };
         let text = ArticleTranslation::query()
-            .published_in(locale)
+            .for_locale(locale)
+            .published()
             .filter(ArticleTranslation::article_id.eq(id))
             .first()
             .await?;

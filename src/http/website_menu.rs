@@ -4,7 +4,8 @@ use laravel::model::Column;
 use serde::Serialize;
 
 use crate::models::{
-    Article, ArticleTranslation, ArticleTranslationBuilder, HOME_SLUG, Setting, drop_blank, is_full_url,
+    Article, ArticleTranslation, ArticleTranslationBuilder, HOME_SLUG, Setting, TranslationQuery, drop_blank,
+    is_full_url,
 };
 
 /// A flat list: the menu puts each entry under its parent, the footer shows them all alike.
@@ -38,7 +39,8 @@ pub(crate) async fn support_links(locale: &str) -> laravel::Result<Vec<MenuEntry
 
 async fn entries(locale: &str, flag: Column<Article, bool>) -> laravel::Result<Vec<MenuEntry>> {
     let mut texts = ArticleTranslation::query()
-        .published_in(locale)
+        .for_locale(locale)
+        .published()
         .has_where(ArticleTranslation::article, flag.eq(true))
         .with(ArticleTranslation::article)
         .get()

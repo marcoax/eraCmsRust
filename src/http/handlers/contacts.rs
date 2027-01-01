@@ -17,7 +17,10 @@ use crate::http::captcha;
 use crate::http::page_meta::{content_page_meta, title_page_meta};
 use crate::http::website_page::{Destinations, WebsitePage};
 use crate::mail::ContactRequestEmail;
-use crate::models::{ArticleTranslation, ArticleTranslationBuilder, Contact, ContactRequest, Setting, drop_blank};
+use crate::models::{
+    ArticleTranslation, ArticleTranslationBuilder, Contact, ContactRequest, Setting, SlugBuilder, TranslationQuery,
+    drop_blank,
+};
 
 const CAPTCHA_ACTION: &str = "contact";
 /// Set on the page that follows a stored request, which shows the confirmation instead of the form.
@@ -45,7 +48,8 @@ pub(crate) async fn show(request: Request) -> laravel::Result<WebsitePage> {
     // The page takes its title and text from the Article at its address, and works without it.
     let slug = CONTACTS.resolve(locale, &[]).or_abort(404)?;
     let article = ArticleTranslation::query()
-        .published_in(locale)
+        .for_locale(locale)
+        .published()
         .by_slug(&slug)
         .with(ArticleTranslation::article)
         .first()

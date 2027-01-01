@@ -46,8 +46,20 @@ macro_rules! translation_model {
             pub $owner: BelongsTo<$record>,
         }
 
+        impl $crate::models::Translation for $translation {
+            fn locale_column() -> laravel::model::Column<Self, String> { Self::locale }
+            fn title_column() -> laravel::model::Column<Self, String> { Self::title }
+            fn title(&self) -> &str { &self.title }
+        }
+
         impl $crate::models::HasTranslations for $record {
             type Translation = $translation;
+
+            fn available_in(locale: &str) -> laravel::db::Condition {
+                use laravel::model::Relation;
+                use $crate::models::Translation;
+                Self::translations.exists_where($translation::locale.eq(locale) & $translation::available_title())
+            }
 
             fn translation_link(locale: &str) -> laravel::db::Condition {
                 $translation::$owner_key.eq(Self::id) & $translation::locale.eq(locale)
@@ -59,10 +71,6 @@ macro_rules! translation_model {
 
             fn key_column() -> laravel::model::Column<Self, u64> {
                 Self::id
-            }
-
-            fn title_column() -> laravel::model::Column<$translation, String> {
-                $translation::title
             }
 
             fn primary_title(&self) -> &str {
@@ -116,6 +124,7 @@ macro_rules! translated_fields {
     (
         record: $record:ident,
         translation: $translation:ident ($owner_key:ident, $owner:ident),
+        $(localized: $localized:ident,)?
         text_input: $text_input:ident,
         input: $input:ident,
         text_fields: { $($(#[$rule:meta])* $field:ident,)* },
@@ -132,6 +141,14 @@ macro_rules! translated_fields {
             $(slug_and_seo: $slug,)?
             $(rich_text: [$($rich),+],)?
         }
+
+        $(
+            impl $crate::models::HasLocalizedTranslation for $record {
+                fn load_locale(query: laravel::db::Builder<Self>, locale: &str) -> laravel::db::Builder<Self> {
+                    query.with_where(Self::$localized, $translation::locale.eq(locale))
+                }
+            }
+        )?
 
         #[laravel::input(fills = $translation)]
         #[derive(Debug, Default, Clone)]

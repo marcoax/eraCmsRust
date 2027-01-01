@@ -3,8 +3,8 @@ mod article;
 pub(crate) use article::placeholder_content::TextSize;
 mod builder;
 pub use builder::{
-    HasActiveStatus, HasSortPosition, HasTranslations, SortedBuilder, StatusBuilder, TitleColumns, Translated,
-    TranslationBuilder, translated,
+    HasActiveStatus, HasLocalizedTranslation, HasSortPosition, HasTranslations, SortedBuilder, StatusBuilder,
+    TitleColumns, Translated, Translation, TranslationBuilder, TranslationQuery, translated,
 };
 mod category;
 mod contact;
@@ -24,6 +24,7 @@ mod product;
 mod project;
 pub(crate) mod setting;
 mod slug;
+pub use slug::{SlugBuilder, Sluggable};
 pub(crate) mod social;
 pub(crate) mod state;
 mod table_lock;
@@ -38,7 +39,7 @@ pub use example::{Example, ExampleFactory, ExampleInput, ExampleTextInput, Examp
 pub use faq::{Faq, FaqInput, FaqTextInput, FaqTranslation};
 pub use hp_slider::{HpSlider, HpSliderInput, HpSliderTextInput, HpSliderTranslation};
 pub use metric::{Metric, MetricFactory, MetricTranslation};
-pub use news::{News, NewsInput, NewsTextInput, NewsTranslation};
+pub use news::{News, NewsBuilder, NewsInput, NewsTextInput, NewsTranslation, NewsTranslationBuilder};
 pub use newsletter::{Newsletter, NewsletterFactory, NewsletterSubscription};
 pub use product::{Product, ProductInput, ProductTextInput, ProductTranslation};
 pub use project::{Project, ProjectInput, ProjectTextInput, ProjectTranslation};

@@ -67,7 +67,7 @@ pub(crate) fn tag_links(news: &News, locale: &str) -> Vec<TagLink> {
     tags.into_iter().filter_map(|tag| TagLink::of(tag, locale)).collect()
 }
 
-/// The cards of these News, which need their translations and their tags' translations loaded. A News without an
+/// The cards of these News, which need the localized text and their tags' translations loaded. A News without an
 /// address in this locale has no card. `style` gives the image
 /// variant and the excerpt length of the card at each position.
 pub(crate) async fn cards(
@@ -85,7 +85,9 @@ pub(crate) async fn cards(
         .collect();
     let mut cards = Vec::new();
     for (position, news) in news.iter().enumerate() {
-        let Some(text) = text_in(news, locale) else { continue };
+        let Some(text) = news.localized_translation.as_ref() else {
+            continue;
+        };
         let Some(href) = text.page_path() else { continue };
         let (preset, excerpt_length) = style(position);
         let image = match news.image_media_id.and_then(|id| images.get(&id)) {

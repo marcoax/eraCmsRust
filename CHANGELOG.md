@@ -13,6 +13,8 @@
 
 ### Fixed
 
+- Pages and News with a missing or blank title in a language are left out of the website and its language links in that language. Editors can still open incomplete translations.
+
 - The canonical address of a website page keeps only `page` from the query string. Tracking parameters no longer make a second address of a paginated News list.
 - The Italian messages of the framework that were still in English, such as the ones about too many login attempts, are translated.
 

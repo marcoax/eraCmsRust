@@ -1,5 +1,21 @@
+use laravel::db::Builder;
+use laravel::model::{Column, Model};
 use laravel::str::Str;
 use laravel::validation::InvalidInput;
+
+pub trait Sluggable: Model {
+    fn slug_column() -> Column<Self, Option<String>>;
+}
+
+pub trait SlugBuilder {
+    fn by_slug(self, slug: &str) -> Self;
+}
+
+impl<T: Sluggable> SlugBuilder for Builder<T> {
+    fn by_slug(self, slug: &str) -> Self {
+        self.filter(T::slug_column().eq(slug))
+    }
+}
 
 const SLUG_MAX_LENGTH: usize = 255;
 

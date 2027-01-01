@@ -8,8 +8,8 @@ use crate::config::media::{CARD, LARGE};
 use crate::config::website_locales::WebsiteLocales;
 use crate::http::website_news::{self, NewsCard};
 use crate::models::{
-    Article, ArticleTranslation, HpSlider, HpSliderTranslation, Media, Metric, News, PageLink, Setting, SortedBuilder,
-    StatusBuilder, Tag, drop_blank,
+    Article, ArticleTranslation, HpSlider, HpSliderTranslation, Media, Metric, News, NewsBuilder, PageLink, Setting,
+    SortedBuilder, StatusBuilder, Tag, TranslationBuilder, drop_blank,
 };
 
 const SLIDER_TYPE: &str = "HP_SLIDER_TYPE";
@@ -200,8 +200,11 @@ async fn feature(text: ArticleTranslation, href: Option<String>) -> laravel::Res
 }
 
 pub(crate) async fn latest_news(locale: &str) -> laravel::Result<Vec<NewsCard>> {
-    let news = News::visible(locale)?
-        .with((News::translations, News::tags.with(Tag::translations)))
+    let news = News::query()
+        .published(locale)?
+        .newest_first()
+        .with_locale(locale)
+        .with(News::tags.with(Tag::translations))
         .limit(LATEST_NEWS)
         .get()
         .await?;

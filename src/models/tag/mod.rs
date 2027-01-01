@@ -22,6 +22,8 @@ pub struct Tag {
     pub slug: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+    #[has_one]
+    pub localized_translation: HasOne<Option<TagTranslation>>,
     #[has_many]
     pub translations: HasMany<TagTranslation>,
     #[has_one(filter = TagTranslation::locale.eq(&laravel::config().section::<WebsiteLocales>().primary))]
@@ -40,7 +42,14 @@ impl Tag {
 super::translated_text::translated_fields! {
     record: Tag,
     translation: TagTranslation(tag_id, tag),
+    localized: localized_translation,
     text_input: TagTextInput,
     input: TagInput,
     text_fields: {},
+}
+
+impl crate::models::Sluggable for Tag {
+    fn slug_column() -> laravel::model::Column<Self, Option<String>> {
+        Self::slug
+    }
 }
