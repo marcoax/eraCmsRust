@@ -383,6 +383,7 @@ async fn a_password_changed_in_the_impersonated_profile_keeps_the_impersonation(
             "password": NEW_PASSWORD,
             "password_confirmation": NEW_PASSWORD,
         }))
+        .header("Accept", "text/html")
         .await;
 
     saved.assert_redirect_back_without_errors();

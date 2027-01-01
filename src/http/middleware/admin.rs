@@ -7,7 +7,7 @@ use laravel::prelude::*;
 use serde::Serialize;
 
 use crate::admin_form::AdminSection;
-use crate::admin_list::{ListSection, SectionAccess, Sections};
+use crate::admin_list::{FormView, ListSection, SectionAccess, Sections};
 use crate::admin_locales::preferred_admin_locale;
 use crate::http::guards::AdminSession;
 use crate::http::handlers::admin::{dashboard, impersonations, sessions};
@@ -121,11 +121,16 @@ pub async fn authenticate_admin(
         )?;
     }
     inertia::share("adminDashboardUrl", route!(dashboard::show)?)?;
-    let profile_url = match registry.find(AdminUser::SECTION) {
+    let admin_users = registry.find(AdminUser::SECTION);
+    let profile_url = match admin_users {
         Some(section) => section.edit_url(&admin_user, admin_user.id)?,
         None => None,
     };
     inertia::share("adminProfileUrl", profile_url)?;
+    inertia::share(
+        "adminProfileOpensModal",
+        admin_users.is_some_and(|section| section.actions.forms.edit == FormView::Modal),
+    )?;
     inertia::share("adminLogoutUrl", route!(sessions::destroy)?)?;
     // The version of eraCms, not the one of the framework.
     inertia::share(

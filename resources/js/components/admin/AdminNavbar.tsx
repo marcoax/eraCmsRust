@@ -10,12 +10,13 @@ import { ThemeIcons, toggleTheme } from './theme';
 
 export default function AdminNavbar() {
     const { t } = useTranslation('admin');
-    const { props } = usePage<
+    const { props, url } = usePage<
         AdminNavigationProps & {
             adminUser: AdminUser;
             adminDashboardUrl: string;
             /** `null` when the Admin Users section has no form. */
             adminProfileUrl: string | null;
+            adminProfileOpensModal: boolean;
             adminLogoutUrl: string;
         }
     >();
@@ -41,9 +42,12 @@ export default function AdminNavbar() {
                     <ThemeIcons />
                 </button>
 
+                {/* Another page starts with the menu and the Profile closed. */}
                 <AdminUserMenu
+                    key={url}
                     adminUser={props.adminUser}
                     profileUrl={props.adminProfileUrl}
+                    profileOpensModal={props.adminProfileOpensModal}
                     logoutUrl={props.adminLogoutUrl}
                     tools={tools}
                 />

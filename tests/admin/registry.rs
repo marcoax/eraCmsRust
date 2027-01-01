@@ -4,7 +4,9 @@ use app::admin_list::{
     Sections,
 };
 use app::config::admin_list::{
-    ADMIN_CMS_GROUP, ADMIN_USERS, ARTICLES, COMMUNICATIONS_GROUP, EXAMPLES, NEWSLETTERS, ROLES, SECTIONS, SETTINGS,
+    ADMIN_CMS_GROUP, ADMIN_USERS, ARTICLES, CATEGORIES, COMMUNICATIONS_GROUP, COUNTRIES, DOMAINS, EXAMPLES, FAQS,
+    HP_SLIDERS, METRICS, NEWS, NEWSLETTERS, PRODUCTS, PROJECTS, ROLES, SECTIONS, SETTINGS, SOCIALS, STATES, TAGS,
+    WIDGETS,
 };
 use app::models::{AdminUser, Role, Setting};
 use laravel::model::create;
@@ -373,6 +375,96 @@ async fn each_form_opens_in_the_view_its_section_declares(app: Application) -> l
         form.assert_ok();
         let is_json = form.header("content-type").unwrap().contains("json");
         assert_eq!(is_json, is_modal, "{url}");
+    }
+    Ok(())
+}
+
+/// Sections that change nothing but the configuration of their forms and of the copy.
+macro_rules! with_modal_forms {
+    ($($section:ident),+ $(,)?) => {
+        &[$(&ListSection {
+            actions: Actions {
+                copy: ActionAvailability::Enabled,
+                forms: FormViews::MODALS,
+                ..$section.actions
+            },
+            ..$section
+        }),+]
+    };
+}
+
+const WITH_MODAL_FORMS: &[&ListSection] = with_modal_forms![
+    ARTICLES,
+    DOMAINS,
+    SETTINGS,
+    ROLES,
+    ADMIN_USERS,
+    COUNTRIES,
+    STATES,
+    SOCIALS,
+    METRICS,
+    TAGS,
+    NEWS,
+    FAQS,
+    WIDGETS,
+    HP_SLIDERS,
+    PROJECTS,
+    CATEGORIES,
+    PRODUCTS,
+    EXAMPLES,
+];
+
+fn every_form_in_a_modal() -> Application {
+    app::testing::with_sections(WITH_MODAL_FORMS).create()
+}
+
+#[laravel::test(app = every_form_in_a_modal)]
+async fn the_configuration_alone_opens_any_section_in_the_modal(app: Application) -> laravel::Result<()> {
+    let with_form = SECTIONS.iter().filter(|section| section.routes.form.is_some());
+    assert_eq!(
+        WITH_MODAL_FORMS.len(),
+        with_form.count(),
+        "a section with a form is missing"
+    );
+    app.seed(app::seeders::database).await;
+    app.seed(app::seeders::dummy).await;
+    let session = login(&app, "su").await?;
+
+    for section in WITH_MODAL_FORMS {
+        let key = section.routes.key;
+        let list = app
+            .get(format!("/admin-era/list/{key}"))
+            .with_cookies_from(&session)
+            .await;
+        let list = list.assert_inertia();
+        let actions = list.prop("actions").and_then(Value::as_array).unwrap().iter();
+        let row_actions = list
+            .prop("rows.0.actions")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten();
+        let forms: Vec<_> = actions
+            .chain(row_actions)
+            .filter(|action| ["create", "edit", "copy"].contains(&action["key"].as_str().unwrap()))
+            .collect();
+        assert!(!forms.is_empty(), "{key}");
+
+        for action in forms {
+            assert_eq!(action["mode"], "modal", "{key} {}", action["key"]);
+            let url = action["url"].as_str().unwrap();
+            let form = authenticated(app.get(url), &session)
+                .header("Accept", "application/json")
+                .await;
+            form.assert_ok();
+            assert!(!form.json()["fields"].as_array().unwrap().is_empty(), "{key}");
+            if action["key"] == "edit" {
+                let saved = authenticated(app.put(url), &session)
+                    .json(form.json()["values"].clone())
+                    .await;
+                saved.assert_ok();
+                assert_eq!(saved.json()["label"], "message.dataUpdated", "{key}");
+            }
+        }
     }
     Ok(())
 }

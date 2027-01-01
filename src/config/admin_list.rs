@@ -186,6 +186,10 @@ pub const ADMIN_USERS: ListSection = ListSection {
     search: &[],
     actions: Actions {
         impersonate: ActionAvailability::WithRoles(&["su"]),
+        forms: FormViews {
+            copy: None,
+            ..FormViews::MODALS
+        },
         ..Actions::DEFAULT
     },
     default_order: &[("first_name", Direction::Asc)],

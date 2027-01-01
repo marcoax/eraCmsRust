@@ -114,6 +114,12 @@ function EditForm({
 }) {
     const { t } = useTranslation('admin');
     const form = useForm<AdminFormValues>(values);
+    // The Profile can save the same record from its modal: edits stay, and a form without any shows what was saved.
+    const [stored, setStored] = useState(values);
+    if (stored !== values) {
+        setStored(values);
+        if (sameValues(form.data, stored)) form.setData(values);
+    }
     const formTabs = FORM_TABS.filter((tab) => fields.some((field) => field.tab === tab));
     const tabs: EditTab[] = gallery ? [...formTabs, 'media'] : formTabs;
     const recordName = title || t('form.new');
