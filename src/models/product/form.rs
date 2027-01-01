@@ -16,7 +16,7 @@ impl AdminForm for Product {
         populated.push((
             "category_id",
             FieldKind::Select {
-                options: Category::options(None).await?,
+                options: Category::options().await?,
             },
         ));
 

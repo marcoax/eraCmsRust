@@ -184,11 +184,13 @@ function TopEntry({ entry, number, childEntries, currentId, isActive, isOpen, on
                                 />
                             </li>
                         ))}
-                        <li>
-                            <MenuEntryLink entry={entry} className={idleChildLink}>
-                                {t('menu.seeAll') + ARROW}
-                            </MenuEntryLink>
-                        </li>
+                        {entry.href !== null && (
+                            <li>
+                                <MenuEntryLink entry={entry} className={idleChildLink}>
+                                    {t('menu.seeAll') + ARROW}
+                                </MenuEntryLink>
+                            </li>
+                        )}
                     </ul>
                 </>
             )}

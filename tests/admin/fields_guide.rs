@@ -292,7 +292,7 @@ async fn the_example_draws_every_field_kind(_app: Application) -> laravel::Resul
         value: 1,
         label: "First".to_owned(),
     }];
-    let populated = populated(None, options, admin_form::parent_tree(Vec::new(), None)).await?;
+    let populated = populated(None, options, admin_form::parent_tree(&[], None)).await?;
     let fields = field_spec().form_fields_with(populated);
     let form_props = serde_json::to_value(fields)?;
     let fields = form_props.as_array().expect("form fields serialize as an array");

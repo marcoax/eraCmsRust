@@ -1,7 +1,10 @@
+use std::sync::{Arc, Mutex};
+
 use crate::common::{
     PDF, absolute, at, authenticated, ids, login, primary_italian, send, single_website_locale, upload_media,
 };
 use app::models::{Category, CategoryTranslation, Media, Product, Project};
+use laravel::db;
 use laravel::http::client::Attachment;
 use laravel::model::{create, update};
 use laravel::storage;
@@ -266,7 +269,7 @@ async fn the_form_draws_the_field_spec(app: Application) -> laravel::Result<()> 
                 })
                 .collect::<Vec<_>>()
                 == [
-                    json!(["parent_id", "select", "field.category", false, false, "content"]),
+                    json!(["parent_id", "parentTree", "field.category", false, false, "content"]),
                     json!(["title", "input", "field.title", true, true, "content"]),
                     json!(["slug", "clearableInput", "field.slug", false, true, "content"]),
                     json!(["description", "richText", "field.description", false, true, "content"]),
@@ -280,7 +283,11 @@ async fn the_form_draws_the_field_spec(app: Application) -> laravel::Result<()> 
         })
         .equals(
             "fields.0.options",
-            json!([{ "value": apps, "label": "Apps" }, { "value": sites, "label": "Sites" }]),
+            json!([
+                { "value": null, "label": "", "disabled": false },
+                { "value": sites, "label": "Sites", "disabled": false },
+                { "value": apps, "label": "Apps", "disabled": false },
+            ]),
         )
         .equals("values.parent_id", Value::Null)
         .equals("values.title", "")
@@ -455,20 +462,22 @@ async fn a_category_never_sits_under_itself_or_its_descendants(app: Application)
     let grandchild = category("Grandchild", Some(child), None).await?;
     let other = category("Other", None, None).await?;
 
-    for (id, offered) in [
-        (root, json!([{ "value": other, "label": "Other" }])),
-        (
-            child,
-            json!([{ "value": other, "label": "Other" }, { "value": root, "label": "Root" }]),
-        ),
-    ] {
+    // The record and its descendants are listed but cannot be picked.
+    for (id, disabled) in [(root, vec![root, child, grandchild]), (child, vec![child, grandchild])] {
         app.get(edit(id))
             .with_cookies_from(&session)
             .await
             .assert_inertia()
-            .equals("fields.0.options", offered);
+            .satisfies("fields.0.options", |options: Vec<Value>| {
+                options.len() == 5
+                    && options
+                        .iter()
+                        .filter(|option| option["disabled"] == true)
+                        .filter_map(|option| option["value"].as_u64())
+                        .collect::<Vec<_>>()
+                        == disabled
+            });
     }
-
     for parent in [root, child, grandchild] {
         authenticated(
             app.put(edit(root)).json(payload_with(json!({ "parent_id": parent }))),
@@ -492,21 +501,93 @@ async fn a_category_never_sits_under_itself_or_its_descendants(app: Application)
 }
 
 #[laravel::test]
-async fn a_descendant_under_an_untitled_category_is_not_offered_as_parent(app: Application) -> laravel::Result<()> {
+async fn the_parent_tree_keeps_an_untitled_category_and_disables_the_record_and_its_descendants(
+    app: Application,
+) -> laravel::Result<()> {
     let session = login(&app, "admin").await?;
-    let root = category("Root", None, None).await?;
+    let root = category("Root", None, Some(1)).await?;
     let untitled = create!(Category {
         parent_id: root,
-        is_active: true,
+        is_active: false,
     })
-    .await?;
-    category("Leaf", Some(untitled.id), None).await?;
+    .await?
+    .id;
+    let leaf = category("Leaf", Some(untitled), None).await?;
+    let other = category("Other", None, Some(2)).await?;
 
     app.get(edit(root))
         .with_cookies_from(&session)
         .await
         .assert_inertia()
-        .equals("fields.0.options", json!([]));
+        .equals("fields.0.kind", "parentTree")
+        .equals(
+            "fields.0.options",
+            json!([
+                { "value": null, "label": "", "disabled": false },
+                { "value": root, "label": "Root", "disabled": true },
+                { "value": untitled, "label": format!("|____Untitled #{untitled}"), "disabled": true },
+                { "value": leaf, "label": "|______Leaf", "disabled": true },
+                { "value": other, "label": "Other", "disabled": false },
+            ]),
+        );
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_parent_tree_reads_the_categories_with_one_query(app: Application) -> laravel::Result<()> {
+    let session = login(&app, "admin").await?;
+    let queries = Arc::new(Mutex::new(Vec::new()));
+    let seen = Arc::clone(&queries);
+    db::listen(move |query| seen.lock().expect("unpoisoned").push(query.sql.to_string()));
+    let load = async || {
+        queries.lock().expect("unpoisoned").clear();
+        app.get(CREATE).with_cookies_from(&session).await.assert_ok();
+        queries.lock().expect("unpoisoned").clone()
+    };
+
+    let alone = load().await.len();
+    let root = category("Root", None, None).await?;
+    category("Child", Some(root), None).await?;
+    let reads = load().await;
+
+    assert_eq!(reads.len(), alone);
+    assert_eq!(
+        reads
+            .iter()
+            .filter(|sql| sql.contains("categories") || sql.contains("category_translations"))
+            .count(),
+        1
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn reciprocal_moves_sent_together_never_both_succeed(app: Application) -> laravel::Result<()> {
+    let session = login(&app, "admin").await?;
+    let first = category("First", None, None).await?;
+    let second = category("Second", None, None).await?;
+    let moved = |id: u64, parent: u64, title: &str| {
+        let slug = title.to_lowercase();
+        authenticated(
+            app.put(edit(id)).from(&edit(id)).json(payload_with(json!({
+                "parent_id": parent,
+                "title": title,
+                "slug": slug,
+                "secondary": null,
+            }))),
+            &session,
+        )
+    };
+
+    let _ = tokio::join!(async { moved(first, second, "First").await }, async {
+        moved(second, first, "Second").await
+    },);
+
+    let links = [parent_of(first).await?, parent_of(second).await?];
+    assert!(
+        links == [Some(second), None] || links == [None, Some(first)],
+        "{links:?}"
+    );
     Ok(())
 }
 
@@ -775,7 +856,13 @@ async fn the_list_and_the_parents_show_the_primary_language(app: Application) ->
         .with_cookies_from(&session)
         .await
         .assert_inertia()
-        .equals("fields.0.options", json!([{ "value": id, "label": "Categoria Sites" }]));
+        .equals(
+            "fields.0.options",
+            json!([
+                { "value": null, "label": "", "disabled": false },
+                { "value": id, "label": "Categoria Sites", "disabled": false },
+            ]),
+        );
     Ok(())
 }
 

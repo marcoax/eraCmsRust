@@ -1,4 +1,5 @@
-use app::admin_form::{FieldKind, TreeNode, parent_tree};
+use app::admin_form::{FieldKind, parent_tree};
+use app::models::{NodeTitle, TreeNode};
 
 #[test]
 fn a_deep_parent_chain_builds_its_tree_with_a_bounded_indent() {
@@ -7,12 +8,14 @@ fn a_deep_parent_chain_builds_its_tree_with_a_bounded_indent() {
         .map(|id| TreeNode {
             id,
             parent_id: (id > 1).then(|| id - 1),
-            sort: 0,
-            title: format!("A{id}"),
+            data: NodeTitle {
+                title: Some(format!("A{id}")),
+                sibling_key: None,
+            },
         })
-        .collect();
+        .collect::<Vec<_>>();
 
-    let FieldKind::ParentTree { options } = parent_tree(nodes, Some(2)) else {
+    let FieldKind::ParentTree { options } = parent_tree(&nodes, Some(2)) else {
         panic!("not a parent tree");
     };
 

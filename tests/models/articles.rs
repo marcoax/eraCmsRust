@@ -5,7 +5,7 @@ use crate::common::{self, primary_italian};
 use app::models::{
     Article, ArticleBuilder, ArticleHasChildren, ArticleInput, ArticleTextInput, ArticleTranslation,
     ArticleTranslationBuilder, Example, ExampleInput, SlugBuilder, StatusBuilder, TranslationBuilder, TranslationQuery,
-    sent,
+    TreeBuilder, sent,
 };
 use app::testing::on_committed_database;
 use laravel::db;
@@ -885,12 +885,11 @@ fn under(parent: &Article, title: &str) -> ArticleInput {
 }
 
 async fn child_titles(parent: Option<&Article>) -> laravel::Result<Vec<String>> {
-    let children = Article::query()
-        .children_of(parent.map(|parent| parent.id))
-        .in_reading_order()
-        .with_translation()
-        .get()
-        .await?;
+    let siblings = match parent {
+        Some(parent) => Article::query().children_of(parent.id),
+        None => Article::query().roots(),
+    };
+    let children = siblings.in_reading_order().with_translation().get().await?;
 
     Ok(children
         .iter()
@@ -1352,12 +1351,12 @@ async fn the_article_scopes_keep_the_filters_already_on_the_query(_app: Applicat
     .await?;
     Article::compose(under(&company, "Team")).await?;
 
-    let published = Article::query().active().children_of(Some(company.id)).get().await?;
+    let published = Article::query().active().children_of(company.id).get().await?;
     assert_eq!(
         published.iter().map(|article| article.id).collect::<Vec<_>>(),
         [history.id]
     );
-    assert_eq!(Article::query().children_of(Some(company.id)).count().await?, 2);
+    assert_eq!(Article::query().children_of(company.id).count().await?, 2);
 
     let of_company = ArticleTranslation::query()
         .filter(ArticleTranslation::article_id.eq(company.id))

@@ -14,7 +14,7 @@ A column without an upload field, such as a crop, only keeps the media it alread
 
 ## Opting a section into the form flow
 
-Every section with a form implements `AdminForm` (`src/admin_form/mod.rs`). The module re-exports field definitions from `fields.rs`, upload and crop helpers from `media.rs`, and tree helpers from `parent_tree.rs`. Setting, Country and Role fill their own columns only and declare them in `field_spec`: start from them. Domain adds translated titles; Article and Example add the shared translated text, media and relations.
+Every section with a form implements `AdminForm` (`src/admin_form/mod.rs`). The module re-exports field definitions from `fields.rs`, upload and crop helpers from `media.rs`, and the parent tree from `parent_tree.rs`. A model that nests under its own kind implements `HasTree` (`src/models/tree.rs`), fills its parent with `FieldKind::tree::<Model>(current_id)` and checks it on save with `reject_invalid_parent`, under the table's write lock. Setting, Country and Role fill their own columns only and declare them in `field_spec`: start from them. Domain adds translated titles; Article and Example add the shared translated text, media and relations.
 
 1. In the model's `input.rs`, derive `Default` and `Serialize` on the input. `Default` is what Create shows, unless `extra_values` says otherwise.
 2. Declare the fields in display order in the model's `fields.rs`, return them from `AdminSection::field_spec`, and give each key the input type of [Decode and read each field](#decode-and-read-each-field). [Admin fields](../admin-fields.md) lists the constructors, controls, options, rows and groups.

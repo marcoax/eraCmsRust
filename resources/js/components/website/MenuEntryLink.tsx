@@ -7,7 +7,8 @@ export interface MenuEntry {
     parentId: number | null;
     label: string;
     title: string;
-    href: string;
+    /** `null` for a grouping label, which leads nowhere. */
+    href: string | null;
 }
 
 interface Props {
@@ -19,6 +20,9 @@ interface Props {
 
 /** An Article may point to a full URL instead of its page: that one is not an Inertia visit. */
 export function MenuEntryLink({ entry: { label, title, href }, className, isCurrent = false, children }: Props) {
+    if (href === null) {
+        return <span className={className}>{children ?? plainTitle(label)}</span>;
+    }
     const Anchor = href.startsWith('/') ? Link : 'a';
 
     return (
