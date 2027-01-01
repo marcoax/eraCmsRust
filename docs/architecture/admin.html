@@ -610,7 +610,7 @@ flowchart TD
                         regola propria. Omettere entrambi gli estremi cancella l’intervallo.
                     </li>
                     <li>
-                        I tab dei campi sono due, <code>Content</code> e <code>Seo</code>; le sezioni con gallerie aggiungono la tab Media. <code>ModalForm</code> apre oggi solo la modifica di un Gallery Media: create ed edit in modale dalla lista aspettano <a href="https://github.com/marcoax/eraCmsRust/issues/59">#59</a>.
+                        I tab dei campi sono due, <code>Content</code> e <code>Seo</code>; le sezioni con gallerie aggiungono la tab Media. Una sezione sceglie con <code>actions.forms</code> in <code>admin_list.rs</code> se la lista apre creazione, modifica e copia in pagina o in modale (<a href="https://github.com/marcoax/eraCmsRust/issues/59">#59</a>): oggi la modale è di Domain e Setting. Gli indirizzi sono gli stessi: la modale chiede JSON e riceve <code>ModalForm</code>, una visita diretta riceve la pagina. La copia parte dai valori leggibili e scrivibili del record (<code>src/admin_form/copy.rs</code>) e si salva come un nuovo record.
                     </li>
                     <li>
                         In Admin User tutte le regole stanno in <code>ValidatesRequest::rules</code>: un salvataggio
@@ -684,8 +684,8 @@ flowchart LR
                         <tbody>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Article</td><td class="px-3 py-2">titolo tradotto; query propria (padre) e figli prima dei padri</td><td class="px-3 py-2"><code>Thumbnails</code>, immagine indicata</td><td class="px-3 py-2">immagine, documento; tab Media (immagini, documenti, categorie)</td><td class="px-3 py-2">Transazione propria: 3 tentativi e <code>lock_article_writes</code>; padre, ciclo e template; ordine fra fratelli; <code>refused_deletion</code> e <code>page_url</code></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Example</td><td class="px-3 py-2">titolo tradotto</td><td class="px-3 py-2"><code>ExamplesPage</code> compone <code>Thumbnails</code>, titoli degli Article e <code>custom_titles</code></td><td class="px-3 py-2">immagine, documento, ritaglio</td><td class="px-3 py-2">Transazione propria: 3 tentativi e lock degli Article; elimina il nuovo ritaglio se il salvataggio fallisce; relazioni con Article; valori mostrati e mai salvati</td></tr>
-                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Domain</td><td class="px-3 py-2">titolo tradotto</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">processo comune con testi; eliminazione disabilitata</td></tr>
-                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Setting</td><td class="px-3 py-2">titolo proprio (<code>key</code>); filtro sui domini presenti</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">processo comune</td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Domain</td><td class="px-3 py-2">titolo tradotto</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">processo comune con testi; eliminazione disabilitata; creazione, modifica e copia in modale</td></tr>
+                            <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Setting</td><td class="px-3 py-2">titolo proprio (<code>key</code>); filtro sui domini presenti</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">processo comune; creazione, modifica e copia in modale, la copia senza <code>key</code></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Role</td><td class="px-3 py-2">titolo proprio (<code>name</code>)</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">processo comune; <code>refused_deletion</code> per i ruoli protetti; <code>store_requires_section_role</code></td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Admin User</td><td class="px-3 py-2">titolo proprio (email); la lista nasconde <code>su</code></td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">Transazione propria, anche per eliminazione e stato: lock dei <code>su</code>, nuovo controllo di chi agisce con i ruoli riletti e del destinatario, ruoli, password, rinnovo della sessione; <code>authorize_targets</code>, <code>is_own_record</code>, <code>delete_record</code>; writer propri per email e stato; azione <code>impersonate</code> (solo <code>su</code>) con <code>impersonation_url</code> (#352)</td></tr>
                             <tr class="border-t border-slate-200 align-top"><td class="px-3 py-2">Country</td><td class="px-3 py-2">titolo proprio; filtri</td><td class="px-3 py-2">no</td><td class="px-3 py-2">no</td><td class="px-3 py-2">processo comune; eliminazione disabilitata</td></tr>
@@ -935,8 +935,7 @@ flowchart LR
                 <h3 class="font-serif text-xl pt-4">Lacune</h3>
                 <ul class="list-disc space-y-1 pl-5">
                     <li>
-                        <strong>Con issue:</strong> modale
-                        <a href="https://github.com/marcoax/eraCmsRust/issues/59">#59</a>, copia
+                        <strong>Con issue:</strong> copia nelle altre sezioni
                         <a href="https://github.com/marcoax/eraCmsRust/issues/60">#60</a>, template React
                         <a href="https://github.com/marcoax/eraCmsRust/issues/163">#163</a>, Media Library e gallerie
                         <a href="https://github.com/marcoax/eraCmsRust/issues/224">#224</a>.
@@ -944,7 +943,7 @@ flowchart LR
                     <li>
                         Per le altre funzionalità consultare il tracker aggiornato.
                     </li>
-                    <li><strong>Comandi dichiarati ma inerti:</strong> copia e vista non hanno endpoint.</li>
+                    <li><strong>Comandi dichiarati ma inerti:</strong> la vista non ha endpoint, e la copia resta disabilitata nelle sezioni senza <code>forms.copy</code>.</li>
                 </ul>
             </section>
             <section id="aperte" class="space-y-5">

@@ -70,7 +70,8 @@ Use `ActionAvailability` consistently. `Enabled` still requires the applicable s
 | `edit` | Enabled | Covers both form edits and inline writes. Inline does not need a form. |
 | `delete` | Enabled | Required for single and bulk deletion. |
 | `selectable` | Enabled | Can only restrict bulk deletion further. |
-| `copy` | Disabled | Also requires `create`. No copy endpoint in #140. |
+| `copy` | Disabled | Also requires `create`, and a `forms.copy` view: without one the button is drawn disabled and a direct request answers 403. |
+| `forms` | Pages, no Copy | How the list opens Create, Edit and Copy, each on its own. It grants nothing: the actions above still decide. |
 | `view` | Disabled | Keep unavailable in all sections pending separate work. |
 | `impersonate` | Disabled | Admin Users only, `su`. `can_impersonate` decides for the list and the start request; a row shows it only where `AdminList::impersonation_url` answers. |
 | `export` | Disabled | Also requires `EXPORT_COLUMNS` in the model: `can_export` decides for the list and the download. |

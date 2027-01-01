@@ -2,6 +2,7 @@
 //!
 //! A field declares how it is shown, never how it is validated (the typed input of the model does that).
 
+mod copy;
 mod fields;
 mod gallery;
 mod media;
@@ -17,6 +18,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
+pub use copy::copy_values;
 pub use fields::{
     FieldKind, FormField, FormTab, RelationOption, SORT_CLASS, WHOLE_ROW, coordinates, load_maps_key, shown,
 };
@@ -97,6 +99,11 @@ pub trait AdminSection: Model<Key = u64> + RouteModel {
 pub trait AdminForm: AdminSection {
     type Input: ValidatesRequest + DeserializeOwned + Send + Sync + Serialize + Default + for<'a> From<&'a Self>;
 
+    /// The fields a Copy leaves as on a new record, such as a unique key.
+    const NOT_COPIED: &'static [&'static str] = &[];
+    /// The relations of several records a Copy takes along: the others start empty.
+    const COPIED_RELATIONS: &'static [&'static str] = &[];
+
     /// The fields of a new record, or of the saved `record`.
     fn fields(record: Option<&Self>, actor: &AdminUser)
     -> impl Future<Output = laravel::Result<Vec<FormField>>> + Send;
@@ -113,7 +120,7 @@ pub trait AdminForm: AdminSection {
     }
 }
 
-/// What the page's modal draws to edit a record in place, in the same field declarations as the `Admin/Edit` page.
+/// What the page's modal draws to create, edit or copy a record in place, in the same field declarations as the `Admin/Edit` page.
 #[derive(Serialize)]
 pub struct ModalForm {
     pub fields: Vec<FormField>,

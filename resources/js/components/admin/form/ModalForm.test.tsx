@@ -141,3 +141,54 @@ it('keeps the focus inside while open and gives it back when closed', () => {
     act(() => root.render(null));
     expect(document.activeElement).toBe(opener);
 });
+
+it('blocks dismissal and a second submission while it saves, and restores the controls on failure', async () => {
+    let answer: (response: Response) => void = () => {};
+    request.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    type('title', 'Pier');
+    await save();
+
+    expect(button('Save').disabled && button('Cancel').disabled && button('Close').disabled).toBe(true);
+    press('Escape');
+    const backdrop = document.querySelector('.vue-modal-backdrop')!;
+    act(() => {
+        backdrop.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+        backdrop.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    act(() => {
+        dialog()
+            .querySelector('form')!
+            .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(request).toHaveBeenCalledOnce();
+
+    await act(async () => answer(new Response(null, { status: 500 })));
+    expect(button('Save').disabled || button('Cancel').disabled || button('Close').disabled).toBe(false);
+    expect(control('title').value).toBe('Pier');
+    press('Escape');
+    expect(onClose).toHaveBeenCalledOnce();
+});
+
+it('saves a copy as a new record and names its source', async () => {
+    request.mockResolvedValue(Response.json({}));
+    act(() =>
+        root.render(
+            <I18nextProvider i18n={createAdminI18n()}>
+                <ModalForm
+                    key="copy"
+                    form={FORM}
+                    url="/create/domains"
+                    action="copy"
+                    model="Domains"
+                    recordTitle="Lake"
+                    onSaved={onSaved}
+                    onClose={onClose}
+                />
+            </I18nextProvider>,
+        ),
+    );
+    expect(dialog().querySelector('h5')?.textContent).toBe('COPY - Domains: Lake');
+    await save();
+    expect(request.mock.calls[0][1]?.method).toBe('POST');
+});

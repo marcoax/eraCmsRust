@@ -8,6 +8,8 @@ use crate::models::AdminUser;
 impl AdminForm for Setting {
     type Input = SettingInput;
 
+    const NOT_COPIED: &'static [&'static str] = &["key"];
+
     async fn fields(_record: Option<&Self>, _: &AdminUser) -> laravel::Result<Vec<FormField>> {
         Ok(Self::field_spec().form_fields())
     }

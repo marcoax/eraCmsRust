@@ -319,7 +319,7 @@ async fn omitting_the_secondary_title_preserves_it_across_form_and_inline_edits(
     authenticated(app.put(&url), &login)
         .json(json!({"domain":"template","title":"New page","value":"page","is_active":true,"secondary":{ "it": {} }}))
         .await
-        .assert_redirect_to(&url);
+        .assert_ok();
     assert_eq!(title_in(&domain, "it").await?.as_deref(), Some("Pagina"));
     authenticated(app.patch(format!("{LIST}/{}", domain.id)), &login)
         .from(LIST)
@@ -618,15 +618,12 @@ async fn unconfigured_secondary_input_is_ignored_before_decoding(app: Applicatio
     authenticated(app.post(CREATE), &session)
         .json(input.clone())
         .await
-        .assert_redirect();
+        .assert_ok();
     let saved = Domain::query().sole().await?;
     let url = edit(saved.id);
     input["title"] = json!("Edited");
     input["secondary"] = json!({"it": {"title": "a".repeat(256)}});
-    authenticated(app.put(&url), &session)
-        .json(input)
-        .await
-        .assert_redirect_to(&url);
+    authenticated(app.put(&url), &session).json(input).await.assert_ok();
     app.get(&url)
         .with_cookies_from(&session)
         .await
@@ -635,5 +632,76 @@ async fn unconfigured_secondary_input_is_ignored_before_decoding(app: Applicatio
         .equals("values.title", "Edited")
         .missing("values.secondary");
     assert_eq!(saved.translations().count().await?, 1);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_copy_takes_every_value_and_translation_and_stays_independent(app: Application) -> laravel::Result<()> {
+    let login = logged_in_as(&app, "su").await?;
+    let source = create!(Domain {
+        domain: "template",
+        value: "home",
+        sort: 7,
+        is_active: true,
+        translation: DomainTranslation {
+            locale: "en",
+            title: "Home"
+        },
+    })
+    .await?;
+    let open = format!("{CREATE}?copy_from={}", source.id);
+    let form = authenticated(app.get(&open), &login)
+        .header("Accept", "application/json")
+        .await;
+    form.assert_ok();
+    assert_eq!(form.json()["locales"], json!(["en", "it"]));
+    assert!(
+        form.json()["values"]["secondary"]["it"]["title"]
+            .as_str()
+            .unwrap_or_default()
+            .is_empty(),
+        "a missing translation stays empty"
+    );
+
+    create!(DomainTranslation {
+        domain_id: source.id,
+        locale: "it",
+        title: "Casa"
+    })
+    .await?;
+    let form = authenticated(app.get(&open), &login)
+        .header("Accept", "application/json")
+        .await;
+    let form = form.json().clone();
+    let values = form["values"].clone();
+    assert_eq!(
+        values,
+        json!({
+            "domain": "template", "value": "home", "sort": 7, "is_active": true, "title": "Home",
+            "secondary": {"it": {"title": "Casa"}},
+        })
+    );
+    let field = |key: &str| {
+        let fields = form["fields"].as_array().unwrap();
+        fields.iter().find(|field| field["key"] == key).unwrap().clone()
+    };
+    assert_eq!(field("sort")["modalWidth"], "col-span-4 sm:col-span-2 lg:col-span-1");
+    assert_eq!(Domain::query().count().await?, 1);
+
+    authenticated(app.post(CREATE), &login).json(values).await.assert_ok();
+    assert_eq!(Domain::query().count().await?, 2);
+    let copied = Domain::query().filter(Domain::id.ne(source.id)).first_or_fail().await?;
+    assert_eq!((copied.sort, copied.is_active), (7, true));
+    assert_eq!(title_in(&copied, "en").await?.as_deref(), Some("Home"));
+    assert_eq!(title_in(&copied, "it").await?.as_deref(), Some("Casa"));
+
+    authenticated(app.put(format!("/admin-era/edit/domains/{}", copied.id)), &login)
+        .json(json!({"domain": "template", "value": "changed", "title": "Changed", "is_active": false}))
+        .await
+        .assert_ok();
+    let kept = Domain::find_or_fail(source.id).await?;
+    assert_eq!((kept.value.as_str(), kept.is_active), ("home", true));
+    assert_eq!(title_in(&kept, "en").await?.as_deref(), Some("Home"));
+
     Ok(())
 }

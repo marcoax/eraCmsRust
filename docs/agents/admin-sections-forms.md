@@ -111,5 +111,5 @@ These hold for every Admin Section that has the behaviour, unless its issue says
 - **Notice**: an update shows one, as a create does.
 - **Media**: preserve [ADR 0001](../adr/0001-one-media-record-for-every-upload.md). A second record cannot take media already in use ([#236](https://github.com/marcoax/eraCmsRust/issues/236)).
 - **Media files**: replacing or deleting a record's attached media removes no file. Gallery Media is the exception: deleting one, or the record that holds it, deletes its file once the transaction commits ([#375](https://github.com/marcoax/eraCmsRust/issues/375)).
-- **APIs**: no JSON create, update, edit or duplicate of a record, and no read-only token API.
+- **APIs**: no JSON create, update, edit or duplicate of a record, and no read-only token API. The JSON that the modal of a list exchanges with the form routes is not one: it needs the admin session and a section whose `forms` open a modal ([#59](https://github.com/marcoax/eraCmsRust/issues/59)).
 - **Cache**: there is no website cache. Whoever introduces one must invalidate it on both form saves and inline edits (#234).

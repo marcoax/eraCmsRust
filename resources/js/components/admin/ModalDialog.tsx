@@ -7,18 +7,29 @@ import { useTranslation } from 'react-i18next';
 
 const FOCUSABLE = ':is(a[href], button, input:not([type="hidden"]), select, textarea, [tabindex="0"]):not(:disabled)';
 
-type Props = { title: string; footer: ReactNode; onClose: () => void; children: ReactNode };
+type Props = {
+    title: string;
+    footer: ReactNode;
+    /** Keeps the dialog open while it saves: Escape, the backdrop and its X do nothing. */
+    locked?: boolean;
+    onClose: () => void;
+    children: ReactNode;
+};
 
-export default function ModalDialog({ title, footer, onClose, children }: Props) {
+export default function ModalDialog({ title, footer, locked = false, onClose, children }: Props) {
     const { t } = useTranslation('admin');
     const titleId = useId();
     const dialog = useRef<HTMLDivElement>(null);
     const pressedBackdrop = useRef(false);
     const [enlarged, setEnlarged] = useState(false);
 
+    function close() {
+        if (!locked) onClose();
+    }
+
     const onKey = useEffectEvent((event: KeyboardEvent) => {
         if (event.defaultPrevented) return;
-        if (event.key === 'Escape') onClose();
+        if (event.key === 'Escape') close();
         if (event.key === 'Tab') keepFocusInside(event, dialog.current);
     });
 
@@ -39,7 +50,7 @@ export default function ModalDialog({ title, footer, onClose, children }: Props)
 
     /** A text selection that ends on the backdrop did not start there, and closes nothing. */
     function closeOnBackdrop(event: MouseEvent) {
-        if (pressedBackdrop.current && event.target === event.currentTarget) onClose();
+        if (pressedBackdrop.current && event.target === event.currentTarget) close();
     }
 
     return createPortal(
@@ -68,7 +79,13 @@ export default function ModalDialog({ title, footer, onClose, children }: Props)
                 <div className="vue-modal-footer grid gap-2">
                     <div className="flex justify-end gap-2">{footer}</div>
                 </div>
-                <button type="button" className="vue-modal-close" aria-label={t('list.close')} onClick={onClose}>
+                <button
+                    type="button"
+                    className="vue-modal-close"
+                    aria-label={t('list.close')}
+                    disabled={locked}
+                    onClick={close}
+                >
                     <i className="fas fa-times" aria-hidden="true" />
                 </button>
                 <button

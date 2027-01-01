@@ -218,6 +218,16 @@ impl FormField {
         }
     }
 
+    /// The keys of its values: a control of two values has two.
+    pub(super) fn keys(&self) -> impl Iterator<Item = &'static str> {
+        let second = match self.kind {
+            FieldKind::DateRange { end, .. } => Some(end),
+            FieldKind::Coordinates { lng, .. } => Some(lng),
+            _ => None,
+        };
+        std::iter::once(self.key).chain(second)
+    }
+
     pub fn required(self) -> Self {
         Self { required: true, ..self }
     }

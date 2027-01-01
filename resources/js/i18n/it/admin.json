@@ -175,6 +175,7 @@
         "pagination": "Navigazione paginazione",
         "recordAction": "{{action}} «{{record}}»",
         "requestFailed": "Si è verificato un errore.",
+        "savedNotRefreshed": "I dati sono stati salvati, ma non è stato possibile aggiornare la lista.",
         "refresh": "Aggiorna lista",
         "deleteRecord": "Eliminare «{{record}}»?",
         "selectRecord": "Seleziona «{{record}}»",
@@ -358,6 +359,8 @@
     "form": {
         "modalTitle": "MODIFICA - {{model}}",
         "modalRecordTitle": "MODIFICA - {{model}}: {{title}}",
+        "modalCreateTitle": "NUOVO - {{model}}",
+        "modalCopyTitle": "COPIA - {{model}}: {{title}}",
         "expandModal": "Ingrandisci modale",
         "collapseModal": "Ripristina dimensione modale",
         "invalidRoles": "Seleziona almeno un ruolo consentito.",

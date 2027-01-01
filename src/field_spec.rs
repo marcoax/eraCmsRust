@@ -537,6 +537,10 @@ impl FieldSpec {
         self.by_key.get(key).map(|&index| &self.fields[index])
     }
 
+    pub(crate) fn declares(&self, key: &str) -> bool {
+        self.by_key.contains_key(key)
+    }
+
     /// Whether `actor` may be shown the field and its value. An undeclared key is not restricted.
     pub fn can_read(&self, key: &str, actor: &AdminUser) -> bool {
         self.declared(key).is_none_or(|entry| (entry.readable_by)(actor))

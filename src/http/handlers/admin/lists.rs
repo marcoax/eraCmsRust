@@ -15,8 +15,8 @@ use super::{
 };
 use crate::admin_list::export::EXPORT_FORMATS;
 use crate::admin_list::{
-    AdminList, Column, ColumnKind, Direction, FilterKind, FilterOption, ListPage, ListSection, ListSort, MobileRole,
-    SearchField, Sections,
+    AdminList, Column, ColumnKind, Direction, FilterKind, FilterOption, FormView, ListPage, ListSection, ListSort,
+    MobileRole, SearchField, Sections,
 };
 use crate::http::guards::AdminSession;
 use crate::models::AdminUser;
@@ -106,6 +106,17 @@ struct ActionOption {
 }
 
 impl Action {
+    /// A form, opened as the section's entry says: the address is the same, as a direct visit always gets the page.
+    fn form(key: &'static str, label: &'static str, icon: &'static str, view: FormView, url: String) -> Self {
+        Self {
+            mode: match view {
+                FormView::Page => "link",
+                FormView::Modal => "modal",
+            },
+            ..Self::link(key, label, icon, "GET", Some(url))
+        }
+    }
+
     fn link(
         key: &'static str,
         label: &'static str,
@@ -337,7 +348,13 @@ fn page_actions<S: AdminList>(config: &ListSection, admin_user: &AdminUser) -> l
         });
     }
     if let Some(url) = config.create_url(admin_user)? {
-        page.push(Action::link("create", "list.new", "fa-plus", "GET", Some(url)));
+        page.push(Action::form(
+            "create",
+            "list.new",
+            "fa-plus",
+            config.actions.forms.create,
+            url,
+        ));
     }
 
     Ok(page)
@@ -374,13 +391,22 @@ fn row<S: AdminList>(
 
     let mut actions = Vec::new();
     if let Some(url) = config.edit_url(admin_user, id)? {
-        actions.push(Action::link("edit", "list.edit", "fa-edit", "GET", Some(url)));
+        actions.push(Action::form(
+            "edit",
+            "list.edit",
+            "fa-edit",
+            config.actions.forms.edit,
+            url,
+        ));
     }
     if config.actions.view.allows(admin_user) {
         actions.push(Action::link("view", "list.view", "fa-eye", "GET", None));
     }
     if config.actions.copy.allows(admin_user) && config.can_create(admin_user) {
-        actions.push(Action::link("copy", "list.copy", "fa-copy", "POST", None));
+        actions.push(match (config.copy_url(admin_user, id)?, config.actions.forms.copy) {
+            (Some(url), Some(view)) => Action::form("copy", "list.copy", "fa-copy", view, url),
+            _ => Action::link("copy", "list.copy", "fa-copy", "POST", None),
+        });
     }
     if config.can_impersonate(admin_user)
         && let Some(url) = record.impersonation_url(admin_user, impersonating)?

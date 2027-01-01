@@ -1,7 +1,7 @@
 //! The central list configuration of every Admin Section. A new Admin Section adds an entry here, not a list page.
 
 use crate::admin_list::{
-    ActionAvailability, Actions, DashboardGroup, Direction, ListColumns, ListSection, MediaTab, SectionMenu,
+    ActionAvailability, Actions, DashboardGroup, Direction, FormViews, ListColumns, ListSection, MediaTab, SectionMenu,
     SectionRoutes, TopBar,
 };
 use crate::models::{
@@ -130,6 +130,7 @@ pub const DOMAINS: ListSection = ListSection {
     actions: Actions {
         delete: ActionAvailability::Disabled,
         copy: ActionAvailability::Enabled,
+        forms: FormViews::MODALS,
         ..Actions::DEFAULT
     },
     default_order: &[("domain", Direction::Asc)],
@@ -148,6 +149,7 @@ pub const SETTINGS: ListSection = ListSection {
     search: Setting::FILTERS,
     actions: Actions {
         copy: ActionAvailability::Enabled,
+        forms: FormViews::MODALS,
         ..Actions::DEFAULT
     },
     default_order: &[("key", Direction::Asc)],
