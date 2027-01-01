@@ -3,20 +3,20 @@ use laravel::model::{Fill, create, update};
 use laravel::validation::{InvalidInput, Sometimes};
 use serde_json::{Map, Value, json};
 
-use super::tree::{reject_missing_parent, reject_parent_cycle, sort_after_children_of};
+use super::tree::sort_after_children_of;
 use super::{Article, ArticleInput, TEMPLATE_DOMAIN, with_article_write_lock};
 use crate::admin_fields::resolve_optional;
 use crate::admin_form::{
     self, AdminForm, AdminFormProcessor, AdminSection, FieldKind, FormField, FormTexts, RelationOption,
 };
-use crate::models::{AdminUser, Domain, DomainBuilder, TranslationBuilder};
+use crate::models::{AdminUser, Domain, DomainBuilder, HasTree, TranslationBuilder};
 
 impl AdminForm for Article {
     type Input = ArticleInput;
 
     async fn fields(article: Option<&Article>, _: &AdminUser) -> laravel::Result<Vec<FormField>> {
         let spec = Self::field_spec();
-        let parents = admin_form::parent_tree(Article::tree_nodes().await?, article.map(|article| article.id));
+        let parents = FieldKind::tree::<Article>(article.map(|article| article.id)).await?;
         let templates = templates()
             .titles()
             .await?
@@ -109,7 +109,7 @@ impl AdminFormProcessor for Article {
     }
 
     async fn insert(values: &ArticleValues) -> laravel::Result<Self> {
-        reject_missing_parent(values.parent_id).await?;
+        Article::reject_invalid_parent(None, values.parent_id).await?;
         validate_template(None, values.template_id).await?;
         let sort = match values.sort {
             Some(sort) => sort,
@@ -119,8 +119,7 @@ impl AdminFormProcessor for Article {
     }
 
     async fn change(&mut self, values: &ArticleValues) -> laravel::Result<()> {
-        reject_missing_parent(values.parent_id).await?;
-        reject_parent_cycle(self.id, values.parent_id).await?;
+        Article::reject_invalid_parent(Some(self.id), values.parent_id).await?;
         validate_template(self.template_id, values.template_id).await?;
         update!(self {
             sort: values.sort.unwrap_or(self.sort),

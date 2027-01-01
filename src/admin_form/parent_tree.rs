@@ -1,8 +1,10 @@
-use std::collections::HashMap;
+use std::collections::HashSet;
 
 use serde::Serialize;
 
-use super::fields::FieldKind;
+use super::fields::{FieldKind, RelationOption};
+use crate::admin_locales::admin_label;
+use crate::models::{HasTranslations, HasTree, NodeTitle, Traversal, TreeNode, descendants_of, title_nodes, traverse};
 
 /// An entry of the parent tree: `value: None` is the empty entry that puts the record at the root.
 #[derive(Debug, Clone, Serialize)]
@@ -12,56 +14,77 @@ pub struct TreeOption {
     pub disabled: bool,
 }
 
-/// A record as the parent tree places it.
-pub struct TreeNode {
-    pub id: u64,
-    pub parent_id: Option<u64>,
-    pub sort: i32,
-    pub title: String,
+impl FieldKind {
+    /// The parent tree of every record of `T`, read with one query. `current` is the record being edited.
+    pub async fn tree<T: HasTree + HasTranslations>(current: Option<u64>) -> laravel::Result<Self> {
+        Ok(parent_tree(&title_nodes::<T>().await?, current))
+    }
 }
 
-/// The parent tree of a section's records: the empty root entry, then each record followed by its children by sort,
-/// indented by level.
+/// The parent tree of nodes already read: the empty root entry, then each node followed by its children by
+/// `sibling_key`, indented by level. A node that no chain of parents links to a root is marked as such.
 ///
-/// The `record` being edited and its descendants stay listed but disabled, so that no cycle can be picked.
-pub fn parent_tree(mut nodes: Vec<TreeNode>, record: Option<u64>) -> FieldKind {
-    nodes.sort_by_key(|node| (node.sort, node.id));
-    let mut children: HashMap<Option<u64>, Vec<&TreeNode>> = HashMap::new();
-    for node in &nodes {
-        children.entry(node.parent_id).or_default().push(node);
-    }
+/// The `current` record and its descendants stay listed but disabled, so that no cycle can be picked.
+pub fn parent_tree(nodes: &[TreeNode<NodeTitle>], current: Option<u64>) -> FieldKind {
+    let mut disabled: HashSet<u64> = current.map_or_else(HashSet::new, |id| {
+        descendants_of(nodes.iter().map(|node| (node.id, node.parent_id)), id)
+    });
+    disabled.extend(current);
 
-    let mut options = vec![TreeOption {
+    let root = TreeOption {
         value: None,
         label: String::new(),
         disabled: false,
-    }];
-    // Iterative, so that a deep hierarchy cannot overflow the stack.
-    let mut pending: Vec<(&TreeNode, usize, bool)> = children
-        .get(&None)
+    };
+    let mut ordered = nodes.to_vec();
+    ordered.sort_by_key(|node| node.data.sibling_key);
+    let entries = traverse(&ordered, None, |_| Traversal::Include)
         .into_iter()
-        .flatten()
-        .rev()
-        .map(|node| (*node, 1, false))
-        .collect();
-    while let Some((node, level, disabled)) = pending.pop() {
-        let disabled = disabled || record == Some(node.id);
-        options.push(TreeOption {
-            value: Some(node.id),
-            label: format!("{}{}", tree_separator(level), node.title),
-            disabled,
+        .map(|placed| {
+            let node = placed.node;
+            let mut label = format!("{}{}", tree_separator(placed.level), node_title(node));
+            if placed.corrupt {
+                label = format!("{label} ({})", server_label("brokenParent", "broken parent link"));
+            }
+            TreeOption {
+                value: Some(node.id),
+                label,
+                disabled: disabled.contains(&node.id),
+            }
         });
-        pending.extend(
-            children
-                .get(&Some(node.id))
-                .into_iter()
-                .flatten()
-                .rev()
-                .map(|child| (*child, level + 1, disabled)),
-        );
-    }
 
-    FieldKind::ParentTree { options }
+    FieldKind::ParentTree {
+        options: std::iter::once(root).chain(entries).collect(),
+    }
+}
+
+/// The same nodes as flat relation options, in the order of `nodes`, the untitled ones last.
+pub fn flat_options(nodes: &[TreeNode<NodeTitle>]) -> Vec<RelationOption> {
+    let (titled, untitled): (Vec<_>, Vec<_>) = nodes.iter().partition(|node| title(node).is_some());
+
+    titled
+        .into_iter()
+        .chain(untitled)
+        .map(|node| RelationOption {
+            value: node.id,
+            label: node_title(node),
+        })
+        .collect()
+}
+
+fn title(node: &TreeNode<NodeTitle>) -> Option<&str> {
+    node.data.title.as_deref().filter(|title| !title.trim().is_empty())
+}
+
+fn node_title(node: &TreeNode<NodeTitle>) -> String {
+    match title(node) {
+        Some(title) => title.to_owned(),
+        None => server_label("untitledNode", "Untitled #{{id}}").replace("{{id}}", &node.id.to_string()),
+    }
+}
+
+fn server_label(key: &str, fallback: &str) -> String {
+    admin_label(&laravel::lang::locale(), "form", key, fallback).to_owned()
 }
 
 /// Deeper levels share the deepest indent, so a long chain cannot make the labels grow quadratically.
@@ -74,23 +97,4 @@ fn tree_separator(level: usize) -> String {
     } else {
         String::new()
     }
-}
-
-/// `parent_id` and every record above it, nearest first, where `parent_of` reads the parent of one record. A record may
-/// not sit under a parent whose ancestors include it.
-pub async fn ancestors_from<F, P>(parent_id: Option<u64>, parent_of: F) -> laravel::Result<Vec<u64>>
-where
-    F: Fn(u64) -> P,
-    P: Future<Output = laravel::Result<Option<u64>>>,
-{
-    let mut ancestors = Vec::new();
-    let mut next = parent_id;
-
-    // A cycle already in the data must end the walk, not loop forever.
-    while let Some(id) = next.filter(|id| !ancestors.contains(id)) {
-        ancestors.push(id);
-        next = parent_of(id).await?;
-    }
-
-    Ok(ancestors)
 }

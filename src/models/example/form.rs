@@ -10,13 +10,13 @@ use serde_json::{Map, Value, json};
 use super::{Article, Example, ExampleInput};
 use crate::admin_fields::SORT;
 use crate::admin_form::{
-    self, AdminForm, AdminFormProcessor, AdminSection, FieldKind, FormField, FormTexts, RelationOption,
-    submitted_media_claims,
+    self, AdminForm, AdminFormProcessor, AdminSection, FieldKind, FormField, FormTexts, submitted_media_claims,
 };
 use crate::models::article::with_article_write_lock;
 use crate::models::coordinates::parse_coordinate;
 use crate::models::date_fields::{parse_date, parse_optional, parse_time};
 use crate::models::media::Media;
+use crate::models::title_nodes;
 
 /// The fields that show a Field Kind without a column to save it in.
 const UNSAVED: [&str; 6] = [
@@ -33,15 +33,9 @@ impl AdminForm for Example {
 
     async fn fields(example: Option<&Example>, _: &crate::models::AdminUser) -> laravel::Result<Vec<FormField>> {
         let spec = Self::field_spec();
-        let nodes = Article::tree_nodes().await?;
-        let options: Vec<_> = nodes
-            .iter()
-            .map(|node| RelationOption {
-                value: node.id,
-                label: node.title.clone(),
-            })
-            .collect();
-        let tree = admin_form::parent_tree(nodes, None);
+        let nodes = title_nodes::<Article>().await?;
+        let options = admin_form::flat_options(&nodes);
+        let tree = admin_form::parent_tree(&nodes, None);
         let upload =
             async |key, media_id: Option<u64>| admin_form::media_upload(Example::SECTION, key, &spec, media_id).await;
         let populated = [

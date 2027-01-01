@@ -380,6 +380,8 @@
         "invalidTags": "Seleziona solo tag esistenti.",
         "invalidCategory": "Seleziona una categoria esistente.",
         "categoryCycle": "Una categoria non può stare sotto se stessa o una delle sue sottocategorie.",
+        "untitledNode": "Senza titolo #{{id}}",
+        "brokenParent": "collegamento al genitore interrotto",
         "invalidCountry": "Seleziona una nazione esistente.",
         "invalidLocale": "Seleziona una lingua disponibile.",
         "passwordRequired": "La password è obbligatoria.",

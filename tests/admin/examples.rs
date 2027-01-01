@@ -1,3 +1,5 @@
+use std::sync::{Arc, Mutex};
+
 use crate::common::{PDF, authenticated, italian_superuser as logged_in, single_website_locale, upload_media};
 use app::models::{
     Article, ArticleInput, ArticleTextInput, Example, ExampleInput, ExampleTextInput, Media, Setting, sent,
@@ -1700,6 +1702,59 @@ async fn an_example_keeps_omitted_date_and_time_and_clears_each_independently(ap
             .assert_redirect_to(&url);
         let stored = Example::find_or_fail(example.id).await?;
         assert_eq!((stored.date, stored.time), (date, time));
+    }
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_example_form_offers_every_article_from_one_query_and_disables_none(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let example = Example::factory().create().await?;
+    // An untitled Article with the id of the Example.
+    let untitled = create!(Article { is_active: false }).await?;
+    db::table("articles")
+        .filter(db::col("id").eq(untitled.id))
+        .update(db::values! { id: example.id })
+        .await?;
+    let child = Article::compose(ArticleInput {
+        parent_id: Some(example.id),
+        is_active: false,
+        ..ArticleInput::titled("Child")
+    })
+    .await?;
+    let reads = Arc::new(Mutex::new(Vec::new()));
+    let seen = Arc::clone(&reads);
+    db::listen(move |query| {
+        if query.sql.contains("article_translations") {
+            seen.lock().expect("unpoisoned").push(query.sql.to_string());
+        }
+    });
+
+    let page = app
+        .get(edit(example.id))
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia();
+
+    assert_eq!(reads.lock().expect("unpoisoned").len(), 1);
+    let placeholder = format!("Senza titolo #{}", example.id);
+    let flat = json!([{ "value": child.id, "label": "Child" }, { "value": example.id, "label": placeholder }]);
+    let tree = json!([
+        { "value": null, "label": "", "disabled": false },
+        { "value": example.id, "label": placeholder, "disabled": false },
+        { "value": child.id, "label": "|____Child", "disabled": false },
+    ]);
+    let fields = page.prop("fields").and_then(Value::as_array).unwrap();
+    for (key, options) in [
+        ("article_id", &flat),
+        ("article_2_id", &flat),
+        ("multiple_articles", &flat),
+        ("article_3_id", &tree),
+    ] {
+        let field = fields.iter().find(|field| field["key"] == key).unwrap();
+        assert_eq!(&field["options"], options, "{key}");
     }
     Ok(())
 }

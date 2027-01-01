@@ -4,7 +4,7 @@ pub(crate) use article::placeholder_content::TextSize;
 mod builder;
 pub use builder::{
     HasActiveStatus, HasLocalizedTranslation, HasSortPosition, HasTranslations, SortedBuilder, StatusBuilder,
-    TitleColumns, Translated, Translation, TranslationBuilder, TranslationQuery, translated,
+    TitleColumns, Translated, Translation, TranslationBuilder, TranslationQuery, TreeBuilder, translated,
 };
 mod category;
 mod contact;
@@ -30,6 +30,10 @@ pub(crate) mod state;
 mod table_lock;
 mod tag;
 mod translated_text;
+mod tree;
+pub use tree::{
+    HasTree, NodeTitle, Placed, Traversal, TreeNode, ancestors_from, descendants_of, title_nodes, traverse,
+};
 mod widget;
 pub use category::{Category, CategoryTranslation};
 pub use contact::{Contact, ContactRequest};

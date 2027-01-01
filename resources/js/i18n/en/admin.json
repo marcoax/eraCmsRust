@@ -379,6 +379,8 @@
         "invalidTags": "Select existing tags only.",
         "invalidCategory": "Select an existing category.",
         "categoryCycle": "A category cannot sit under itself or one of its subcategories.",
+        "untitledNode": "Untitled #{{id}}",
+        "brokenParent": "broken parent link",
         "invalidCountry": "Select an existing country.",
         "invalidLocale": "Select an available language.",
         "passwordRequired": "A password is required.",

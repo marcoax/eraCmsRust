@@ -30,7 +30,12 @@ beforeAll(() => {
     container.addEventListener('click', (event) => event.preventDefault());
 });
 
-const entry = (id: number, parentId: number | null, label: string, href = `/en/${label.toLowerCase()}`) => ({
+const entry = (
+    id: number,
+    parentId: number | null,
+    label: string,
+    href: string | null = `/en/${label.toLowerCase()}`,
+) => ({
     id,
     parentId,
     label,
@@ -53,6 +58,7 @@ function visit(
     currentArticle?: { id: number; parentId?: number },
     supportLinks: object[] = [],
     menuType = 'fullscreen',
+    menu = mainMenu,
 ) {
     inertia.url = url;
     inertia.props = {
@@ -63,7 +69,7 @@ function visit(
             { locale: 'en', name: 'English', href: '/en/' },
             { locale: 'it', name: 'italiano', href: '/it/' },
         ],
-        mainMenu,
+        mainMenu: menu,
         menuType,
         currentArticle,
         footer: { year: 2026, version: '1', company: {}, socials: [], supportLinks, hasContactBar: false },
@@ -130,6 +136,18 @@ it('starts with the current section open and marks the current entry', () => {
     expect(expanded()).toEqual(['About']);
     const current = [...dialog().querySelectorAll('[aria-current="page"]')].map((link) => link.textContent);
     expect(current).toEqual(['Team']);
+});
+
+it.each(['default', 'slide', 'fullscreen'])('draws a grouping label without a link in the %s menu', (menuType) => {
+    const menu = [entry(1, null, 'Untitled #1', null), entry(2, 1, 'Team'), entry(3, null, 'Untitled #3', null)];
+    visit('/en/other', undefined, [], menuType, menu);
+
+    const nav = container.querySelector('nav[aria-label="Menu"]')!;
+    const links = [...nav.querySelectorAll('a')].map((link) => link.textContent);
+    expect(links).toHaveLength(1);
+    expect(links[0]).toContain('Team');
+    expect(nav.textContent).toContain('Untitled #1');
+    expect(nav.textContent).toContain('Untitled #3');
 });
 
 it('draws the footer columns that have entries', () => {

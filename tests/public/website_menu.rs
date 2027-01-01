@@ -1,4 +1,5 @@
 use crate::common::login;
+use app::http::website_menu::{MainMenuPolicy, Untranslated, main_menu_with};
 use app::models::{Article, ArticleInput, ArticleTextInput, Setting, sent};
 use app::seeders;
 use laravel::model::update;
@@ -210,5 +211,150 @@ async fn the_website_uses_the_configured_menu_or_the_default_menu(app: Applicati
         update!(setting { value: value }).await?;
         app.get("/en/").await.assert_inertia().equals("menuType", expected);
     }
+    Ok(())
+}
+
+/// The main menu in Italian under `policy`, each entry as its id, parent and address.
+async fn italian_menu(policy: MainMenuPolicy) -> laravel::Result<Vec<(u64, Option<u64>, Option<String>)>> {
+    let entries = serde_json::to_value(main_menu_with("it", policy).await?)?;
+    Ok(entries
+        .as_array()
+        .expect("a list")
+        .iter()
+        .map(|entry| {
+            (
+                entry["id"].as_u64().expect("an id"),
+                entry["parentId"].as_u64(),
+                entry["href"].as_str().map(str::to_owned),
+            )
+        })
+        .collect())
+}
+
+async fn under(parent: &Article, slug: &str) -> laravel::Result<Article> {
+    Article::compose(ArticleInput {
+        parent_id: Some(parent.id),
+        ..page(slug)
+    })
+    .await
+}
+
+fn linked(article: &Article, parent: Option<&Article>, slug: &str) -> (u64, Option<u64>, Option<String>) {
+    (
+        article.id,
+        parent.map(|parent| parent.id),
+        Some(format!("/it/{slug}-it")),
+    )
+}
+
+#[laravel::test]
+async fn an_inactive_parent_takes_its_branch_unless_its_children_are_promoted(app: Application) -> laravel::Result<()> {
+    let hidden = Article::compose(ArticleInput {
+        is_active: false,
+        ..page("hidden")
+    })
+    .await?;
+    let child = Article::compose(ArticleInput {
+        parent_id: Some(hidden.id),
+        footer_menu: Some(true),
+        ..page("child")
+    })
+    .await?;
+    under(&child, "grandchild").await?;
+
+    assert_eq!(italian_menu(MainMenuPolicy::default()).await?, []);
+    let promoting = MainMenuPolicy {
+        promote_inactive: true,
+        ..Default::default()
+    };
+    // The grandchild stays a third level Article, promotion or not.
+    assert_eq!(italian_menu(promoting).await?, [linked(&child, None, "child")]);
+
+    let [menu, support] = addresses(&app, "it").await;
+    assert!(menu.is_empty());
+    assert_eq!(support, ["/it/child-it"]);
+    app.get("/it/child-it").await.assert_ok();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_untranslated_parent_is_skipped_promoted_past_or_shown_as_a_label(_app: Application) -> laravel::Result<()> {
+    let untranslated = Article::compose(ArticleInput {
+        secondary: None,
+        ..page("english")
+    })
+    .await?;
+    let child = under(&untranslated, "child").await?;
+    under(&child, "grandchild").await?;
+    let with = |untranslated| MainMenuPolicy {
+        untranslated,
+        ..Default::default()
+    };
+
+    assert_eq!(italian_menu(MainMenuPolicy::default()).await?, []);
+    assert_eq!(
+        italian_menu(with(Untranslated::PromoteChildren)).await?,
+        [linked(&child, None, "child")]
+    );
+    assert_eq!(
+        italian_menu(with(Untranslated::GroupingLabel)).await?,
+        [
+            (untranslated.id, None, None),
+            linked(&child, Some(&untranslated), "child"),
+        ]
+    );
+    let label = serde_json::to_value(main_menu_with("it", with(Untranslated::GroupingLabel)).await?)?;
+    assert_eq!(label[0]["label"], format!("Senza titolo #{}", untranslated.id));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_rule_that_leaves_the_branch_out_wins_over_one_that_promotes(_app: Application) -> laravel::Result<()> {
+    for (slug, top_menu, is_active) in [("off-menu", false, false), ("inactive", true, false)] {
+        let parent = Article::compose(ArticleInput {
+            top_menu: Some(top_menu),
+            is_active,
+            secondary: None,
+            ..page(slug)
+        })
+        .await?;
+        under(&parent, &format!("{slug}-child")).await?;
+    }
+
+    // The inactive parent is untranslated too, and that rule still skips.
+    let promoting_inactive = MainMenuPolicy {
+        promote_inactive: true,
+        ..Default::default()
+    };
+    assert_eq!(italian_menu(promoting_inactive).await?, []);
+
+    let labelling = MainMenuPolicy {
+        untranslated: Untranslated::GroupingLabel,
+        ..Default::default()
+    };
+    assert_eq!(italian_menu(labelling).await?, []);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_stored_cycle_stays_out_of_the_main_menu_and_is_not_repaired(_app: Application) -> laravel::Result<()> {
+    let sound = Article::compose(page("sound")).await?;
+    let first = Article::compose(page("first")).await?;
+    let second = under(&first, "second").await?;
+    let mut closing = Article::find_or_fail(first.id).await?;
+    update!(closing {
+        parent_id: Some(second.id)
+    })
+    .await?;
+
+    assert_eq!(
+        italian_menu(MainMenuPolicy::default()).await?,
+        [linked(&sound, None, "sound")]
+    );
+    assert_eq!(Article::find_or_fail(first.id).await?.parent_id, Some(second.id));
+
     Ok(())
 }

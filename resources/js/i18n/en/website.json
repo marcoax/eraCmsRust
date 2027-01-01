@@ -3,6 +3,7 @@
         "languageSelector": "Website language"
     },
     "menu": {
+        "untitled": "Untitled #{{id}}",
         "title": "Menu",
         "close": "Close",
         "seeAll": "View All"

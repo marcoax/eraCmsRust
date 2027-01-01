@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex};
 
 use crate::common::{absolute, article, edit_article as edit, italian_superuser as logged_in, single_website_locale};
-use app::models::{Article, ArticleInput, ArticleTextInput, Domain, TranslationBuilder, sent};
+use app::models::{Article, ArticleInput, ArticleTextInput, ArticleTranslation, Domain, TranslationBuilder, sent};
 use laravel::db;
 use laravel::model::{create, update};
 use laravel::testing::TestResponse;
@@ -2103,5 +2103,108 @@ async fn editing_keeps_a_translation_with_a_blank_title(app: Application) -> lar
         .assert_inertia()
         .equals("values.secondary.it.title", "  ")
         .equals("values.secondary.it.slug", "chi-siamo");
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_parent_tree_keeps_untitled_ancestors_and_marks_a_stored_cycle(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let Tree {
+        company,
+        team,
+        people,
+        history,
+        ..
+    } = tree().await?;
+    ArticleTranslation::query()
+        .filter(ArticleTranslation::article_id.eq(company.id))
+        .delete()
+        .await?;
+
+    app.get(CREATE)
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .satisfies("fields", |fields: Vec<Value>| {
+            let options = parent_options(&fields);
+            let labels: Vec<&str> = options.iter().filter_map(|option| option["label"].as_str()).collect();
+            let placeholder = format!("Senza titolo #{}", company.id);
+            labels
+                == [
+                    "",
+                    "Contatti",
+                    placeholder.as_str(),
+                    "|____Team",
+                    "|______Persone",
+                    "|____Storia",
+                ]
+        });
+
+    let mut closing = Article::find_or_fail(company.id).await?;
+    update!(closing {
+        parent_id: Some(people.id)
+    })
+    .await?;
+
+    app.get(CREATE)
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .satisfies("fields", |fields: Vec<Value>| {
+            let broken: Vec<u64> = parent_options(&fields)
+                .iter()
+                .filter(|option| {
+                    option["label"]
+                        .as_str()
+                        .is_some_and(|label| label.ends_with("(collegamento al genitore interrotto)"))
+                })
+                .filter_map(|option| option["value"].as_u64())
+                .collect();
+            [company.id, team.id, people.id, history.id]
+                .iter()
+                .all(|id| broken.contains(id))
+                && broken.len() == 4
+        });
+    assert_eq!(Article::find_or_fail(company.id).await?.parent_id, Some(people.id));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_missing_parent_and_reciprocal_moves_sent_together_are_refused(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let first = Article::compose(article("First", 0)).await?;
+    let second = Article::compose(article("Second", 0)).await?;
+    let token = login.cookie("XSRF-TOKEN").unwrap();
+    let moved = |id: u64, parent: u64, title: &str| {
+        let mut input = filled_in();
+        input.retain(|(name, _)| !matches!(*name, "title" | "slug") && !name.starts_with("secondary"));
+        input.push(("title", title.to_owned()));
+        input.push(("slug", title.to_lowercase()));
+        input.push(("parent_id", parent.to_string()));
+        app.put(edit(id))
+            .from(&edit(id))
+            .with_cookies_from(&login)
+            .header("X-CSRF-TOKEN", token.clone())
+            .form(input)
+    };
+
+    moved(first.id, second.id + 100, "First")
+        .await
+        .assert_redirect_back_with_errors(&["parent_id"]);
+
+    let _ = tokio::join!(async { moved(first.id, second.id, "First").await }, async {
+        moved(second.id, first.id, "Second").await
+    },);
+
+    let links = [
+        Article::find_or_fail(first.id).await?.parent_id,
+        Article::find_or_fail(second.id).await?.parent_id,
+    ];
+    assert!(
+        links == [Some(second.id), None] || links == [None, Some(first.id)],
+        "{links:?}"
+    );
+
     Ok(())
 }

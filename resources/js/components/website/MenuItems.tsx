@@ -104,9 +104,11 @@ export default function MenuItems({ layout, onEscape }: { layout: Layout; onEsca
                                             </MenuEntryLink>
                                         </li>
                                     )),
-                                    <MenuEntryLink entry={entry} className={layout.seeAll} isCurrent={current}>
-                                        {t('menu.seeAll') + ' →'}
-                                    </MenuEntryLink>,
+                                    entry.href !== null && (
+                                        <MenuEntryLink entry={entry} className={layout.seeAll} isCurrent={current}>
+                                            {t('menu.seeAll') + ' →'}
+                                        </MenuEntryLink>
+                                    ),
                                 )}
                             </div>
                         </li>

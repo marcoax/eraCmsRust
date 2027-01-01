@@ -4,7 +4,7 @@ use serde_json::{Map, Value};
 
 use super::{Category, CategoryInput};
 use crate::admin_form::{self, AdminForm, AdminFormProcessor, AdminSection, FieldKind, FormField, FormTexts};
-use crate::models::AdminUser;
+use crate::models::{AdminUser, HasTree, lock_table_writes};
 
 impl AdminForm for Category {
     type Input = CategoryInput;
@@ -13,9 +13,7 @@ impl AdminForm for Category {
         let mut populated = admin_form::media_uploads(category).await?;
         populated.push((
             "parent_id",
-            FieldKind::Select {
-                options: Category::options(category.map(|category| category.id)).await?,
-            },
+            FieldKind::tree::<Category>(category.map(|category| category.id)).await?,
         ));
 
         Ok(Self::field_spec().form_fields_with(populated))
@@ -55,7 +53,8 @@ impl AdminFormProcessor for Category {
 
     async fn change(&mut self, values: &CategoryValues) -> laravel::Result<()> {
         if let Sometimes::Present(parent_id) = values.parent_id {
-            self.reject_parent_cycle(parent_id).await?;
+            lock_table_writes::<Category>().await?;
+            Category::reject_invalid_parent(Some(self.id), parent_id).await?;
         }
         update!(self { ..values }).await
     }

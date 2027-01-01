@@ -20,7 +20,7 @@ impl AdminForm for Project {
         populated.push((
             "category_id",
             FieldKind::Select {
-                options: Category::options(None).await?,
+                options: Category::options().await?,
             },
         ));
 

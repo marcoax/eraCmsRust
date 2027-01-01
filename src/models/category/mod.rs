@@ -1,13 +1,11 @@
-use std::collections::HashMap;
-
-use laravel::db;
-use laravel::model::{BelongsTo, Changes, Draft, HasMany, HasOne, Model, model};
+use laravel::db::{Builder, Selection};
+use laravel::model::{BelongsTo, Changes, Column, Draft, HasMany, HasOne, model};
 use laravel::time::Timestamp;
-use laravel::validation::{InvalidInput, Rule, Validate};
+use laravel::validation::{Rule, Validate};
 
 use super::translated_text::{no_reserved_slug, translated_fields};
-use super::{Product, TranslationBuilder, lock_table_writes};
-use crate::admin_form::{RelationOption, ancestors_from};
+use super::{HasTree, Product, TranslationBuilder};
+use crate::admin_form::RelationOption;
 use crate::config::website_locales::WebsiteLocales;
 
 mod factory;
@@ -50,44 +48,39 @@ translated_fields! {
     rich_text: [description],
 }
 
-impl Category {
-    /// The Categories a relation offers, by title in the Primary Locale. As a parent of `child`, neither it nor its
-    /// descendants are offered.
-    pub(super) async fn options(child: Option<u64>) -> laravel::Result<Vec<RelationOption>> {
-        // Read apart from the titles: an untitled Category still links its descendants to `child`.
-        let parents: HashMap<u64, Option<u64>> = match child {
-            Some(_) => db::table(<Category as Model>::META.table)
-                .select((Category::id, Category::parent_id))
-                .get::<(u64, Option<u64>)>()
-                .await?
-                .into_iter()
-                .collect(),
-            None => HashMap::new(),
-        };
+impl HasTree for Category {
+    const MISSING_PARENT: &'static str = "form.invalidCategory";
+    const PARENT_CYCLE: &'static str = "form.categoryCycle";
 
-        let mut options = Vec::new();
-        for (value, label) in Category::query().titles().await? {
-            if let Some(child) = child {
-                let parent_of = |id| std::future::ready(Ok(parents.get(&id).copied().flatten()));
-                if ancestors_from(Some(value), parent_of).await?.contains(&child) {
-                    continue;
-                }
-            }
-            options.push(RelationOption { value, label });
-        }
-
-        Ok(options)
+    fn id_column() -> Column<Self, u64> {
+        Self::id
     }
 
-    /// Refuses a parent that is the Category itself or one of its descendants. The lock keeps the hierarchy as read
-    /// until the save ends.
-    async fn reject_parent_cycle(&self, parent_id: Option<u64>) -> laravel::Result<()> {
-        lock_table_writes::<Category>().await?;
-        let parent_of = async |id| Ok(Category::find(id).await?.and_then(|category| category.parent_id));
-        if ancestors_from(parent_id, parent_of).await?.contains(&self.id) {
-            return Err(InvalidInput::new().with("parent_id", "form.categoryCycle").into());
-        }
+    fn parent_column() -> Column<Self, Option<u64>> {
+        Self::parent_id
+    }
 
-        Ok(())
+    fn node_id(&self) -> u64 {
+        self.id
+    }
+
+    fn tree_query() -> Builder<Self> {
+        Self::query()
+    }
+
+    fn sort_position() -> Option<Selection> {
+        Some(Self::sort.into())
+    }
+}
+
+impl Category {
+    /// The Categories a relation offers, by title in the Primary Locale.
+    pub(super) async fn options() -> laravel::Result<Vec<RelationOption>> {
+        let titles = Category::query().titles().await?;
+
+        Ok(titles
+            .into_iter()
+            .map(|(value, label)| RelationOption { value, label })
+            .collect())
     }
 }

@@ -3,6 +3,7 @@ use std::pin::Pin;
 use laravel::db::{self, Builder, Condition, Decode, Selection};
 use laravel::model::{Column, Model};
 
+use super::HasTree;
 use crate::admin_list::Direction;
 use crate::config::website_locales::WebsiteLocales;
 
@@ -48,6 +49,23 @@ where
     fn sorted(self) -> Self {
         self.active()
             .order_by(Direction::Asc.nulls_lowest_int(T::sort_column()))
+    }
+}
+
+pub trait TreeBuilder: Sized {
+    /// The records without a parent.
+    fn roots(self) -> Self;
+
+    fn children_of(self, id: u64) -> Self;
+}
+
+impl<T: HasTree> TreeBuilder for Builder<T> {
+    fn roots(self) -> Self {
+        self.filter(T::parent_column().is_null())
+    }
+
+    fn children_of(self, id: u64) -> Self {
+        self.filter(T::parent_column().eq(id))
     }
 }
 
