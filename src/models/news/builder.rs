@@ -1,7 +1,8 @@
 use laravel::db::{self, Builder, Condition};
+use laravel::model::Relation;
 
 use super::{News, NewsTranslation};
-use crate::models::{HasTranslations, TranslationQuery};
+use crate::models::{HasTranslations, Tag, TranslationBuilder, TranslationQuery};
 
 impl News {
     fn publication_conditions() -> laravel::Result<Condition> {
@@ -17,6 +18,9 @@ impl News {
 pub trait NewsBuilder: Sized {
     fn published(self, locale: &str) -> laravel::Result<Self>;
     fn newest_first(self) -> Self;
+
+    /// Loads what a News card draws: the text in `locale` and the tags with their translations.
+    fn with_card_texts(self, locale: &str) -> Self;
 }
 
 impl NewsBuilder for Builder<News> {
@@ -27,6 +31,10 @@ impl NewsBuilder for Builder<News> {
     fn newest_first(self) -> Self {
         self.order_by(db::raw!("coalesce(news.published_at, news.created_at)").desc())
             .order_by(News::id.desc())
+    }
+
+    fn with_card_texts(self, locale: &str) -> Self {
+        self.with_locale(locale).with(News::tags.with(Tag::translations))
     }
 }
 
@@ -39,11 +47,5 @@ impl NewsTranslationBuilder for Builder<NewsTranslation> {
         Ok(self
             .available()
             .has_where(NewsTranslation::news, News::publication_conditions()?))
-    }
-}
-
-impl crate::models::Sluggable for NewsTranslation {
-    fn slug_column() -> laravel::model::Column<Self, Option<String>> {
-        Self::slug
     }
 }

@@ -86,3 +86,13 @@ translated_fields! {
     slug_and_seo: slug(Some(is_reserved_slug)),
     rich_text: [r#abstract, description],
 }
+
+impl super::Sluggable for ArticleTranslation {
+    fn slug_column() -> laravel::model::Column<Self, Option<String>> {
+        Self::slug
+    }
+
+    fn slug(&self) -> Option<&str> {
+        self.slug.as_deref()
+    }
+}

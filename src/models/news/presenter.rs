@@ -1,15 +1,12 @@
 use super::NewsTranslation;
 use crate::config::website_locales::WebsiteLocales;
 use crate::config::website_routes;
-use crate::models::Translation;
+use crate::models::Sluggable;
 
 impl NewsTranslation {
     /// The address of this text's page on the website, `None` without a slug. The page shows only while visible.
     pub fn page_path(&self) -> Option<String> {
-        if !self.is_available() {
-            return None;
-        }
-        let slug = self.slug.as_deref().filter(|slug| !slug.trim().is_empty())?;
+        let slug = self.public_slug()?;
         let path = website_routes::NEWS.resolve(&self.locale, &[("news", slug)])?;
 
         Some(

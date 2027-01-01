@@ -1,6 +1,6 @@
 use crate::common::login;
 use app::models::{Article, ArticleInput, ArticleTextInput, Setting, Social, sent};
-use laravel::model::create;
+use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 
 const COMPANY: [&str; 7] = [
@@ -150,5 +150,48 @@ async fn admin_pages_do_not_receive_the_footer(app: Application) -> laravel::Res
         .missing("footer")
         .missing("homeUrl");
 
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_blank_title_removes_the_links_to_that_language_alone(app: Application) -> laravel::Result<()> {
+    let parent = Article::compose(ArticleInput {
+        top_menu: Some(true),
+        footer_menu: Some(true),
+        ..page("privacy", "riservatezza")
+    })
+    .await?;
+    Article::compose(ArticleInput {
+        parent_id: Some(parent.id),
+        top_menu: Some(false),
+        ..page("child", "figlio")
+    })
+    .await?;
+    let linked = app.get("/it/figlio").await;
+    linked
+        .assert_ok()
+        .assert_inertia()
+        .equals("footer.privacyUrl", "/it/riservatezza")
+        .has("mainMenu.0")
+        .has("footer.supportLinks.0")
+        .has("parent");
+
+    let mut text = parent.translation_in("en").await?.unwrap();
+    update!(text { title: " \t" }).await?;
+    app.get("/it/figlio")
+        .await
+        .assert_inertia()
+        .equals("footer.privacyUrl", "/it/riservatezza")
+        .has("mainMenu.0")
+        .has("footer.supportLinks.0")
+        .has("parent");
+    app.get("/en/child")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .missing("footer.privacyUrl")
+        .missing("mainMenu.0")
+        .missing("footer.supportLinks.0")
+        .missing("parent");
     Ok(())
 }

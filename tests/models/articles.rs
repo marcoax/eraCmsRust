@@ -9,7 +9,7 @@ use app::models::{
 };
 use app::testing::on_committed_database;
 use laravel::db;
-use laravel::model::create;
+use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 use laravel::validation::InvalidInput;
 use laravel::validation::Sometimes::Present;
@@ -1561,5 +1561,41 @@ async fn a_published_article_without_a_slug_is_readable_by_id_but_has_no_page(
         .find_or_fail(article.id)
         .await?;
     assert!(found.localized_translation.as_ref().unwrap().page_path().is_none());
+    Ok(())
+}
+
+#[laravel::test]
+async fn loading_a_locale_keeps_missing_and_blank_translations(_app: Application) -> laravel::Result<()> {
+    let missing = published_with_italian("Alone", "alone", None).await?;
+    let blank = published_with_italian("Blank", "blank", Some("vuoto")).await?;
+    let mut text = blank.translation_in("it").await?.unwrap();
+    update!(text { title: " \t" }).await?;
+
+    let loaded = Article::query().with_locale("it").order_by(Article::id).get().await?;
+
+    assert_eq!(
+        loaded.iter().map(|article| article.id).collect::<Vec<_>>(),
+        [missing.id, blank.id]
+    );
+    assert!(loaded[0].localized_translation.is_none());
+    assert_eq!(loaded[1].localized_translation.as_ref().unwrap().title, " \t");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_blank_primary_title_still_identifies_the_article_in_another_language(
+    _app: Application,
+) -> laravel::Result<()> {
+    let privacy = published_with_italian("Privacy", "privacy", Some("riservatezza")).await?;
+    let mut text = privacy.translation_in("en").await?.unwrap();
+    update!(text { title: "  " }).await?;
+
+    let italian = ArticleTranslation::page_by_primary_slug("it", "privacy").await?;
+    assert_eq!(italian.and_then(|text| text.slug).as_deref(), Some("riservatezza"));
+    assert!(
+        ArticleTranslation::page_by_primary_slug("en", "privacy")
+            .await?
+            .is_none()
+    );
     Ok(())
 }

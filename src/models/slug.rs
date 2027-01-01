@@ -3,8 +3,21 @@ use laravel::model::{Column, Model};
 use laravel::str::Str;
 use laravel::validation::InvalidInput;
 
+use super::Translation;
+
 pub trait Sluggable: Model {
     fn slug_column() -> Column<Self, Option<String>>;
+
+    fn slug(&self) -> Option<&str>;
+
+    /// The slug a public address can use, `None` while the text is unavailable or the slug is blank.
+    fn public_slug(&self) -> Option<&str>
+    where
+        Self: Translation,
+    {
+        self.slug()
+            .filter(|slug| self.is_available() && !slug.trim().is_empty())
+    }
 }
 
 pub trait SlugBuilder {

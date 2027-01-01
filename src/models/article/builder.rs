@@ -1,12 +1,18 @@
-use laravel::db::Builder;
+use laravel::db::{Builder, Condition};
 use laravel::model::Column;
 
 use super::{Article, ArticleTranslation};
-use crate::models::{HasActiveStatus, StatusBuilder, TranslationBuilder, TranslationQuery};
+use crate::models::{HasActiveStatus, TranslationBuilder, TranslationQuery};
 
 impl HasActiveStatus for Article {
     fn active_column() -> Column<Self, bool> {
         Self::is_active
+    }
+}
+
+impl Article {
+    fn publication_condition() -> Condition {
+        Self::is_active.eq(true)
     }
 }
 
@@ -22,7 +28,7 @@ pub trait ArticleBuilder {
 
 impl ArticleBuilder for Builder<Article> {
     fn published(self, locale: &str) -> Self {
-        self.active().has_translation(locale)
+        self.filter(Article::publication_condition()).has_translation(locale)
     }
 
     fn children_of(self, parent_id: Option<u64>) -> Self {
@@ -44,12 +50,6 @@ pub trait ArticleTranslationBuilder {
 impl ArticleTranslationBuilder for Builder<ArticleTranslation> {
     fn published(self) -> Self {
         self.available()
-            .has_where(ArticleTranslation::article, Article::active_column().eq(true))
-    }
-}
-
-impl crate::models::Sluggable for ArticleTranslation {
-    fn slug_column() -> laravel::model::Column<Self, Option<String>> {
-        Self::slug
+            .has_where(ArticleTranslation::article, Article::publication_condition())
     }
 }

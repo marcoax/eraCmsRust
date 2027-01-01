@@ -398,3 +398,25 @@ async fn the_home_shows_the_three_latest_visible_news(app: Application) -> larav
     assert_eq!(hrefs, ["/en/news/first", "/en/news/second", "/en/news/third"]);
     Ok(())
 }
+
+#[laravel::test]
+async fn about_and_banner_follow_the_title_of_the_requested_language(app: Application) -> laravel::Result<()> {
+    home().await?;
+    for (slug, italian) in [("company", "azienda"), ("call-to-action-banner", "invito")] {
+        let article = Article::compose(published(slug, italian)).await?;
+        let mut text = article.translation_in("en").await?.unwrap();
+        update!(text { title: " " }).await?;
+    }
+
+    app.get("/it/")
+        .await
+        .assert_inertia()
+        .equals("about.title", "Title azienda")
+        .equals("banner.title", "Title invito");
+    app.get("/en/")
+        .await
+        .assert_inertia()
+        .missing("about")
+        .missing("banner");
+    Ok(())
+}

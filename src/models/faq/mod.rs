@@ -22,8 +22,6 @@ pub struct Faq {
     pub is_active: bool,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
-    #[has_one]
-    pub localized_translation: HasOne<Option<FaqTranslation>>,
     #[has_many]
     pub translations: HasMany<FaqTranslation>,
     #[has_one(filter = FaqTranslation::locale.eq(&laravel::config().section::<WebsiteLocales>().primary))]
@@ -34,7 +32,6 @@ pub struct Faq {
 translated_fields! {
     record: Faq,
     translation: FaqTranslation(faq_id, faq),
-    localized: localized_translation,
     text_input: FaqTextInput,
     input: FaqInput,
     text_fields: {

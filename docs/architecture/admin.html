@@ -196,11 +196,14 @@ flowchart LR
                                     <code>src/<wbr />models/<wbr />builder.rs</code>
                                 </td>
                                 <td class="px-3 py-2">
-                                    Query condivise tra modelli: stato, ordine e traduzione nella Primary Locale.
+                                    Query condivise tra modelli: stato, ordine e traduzioni, nella Primary Locale o nella lingua richiesta.
                                 </td>
                                 <td class="px-3 py-2">
                                     <code>TranslationBuilder</code> ricava tabella, chiave e lingua da
                                     <code>translated_fields!</code>. Con <code>AdminSection::TRANSLATION</code> le dodici sezioni tradotte ne ricavano titolo e record; sei usano anche la lista derivata, mentre Article, News, Tag, Project, Category e Product scrivono la propria (#321).
+                                    <code>has_translation(locale)</code> filtra per titolo disponibile senza caricare;
+                                    <code>with_locale(locale)</code> carica il testo senza filtrare.
+                                    <code>published</code> sta nel <code>builder.rs</code> di Article e News, la ricerca per slug (<code>Sluggable</code>, <code>SlugBuilder</code>) in <code>slug.rs</code>.
                                 </td>
                             </tr>
                             <tr class="border-t border-slate-200 align-top">

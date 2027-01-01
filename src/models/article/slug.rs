@@ -10,13 +10,13 @@ pub(crate) fn is_reserved_slug(slug: &str) -> bool {
 
 impl ArticleTranslation {
     /// The text in `locale` of the Published Article with this slug in the Primary Locale, without content fallback.
+    /// The primary text only identifies the Article, so its title may be blank.
     pub async fn page_by_primary_slug(locale: &str, primary_slug: &str) -> laravel::Result<Option<ArticleTranslation>> {
         let config = laravel::config();
         let primary = &config.section::<WebsiteLocales>().primary;
         let ids = ArticleTranslation::query()
             .for_locale(primary)
             .by_slug(primary_slug)
-            .available()
             .select_column(ArticleTranslation::article_id);
 
         ArticleTranslation::query()

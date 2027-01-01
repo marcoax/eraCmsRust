@@ -13,7 +13,7 @@ use crate::http::website_news::{self, TagLink};
 use crate::http::website_page::{Destinations, WebsitePage};
 use crate::models::{
     ArticleTranslation, ArticleTranslationBuilder, Media, News, NewsBuilder, NewsTranslation, SlugBuilder, Tag,
-    TranslationBuilder, TranslationQuery, drop_blank,
+    TranslationQuery, drop_blank,
 };
 
 /// The name of the list without an Article at its address.
@@ -35,11 +35,7 @@ pub(super) async fn list(request: Request, tag: Option<String>) -> laravel::Resu
     let (locale, _) = locales.for_path(request.path());
     let list_url = website_news::list_url(locale);
 
-    let mut query = News::query()
-        .published(locale)?
-        .newest_first()
-        .with_locale(locale)
-        .with(News::tags.with(Tag::translations));
+    let mut query = News::query().published(locale)?.newest_first().with_card_texts(locale);
     if let Some(tag) = &tag {
         // PostgreSQL refuses a NUL in text, and no slug has one.
         let slug = tag.replace('\0', " ");
@@ -157,8 +153,7 @@ pub(crate) async fn show(request: Request) -> laravel::Result<WebsitePage> {
     let latest = News::query()
         .published(locale)?
         .newest_first()
-        .with_locale(locale)
-        .with(News::tags.with(Tag::translations))
+        .with_card_texts(locale)
         .limit(LATEST)
         .get()
         .await?;

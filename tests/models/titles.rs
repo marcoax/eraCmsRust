@@ -106,8 +106,6 @@ async fn availability_matches_rust_trim_without_a_slug_or_language_fallback(_app
 
     let faq = create!(Faq {}).await?;
     create!(faq.translations() { locale: "en", title: "Answer" }).await?;
-    let missing = Faq::query().with_locale("it").find_or_fail(faq.id).await?;
-    assert!(missing.localized_translation.is_none());
     assert!(!Faq::query().has_translation("it").exists().await?);
 
     for title in [
@@ -140,8 +138,6 @@ async fn availability_matches_rust_trim_without_a_slug_or_language_fallback(_app
                 .await?,
             expected
         );
-        let loaded = Faq::query().with_locale("it").find_or_fail(faq.id).await?;
-        assert_eq!(loaded.localized_translation.as_ref().unwrap().title, title);
     }
     Ok(())
 }

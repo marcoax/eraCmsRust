@@ -1,8 +1,12 @@
 //! The News pages of the website.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use crate::common::{assert_hreflang, primary_italian, single_website_locale};
 use app::admin_list::today;
 use app::models::{Article, ArticleInput, News, NewsTranslation, Tag, TagTranslation, sent};
+use laravel::db;
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
@@ -494,5 +498,40 @@ async fn news_publication_agrees_in_both_directions_and_for_tags(_app: Applicati
         .find_or_fail(blank.id)
         .await?;
     assert!(loaded.localized_translation.as_ref().unwrap().page_path().is_none());
+    Ok(())
+}
+
+/// The SELECTs on this table alone while `path` is requested.
+async fn reads_of(app: &Application, path: &str, table: &str) -> usize {
+    let count = Arc::new(AtomicUsize::new(0));
+    let counter = count.clone();
+    let from = format!("from {table} ");
+    db::listen(move |query| {
+        let sql = format!("{} ", query.sql.to_lowercase().replace('"', ""));
+        // The first `from` is the table read, a later one belongs to a subquery.
+        if sql.find(" from ").is_some_and(|at| sql[at + 1..].starts_with(&from)) {
+            counter.fetch_add(1, Ordering::Relaxed);
+        }
+    });
+    app.get(path).await.assert_ok();
+    count.load(Ordering::Relaxed)
+}
+
+#[laravel::test]
+async fn the_list_reads_the_texts_once_for_one_or_many_news(app: Application) -> laravel::Result<()> {
+    news("one", day(1)).await?;
+    assert_eq!(reads_of(&app, "/en/news", "news_translations").await, 1);
+    for n in 2..=4 {
+        news(&format!("n{n}"), day(n)).await?;
+    }
+    assert_eq!(reads_of(&app, "/en/news", "news_translations").await, 1);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_detail_page_reads_its_texts_once(app: Application) -> laravel::Result<()> {
+    news("one", day(1)).await?;
+    // One read for the News itself, one for the latest News beside it.
+    assert_eq!(reads_of(&app, "/en/news/one", "news_translations").await, 2);
     Ok(())
 }
