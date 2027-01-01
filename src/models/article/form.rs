@@ -1,17 +1,15 @@
-use laravel::db;
+use laravel::db::Builder;
 use laravel::model::{Fill, create, update};
-use laravel::validation::Sometimes;
+use laravel::validation::{InvalidInput, Sometimes};
 use serde_json::{Map, Value, json};
 
-use super::{
-    Article, ArticleInput, lock_article_writes, reject_missing_parent, reject_parent_cycle,
-    reject_unavailable_template, sort_after_children_of, templates,
-};
+use super::tree::{reject_missing_parent, reject_parent_cycle, sort_after_children_of};
+use super::{Article, ArticleInput, TEMPLATE_DOMAIN, with_article_write_lock};
 use crate::admin_fields::resolve_optional;
 use crate::admin_form::{
     self, AdminForm, AdminFormProcessor, AdminSection, FieldKind, FormField, FormTexts, RelationOption,
 };
-use crate::models::{AdminUser, TranslationBuilder};
+use crate::models::{AdminUser, Domain, DomainBuilder, TranslationBuilder};
 
 impl AdminForm for Article {
     type Input = ArticleInput;
@@ -34,8 +32,7 @@ impl AdminForm for Article {
         Ok(spec.form_fields_with(populated))
     }
 
-    /// The per-locale fields come from the translated text block: `translation` must be loaded. A new Article starts
-    /// with the checkbox defaults of the field spec.
+    /// The per-locale fields come from the translated text block: `translation` must be loaded.
     async fn extra_values(article: Option<&Article>) -> laravel::Result<Map<String, Value>> {
         let mut values = Article::text_form_values(article).await?;
         if article.is_none() {
@@ -48,9 +45,6 @@ impl AdminForm for Article {
         Ok(values)
     }
 
-    /// The Article's page on the website in the Primary Locale, at the address `page_path` gives (the Website Locale's
-    /// root for Home, else the slug, after the locale with more than one Website Locale). No preview where the Article
-    /// has no address.
     fn page_url(&self) -> Option<String> {
         let path = self.translation.page_path()?;
 
@@ -104,8 +98,7 @@ impl ArticleValues {
     }
 }
 
-/// `insert` and `change` run under the Article write lock, so the parent, the template and the siblings they read stay
-/// as they are until the save ends.
+/// `insert` and `change` run under `with_article_write_lock`.
 impl AdminFormProcessor for Article {
     type Prepared = ArticleValues;
 
@@ -117,7 +110,7 @@ impl AdminFormProcessor for Article {
 
     async fn insert(values: &ArticleValues) -> laravel::Result<Self> {
         reject_missing_parent(values.parent_id).await?;
-        reject_unavailable_template(resolve_optional(values.template_id, None)).await?;
+        validate_template(None, values.template_id).await?;
         let sort = match values.sort {
             Some(sort) => sort,
             None => sort_after_children_of(values.parent_id).await?,
@@ -128,11 +121,7 @@ impl AdminFormProcessor for Article {
     async fn change(&mut self, values: &ArticleValues) -> laravel::Result<()> {
         reject_missing_parent(values.parent_id).await?;
         reject_parent_cycle(self.id, values.parent_id).await?;
-        // The template an Article already has stays, even if no longer Published.
-        let template_id = resolve_optional(values.template_id, self.template_id);
-        if template_id != self.template_id {
-            reject_unavailable_template(template_id).await?;
-        }
+        validate_template(self.template_id, values.template_id).await?;
         update!(self {
             sort: values.sort.unwrap_or(self.sort),
             ..values
@@ -150,21 +139,54 @@ impl AdminFormProcessor for Article {
 }
 
 impl Article {
-    /// Saves a new Article, or `record`, retrying a transaction the database cancels. A saved one comes back
-    /// with its Primary Locale text.
-    pub(super) async fn save_form(record: Option<&Article>, input: ArticleInput) -> laravel::Result<Article> {
+    /// Validates the input and creates an Article with its text.
+    ///
+    /// Generates the slug from the title when none is given and puts the Article after the last of its siblings.
+    pub async fn compose(input: ArticleInput) -> laravel::Result<Article> {
+        input.validate_own_fields(None).await?;
+        Self::save_form(None, input).await
+    }
+
+    /// Validates the input and updates an Article and its text together.
+    ///
+    /// Rejects a parent that is the Article itself or one of its descendants.
+    /// The slug never follows a changed title: only a blank one is generated again, from the current title.
+    pub async fn revise(&mut self, input: ArticleInput) -> laravel::Result<()> {
+        input.validate_own_fields(Some(self.id)).await?;
+        *self = Self::save_form(Some(self), input).await?;
+        Ok(())
+    }
+
+    /// A saved `record` comes back with its Primary Locale text.
+    async fn save_form(record: Option<&Article>, input: ArticleInput) -> laravel::Result<Article> {
         let id = record.map(|article| article.id);
         let save = Self::prepare_save_with(input, |input| ArticleValues::new(id.is_none(), input)).await?;
-        db::transaction_with_attempts(3, async |_| {
-            lock_article_writes().await?;
-            match id {
-                Some(id) => {
-                    Article::find_or_fail(id).await?.write_changes(&save).await?;
-                    Article::with_translation().find_or_fail(id).await
-                }
-                None => Article::write_new(&save).await,
+        with_article_write_lock(async || match id {
+            Some(id) => {
+                Article::find_or_fail(id).await?.write_changes(&save).await?;
+                Article::query().with_translation().find_or_fail(id).await
             }
+            None => Article::write_new(&save).await,
         })
         .await
     }
+}
+
+/// The Published Domain Values an Article may take as its template.
+fn templates() -> Builder<Domain> {
+    Domain::query().by_domain(TEMPLATE_DOMAIN)
+}
+
+/// Checks only a newly assigned template: the one an Article already has stays, even if no longer Published.
+async fn validate_template(current: Option<u64>, submitted: Sometimes<Option<u64>>) -> laravel::Result<()> {
+    let selected = resolve_optional(submitted, current);
+    let Some(template_id) = selected.filter(|_| selected != current) else {
+        return Ok(());
+    };
+
+    if !templates().filter(Domain::id.eq(template_id)).exists().await? {
+        return Err(InvalidInput::new().with("template_id", "form.invalidTemplate").into());
+    }
+
+    Ok(())
 }

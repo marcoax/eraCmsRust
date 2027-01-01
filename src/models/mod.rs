@@ -51,7 +51,8 @@ mod user;
 pub use admin_user::{AdminUser, AdminUserBuilder, AdminUserFactory};
 pub(crate) use article::is_reserved_slug;
 pub use article::{
-    Article, ArticleFactory, ArticleHasChildren, ArticleInput, ArticleTextInput, ArticleTranslation, HOME_SLUG,
+    Article, ArticleBuilder, ArticleFactory, ArticleHasChildren, ArticleInput, ArticleTextInput, ArticleTranslation,
+    ArticleTranslationBuilder, HOME_SLUG,
 };
 pub use media::{
     CroppedImage, DOCS, GalleryUpload, IMAGE_CATEGORY_DOMAIN, IMAGES, MEDIA_GALLERY_CATEGORY, Media, MediaInput,

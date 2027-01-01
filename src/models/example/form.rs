@@ -13,7 +13,7 @@ use crate::admin_form::{
     self, AdminForm, AdminFormProcessor, AdminSection, FieldKind, FormField, FormTexts, RelationOption,
     submitted_media_claims,
 };
-use crate::models::article::lock_article_writes;
+use crate::models::article::with_article_write_lock;
 use crate::models::coordinates::parse_coordinate;
 use crate::models::date_fields::{parse_date, parse_optional, parse_time};
 use crate::models::media::Media;
@@ -296,8 +296,7 @@ impl Example {
     /// Saves a new Example, or the one `id` names, retrying a transaction the database cancels.
     pub async fn save_form(id: Option<u64>, input: ExampleInput) -> laravel::Result<Example> {
         let save = Self::prepare_save_with(input, ExampleValues::new).await?;
-        let saved = db::transaction_with_attempts(3, async |_| {
-            lock_article_writes().await?;
+        let saved = with_article_write_lock(async || {
             save.values.validate_articles().await?;
             match id {
                 Some(id) => {

@@ -1,14 +1,10 @@
-use laravel::db::{self, Builder, Condition};
-use laravel::errors::Status;
 use laravel::model::{BelongsTo, Changes, Draft, HasMany, HasOne, model};
 use laravel::time::Timestamp;
-use laravel::validation::{InvalidInput, Rule, Validate};
+use laravel::validation::{Rule, Validate};
 
 use super::translated_text::translated_fields;
-use crate::admin_form::{TreeNode, ancestors_from};
-use crate::config::admin_path::{AdminPath, RESERVED_PREFIXES};
 use crate::config::website_locales::WebsiteLocales;
-use crate::models::{Domain, DomainBuilder, StatusBuilder, TranslationBuilder, lock_table_writes};
+use crate::models::Domain;
 
 mod builder;
 mod factory;
@@ -18,9 +14,17 @@ mod hooks;
 mod input;
 mod list;
 pub(crate) mod placeholder_content;
+mod presenter;
+mod protection;
+mod slug;
+mod tree;
 
+pub use builder::{ArticleBuilder, ArticleTranslationBuilder};
 pub use factory::ArticleFactory;
+pub use hooks::ArticleHasChildren;
 pub use input::ArticleInput;
+pub(in crate::models) use protection::with_article_write_lock;
+pub(crate) use slug::is_reserved_slug;
 
 pub const HOME_SLUG: &str = "home";
 /// The Domain whose values an Article picks its template from.
@@ -78,188 +82,4 @@ translated_fields! {
     },
     slug_and_seo: slug(Some(is_reserved_slug)),
     rich_text: [r#abstract, description],
-}
-
-impl Article {
-    pub fn with_translation() -> Builder<Article> {
-        Article::query().with(Article::translation)
-    }
-
-    pub fn published() -> Builder<Article> {
-        Article::with_translation().active()
-    }
-
-    /// The Home text in this Website Locale, without content fallback.
-    pub fn home(locale: &str) -> Builder<ArticleTranslation> {
-        Article::page(locale, HOME_SLUG)
-    }
-
-    /// The text with this slug in this Website Locale of a Published Article, without content fallback.
-    pub fn page(locale: &str, slug: &str) -> Builder<ArticleTranslation> {
-        Article::published_texts(locale).filter(ArticleTranslation::slug.eq(slug))
-    }
-
-    /// The text in `locale` of the Published Article with this slug in the Primary Locale, without content fallback.
-    pub async fn page_by_primary_slug(locale: &str, primary_slug: &str) -> laravel::Result<Option<ArticleTranslation>> {
-        let config = laravel::config();
-        let primary = &config.section::<WebsiteLocales>().primary;
-        let Some(page) = Article::page(primary, primary_slug).first().await? else {
-            return Ok(None);
-        };
-        if locale == primary {
-            return Ok(Some(page));
-        }
-
-        Article::published_texts(locale)
-            .filter(ArticleTranslation::article_id.eq(page.article_id))
-            .first()
-            .await
-    }
-
-    /// The texts in this Website Locale of the Published Articles: an Article without one does not exist in that locale.
-    pub fn published_texts(locale: &str) -> Builder<ArticleTranslation> {
-        ArticleTranslation::query()
-            .filter(ArticleTranslation::locale.eq(locale))
-            .has_where(ArticleTranslation::article, Article::is_active.eq(true))
-    }
-
-    /// Siblings in reading order: by `sort`, then by `id`. `None` reads the root Articles, those without a parent.
-    pub fn children_of(parent_id: Option<u64>) -> Builder<Article> {
-        Article::with_translation()
-            .filter(sits_under(parent_id))
-            .order_by(Article::sort)
-            .order_by(Article::id)
-    }
-
-    /// The Articles with a Primary Locale title, by title then id, for the parent tree and the flat Article options.
-    pub(in crate::models) async fn tree_nodes() -> laravel::Result<Vec<TreeNode>> {
-        let nodes = Article::query()
-            .titles_with((Article::parent_id, Article::sort))
-            .await?
-            .into_iter()
-            .map(|(id, title, parent_id, sort)| TreeNode {
-                id,
-                parent_id,
-                sort,
-                title,
-            })
-            .collect();
-
-        Ok(nodes)
-    }
-
-    /// Validates the input and creates an Article with its text.
-    ///
-    /// Generates the slug from the title when none is given and puts the Article after the last of its siblings.
-    pub async fn compose(input: ArticleInput) -> laravel::Result<Article> {
-        input.validate_own_fields(None).await?;
-        Self::save_form(None, input).await
-    }
-
-    /// Validates the input and updates an Article and its text together.
-    ///
-    /// Rejects a parent that is the Article itself or one of its descendants.
-    /// The slug never follows a changed title: only a blank one is generated again, from the current title.
-    pub async fn revise(&mut self, input: ArticleInput) -> laravel::Result<()> {
-        input.validate_own_fields(Some(self.id)).await?;
-        *self = Self::save_form(Some(self), input).await?;
-        Ok(())
-    }
-}
-
-#[derive(Debug, thiserror::Error, Status)]
-#[error("An Article with children cannot be deleted.")]
-#[status(409)]
-pub struct ArticleHasChildren;
-
-/// Before reading ancestors, sibling order, or available slugs.
-pub(super) async fn lock_article_writes() -> laravel::Result<()> {
-    lock_table_writes::<Article>().await
-}
-
-fn sits_under(parent_id: Option<u64>) -> Condition {
-    match parent_id {
-        Some(parent_id) => Article::parent_id.eq(parent_id),
-        None => Article::parent_id.is_null(),
-    }
-}
-
-async fn sort_after_children_of(parent_id: Option<u64>) -> laravel::Result<i32> {
-    let last: Option<i32> = Article::query()
-        .filter(sits_under(parent_id))
-        .max(Article::sort)
-        .await?;
-
-    let Some(last) = last else {
-        return Ok(0);
-    };
-
-    last.checked_add(1)
-        .ok_or_else(|| InvalidInput::new().with("sort", "form.siblingSortUnavailable").into())
-}
-
-async fn reject_missing_parent(parent_id: Option<u64>) -> laravel::Result<()> {
-    let Some(parent_id) = parent_id else {
-        return Ok(());
-    };
-
-    if Article::find(parent_id).await?.is_none() {
-        return Err(rejected_parent("form.invalidParent"));
-    }
-
-    Ok(())
-}
-
-/// Refuses a parent that is the Article itself or one of its descendants.
-async fn reject_parent_cycle(id: u64, parent_id: Option<u64>) -> laravel::Result<()> {
-    let parent_of = async |id| Ok(Article::find(id).await?.and_then(|ancestor| ancestor.parent_id));
-    if ancestors_from(parent_id, parent_of).await?.contains(&id) {
-        return Err(rejected_parent("form.parentCycle"));
-    }
-
-    Ok(())
-}
-
-/// The Published Domain Values an Article may take as its template.
-fn templates() -> Builder<Domain> {
-    Domain::query().by_domain(TEMPLATE_DOMAIN)
-}
-
-async fn reject_unavailable_template(template_id: Option<u64>) -> laravel::Result<()> {
-    let Some(template_id) = template_id else {
-        return Ok(());
-    };
-
-    if !templates().filter(Domain::id.eq(template_id)).exists().await? {
-        return Err(InvalidInput::new().with("template_id", "form.invalidTemplate").into());
-    }
-
-    Ok(())
-}
-
-fn rejected_parent(message: &str) -> laravel::Error {
-    InvalidInput::new().with("parent_id", message).into()
-}
-
-/// With a single Website Locale, pages sit at `/{slug}` beside the application's own first path segments, which win.
-pub(crate) fn is_reserved_slug(slug: &str) -> bool {
-    RESERVED_PREFIXES.contains(&slug) || laravel::config().section::<AdminPath>().prefix.as_str() == slug
-}
-
-impl ArticleTranslation {
-    /// The address of this text's page on the website, Home sitting at the root of its Website Locale.
-    ///
-    /// `None` without a slug, and with a single Website Locale for a reserved slug saved before such slugs were
-    /// refused: that address belongs to another part of the website. The page itself shows only once Published.
-    pub fn page_path(&self) -> Option<String> {
-        let slug = self.slug.as_deref()?;
-        let config = laravel::config();
-        let locales = config.section::<WebsiteLocales>();
-        if !locales.is_multilingual() && is_reserved_slug(slug) {
-            return None;
-        }
-        let path = if slug == HOME_SLUG { "" } else { slug };
-
-        Some(locales.address(&self.locale, path))
-    }
 }

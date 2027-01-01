@@ -6,12 +6,17 @@ use crate::config::website_locales::WebsiteLocales;
 use crate::http::page_meta::content_page_meta;
 use crate::http::website_home;
 use crate::http::website_page::{Destinations, WebsitePage};
-use crate::models::{Article, drop_blank};
+use crate::models::{ArticleTranslation, ArticleTranslationBuilder, HOME_SLUG, drop_blank};
 
 pub(crate) async fn show(request: Request) -> laravel::Result<WebsitePage> {
     let config = laravel::config();
     let (locale, _) = config.section::<WebsiteLocales>().for_path(request.path());
-    let Some(text) = Article::home(locale).first().await? else {
+    let Some(text) = ArticleTranslation::query()
+        .published_in(locale)
+        .by_slug(HOME_SLUG)
+        .first()
+        .await?
+    else {
         return Ok(coming_soon(&request));
     };
 

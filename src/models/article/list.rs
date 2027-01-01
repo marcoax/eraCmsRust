@@ -104,7 +104,6 @@ impl AdminList for Article {
     }
 }
 
-/// Only the Articles that have children can be chosen as the parent filter.
 async fn parent_options() -> laravel::Result<Vec<FilterOption>> {
     let parents = Article::query().has(Article::children).titles().await?;
 
@@ -117,7 +116,7 @@ async fn parent_options() -> laravel::Result<Vec<FilterOption>> {
         .collect())
 }
 
-/// Orders the selection deepest first, counting only selected ancestors, so each parent comes after its selected children.
+/// Deepest first, counting only selected ancestors.
 fn children_first(mut articles: Vec<Article>) -> Vec<Article> {
     let parents: HashMap<u64, Option<u64>> = articles.iter().map(|article| (article.id, article.parent_id)).collect();
     let depth = |mut id: u64| {

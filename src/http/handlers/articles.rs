@@ -11,7 +11,9 @@ use crate::config::website_locales::WebsiteLocales;
 use crate::http::page_meta::content_page_meta;
 use crate::http::website_media::{Gallery, SideMedia};
 use crate::http::website_page::{Destinations, WebsitePage};
-use crate::models::{Article, ArticleTranslation, HOME_SLUG, Media, drop_blank, is_reserved_slug};
+use crate::models::{
+    Article, ArticleTranslation, ArticleTranslationBuilder, HOME_SLUG, Media, drop_blank, is_reserved_slug,
+};
 
 /// An Article's page on the website.
 ///
@@ -28,7 +30,9 @@ pub(crate) async fn show(request: Request) -> laravel::Result<WebsitePage> {
         None => fallback_slug(path)?,
     };
     laravel::abort_if(slug == HOME_SLUG || slug.contains('\0'), 404)?;
-    let text = Article::page(locale, &slug)
+    let text = ArticleTranslation::query()
+        .published_in(locale)
+        .by_slug(&slug)
         .with(ArticleTranslation::article)
         .first()
         .await?
@@ -130,7 +134,8 @@ async fn parent_crumb(parent_id: Option<u64>, locale: &str) -> laravel::Result<O
     let Some(parent_id) = parent_id else {
         return Ok(None);
     };
-    let Some(parent) = Article::published_texts(locale)
+    let Some(parent) = ArticleTranslation::query()
+        .published_in(locale)
         .filter(ArticleTranslation::article_id.eq(parent_id))
         .first()
         .await?

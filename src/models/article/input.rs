@@ -92,7 +92,6 @@ impl Default for ArticleInput {
 }
 
 impl ArticleInput {
-    /// An input with only its title, for code that builds one outside a request.
     pub fn titled(title: &str) -> Self {
         Self {
             title: Some(title.into()),

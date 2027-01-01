@@ -1,7 +1,7 @@
 use std::io::Cursor;
 
 use crate::common::{PDF, absolute, edit_article as edit, logged_in, send, upload_media};
-use app::models::{Article, ArticleInput, Media};
+use app::models::{Article, ArticleInput, Media, TranslationBuilder};
 use image::{ImageFormat, RgbImage};
 use laravel::db;
 use laravel::http::client::Attachment;
@@ -488,7 +488,7 @@ async fn a_failed_text_write_saves_nothing_of_the_article_and_keeps_its_media(ap
 
     app.assert_database_count("articles", 1).await;
     app.assert_database_count("article_translations", 1).await;
-    let kept = Article::with_translation().find_or_fail(article.id).await?;
+    let kept = Article::query().with_translation().find_or_fail(article.id).await?;
     assert_eq!(
         (kept.translation.title.as_str(), kept.is_active, kept.image_media_id),
         ("Chi siamo", false, Some(old))
