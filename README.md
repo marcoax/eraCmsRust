@@ -68,9 +68,29 @@ The assistant asks which roles can access Events and shows you a plan. Once you 
 
 [Watch the Events demo on YouTube](https://www.youtube.com/watch?v=Abw3Ey-X9hI) (1:40, silent) · [Read the walkthrough](docs/walkthroughs/add-an-admin-section.md) · [Explore AI skills](docs/skills.md)
 
+### Configure it in code
+
+Each section declares its list, actions and access roles in [`src/config/admin_list.rs`](src/config/admin_list.rs). In this shortened example, Events can be exported and only a superuser can delete them. The columns, the filters and the exported fields are declared in the model.
+
+```rust
+pub const EVENTS: ListSection = ListSection {
+    columns: Event::COLUMNS,
+    search: Event::FILTERS,
+    actions: Actions {
+        export: ActionAvailability::Enabled,
+        delete: ActionAvailability::WithRoles(&["su"]),
+        ..Actions::DEFAULT
+    },
+    roles: &["su", "admin", "user"],
+    // routes, menu, default order and page sizes
+};
+```
+
+See [Admin fields](docs/admin-fields.md) for every form control, with a complete example.
+
 ## Quick start
 
-Check the [requirements](docs/installation.md#requirements), then run the installer.
+You need Git, Rust 1.99 or later, Node.js 22.18+, 24.11+ or 26+, and npm 11.6.2. SQLite needs no separate server. See the [full requirements](docs/installation.md#requirements).
 
 ```sh
 git clone https://github.com/marcoax/eraCmsRust.git
