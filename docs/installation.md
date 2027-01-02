@@ -109,6 +109,10 @@ A Website Locale works before it is translated: what is missing is shown in Engl
 
 `routes.json` takes the keys of `resources/js/i18n/en/routes.json`. Each path is made of lowercase letters, numbers and hyphens, and keeps the `{…}` segments of the English one. The menu links the contact and news pages by their slug: in the admin, give the two pages the same slug in that language as their path in `routes.json`.
 
+[![The contact page in English and in Italian side by side: the address, the form labels and the button change with the language](images/website-languages.webp)](images/website-languages.webp)
+
+The same page in the two languages included: the labels and the button come from `website.json`, the address from `routes.json`. The page title is content written in the admin.
+
 ### Adding an Admin Locale
 
 1. Choose a two-letter language code from `resources/languages.json`, such as `fr`. The Admin User form displays its native name. Three-letter codes and regional variants stay in the general list and are unavailable as Admin Locales.
