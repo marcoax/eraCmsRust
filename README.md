@@ -6,11 +6,14 @@
 
 # eraCmsRust
 
-**A multilingual CMS built with Rust. Extend your admin with a single AI skill.**
+**A multilingual, open-source CMS built with Rust.**<br>
+Describe what you need in plain language. A single AI skill builds your admin module.
 
-Open source and currently in beta. Built with [Laravel for Rust](https://laravel.com/rust), Inertia and React.
+Powered by [Laravel for Rust](https://laravel.com/rust), Inertia and React.
 
-[Quick start](#quick-start) · [Product tour](docs/product-tour.md) · [Add a model](#extend-your-admin-with-a-single-ai-skill) · [Documentation](docs/README.md) · [Roadmap](ROADMAP.md)
+> ⚠️ **Currently in beta.** Breaking changes may occur before the first stable release.
+
+[Quick start](#quick-start) · [Product tour](docs/product-tour.md) · [Build admin modules with AI](#build-admin-modules-with-ai-without-writing-code) · [Documentation](docs/README.md) · [Roadmap](ROADMAP.md) · [Report an issue](https://github.com/marcoax/eraCmsRust/issues/new)
 
 <a href="docs/product-tour.md#edit-a-page-and-its-translations"><img src="docs/images/pages-editor.webp" alt="Page editor in the admin, with Content, SEO and Media tabs, a switch between English and Italian, and the title, slug and description of the page About eraCmsRust" width="100%"></a>
 
@@ -19,7 +22,7 @@ Open source and currently in beta. Built with [Laravel for Rust](https://laravel
 - Filter and sort lists, edit values inline and export results to CSV or Excel.
 - Publish pages and news in multiple languages using [configurable forms](docs/admin-fields.md).
 - Organize galleries and attach documents to pages.
-- Edit search titles and descriptions for each language.
+- Manage SEO for each language, including page titles, meta descriptions and search engine visibility.
 - Control access by role down to [individual form fields](docs/product-tour.md#users-roles-and-permissions).
 
 <table>
@@ -47,9 +50,9 @@ Open source and currently in beta. Built with [Laravel for Rust](https://laravel
 
 **[Explore the CMS](docs/product-tour.md)**
 
-## Extend your admin with a single AI skill
+## Build admin modules with AI, without writing code
 
-In Claude Code, describe the model you need in plain language.
+Use the [**`eracms-rust-admin-module`**](.agents/skills/eracms-rust-admin-module/SKILL.md) skill with your preferred AI coding agent to create an admin section for a new or existing model. Describe what you need in plain language.
 
 ```text
 /eracms-rust-admin-module Add an Events section with a translated title
@@ -57,7 +60,7 @@ and description, a required date, a venue and an image.
 Filter by title and date range. Show the newest events first.
 ```
 
-The assistant asks which roles can access Events and shows you a plan. Once you approve it, the assistant builds the section using the project's conventions.
+The agent asks which roles can access Events and shows you a plan. Once you approve it, the agent builds the section using the project's conventions.
 
 - A Rust model and database migration
 - A sortable admin list with search and filters
