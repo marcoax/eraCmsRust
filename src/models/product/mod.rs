@@ -1,4 +1,4 @@
-use laravel::model::{BelongsTo, Changes, Draft, HasMany, HasOne, model};
+use laravel::model::{BelongsTo, HasMany, HasOne, model};
 use laravel::numeric::Decimal;
 use laravel::time::Timestamp;
 use laravel::validation::{Rule, Validate};

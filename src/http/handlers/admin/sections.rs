@@ -198,6 +198,10 @@ async fn form_page<S: AdminForm>(
         Some(record) => gallery_tab(section, record.id(), user).await?,
         None => None,
     };
+    let warnings = match record {
+        Some(record) => record.warnings().await?,
+        None => Vec::new(),
+    };
 
     Ok(inertia::render(
         "Admin/Edit",
@@ -212,7 +216,11 @@ async fn form_page<S: AdminForm>(
             action,
             "listUrl" => list_url,
             "createUrl" => create_url,
-            "pageUrl" => record.and_then(S::page_url),
+            "pageUrl" => match record {
+                Some(record) => record.page_url().await?,
+                None => None,
+            },
+            warnings,
         },
     )
     .into_response())

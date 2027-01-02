@@ -346,7 +346,7 @@ async fn the_edit_page_shows_the_saved_values(app: Application) -> laravel::Resu
         .equals("action", absolute(&format!("{}?page=3", edit(history.id))))
         .equals("listUrl", absolute(&format!("{LIST}?page=3")))
         .equals("createUrl", absolute(&format!("{CREATE}?page=3")))
-        .equals("pageUrl", absolute("/en/storia"))
+        .equals("pageUrl", absolute("/en/azienda/storia"))
         .scope("values", |values| {
             values
                 .equals("parent_id", company.id)
@@ -1787,8 +1787,13 @@ async fn an_article_keeps_its_stored_reserved_slug_on_update_but_cannot_move_to_
         .assert_inertia()
         .equals("pageUrl", absolute("/en/up"));
 
-    put("api").await.assert_redirect_back_with_errors(&["slug"]);
-    assert_eq!(health.translation_in("en").await?.unwrap().slug.as_deref(), Some("up"));
+    put("api").await.assert_redirect_back_without_errors();
+    assert_eq!(health.translation_in("en").await?.unwrap().slug.as_deref(), Some("api"));
+    app.get("/en/api")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("article.title", "Chi siamo davvero");
 
     Ok(())
 }
@@ -2205,6 +2210,83 @@ async fn a_missing_parent_and_reciprocal_moves_sent_together_are_refused(app: Ap
         links == [Some(second.id), None] || links == [None, Some(first.id)],
         "{links:?}"
     );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_edit_page_warns_of_each_locale_whose_parent_chain_gives_no_address(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let company = Article::compose(ArticleInput::titled("Company")).await?;
+    let history = Article::compose(ArticleInput {
+        parent_id: Some(company.id),
+        secondary: Some(
+            [(
+                "it".into(),
+                ArticleTextInput {
+                    title: sent("Storia"),
+                    ..Default::default()
+                },
+            )]
+            .into(),
+        ),
+        ..ArticleInput::titled("History")
+    })
+    .await?;
+
+    app.get(edit(history.id))
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals(
+            "warnings",
+            json!([{ "key": "form.noAddress", "params": { "locale": "it" } }]),
+        );
+    app.get(edit(company.id))
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals("warnings", json!([]));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_form_disables_home_as_a_parent_and_warns_of_an_address_an_application_route_takes(
+    app: Application,
+) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let home = Article::compose(ArticleInput {
+        slug: sent("home"),
+        ..ArticleInput::titled("Home")
+    })
+    .await?;
+    let news = Article::compose(ArticleInput {
+        slug: sent("news"),
+        ..ArticleInput::titled("News")
+    })
+    .await?;
+    let archive = Article::compose(ArticleInput {
+        parent_id: Some(news.id),
+        ..ArticleInput::titled("Archive")
+    })
+    .await?;
+
+    app.get(edit(archive.id))
+        .with_cookies_from(&login)
+        .await
+        .assert_inertia()
+        .equals(
+            "warnings",
+            json!([{ "key": "form.noAddress", "params": { "locale": "en" } }]),
+        )
+        .satisfies("fields", |fields: Vec<Value>| {
+            parent_options(&fields)
+                .iter()
+                .any(|option| option["value"] == json!(home.id) && option["disabled"] == json!(true))
+        });
 
     Ok(())
 }

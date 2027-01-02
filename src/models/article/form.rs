@@ -4,11 +4,13 @@ use laravel::validation::{InvalidInput, Sometimes};
 use serde_json::{Map, Value, json};
 
 use super::tree::sort_after_children_of;
-use super::{Article, ArticleInput, TEMPLATE_DOMAIN, with_article_write_lock};
+use super::{Article, ArticleInput, ArticleTranslation, HOME_SLUG, TEMPLATE_DOMAIN, with_article_write_lock};
 use crate::admin_fields::resolve_optional;
 use crate::admin_form::{
     self, AdminForm, AdminFormProcessor, AdminSection, FieldKind, FormField, FormTexts, RelationOption,
 };
+use crate::config::website_locales::WebsiteLocales;
+use crate::models::translated_text::{LocaleText, slug_field};
 use crate::models::{AdminUser, Domain, DomainBuilder, HasTree, TranslationBuilder};
 
 impl AdminForm for Article {
@@ -16,7 +18,7 @@ impl AdminForm for Article {
 
     async fn fields(article: Option<&Article>, _: &AdminUser) -> laravel::Result<Vec<FormField>> {
         let spec = Self::field_spec();
-        let parents = FieldKind::tree::<Article>(article.map(|article| article.id)).await?;
+        let parents = super::tree::parent_tree(article.map(|article| article.id)).await?;
         let templates = templates()
             .titles()
             .await?
@@ -45,10 +47,25 @@ impl AdminForm for Article {
         Ok(values)
     }
 
-    fn page_url(&self) -> Option<String> {
-        let path = self.translation.page_path()?;
+    async fn page_url(&self) -> laravel::Result<Option<String>> {
+        let Some(path) = self.primary_page_path().await? else {
+            return Ok(None);
+        };
 
-        Some(format!("{}{path}", laravel::config().app.url))
+        Ok(Some(format!("{}{path}", laravel::config().app.url)))
+    }
+
+    async fn warnings(&self) -> laravel::Result<Vec<admin_form::FormWarning>> {
+        let mut warnings: Vec<admin_form::FormWarning> = self
+            .localized_addresses()
+            .await?
+            .into_iter()
+            .filter(|(_, address)| address.translated && address.path.is_none())
+            .map(|(locale, _)| admin_form::FormWarning::new("form.noAddress").with("locale", locale))
+            .collect();
+        warnings.sort_by(|left, right| left.params["locale"].cmp(&right.params["locale"]));
+
+        Ok(warnings)
     }
 }
 
@@ -110,6 +127,7 @@ impl AdminFormProcessor for Article {
 
     async fn insert(values: &ArticleValues) -> laravel::Result<Self> {
         Article::reject_invalid_parent(None, values.parent_id).await?;
+        Article::reject_home_parent(values.parent_id).await?;
         validate_template(None, values.template_id).await?;
         let sort = match values.sort {
             Some(sort) => sort,
@@ -120,12 +138,18 @@ impl AdminFormProcessor for Article {
 
     async fn change(&mut self, values: &ArticleValues) -> laravel::Result<()> {
         Article::reject_invalid_parent(Some(self.id), values.parent_id).await?;
+        Article::reject_home_parent(values.parent_id).await?;
         validate_template(self.template_id, values.template_id).await?;
+        self.reject_reserved_at_root(values.parent_id).await?;
         update!(self {
             sort: values.sort.unwrap_or(self.sort),
             ..values
         })
         .await
+    }
+
+    async fn write_dependents(&self, values: &ArticleValues) -> laravel::Result<()> {
+        self.sync_translation_parents(values.parent_id).await
     }
 
     async fn create_record(input: ArticleInput, _: &AdminUser) -> laravel::Result<Self> {
@@ -159,15 +183,64 @@ impl Article {
     /// A saved `record` comes back with its Primary Locale text.
     async fn save_form(record: Option<&Article>, input: ArticleInput) -> laravel::Result<Article> {
         let id = record.map(|article| article.id);
+        let submitted = input.clone();
         let save = Self::prepare_save_with(input, |input| ArticleValues::new(id.is_none(), input)).await?;
         with_article_write_lock(async || match id {
             Some(id) => {
-                Article::find_or_fail(id).await?.write_changes(&save).await?;
+                let mut article = Article::find_or_fail(id).await?;
+                article.reject_home_slug_changes(&submitted).await?;
+                article.write_changes(&save).await?;
                 Article::query().with_translation().find_or_fail(id).await
             }
             None => Article::write_new(&save).await,
         })
         .await
+    }
+
+    async fn reject_home_slug_changes(&self, input: &ArticleInput) -> laravel::Result<()> {
+        if !self.is_home().await? {
+            return Ok(());
+        }
+        let texts = ArticleTranslation::query()
+            .filter(ArticleTranslation::article_id.eq(self.id))
+            .get()
+            .await?;
+        let stored = |locale: &str| {
+            texts
+                .iter()
+                .find(|text| text.locale == locale)
+                .and_then(|text| text.slug.as_deref())
+        };
+        let primary = laravel::config().section::<WebsiteLocales>().primary.clone();
+        guard_home_slug(&input.slug, stored(&primary), &slug_field(&primary), false)?;
+        for (locale, panel) in input.secondary.iter().flatten() {
+            guard_home_slug(&panel.slug, stored(locale), &slug_field(locale), panel.is_blank())?;
+        }
+
+        Ok(())
+    }
+}
+
+fn guard_home_slug(
+    submitted: &Sometimes<Option<String>>,
+    stored: Option<&str>,
+    field: &str,
+    removing: bool,
+) -> laravel::Result<()> {
+    let Sometimes::Present(value) = submitted else {
+        return Ok(());
+    };
+    let given = value.as_deref().map(str::trim).filter(|slug| !slug.is_empty());
+    let kept = match (stored, given) {
+        (Some(existing), Some(new)) => existing == new,
+        (Some(_), None) => removing,
+        (None, Some(new)) => new == HOME_SLUG,
+        (None, None) => removing,
+    };
+    if kept {
+        Ok(())
+    } else {
+        Err(InvalidInput::new().with(field, "form.homeSlugProtected").into())
     }
 }
 

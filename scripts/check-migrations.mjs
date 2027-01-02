@@ -9,6 +9,7 @@ const IMPORTS = new Set([
     'self',
     'schema',
     'Transaction',
+    'AssertSqlSafe',
     'Connection',
     'Driver',
     'Lock',
@@ -26,8 +27,14 @@ const codeOf = (source) =>
         (token) => (token.startsWith('/') ? ' ' : '""'),
     );
 
+// Raw schema DDL an index needs when the schema builder has no method for it, such as a partial index.
+const SCHEMA_DDL = /^(?:create (?:unique )?index|drop index(?: if exists)?) /i;
+
 export function violations(source) {
     const found = [];
+    for (const [, sql] of source.matchAll(/AssertSqlSafe\(\s*"((?:\\.|[^"\\])*)"\s*\)/g)) {
+        if (!SCHEMA_DDL.test(sql)) found.push(`raw statement: ${sql}`);
+    }
     const code = codeOf(source).replace(/\buse\s+([^;]+);/g, (statement, tree) => {
         const names = tree.match(/\w+|\*/g) ?? [];
         if (names[0] !== 'laravel' || names.some((name) => !IMPORTS.has(name))) {
@@ -45,8 +52,15 @@ export function violations(source) {
     for (const [, connection] of code.matchAll(
         /(\w+)\s*:\s*&\s*(?:mut\s+)?(?:[\w:]*::)?(?:Transaction|Connection)\b/g,
     )) {
+        const withoutSchemaDdl = code.replace(
+            new RegExp(
+                String.raw`\b${connection}\.query\(\s*AssertSqlSafe\(\s*""\s*,?\s*\)\s*\)\s*\.statement\(\s*\)`,
+                'g',
+            ),
+            '',
+        );
         const uses = new RegExp(String.raw`\b${connection}\b(?!\s*(?::|\.\s*(?:schema|driver)\s*\(\s*\)))[^\n;]*`, 'g');
-        for (const [use] of code.matchAll(uses)) found.push(use.trim());
+        for (const [use] of withoutSchemaDdl.matchAll(uses)) found.push(use.trim());
     }
     return found;
 }

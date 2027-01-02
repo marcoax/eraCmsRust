@@ -142,10 +142,6 @@ impl LanguageLink {
     }
 }
 
-pub(crate) async fn missing(_request: Request) -> laravel::Result<WebsitePage> {
-    Err(laravel::abort(404))
-}
-
 #[middleware]
 async fn missing_page_links(request: Request, next: Next) -> laravel::Result<Response> {
     let config = laravel::config();

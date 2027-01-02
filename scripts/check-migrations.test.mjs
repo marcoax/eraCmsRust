@@ -44,6 +44,15 @@ describe('schema-only migrations', () => {
                 /* Role::query() */
                 tx.schema().alter("posts", |table| { table.string("note").default("Role::all() // x"); }).await`),
         ],
+        [
+            'a partial index the schema builder cannot declare',
+            migration(
+                `tx.query(AssertSqlSafe("CREATE UNIQUE INDEX posts_slug ON posts (slug) WHERE parent_id IS NULL"))
+                    .statement()
+                    .await`,
+                'use laravel::db::{AssertSqlSafe, Transaction};',
+            ),
+        ],
     ])('allows %s', (_, source) => {
         expect(violations(source)).toEqual([]);
     });
@@ -68,6 +77,17 @@ describe('schema-only migrations', () => {
         ['an included file', migration('include!("roles.rs")')],
         ['another module', 'mod roles;\nlaravel::cache::tables!();'],
     ])('refuses %s', (_, source) => {
+        expect(violations(source)).not.toEqual([]);
+    });
+});
+
+describe('raw statements', () => {
+    it('refuses a write passed as raw SQL', () => {
+        const source = migration(
+            'tx.query(AssertSqlSafe("UPDATE posts SET slug = 1")).statement().await',
+            'use laravel::db::{AssertSqlSafe, Transaction};',
+        );
+
         expect(violations(source)).not.toEqual([]);
     });
 });

@@ -231,7 +231,8 @@
         "copyFailed": "Unable to copy",
         "metricValueInvalid": "The value must be a whole number from -2,147,483,648 to 2,147,483,647.",
         "searchByTags": "Search by tags",
-        "ean13Taken": "The EAN13 code has already been taken."
+        "ean13Taken": "The EAN13 code has already been taken.",
+        "homeProtected": "Home cannot be deleted."
     },
     "dialog": {
         "deleteItem": "Delete item",
@@ -428,7 +429,12 @@
         "quantityStepHint": "interval by which customers can increase the quantity",
         "minQuantityHint": "minimum quantity that must be added to the cart",
         "maxQuantityHint": "maximum quantity that can be added to the cart - leave empty to ignore",
-        "media": "Media"
+        "media": "Media",
+        "noAddress": "No public address in {{locale}}: check its slug, its parents' translations and that no website page uses that address.",
+        "homeCannotBeParent": "Home cannot be chosen as a parent.",
+        "homeCannotDeactivate": "An active Home cannot be unpublished.",
+        "homeCannotMove": "Home cannot be moved under a parent.",
+        "homeSlugProtected": "Home cannot be given another slug."
     },
     "seo": {
         "title": "Seo Title",

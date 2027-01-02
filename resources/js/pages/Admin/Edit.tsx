@@ -5,7 +5,7 @@ import { type FormEvent, type ReactNode, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import AdminForm, { type AdminFormValues, FORM_TABS, firstError } from '../../components/admin/form/AdminForm';
-import type { FormField, FormTab } from '../../components/admin/form/types';
+import type { FormField, FormTab, FormWarning } from '../../components/admin/form/types';
 import type { Gallery } from '../../components/admin/media/gallery';
 import GalleryTab from '../../components/admin/media/GalleryTab';
 import { sameValues, useUnsavedChangesWarning } from '../../components/admin/form/useUnsavedChangesWarning';
@@ -31,6 +31,8 @@ type Props = {
     pageUrl: string | null;
     /** The Website Locales, the Primary Locale first. */
     locales: string[];
+    /** Warnings about the saved record. */
+    warnings: FormWarning[];
 };
 
 const TAB_TRIGGER =
@@ -106,6 +108,7 @@ function EditForm({
     createUrl,
     pageUrl,
     locales,
+    warnings,
     tabState,
     onSaved,
 }: Props & {
@@ -209,6 +212,13 @@ function EditForm({
             </div>
             <main id="edit-main" className="px-page pb-28 lg:pb-12">
                 <div className="flex flex-col gap-5">
+                    {warnings.length > 0 && (
+                        <div role="alert" className="alert alert-warning">
+                            {warnings.map((warning, index) => (
+                                <p key={`${warning.key}-${index}`}>{t(warning.key, warning.params)}</p>
+                            ))}
+                        </div>
+                    )}
                     <div
                         role="tablist"
                         className="flex items-center gap-1 overflow-x-auto shadow-[inset_0_-1px_0_var(--color-border)]"

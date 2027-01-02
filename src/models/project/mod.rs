@@ -1,4 +1,4 @@
-use laravel::model::{BelongsTo, BelongsToMany, Changes, Draft, HasMany, HasOne, model};
+use laravel::model::{BelongsTo, BelongsToMany, HasMany, HasOne, model};
 use laravel::time::Timestamp;
 use laravel::validation::{Rule, Validate};
 

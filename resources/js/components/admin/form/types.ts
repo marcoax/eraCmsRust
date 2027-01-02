@@ -70,6 +70,9 @@ export type FormField = {
  */
 export type StoredFile = { name: string; url: string | null; thumbnail: string | null };
 
+/** A warning above a form, translated with its Label key and parameters. */
+export type FormWarning = { key: 'form.noAddress'; params: { locale: string } };
+
 export type FormTab = 'content' | 'seo';
 
 export type FieldKind =

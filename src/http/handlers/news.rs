@@ -212,6 +212,7 @@ async fn list_article(locale: &str) -> laravel::Result<Option<ArticleTranslation
         .for_locale(locale)
         .published()
         .by_slug(&slug)
+        .filter(ArticleTranslation::parent_id.is_null())
         .with(ArticleTranslation::article)
         .first()
         .await

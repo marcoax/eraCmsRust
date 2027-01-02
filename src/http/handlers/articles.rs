@@ -1,9 +1,6 @@
-use std::borrow::Cow;
-
 use laravel::head;
 use laravel::inertia::props;
 use laravel::prelude::*;
-use percent_encoding::percent_decode_str;
 
 use crate::admin_form::AdminSection;
 use crate::config::media::MEDIUM;
@@ -11,39 +8,37 @@ use crate::config::website_locales::WebsiteLocales;
 use crate::http::page_meta::content_page_meta;
 use crate::http::website_media::{Gallery, SideMedia};
 use crate::http::website_page::{Destinations, WebsitePage};
-use crate::models::{
-    Article, ArticleBuilder, ArticleTranslation, ArticleTranslationBuilder, HOME_SLUG, Media, TranslationQuery,
-    drop_blank, is_reserved_slug,
-};
+use crate::models::{Article, ArticleTranslation, HOME_SLUG, Media, drop_blank, path_from_chain};
 
 /// An Article's page on the website.
 ///
-/// Home has its own address, the root of the Website Locale, so its slug is not a page of its own.
-/// With a single Website Locale this is the web fallback, which has no `{slug}` parameter, so the slug is the whole
-/// path, percent-decoded as route parameters are. A reserved slug belongs to another route there, even encoded.
-/// A decoded NUL is no slug: PostgreSQL refuses it in text, so it never reaches the lookup.
+/// Home has its own address, the root of the Website Locale. Every other Article is resolved from the root, one path
+/// segment and translation lookup at a time, in the locale of the request. With several Website Locales the fallback
+/// only answers paths under one of them.
 pub(crate) async fn show(request: Request) -> laravel::Result<WebsitePage> {
     let config = laravel::config();
     let locales = config.section::<WebsiteLocales>();
     let (locale, path) = locales.for_path(request.path());
-    let slug = match request.route("slug") {
-        Some(slug) => Cow::Borrowed(slug),
-        None => fallback_slug(path)?,
+    if locales.is_multilingual() {
+        let first = request
+            .path()
+            .strip_prefix('/')
+            .and_then(|path| path.split('/').next())
+            .unwrap_or_default();
+        laravel::abort_if(!locales.locales.iter().any(|code| code == first), 404)?;
+    }
+    let Some(chain) = ArticleTranslation::resolve_path(locale, path).await? else {
+        return Err(laravel::abort(404));
     };
-    laravel::abort_if(slug == HOME_SLUG || slug.contains('\0'), 404)?;
-    let article = Article::query()
-        .published(locale)
-        .has_where(
-            Article::translations,
-            ArticleTranslation::locale.eq(locale) & ArticleTranslation::slug.eq(slug.as_ref()),
-        )
-        .with(Article::translations)
-        .first()
-        .await?
-        .or_abort(404)?;
-    let texts = &article.translations;
-    let text = texts.iter().find(|text| text.locale == locale).or_abort(404)?;
-    let parent = parent_crumb(article.parent_id, locale).await?;
+    let Some(text) = chain.last().cloned() else {
+        return Err(laravel::abort(404));
+    };
+    let ids: Vec<u64> = chain.iter().map(|text| text.article_id).collect();
+    let articles = Article::query().filter(Article::id.is_in(ids.as_slice())).get().await?;
+    let Some(article) = articles.iter().find(|article| article.id == text.article_id).cloned() else {
+        return Err(laravel::abort(404));
+    };
+    let parent = parent_crumb(&chain, &articles, locale);
     let gallery = Gallery::of(Article::SECTION, text.article_id, locale).await?;
     let side = side_media(&article, &gallery).await?;
     let grid = gallery.grid().await?;
@@ -55,13 +50,19 @@ pub(crate) async fn show(request: Request) -> laravel::Result<WebsitePage> {
         },
         None => None,
     };
-    let url = text.page_path().map(|path| format!("{}{path}", request.origin()));
+    let paths = article.localized_paths().await?;
+    let url = paths
+        .get(locale)
+        .cloned()
+        .flatten()
+        .map(|path| format!("{}{path}", request.origin()));
+    let destinations = |code: &str| paths.get(code).cloned().flatten();
 
-    head::merge(content_page_meta(text.into(), None));
+    head::merge(content_page_meta((&text).into(), None));
 
     Ok(WebsitePage::render(
         &request,
-        Destinations::Record(&|code| texts.iter().find(|text| text.locale == code)?.page_path()),
+        Destinations::Record(&destinations),
         &[],
         "Article",
         props! {
@@ -126,35 +127,22 @@ async fn side_media(article: &Article, gallery: &Gallery) -> laravel::Result<Sid
     Ok(side)
 }
 
-/// The parent's title and address for the breadcrumb, when the parent has a page in this Website Locale.
-///
-/// Home already opens the breadcrumb, so it is not repeated as a parent.
-async fn parent_crumb(parent_id: Option<u64>, locale: &str) -> laravel::Result<Option<(String, String)>> {
-    let Some(parent_id) = parent_id else {
-        return Ok(None);
-    };
-    let Some(parent) = ArticleTranslation::query()
-        .for_locale(locale)
-        .published()
-        .filter(ArticleTranslation::article_id.eq(parent_id))
-        .first()
-        .await?
-    else {
-        return Ok(None);
-    };
-    if parent.slug.as_deref() == Some(HOME_SLUG) {
-        return Ok(None);
+/// The parent's title and address for the breadcrumb, when the parent is Published and has a page in this Website
+/// Locale. Home already opens the breadcrumb, so it is not repeated as a parent.
+fn parent_crumb(chain: &[ArticleTranslation], articles: &[Article], locale: &str) -> Option<(String, String)> {
+    if chain.len() < 2 {
+        return None;
     }
+    let parent = &chain[chain.len() - 2];
+    let parent_article = articles.iter().find(|article| article.id == parent.article_id)?;
+    if !parent_article.is_active {
+        return None;
+    }
+    if parent_article.parent_id.is_none() && parent.slug.as_deref() == Some(HOME_SLUG) {
+        return None;
+    }
+    let refs: Vec<&ArticleTranslation> = chain[..chain.len() - 1].iter().collect();
+    let url = path_from_chain(&refs, locale)?;
 
-    Ok(parent.page_path().map(|url| (parent.title, url)))
-}
-
-/// A path of exactly one segment, as the route parameter `{slug}` matches one, with no `/` once decoded either; a
-/// path that is no UTF-8 is no page, as for route parameters.
-fn fallback_slug(path: &str) -> laravel::Result<Cow<'_, str>> {
-    let segment = path.strip_prefix('/').unwrap_or(path);
-    let slug = percent_decode_str(segment).decode_utf8().ok().or_abort(404)?;
-    laravel::abort_if(slug.contains('/') || is_reserved_slug(&slug), 404)?;
-
-    Ok(slug)
+    Some((parent.title.clone(), url))
 }

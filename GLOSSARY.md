@@ -45,7 +45,7 @@ _Avoid_: Admin URL, backend path
 ## Content
 
 **Article**:
-A page of website content, always carrying its text in the Primary Locale and optionally in each Secondary Locale. An Article may sit under another Article, forming a hierarchy without cycles; an Article with children cannot be deleted.
+A page of website content, always carrying its text in the Primary Locale and optionally in each Secondary Locale. An Article may sit under another Article, forming a hierarchy without cycles; an Article with children cannot be deleted. Its public address joins the slugs from its root Article down to it, in one Website Locale; siblings, and root Articles among themselves, never share a slug.
 _Avoid_: Page, post
 
 **Published**:

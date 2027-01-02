@@ -90,7 +90,7 @@ async fn log_in(app: &Application) -> laravel::Result<TestResponse> {
 
 async fn assert_every_page_opens(app: &Application) -> laravel::Result<()> {
     for text in ArticleTranslation::query().get().await? {
-        let address = text.page_path().expect("a sample page has an address");
+        let address = text.page_path().await?.expect("a sample page has an address");
         app.get(&address)
             .await
             .assert_ok()
@@ -198,7 +198,7 @@ async fn the_sample_content_is_connected_on_the_website_and_in_the_admin(app: Ap
     let login = log_in(&app).await?;
 
     assert_every_page_opens(&app).await?;
-    app.get("/it/per-iniziare")
+    app.get("/it/azienda/per-iniziare")
         .await
         .assert_inertia()
         .equals("parent.title", "Il progetto");
@@ -649,9 +649,9 @@ type Links = &'static [(&'static str, &'static str)];
 const ENGLISH_MENU: Links = &[
     ("Home", "/en/"),
     ("About eraCms", "/en/company"),
-    ("Getting started", "/en/getting-started"),
-    ("Page with an image", "/en/page-with-image"),
-    ("Page with a document", "/en/page-with-document"),
+    ("Getting started", "/en/company/getting-started"),
+    ("Page with an image", "/en/company/page-with-image"),
+    ("Page with a document", "/en/company/page-with-document"),
     ("News", "/en/news"),
     ("Contacts", "/en/contacts"),
     ("Installation Guide", INSTALLATION_GUIDE_URL),
@@ -659,9 +659,9 @@ const ENGLISH_MENU: Links = &[
 const ITALIAN_MENU: Links = &[
     ("Home", "/it/"),
     ("Il progetto", "/it/azienda"),
-    ("Per iniziare", "/it/per-iniziare"),
-    ("Pagina con immagine", "/it/pagina-con-immagine"),
-    ("Pagina con documento", "/it/pagina-con-documento"),
+    ("Per iniziare", "/it/azienda/per-iniziare"),
+    ("Pagina con immagine", "/it/azienda/pagina-con-immagine"),
+    ("Pagina con documento", "/it/azienda/pagina-con-documento"),
     ("News", "/it/news"),
     ("Contatti", "/it/contatti"),
     ("Guida all’installazione", INSTALLATION_GUIDE_URL),

@@ -1,7 +1,11 @@
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use crate::common::login;
 use app::http::website_menu::{MainMenuPolicy, Untranslated, main_menu_with};
 use app::models::{Article, ArticleInput, ArticleTextInput, Setting, sent};
 use app::seeders;
+use laravel::db;
 use laravel::model::update;
 use laravel::testing::prelude::*;
 
@@ -134,7 +138,7 @@ async fn an_entry_has_its_parent_and_the_menu_title_before_the_title(app: Applic
     })
     .await?;
 
-    app.get("/en/team")
+    app.get("/en/about-us/team")
         .await
         .assert_ok()
         .assert_inertia()
@@ -142,7 +146,7 @@ async fn an_entry_has_its_parent_and_the_menu_title_before_the_title(app: Applic
             "mainMenu",
             json!([
                 {"id": parent.id, "parentId": null, "label": "About", "title": "About", "href": "/en/about-us"},
-                {"id": child.id, "parentId": parent.id, "label": "team", "title": "Our team", "href": "/en/team"},
+                {"id": child.id, "parentId": parent.id, "label": "team", "title": "Our team", "href": "/en/about-us/team"},
             ]),
         )
         .equals("currentArticle", json!({"id": child.id, "parentId": parent.id}));
@@ -268,12 +272,15 @@ async fn an_inactive_parent_takes_its_branch_unless_its_children_are_promoted(ap
         ..Default::default()
     };
     // The grandchild stays a third level Article, promotion or not.
-    assert_eq!(italian_menu(promoting).await?, [linked(&child, None, "child")]);
+    assert_eq!(
+        italian_menu(promoting).await?,
+        [linked(&child, None, "hidden-it/child")]
+    );
 
     let [menu, support] = addresses(&app, "it").await;
     assert!(menu.is_empty());
-    assert_eq!(support, ["/it/child-it"]);
-    app.get("/it/child-it").await.assert_ok();
+    assert_eq!(support, ["/it/hidden-it/child-it"]);
+    app.get("/it/hidden-it/child-it").await.assert_ok();
 
     Ok(())
 }
@@ -293,19 +300,14 @@ async fn an_untranslated_parent_is_skipped_promoted_past_or_shown_as_a_label(_ap
     };
 
     assert_eq!(italian_menu(MainMenuPolicy::default()).await?, []);
-    assert_eq!(
-        italian_menu(with(Untranslated::PromoteChildren)).await?,
-        [linked(&child, None, "child")]
-    );
+    assert_eq!(italian_menu(with(Untranslated::PromoteChildren)).await?, []);
     assert_eq!(
         italian_menu(with(Untranslated::GroupingLabel)).await?,
-        [
-            (untranslated.id, None, None),
-            linked(&child, Some(&untranslated), "child"),
-        ]
+        [(untranslated.id, None, None)]
     );
     let label = serde_json::to_value(main_menu_with("it", with(Untranslated::GroupingLabel)).await?)?;
     assert_eq!(label[0]["label"], format!("Senza titolo #{}", untranslated.id));
+    assert_eq!(label.as_array().expect("a list").len(), 1);
 
     Ok(())
 }
@@ -355,6 +357,66 @@ async fn a_stored_cycle_stays_out_of_the_main_menu_and_is_not_repaired(_app: App
         [linked(&sound, None, "sound")]
     );
     assert_eq!(Article::find_or_fail(first.id).await?.parent_id, Some(second.id));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_menu_links_each_article_to_the_address_its_page_has(app: Application) -> laravel::Result<()> {
+    let item = |parent: Option<&Article>, slug: &str| ArticleInput {
+        parent_id: parent.map(|parent| parent.id),
+        top_menu: Some(true),
+        ..page(slug)
+    };
+    let news = Article::compose(item(None, "news")).await?;
+    Article::compose(item(Some(&news), "archive")).await?;
+    let company = Article::compose(item(None, "company")).await?;
+    let history = Article::compose(item(Some(&company), "history")).await?;
+    Article::compose(item(Some(&history), "origins")).await?;
+    Article::compose(item(None, "services")).await?;
+    let covered = Article::compose(item(Some(&news), "events")).await?;
+    Article::compose(item(Some(&covered), "fairs")).await?;
+
+    let queries = Arc::new(AtomicUsize::new(0));
+    let seen = Arc::clone(&queries);
+    db::listen(move |_| {
+        seen.fetch_add(1, Ordering::Relaxed);
+    });
+    let entries = serde_json::to_value(main_menu_with("en", MainMenuPolicy::default()).await?)?;
+    let first = queries.swap(0, Ordering::Relaxed);
+
+    let mut links: Vec<&str> = entries
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|entry| entry["href"].as_str())
+        .collect();
+    links.sort_unstable();
+    assert_eq!(
+        links,
+        ["/en/company", "/en/company/history", "/en/news", "/en/services"]
+    );
+
+    Article::compose(item(Some(&history), "people")).await?;
+    Article::compose(item(Some(&company), "offices")).await?;
+    queries.store(0, Ordering::Relaxed);
+    main_menu_with("en", MainMenuPolicy::default()).await?;
+    assert_eq!(queries.load(Ordering::Relaxed), first);
+
+    let listed = |parent: &Article, slug: &str| ArticleInput {
+        parent_id: Some(parent.id),
+        footer_menu: Some(true),
+        top_menu: Some(false),
+        ..page(slug)
+    };
+    let covered = Article::compose(listed(&news, "talks")).await?;
+    Article::compose(listed(&covered, "shows")).await?;
+    app.get("/en/company")
+        .await
+        .assert_inertia()
+        .satisfies("footer.supportLinks", |entries: Vec<serde_json::Value>| {
+            entries.len() == 1 && entries[0]["href"] == "/en/news/talks/shows"
+        });
 
     Ok(())
 }

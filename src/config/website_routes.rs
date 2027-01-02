@@ -40,6 +40,27 @@ impl RoutePattern {
         Self { key, tail }
     }
 
+    /// Whether `segments` is one path this route handles in `locale`: its placeholders match one segment each.
+    pub(crate) fn matches(&self, locale: &str, segments: &[&str]) -> bool {
+        let Some(translated) = translated_path(&PATHS, locale, self.key) else {
+            return false;
+        };
+        let pattern = if self.tail.is_empty() {
+            translated.to_owned()
+        } else {
+            format!("{translated}{}", self.tail)
+        };
+        let expected: Vec<&str> = pattern.split('/').collect();
+        expected.len() == segments.len()
+            && expected.iter().zip(segments).all(|(expected, segment)| {
+                if expected.starts_with('{') && expected.ends_with('}') {
+                    !segment.is_empty() && !segment.contains('/')
+                } else {
+                    expected == segment
+                }
+            })
+    }
+
     /// The path in `locale`, without slashes around it, in English where `locale` does not translate it. `None` when a
     /// segment has no slug or the path is longer than a permalink may be: an address with a hole would lead nowhere.
     pub(crate) fn resolve(&self, locale: &str, slugs: &[(&str, &str)]) -> Option<String> {
@@ -69,8 +90,19 @@ fn translated_path<'a>(paths: &'a Paths, locale: &str, key: &str) -> Option<&'a 
     catalog_translation(locale, |code| paths.get(code)?.get(key).map(String::as_str))
 }
 
+/// Whether an Article's path is one an explicit application route handles, other than the Article standing for the
+/// News or Contacts pages.
+pub(crate) fn hidden_by_application_route(locale: &str, relative: &str) -> bool {
+    let segments: Vec<&str> = relative.split('/').collect();
+    if CONTACTS.matches(locale, &segments) || NEWS_LIST.matches(locale, &segments) {
+        return false;
+    }
+
+    NEWS.matches(locale, &segments) || NEWS_TAG.matches(locale, &segments)
+}
+
 /// Whether the slug stands as one path segment: it has the characters the slug fields accept.
-fn is_segment(slug: &str) -> bool {
+pub(crate) fn is_segment(slug: &str) -> bool {
     !slug.is_empty()
         && slug
             .bytes()

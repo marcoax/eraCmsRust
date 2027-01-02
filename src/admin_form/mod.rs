@@ -20,10 +20,12 @@ use serde_json::{Map, Value};
 
 pub use copy::copy_values;
 pub use fields::{
-    FieldKind, FormField, FormTab, RelationOption, SORT_CLASS, WHOLE_ROW, coordinates, load_maps_key, shown,
+    FieldKind, FormField, FormTab, FormWarning, RelationOption, SORT_CLASS, WHOLE_ROW, coordinates, load_maps_key,
+    shown,
 };
 pub use gallery::{Galleries, GalleryTab, PUBLISHERS, delete_with_gallery, galleries, gallery_tab, upload_limits};
 pub use media::{Cropper, ImageCrop, MediaUpload, SQUARE_CROPPER, StoredFile, image_crop, media_upload, media_uploads};
+pub(crate) use parent_tree::parent_tree_with;
 pub use parent_tree::{TreeOption, flat_options, parent_tree};
 pub use processor::{AdminFormProcessor, FormTexts, PreparedSave, TranslatedRecord, submitted_media_claims};
 
@@ -115,8 +117,13 @@ pub trait AdminForm: AdminSection {
     }
 
     /// The record's page on the website, for the form's preview.
-    fn page_url(&self) -> Option<String> {
-        None
+    fn page_url(&self) -> impl Future<Output = laravel::Result<Option<String>>> + Send {
+        async { Ok(None) }
+    }
+
+    /// Warnings the form shows above its fields for a saved record.
+    fn warnings(&self) -> impl Future<Output = laravel::Result<Vec<FormWarning>>> + Send {
+        async { Ok(Vec::new()) }
     }
 }
 

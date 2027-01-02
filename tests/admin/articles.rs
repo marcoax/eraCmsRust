@@ -492,15 +492,11 @@ async fn the_switch_publishes_and_unpublishes_an_article_and_the_home_follows(ap
         .with_cookies_from(&login)
         .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
         .form([("is_active", "false")])
-        .follow_redirects()
         .await
-        .assert_inertia()
-        .flash(
-            "notice",
-            json!({ "kind": "success", "label": "message.dataUpdated", "params": {} }),
-        );
-    assert!(!Article::find_or_fail(home.id).await?.is_active);
-    app.get("/en/").await.assert_inertia().component("ComingSoon");
+        .assert_redirect_to(LIST)
+        .assert_invalid_messages(&[("is_active", "form.homeCannotDeactivate")]);
+    assert!(Article::find_or_fail(home.id).await?.is_active);
+    app.get("/en/").await.assert_inertia().component("Home");
 
     Ok(())
 }
@@ -798,6 +794,36 @@ async fn every_write_without_a_valid_csrf_token_is_refused(app: Application) -> 
     }
 
     assert_eq!(Article::find_or_fail(contacts.id).await?.sort, 4);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn home_is_not_deleted_from_the_list_alone_or_in_a_selection(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let home = Article::compose(ArticleInput {
+        is_active: true,
+        slug: sent("home"),
+        ..article("Home", 0)
+    })
+    .await?;
+    let id = home.id.to_string();
+
+    app.delete(row(home.id))
+        .from(LIST)
+        .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+        .await
+        .assert_redirect_to(LIST);
+    assert!(exists(home.id).await?);
+    app.delete(LIST)
+        .from(LIST)
+        .with_cookies_from(&login)
+        .header("X-CSRF-TOKEN", login.cookie("XSRF-TOKEN").unwrap())
+        .form([("ids[]", id.as_str())])
+        .await
+        .assert_redirect_to(LIST);
+    assert!(exists(home.id).await?);
 
     Ok(())
 }

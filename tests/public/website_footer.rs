@@ -167,7 +167,7 @@ async fn a_blank_title_removes_the_links_to_that_language_alone(app: Application
         ..page("child", "figlio")
     })
     .await?;
-    let linked = app.get("/it/figlio").await;
+    let linked = app.get("/it/riservatezza/figlio").await;
     linked
         .assert_ok()
         .assert_inertia()
@@ -178,20 +178,13 @@ async fn a_blank_title_removes_the_links_to_that_language_alone(app: Application
 
     let mut text = parent.translation_in("en").await?.unwrap();
     update!(text { title: " \t" }).await?;
-    app.get("/it/figlio")
+    app.get("/it/riservatezza/figlio")
         .await
         .assert_inertia()
         .equals("footer.privacyUrl", "/it/riservatezza")
         .has("mainMenu.0")
         .has("footer.supportLinks.0")
         .has("parent");
-    app.get("/en/child")
-        .await
-        .assert_ok()
-        .assert_inertia()
-        .missing("footer.privacyUrl")
-        .missing("mainMenu.0")
-        .missing("footer.supportLinks.0")
-        .missing("parent");
+    app.get("/en/privacy/child").await.assert_not_found();
     Ok(())
 }

@@ -161,17 +161,17 @@ pub(crate) async fn about(locale: &str) -> laravel::Result<Option<Feature>> {
     } else {
         ABOUT_SLUG
     };
-    let Some(text) = ArticleTranslation::page_by_primary_slug(locale, slug).await? else {
+    let Some(text) = ArticleTranslation::resolve_primary_path(locale, slug).await? else {
         return Ok(None);
     };
-    let href = text.page_path();
+    let href = text.page_path().await?;
 
     feature(text, href).await.map(Some)
 }
 
 /// The button follows the Article's `link`, where About leads to its own page.
 pub(crate) async fn banner(locale: &str) -> laravel::Result<Option<Feature>> {
-    let Some(text) = ArticleTranslation::page_by_primary_slug(locale, BANNER_SLUG).await? else {
+    let Some(text) = ArticleTranslation::resolve_primary_path(locale, BANNER_SLUG).await? else {
         return Ok(None);
     };
     let link = Article::find(text.article_id).await?.and_then(|article| article.link);

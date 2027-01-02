@@ -1,9 +1,13 @@
 use std::collections::BTreeMap;
 use std::io::Cursor;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use crate::common::{absolute, assert_hreflang};
 use app::admin_form::AdminSection;
-use app::models::{Article, ArticleInput, ArticleTextInput, DOCS, Domain, IMAGES, Media, MediaTranslation, sent};
+use app::models::{
+    Article, ArticleInput, ArticleTextInput, ArticleTranslation, DOCS, Domain, IMAGES, Media, MediaTranslation, sent,
+};
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 use laravel::validation::Sometimes::Present;
@@ -195,8 +199,8 @@ async fn the_breadcrumb_passes_through_a_parent_with_a_page_in_the_website_local
     .await?;
 
     for (path, title, url) in [
-        ("/en/history", "About us", "/en/about-us"),
-        ("/it/storia", "Azienda", "/it/azienda"),
+        ("/en/about-us/history", "About us", "/en/about-us"),
+        ("/it/azienda/storia", "Azienda", "/it/azienda"),
     ] {
         app.get(path)
             .await
@@ -224,24 +228,34 @@ async fn the_breadcrumb_skips_a_parent_without_a_page(app: Application) -> larav
         ..Default::default()
     })
     .await?;
-    for (parent, slug) in [(hidden.id, "under-hidden"), (home.id, "under-home")] {
-        Article::compose(ArticleInput {
-            is_active: true,
-            parent_id: Some(parent),
-            slug: sent(slug),
-            title: Some(slug.into()),
-            ..Default::default()
-        })
-        .await?;
-    }
+    Article::compose(ArticleInput {
+        is_active: true,
+        parent_id: Some(hidden.id),
+        slug: sent("under-hidden"),
+        title: Some("Under hidden".into()),
+        ..Default::default()
+    })
+    .await?;
+    create!(Article {
+        is_active: true,
+        parent_id: Some(home.id),
+        translation: ArticleTranslation {
+            locale: "en",
+            title: "Under home",
+            slug: Some("under-home".to_owned()),
+        },
+    })
+    .await?;
 
-    for path in ["/en/under-hidden", "/en/under-home"] {
-        app.get(path)
-            .await
-            .assert_ok()
-            .assert_inertia()
-            .component("Article")
-            .missing("parent");
+    app.get("/en/about-us/under-hidden")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Article")
+        .missing("parent");
+    app.get("/en/under-hidden").await.assert_not_found();
+    for path in ["/en/under-home", "/en/home/under-home"] {
+        app.get(path).await.assert_not_found();
     }
 
     Ok(())
@@ -262,15 +276,14 @@ async fn the_breadcrumb_skips_a_published_parent_without_text_in_the_website_loc
     })
     .await?;
 
-    app.get("/it/storia")
+    app.get("/it/storia").await.assert_not_found();
+    app.get("/it/azienda/storia").await.assert_not_found();
+    app.get("/en/history").await.assert_not_found();
+    app.get("/en/about-us/history")
         .await
         .assert_ok()
         .assert_inertia()
         .component("Article")
-        .missing("parent");
-    app.get("/en/history")
-        .await
-        .assert_inertia()
         .equals("parent.url", "/en/about-us");
 
     Ok(())
@@ -673,5 +686,217 @@ async fn a_blank_translation_has_no_page_or_language_link(app: Application) -> l
     let page = app.get("/en/about-us").await;
     page.assert_ok().assert_inertia().missing("websiteLocales.1");
     assert_hreflang(&page, &[("en", "/en/about-us"), ("x-default", "/en/about-us")]);
+    Ok(())
+}
+
+fn nested(parent: Option<&Article>, slug: &str, italian_slug: &str) -> ArticleInput {
+    ArticleInput {
+        is_active: true,
+        parent_id: parent.map(|parent| parent.id),
+        slug: sent(slug),
+        secondary: italian(italian_slug, italian_slug),
+        ..ArticleInput::titled(slug)
+    }
+}
+
+#[laravel::test]
+async fn a_nested_article_answers_only_at_its_full_path_in_each_locale(app: Application) -> laravel::Result<()> {
+    let company = Article::compose(nested(None, "company", "azienda")).await?;
+    let history = Article::compose(nested(Some(&company), "history", "storia")).await?;
+    Article::compose(nested(Some(&history), "origins", "origini")).await?;
+    Article::compose(nested(None, "services", "servizi")).await?;
+
+    for path in [
+        "/en/company",
+        "/en/company/history",
+        "/en/company/history/origins",
+        "/it/azienda/storia/origini",
+    ] {
+        app.get(path)
+            .await
+            .assert_ok()
+            .assert_inertia()
+            .equals("article.url", absolute(path));
+    }
+    assert_hreflang(
+        &app.get("/en/company/history/origins").await,
+        &[
+            ("en", "/en/company/history/origins"),
+            ("it", "/it/azienda/storia/origini"),
+            ("x-default", "/en/company/history/origins"),
+        ],
+    );
+    for path in [
+        "/en/history",
+        "/en/origins",
+        "/en/services/history",
+        "/en/company/origins",
+        "/en/history/origins",
+        "/en/company//history",
+        "/en/company%2Fhistory",
+        "/en/company/history%2Forigins",
+        "/en/company/hist%00ory",
+        "/en/company/storia",
+        "/it/azienda/history",
+        "/company/history",
+    ] {
+        app.get(path).await.assert_not_found();
+    }
+
+    Ok(())
+}
+
+#[laravel::test(app = crate::common::single_website_locale)]
+async fn a_single_website_locale_resolves_nested_paths_with_reserved_words_below_the_root(
+    app: Application,
+) -> laravel::Result<()> {
+    let parent = |parent: Option<&Article>, slug: &str| ArticleInput {
+        is_active: true,
+        parent_id: parent.map(|parent| parent.id),
+        slug: sent(slug),
+        ..ArticleInput::titled(slug)
+    };
+    let company = Article::compose(parent(None, "company")).await?;
+    let admin = Article::compose(parent(Some(&company), "api")).await?;
+    Article::compose(parent(Some(&admin), "guide")).await?;
+
+    for path in ["/company", "/company/api", "/company/api/guide", "/company/%61pi"] {
+        app.get(path).await.assert_ok().assert_inertia().component("Article");
+    }
+    for path in ["/api", "/%61pi", "/company/guide", "/company//api"] {
+        app.get(path).await.assert_not_found();
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn renaming_an_ancestor_moves_the_addresses_of_its_descendants(app: Application) -> laravel::Result<()> {
+    let mut company = Article::compose(nested(None, "company", "azienda")).await?;
+    Article::compose(nested(Some(&company), "history", "storia")).await?;
+
+    company
+        .revise(ArticleInput {
+            slug: sent("firm"),
+            ..ArticleInput::titled("company")
+        })
+        .await?;
+
+    app.get("/en/firm/history").await.assert_ok();
+    app.get("/en/company/history").await.assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_inactive_translated_ancestor_leaves_its_descendant_reachable(app: Application) -> laravel::Result<()> {
+    let company = Article::compose(ArticleInput {
+        is_active: false,
+        ..nested(None, "company", "azienda")
+    })
+    .await?;
+    Article::compose(nested(Some(&company), "history", "storia")).await?;
+
+    app.get("/en/company").await.assert_not_found();
+    app.get("/en/company/history")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .missing("parent");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_ancestor_without_a_translation_blocks_the_path_in_that_locale_only(
+    app: Application,
+) -> laravel::Result<()> {
+    let company = Article::compose(ArticleInput {
+        secondary: None,
+        ..nested(None, "company", "azienda")
+    })
+    .await?;
+    let history = Article::compose(nested(Some(&company), "history", "storia")).await?;
+
+    app.get("/en/company/history").await.assert_ok();
+    app.get("/it/storia").await.assert_not_found();
+    app.get("/it/company/storia").await.assert_not_found();
+    let text = ArticleTranslation::resolve_primary_path("it", "company/history").await?;
+    assert_eq!(text.map(|text| text.article_id), Some(history.id));
+    assert!(
+        ArticleTranslation::resolve_primary_path("it", "history")
+            .await?
+            .is_none()
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_home_and_its_children_have_no_page_below_the_root(app: Application) -> laravel::Result<()> {
+    let home = Article::compose(nested(None, "home", "home")).await?;
+    // The form refuses Home as a parent: this child is one saved before it did.
+    let child = Article::compose(nested(None, "team", "squadra")).await?;
+    db::table("articles")
+        .filter(db::col("id").eq(child.id))
+        .update(db::values! { parent_id: home.id })
+        .await?;
+    db::table("article_translations")
+        .filter(db::col("article_id").eq(child.id))
+        .update(db::values! { parent_id: home.id })
+        .await?;
+
+    app.get("/en/").await.assert_ok();
+    for path in ["/en/home", "/en/home/team", "/en/team"] {
+        app.get(path).await.assert_not_found();
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_article_an_application_route_hides_has_no_address_and_its_child_keeps_its_own(
+    app: Application,
+) -> laravel::Result<()> {
+    let news = Article::compose(nested(None, "news", "notizie")).await?;
+    let hidden = Article::compose(nested(Some(&news), "archive", "archivio")).await?;
+    let below = Article::compose(nested(Some(&hidden), "year", "anno")).await?;
+
+    let address = |article: Article| async move {
+        let text = ArticleTranslation::query()
+            .filter(ArticleTranslation::article_id.eq(article.id) & ArticleTranslation::locale.eq("en"))
+            .first()
+            .await?;
+        match text {
+            Some(text) => text.page_path().await,
+            None => Ok(None),
+        }
+    };
+
+    assert_eq!(address(news).await?, Some("/en/news".into()));
+    assert_eq!(address(hidden).await?, None);
+    assert_eq!(address(below).await?, Some("/en/news/archive/year".into()));
+    app.get("/en/news/archive/year").await.assert_ok();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn resolving_a_path_looks_up_one_translation_per_segment(_app: Application) -> laravel::Result<()> {
+    let company = Article::compose(nested(None, "company", "azienda")).await?;
+    let history = Article::compose(nested(Some(&company), "history", "storia")).await?;
+    Article::compose(nested(Some(&history), "origins", "origini")).await?;
+    let queries = Arc::new(AtomicUsize::new(0));
+    let seen = Arc::clone(&queries);
+    db::listen(move |_| {
+        seen.fetch_add(1, Ordering::Relaxed);
+    });
+
+    for (path, segments) in [("company", 1), ("company/history", 2), ("company/history/origins", 3)] {
+        queries.store(0, Ordering::Relaxed);
+        assert!(ArticleTranslation::resolve_path("en", path).await?.is_some());
+        assert_eq!(queries.load(Ordering::Relaxed), segments, "{path}");
+    }
+
     Ok(())
 }

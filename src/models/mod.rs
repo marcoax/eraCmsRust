@@ -54,11 +54,11 @@ pub(crate) mod role;
 mod user;
 
 pub use admin_user::{AdminUser, AdminUserBuilder, AdminUserFactory};
-pub(crate) use article::is_reserved_slug;
 pub use article::{
-    Article, ArticleBuilder, ArticleFactory, ArticleHasChildren, ArticleInput, ArticleTextInput, ArticleTranslation,
-    ArticleTranslationBuilder, HOME_SLUG,
+    Article, ArticleBuilder, ArticleFactory, ArticleHasChildren, ArticleHomeProtected, ArticleInput, ArticleTextInput,
+    ArticleTranslation, ArticleTranslationBuilder, HOME_SLUG,
 };
+pub(crate) use article::{path_from_chain, paths_for_locale};
 pub use media::{
     CroppedImage, DOCS, GalleryUpload, IMAGE_CATEGORY_DOMAIN, IMAGES, MEDIA_GALLERY_CATEGORY, Media, MediaInput,
     MediaTranslation, UploadField, ValidCrop, check_image_category, claim_media, gallery_of, image_categories,

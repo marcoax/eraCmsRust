@@ -232,7 +232,8 @@
         "copyFailed": "Impossibile copiare",
         "metricValueInvalid": "Il valore deve essere un numero intero da -2.147.483.648 a 2.147.483.647.",
         "searchByTags": "Cerca per tag",
-        "ean13Taken": "Il codice EAN13 è già in uso."
+        "ean13Taken": "Il codice EAN13 è già in uso.",
+        "homeProtected": "La Home non può essere eliminata."
     },
     "dialog": {
         "deleteItem": "Elimina elemento",
@@ -429,7 +430,12 @@
         "quantityStepHint": "intervallo secondo cui i clienti possono aumentare la quantità",
         "minQuantityHint": "quantità minima che deve essere aggiunta al carrello",
         "maxQuantityHint": "quantità massima che può essere aggiunta al carrello - lasciare vuoto per ignorare",
-        "media": "Media"
+        "media": "Media",
+        "noAddress": "Nessun indirizzo pubblico in {{locale}}: controlla lo slug, le traduzioni dei genitori e che nessuna pagina del sito usi già quell'indirizzo.",
+        "homeCannotBeParent": "La Home non può essere scelta come genitore.",
+        "homeCannotDeactivate": "Una Home attiva non può essere ritirata.",
+        "homeCannotMove": "La Home non può essere spostata sotto un genitore.",
+        "homeSlugProtected": "Alla Home non può essere assegnato un altro slug."
     },
     "seo": {
         "title": "Titolo Seo",

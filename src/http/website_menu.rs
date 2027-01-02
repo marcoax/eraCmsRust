@@ -4,8 +4,8 @@ use serde::Serialize;
 
 use crate::languages::website_label;
 use crate::models::{
-    Article, ArticleBuilder, ArticleTranslation, ArticleTranslationBuilder, HOME_SLUG, Setting, Translation,
-    TranslationBuilder, TranslationQuery, Traversal, TreeNode, drop_blank, is_full_url, traverse,
+    Article, ArticleBuilder, ArticleTranslation, HOME_SLUG, Setting, Translation, TranslationBuilder, Traversal,
+    TreeNode, drop_blank, is_full_url, paths_for_locale, traverse,
 };
 
 /// A flat list: the menu puts each entry under its parent, the footer shows them all alike.
@@ -58,11 +58,9 @@ pub async fn main_menu(locale: &str) -> laravel::Result<Vec<MenuEntry>> {
 
 /// Each entry before its children, siblings by `sort` then id. Corrupt branches are left out.
 pub async fn main_menu_with(locale: &str, policy: MainMenuPolicy) -> laravel::Result<Vec<MenuEntry>> {
-    let nodes: Vec<TreeNode<Article>> = Article::query()
-        .in_reading_order()
-        .with_locale(locale)
-        .get()
-        .await?
+    let articles = Article::query().in_reading_order().with_locale(locale).get().await?;
+    let paths = paths_for_locale(&articles, locale);
+    let nodes: Vec<TreeNode<Article>> = articles
         .into_iter()
         .map(|article| TreeNode {
             id: article.id,
@@ -71,15 +69,18 @@ pub async fn main_menu_with(locale: &str, policy: MainMenuPolicy) -> laravel::Re
         })
         .collect();
 
-    let placed = traverse(&nodes, Some(MAIN_MENU_LEVELS), |node| decision(&node.data, policy));
+    let placed = traverse(&nodes, Some(MAIN_MENU_LEVELS), |node| {
+        decision(&node.data, policy, &paths)
+    });
 
     Ok(placed
         .into_iter()
         .filter(|placed| !placed.corrupt)
         .filter_map(|placed| {
             let article = &placed.node.data;
+            let path = paths.get(&article.id).cloned().flatten();
             match translated(article) {
-                Some(text) => entry(article, text, placed.parent_id),
+                Some(text) => entry(article, text, placed.parent_id, path),
                 None => Some(grouping_label(article.id, placed.parent_id, locale)),
             }
         })
@@ -93,7 +94,11 @@ fn translated(article: &Article) -> Option<&ArticleTranslation> {
         .filter(|text| text.is_available())
 }
 
-fn decision(article: &Article, policy: MainMenuPolicy) -> Traversal {
+fn decision(
+    article: &Article,
+    policy: MainMenuPolicy,
+    paths: &std::collections::HashMap<u64, Option<String>>,
+) -> Traversal {
     let inactive = (!article.is_active).then_some(if policy.promote_inactive {
         Traversal::PromoteChildren
     } else {
@@ -101,7 +106,9 @@ fn decision(article: &Article, policy: MainMenuPolicy) -> Traversal {
     });
     let untranslated = match translated(article) {
         // A translated Article without an address has no entry to hang its children on.
-        Some(text) => href(article, text).is_none().then_some(Traversal::SkipBranch),
+        Some(text) => href(article, text, paths.get(&article.id).cloned().flatten())
+            .is_none()
+            .then_some(Traversal::SkipBranch),
         None => Some(match policy.untranslated {
             Untranslated::SkipBranch => Traversal::SkipBranch,
             Untranslated::PromoteChildren => Traversal::PromoteChildren,
@@ -122,24 +129,32 @@ fn decision(article: &Article, policy: MainMenuPolicy) -> Traversal {
 
 /// The footer links are flat: an Article's ancestors play no part.
 pub(crate) async fn support_links(locale: &str) -> laravel::Result<Vec<MenuEntry>> {
-    let mut texts = ArticleTranslation::query()
-        .for_locale(locale)
-        .published()
-        .has_where(ArticleTranslation::article, Article::footer_menu.eq(true))
-        .with(ArticleTranslation::article)
-        .get()
-        .await?;
-    texts.sort_by_key(|text| (text.article.sort, text.article_id));
+    let articles = Article::query().in_reading_order().with_locale(locale).get().await?;
+    let paths = paths_for_locale(&articles, locale);
 
-    Ok(texts
+    Ok(articles
         .iter()
-        .filter_map(|text| entry(&text.article, text, text.article.parent_id))
+        .filter(|article| article.is_active && article.footer_menu)
+        .filter_map(|article| {
+            let text = translated(article)?;
+            entry(
+                article,
+                text,
+                article.parent_id,
+                paths.get(&article.id).cloned().flatten(),
+            )
+        })
         .collect())
 }
 
 /// `None` for a text that has no address.
-fn entry(article: &Article, text: &ArticleTranslation, parent_id: Option<u64>) -> Option<MenuEntry> {
-    let href = href(article, text)?;
+fn entry(
+    article: &Article,
+    text: &ArticleTranslation,
+    parent_id: Option<u64>,
+    path: Option<String>,
+) -> Option<MenuEntry> {
+    let href = href(article, text, path)?;
     let label = drop_blank(text.menu_title.clone()).unwrap_or_else(|| text.title.clone());
 
     Some(MenuEntry {
@@ -166,10 +181,12 @@ fn grouping_label(id: u64, parent_id: Option<u64>, locale: &str) -> MenuEntry {
 }
 
 /// A full URL in the Article's `link` takes the place of its page, except for Home. An Article id there does not.
-fn href(article: &Article, text: &ArticleTranslation) -> Option<String> {
+fn href(article: &Article, text: &ArticleTranslation, path: Option<String>) -> Option<String> {
     let link = article.link.as_deref().filter(|link| is_full_url(link));
     match link {
-        Some(link) if text.slug.as_deref() != Some(HOME_SLUG) => Some(link.to_owned()),
-        _ => text.page_path(),
+        Some(link) if !(article.parent_id.is_none() && text.slug.as_deref() == Some(HOME_SLUG)) => {
+            Some(link.to_owned())
+        }
+        _ => path,
     }
 }
