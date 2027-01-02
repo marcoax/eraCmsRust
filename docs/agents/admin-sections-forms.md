@@ -62,7 +62,7 @@ Follow `role` in `src/models/admin_user/fields.rs`: declare the key once and cha
 
 ### Name the fields in validation messages
 
-Our own messages are Label keys, added to the English and Italian admin catalogs. The framework uses `lang/<code>.json` for the [Admin Locale](../installation.md#adding-an-admin-locale).
+Our own messages are Label keys, added to the English and Italian admin catalogs. The framework uses `lang/<code>.json` for the [Admin Locale](../languages.md#adding-an-admin-locale).
 
 - Add each input key to `lang/it.json` in words (`menu_title` is `menu title`), with the wording of its Italian form Label. `tests/admin/validation_messages.rs` reports a missing one.
 - A field of `text_fields` also declares it as `#[validate(label = "menu title")]`, so every Secondary Locale panel uses the same name.

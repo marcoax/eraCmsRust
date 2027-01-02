@@ -1,16 +1,26 @@
 # Product tour
 
-See how everyday work looks in the eraCmsRust admin, in about three minutes. You do not need to install anything.
+Explore the public website, then see how to manage its content in the eraCmsRust admin. You do not need to install anything.
 
 The screenshots come from a beta installation with the Dummy profile, which adds sample content in English and Italian. Select an image to open it at full size.
 
-1. [Start from the Dashboard](#start-from-the-dashboard)
-2. [Find and update News](#find-and-update-news)
-3. [Create a Page](#create-a-page)
-4. [Edit a Page and its translations](#edit-a-page-and-its-translations)
-5. [Add images and documents](#add-images-and-documents)
-6. [Edit the SEO fields](#edit-the-seo-fields)
-7. [Edit in a dialog](#edit-in-a-dialog)
+1. [Explore the website](#explore-the-website)
+2. [Start from the Dashboard](#start-from-the-dashboard)
+3. [Find and update News](#find-and-update-news)
+4. [Create a Page](#create-a-page)
+5. [Edit a Page and its translations](#edit-a-page-and-its-translations)
+6. [Add images and documents](#add-images-and-documents)
+7. [Edit the SEO fields](#edit-the-seo-fields)
+8. [Edit in a dialog](#edit-in-a-dialog)
+9. [Users, roles and permissions](#users-roles-and-permissions)
+
+## Explore the website
+
+[![English homepage with the first slide, the language switch, the menu button and the Welcome to eraCmsRust section](images/website-home.webp)](images/website-home.webp)
+
+On the English homepage, select **About eraCmsRust** on the first slide to visit the project page. Use the menu in the top right to explore the site, or select **IT** to switch to Italian.
+
+The welcome text below the slides comes from **Home**. To change it, open **Pages** in the admin and [edit the page in each language](#edit-a-page-and-its-translations).
 
 ## Start from the Dashboard
 
@@ -35,7 +45,9 @@ You can make two changes directly in the list.
 - **Active** saves immediately. Turn it off to hide the item. Turn it on to publish in each language that has a title. If you set a future publication date, the item stays hidden until that date.
 - **Sort** saves the number when you press Enter or leave the field. Select the **Sort** column heading to order the admin list by that number. The admin list defaults to publication date. The website always shows the newest items first.
 
-Use the pencil to edit everything else, **New** to add an item, and **Export** to download the list as CSV or Excel.
+Use the pencil to edit everything else or **New** to add an item.
+
+Select **Export** and choose **CSV** or **Excel** to download all matching news items across every page, in the current sort order.
 
 ## Create a Page
 
@@ -92,6 +104,18 @@ If you leave a field empty, the page uses its own title or description instead. 
 Some sections with short forms, such as **Settings**, open in a dialog over the list. Open **Tools**, then **Settings**, and select the pencil of a row. Here the **Value** of `MENU_TYPE` chooses the style of the website menu.
 
 Select **Save** to keep the change or **Cancel** to close the dialog. The list stays where you left it. **New** and the copy button open the same kind of dialog.
+
+## Users, roles and permissions
+
+**Task: assign roles to an administrator account.**
+
+[![Admins dialog for operator@example.com with the Role menu open and admin selected](images/admin-roles.webp)](images/admin-roles.webp)
+
+Open **Tools** → **Admins** and select the pencil next to an account. In **Role**, select one or more roles, then choose **Save**.
+
+Developers define permissions in code for sections, actions, list columns, filters and individual form fields. For example, users with the **user** role can edit existing Widgets, but only a superuser can create, copy or delete them.
+
+Form fields can have separate rules for reading and writing. The **Role** field itself is visible and editable only to administrators with the **su** or **admin** role.
 
 ## Next steps
 

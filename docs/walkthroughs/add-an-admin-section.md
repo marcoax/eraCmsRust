@@ -1,10 +1,10 @@
 # Walkthrough: add an Admin Section with the skill
 
-This page follows a real run of the `eracms-rust-admin-module` skill in Claude Code, from the request to the finished section. The example is an **Events** section.
+This page follows a real run of the `eracms-rust-admin-module` skill in Claude Code, from the request to the finished section.
 
 **[Watch the video](https://www.youtube.com/watch?v=Abw3Ey-X9hI)** (1:40, no audio): the same example, with the code and the plan abridged and the waiting times cut.
 
-It is a snapshot of December 26, 2026, built on commit [`05d7d30`](https://github.com/marcoax/eraCmsRust/commit/05d7d30777ae8685195368aa78ae31e5cff457e4), and is not kept in sync with the code. The Events code is not part of this repository. For the current rules, read [Extending Admin Sections](../agents/admin-sections.md).
+**Events** is an example. The repository does not include an `Event` model.
 
 ## 1. The request
 
@@ -40,13 +40,7 @@ Everything else came from the request or the defaults:
 | Slug, SEO texts | none | request: no page on the website |
 | Sort position | none | not requested |
 
-## 3. A missing capability stops the run
-
-The first run stopped before writing any code. Every date in the existing sections was optional: the date range filter did not accept a `NOT NULL` column, and no shared function read a required date on save.
-
-The skill does not work around such a gap inside the new section. It reports what is missing with a draft issue, and the maintainer chooses. Here the shared code was extended first ([#411](https://github.com/marcoax/eraCmsRust/issues/411), [#412](https://github.com/marcoax/eraCmsRust/pull/412)), then the run started again from the request.
-
-## 4. The plan
+## 3. The plan
 
 The skill writes the plan in a file outside the repository and waits for approval. An excerpt:
 
@@ -67,12 +61,12 @@ Unsupported: None.
 
 After approval, the section was built in a new session that started from the plan file, as the skill recommends.
 
-## 5. The code
+## 4. The code
 
 The new files are the migration, the tests and one folder for the model, split as [Model layout](../agents/model-layout.md) requires:
 
 ```text
-database/migrations/2026_12_26_210820_create_events_table.rs
+database/migrations/<timestamp>_create_events_table.rs
 src/models/event/
     mod.rs  builder.rs  factory.rs  fields.rs  form.rs  input.rs  list.rs
 tests/admin/events.rs (registered in tests/admin/mod.rs)
@@ -142,11 +136,11 @@ pub const EVENTS: ListSection = ListSection {
 
 The other changes were the Pages submenu, the export in `src/models/mod.rs`, the English and Italian labels, the architecture documents and the existing tests that list every section. The route files, the shared form and list code and the React files did not change.
 
-## 6. The result
+## 5. The result
 
 The list, filtered by a date range:
 
-![Events list with two events between June 1 and September 30, 2027](images/events-list.webp)
+![Events list showing two events that match the date range filter](images/events-list.webp)
 
 A form submitted without the title and the date is refused, and keeps what was typed:
 
@@ -156,14 +150,14 @@ A saved event, with one panel for each language:
 
 ![Edit form of the event "Autumn Book Fair"](images/events-form-edit.webp)
 
-## 7. The checks and the report
+## 6. The checks and the report
 
 The skill checks roles, values, routes, schema, labels and duplicated code, runs the whole test suite and tries the section in the browser. The final report, abridged:
 
 ```text
 Status: ready_for_review
 
-The whole Rust suite (1004), the frontend tests (178) and every pre-commit check pass.
+The whole Rust suite (1004) and the frontend tests (178) pass.
 Approved departures: none. Unsupported options: none.
 Duplication: repeated per-section form code. Waiting for the maintainer's choice.
 ```
@@ -174,4 +168,4 @@ The report also says what a reviewer should know:
 - **Duplication:** the form repeats save code that other sections already have. It became a separate issue, [#413](https://github.com/marcoax/eraCmsRust/issues/413).
 - **Development database:** the migration ran only on a disposable database. The dashboard fails on any other database until the migration runs there.
 
-The skill commits, pushes or opens a pull request only when you authorize it.
+The skill asks for your approval before pushing changes or opening a pull request.
