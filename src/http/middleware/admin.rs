@@ -132,7 +132,7 @@ pub async fn authenticate_admin(
         admin_users.is_some_and(|section| section.actions.forms.edit == FormView::Modal),
     )?;
     inertia::share("adminLogoutUrl", route!(sessions::destroy)?)?;
-    // The version of eraCms, not the one of the framework.
+    // The version of eraCmsRust, not the one of the framework.
     inertia::share(
         "adminVersions",
         props! {

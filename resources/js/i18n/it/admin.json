@@ -1,6 +1,6 @@
 {
-    "title": "eraCms",
-    "footer": "© {{year}} Era Cms",
+    "title": "eraCmsRust",
+    "footer": "© {{year}} EraCmsRust",
     "label": {
         "logout": "Esci",
         "profile": "Profilo",
@@ -52,7 +52,7 @@
         "seeWebsite": "Visita il sito"
     },
     "sidebar": {
-        "footer": "eraCms {{cms}} · Rust {{rust}}"
+        "footer": "eraCmsRust {{cms}} · Rust {{rust}}"
     },
     "section": {
         "adminusers": "Admin",

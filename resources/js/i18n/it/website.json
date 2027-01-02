@@ -98,6 +98,6 @@
     "newsletter": {
         "label": "Indirizzo email per la newsletter",
         "placeholder": "Iscriviti alla newsletter",
-        "subscribed": "Benvenuto nella community eraCms e grazie per esserti iscritto alla nostra newsletter."
+        "subscribed": "Benvenuto nella community eraCmsRust e grazie per esserti iscritto alla nostra newsletter."
     }
 }

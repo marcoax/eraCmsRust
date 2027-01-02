@@ -49,7 +49,7 @@ The migration scopes slug uniqueness to each locale and parent. The second comma
    cargo run -- eracms:install
    ```
 
-   The first run compiles the Rust application. The installer creates `.env` from [the example](../.env.example), fills a blank `APP_KEY`, configures the database, runs migrations, seeds the selected profile and creates the First Administrator. When it prints `eraCms installed.`, note the website and admin addresses. If the administrator details are refused after seeding, run `cargo run -- eracms:create-admin` to finish.
+   The first run compiles the Rust application. The installer creates `.env` from [the example](../.env.example), fills a blank `APP_KEY`, configures the database, runs migrations, seeds the selected profile and creates the First Administrator. When it prints `eraCmsRust installed.`, note the website and admin addresses. If the administrator details are refused after seeding, run `cargo run -- eracms:create-admin` to finish.
 
 4. Start the server.
 

@@ -24,7 +24,7 @@ pub struct AdminLogin {
 }
 
 pub async fn create(session: Session) -> Page {
-    head::merge(Head::new().exact_title("eraCms"));
+    head::merge(Head::new().exact_title("eraCmsRust"));
 
     inertia::render(
         "Admin/Login",

@@ -157,7 +157,7 @@ async fn an_empty_database_becomes_a_skeleton_site_whose_home_the_installer_publ
     answered(app.command(INSTALL), PASSWORD)
         .await
         .assert_successful()
-        .assert_error_output_contains("eraCms installed");
+        .assert_error_output_contains("eraCmsRust installed");
 
     assert_skeleton(&app).await?;
     app.assert_database_count("article_translations", 2).await;
@@ -183,7 +183,7 @@ async fn invalid_administrator_answers_leave_the_installation_unfinished(app: Ap
     result
         .assert_failed()
         .assert_error_output_contains("eracms:create-admin")
-        .assert_error_output_missing("eraCms installed");
+        .assert_error_output_missing("eraCmsRust installed");
     app.assert_database_empty("admin_users").await;
 
     administrator_details(app.command("eracms:create-admin"), PASSWORD)

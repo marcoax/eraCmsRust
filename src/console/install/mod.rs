@@ -48,7 +48,7 @@ impl Choices {
     }
 }
 
-/// Install eraCms on an empty database. With --force, DELETE its tables, views and data first.
+/// Install eraCmsRust on an empty database. With --force, DELETE its tables, views and data first.
 #[command("eracms:install")]
 async fn install(
     /// DELETE every table and view of the configured database, with all the data and without confirmation, then
@@ -131,7 +131,7 @@ async fn install(
         return administrator;
     }
 
-    console.success("eraCms installed.");
+    console.success("eraCmsRust installed.");
     let url = installation
         .variables()?
         .remove("APP_URL")
