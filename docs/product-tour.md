@@ -1,16 +1,25 @@
 # Product tour
 
-See how everyday work looks in the eraCmsRust admin, in about three minutes. You do not need to install anything.
+Explore the public website, then see how to manage its content in the eraCmsRust admin. You do not need to install anything.
 
 The screenshots come from a beta installation with the Dummy profile, which adds sample content in English and Italian. Select an image to open it at full size.
 
-1. [Start from the Dashboard](#start-from-the-dashboard)
-2. [Find and update News](#find-and-update-news)
-3. [Create a Page](#create-a-page)
-4. [Edit a Page and its translations](#edit-a-page-and-its-translations)
-5. [Add images and documents](#add-images-and-documents)
-6. [Edit the SEO fields](#edit-the-seo-fields)
-7. [Edit in a dialog](#edit-in-a-dialog)
+1. [Explore the website](#explore-the-website)
+2. [Start from the Dashboard](#start-from-the-dashboard)
+3. [Find and update News](#find-and-update-news)
+4. [Create a Page](#create-a-page)
+5. [Edit a Page and its translations](#edit-a-page-and-its-translations)
+6. [Add images and documents](#add-images-and-documents)
+7. [Edit the SEO fields](#edit-the-seo-fields)
+8. [Edit in a dialog](#edit-in-a-dialog)
+
+## Explore the website
+
+[![English homepage with the first slide, the language switch, the menu button and the Welcome to eraCmsRust section](images/website-home.webp)](images/website-home.webp)
+
+On the English homepage, select **About eraCmsRust** on the first slide to visit the project page. Use the menu in the top right to explore the site, or select **IT** to switch to Italian.
+
+The welcome text below the slides comes from **Home**. To change it, open **Pages** in the admin and [edit the page in each language](#edit-a-page-and-its-translations).
 
 ## Start from the Dashboard
 
