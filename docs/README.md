@@ -7,9 +7,9 @@
 - [Requirements](installation.md#requirements) and [installation](installation.md#install-from-a-fresh-clone)
 - [Installer questions](installation.md#installer-questions) — choose a database, a content profile and an admin address.
 - [Configuration](configuration.md) — configure the site URL, server port and environment.
-- [Troubleshooting](installation.md#troubleshooting)
+- [Troubleshooting](troubleshooting.md)
 - [Deployment checklist](deployment.md#before-deploying)
-- [Upgrade existing Article paths](deployment.md#upgrade-existing-article-paths)
+- [Upgrade existing Article paths](upgrades.md#upgrade-existing-article-paths)
 
 ## Manage content and users
 

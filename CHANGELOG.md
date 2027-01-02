@@ -4,11 +4,12 @@
 
 ### Changed
 
-- Nested Articles now use the full translated path of their parents. Old flat URLs have no redirects. Slugs need only be unique among siblings in the same locale. Home is protected and the editor warns about missing addresses. Existing sites must [migrate and backfill Article parents](docs/deployment.md#upgrade-existing-article-paths) before serving requests.
+- Nested Articles now use the full translated path of their parents. Old flat URLs have no redirects. Slugs need only be unique among siblings in the same locale. Home is protected and the editor warns about missing addresses. Existing sites must [migrate and backfill Article parents](docs/upgrades.md#upgrade-existing-article-paths) before serving requests.
 - The admin, the newsletter texts, the installer, the Dummy sample content and the default application name now say eraCmsRust instead of eraCms. The logo is unchanged. Existing sites keep their content and their `APP_NAME`.
 
 ### Added
 
+- The documentation site builds from the existing guides. Pull requests check internal links and heading anchors. Publishing the highest release, including a prerelease, updates the site.
 - The pre-commit hook and CI now check that Cargo discovers exactly one integration test target, `tests/integration.rs`.
 - The admin lists of Pages, News, Products and Examples can be downloaded. The Export button, until now disabled, opens a menu with CSV and Excel (`.xlsx`). The file holds every record that matches the filters of the list, in the order shown and across all its pages, and is named after the section and the day, such as `news-2026-12-31.xlsx`. The CSV opens in Excel with its accents intact, and a text that starts like a formula is never run.
 - Settings and Domains are created, edited and copied in a dialog over their list, which then shows the saved record with the same filters, order and page. Opened in a new tab, the same links still show the full page. A copy starts from the values and translations of its source and saves a new record; for a Setting, the key starts empty. If the list cannot be refreshed after a save, the admin says so and offers to refresh it again, without saving twice.

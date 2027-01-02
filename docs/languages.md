@@ -1,19 +1,35 @@
 # Languages and translations
 
-[Documentation](README.md) · [Configuration](configuration.md) · [AI skills](skills.md#adding-a-language)
-
 ## Website languages
 
-Upgrading an existing site? Before restarting, check the [language settings that changed in 0.2.0-beta.1](../CHANGELOG.md#breaking-changes). If you use a custom set of languages, check the active languages below and rebuild after any changes.
+The languages of the website are chosen in the file [`resources/languages.json`](../resources/languages.json). It lists about 290 languages, one per line, and the website uses the ones with `"active": true`. At the start they are English and Italian:
 
-The languages of the website are the ones marked `"active": true` in `resources/languages.json`: English and Italian to start with. The list is part of the build, so sites that share a build share their languages. Each site then has two settings in `.env`:
+```json
+{ "code": "en", "name": "English", "native": "English", "active": true },
+{ "code": "it", "name": "Italian", "native": "italiano", "active": true },
+{ "code": "fr", "name": "French", "native": "français" },
+```
 
-- `ERACMS_LANG_ENABLED`, on by default, offers the website in every active language. `false` leaves the primary language alone, without a language prefix in the addresses.
-- `WEBSITE_PRIMARY_LOCALE` is the language every page has its text in. It must be active, or the application does not start.
+Here French is in the list but not on the website, because its line has no `"active": true`.
 
-To add a language, mark it active, rebuild as described in [Before deploying](deployment.md#before-deploying) and restart. Its form tabs, addresses and language selector entry appear by themselves. A language added after the content starts without texts. Codes longer than 10 characters cannot be active.
+### Add or remove a language
 
-Turning a language off hides its texts without deleting them, and turning it on again brings them back. Languages follow the order of the list, except in the admin forms, where the primary one comes first.
+1. In `resources/languages.json`, add `"active": true` to the line of the language, or remove it to turn the language off. Codes longer than 10 characters cannot be active.
+2. Rebuild as described in [Before deploying](deployment.md#before-deploying), because the list is part of the build. Sites that share a build share their languages.
+3. Restart the application.
+
+A new language appears by itself in the form tabs, the addresses and the language selector. It starts without texts: [Translating the website](#translating-the-website) explains what to translate. Turning a language off hides its texts without deleting them, and turning it on again brings them back.
+
+Languages follow the order of the file, except in the admin forms, where the primary one comes first.
+
+### Settings of each site
+
+Two settings in `.env` decide how a site uses the active languages:
+
+- `WEBSITE_PRIMARY_LOCALE` is the main language, the one every page has its text in, such as `en`. It must be active, or the application does not start.
+- `ERACMS_LANG_ENABLED` is `true` by default: the website is offered in every active language. With `false` it uses the primary language only, and its addresses have no language prefix.
+
+### Write the texts
 
 Open a page in the admin and switch between the language tabs to enter a title, slug and content for each translation.
 

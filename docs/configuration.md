@@ -1,7 +1,5 @@
 # Configuration
 
-[Documentation](README.md) · [Installation](installation.md) · [Languages](languages.md)
-
 ## Environment variables
 
 - `APP_URL` sets the site's base URL. `SERVER_PORT` sets the port the server listens on. To change the local port after installing, change both in `.env`, for example `APP_URL=http://127.0.0.1:8010` and `SERVER_PORT=8010`.
