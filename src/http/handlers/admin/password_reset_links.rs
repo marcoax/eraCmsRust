@@ -18,7 +18,7 @@ pub struct ResetLinkRequest {
 }
 
 pub async fn create() -> Page {
-    head::merge(Head::new().exact_title("eraCms"));
+    head::merge(Head::new().exact_title("eraCmsRust"));
 
     inertia::render("Admin/ForgotPassword", props! { year => laravel::now().year() })
 }

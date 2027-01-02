@@ -596,9 +596,9 @@ async fn admin_tab_titles_use_admin_labels(app: Application) -> laravel::Result<
     let edit_url = format!("/admin-era/edit/articles/{}", article.id);
 
     for (url, title) in [
-        ("/admin-era/list/articles", "Pagine · eraCms"),
-        ("/admin-era/create/articles", "Nuovo · Pagine · eraCms"),
-        (&edit_url, "About us · Pagine · eraCms"),
+        ("/admin-era/list/articles", "Pagine · eraCmsRust"),
+        ("/admin-era/create/articles", "Nuovo · Pagine · eraCmsRust"),
+        (&edit_url, "About us · Pagine · eraCmsRust"),
     ] {
         app.get(url)
             .with_cookies_from(&login)

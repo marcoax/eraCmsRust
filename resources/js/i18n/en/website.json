@@ -88,7 +88,7 @@
         "company": "Company",
         "subject": "Subject",
         "message": "Message",
-        "sent": "Thanks for your request. The eraCms team"
+        "sent": "Thanks for your request. The eraCmsRust team"
     },
     "form": {
         "privacy": "I accept terms and conditions of use and read the privacy note.",
@@ -98,6 +98,6 @@
     "newsletter": {
         "label": "Email address for the newsletter",
         "placeholder": "Subscribe our newsletter type your email",
-        "subscribed": "Welcome to the eraCms community and thanks for signing up to receive our emails."
+        "subscribed": "Welcome to the eraCmsRust community and thanks for signing up to receive our emails."
     }
 }

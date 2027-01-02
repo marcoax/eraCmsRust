@@ -42,14 +42,14 @@ struct Text {
 const HOME: Page = Page {
     en: Text {
         slug: HOME_SLUG,
-        title: "Welcome to eraCms",
+        title: "Welcome to eraCmsRust",
         menu_title: "Home",
         subtitle: "Multilingual websites, one admin panel",
         description: "<p>Build multilingual websites and manage pages, news and media from one admin panel, with a contact form for your visitors.</p><p>This is the sample <strong>Home</strong>: edit it or unpublish it in the admin to see this page change.</p><p><a href=\"https://github.com/marcoax/eraCmsRust/blob/main/docs/installation.md\">Installation Guide →</a></p>",
     },
     it: Text {
         slug: HOME_SLUG,
-        title: "Benvenuti in eraCms",
+        title: "Benvenuti in eraCmsRust",
         menu_title: "Home",
         subtitle: "Siti multilingua, un unico pannello",
         description: "<p>Crea siti multilingua e gestisci pagine, news e media da un unico pannello di amministrazione, con un modulo contatti per i visitatori.</p><p>Questa è la <strong>Home</strong> di esempio: modificala o ritira la pubblicazione nell’amministrazione per vedere cambiare la pagina.</p><p><a href=\"https://github.com/marcoax/eraCmsRust/blob/main/docs/installation.md\">Guida all’installazione →</a></p>",
@@ -59,17 +59,17 @@ const HOME: Page = Page {
 const ABOUT: Page = Page {
     en: Text {
         slug: "company",
-        title: "About eraCms",
-        menu_title: "About eraCms",
+        title: "About eraCmsRust",
+        menu_title: "About eraCmsRust",
         subtitle: "The project",
-        description: "<p>eraCms is an open-source foundation for building websites with Laravel for Rust. Use the admin panel to organize pages and subpages and to manage their translations.</p><p>This site shows eraCms in action. Follow the installation guide to get started.</p>",
+        description: "<p>eraCmsRust is an open-source foundation for building websites with Laravel for Rust. Use the admin panel to organize pages and subpages and to manage their translations.</p><p>This site shows eraCmsRust in action. Follow the installation guide to get started.</p>",
     },
     it: Text {
         slug: "azienda",
         title: "Il progetto",
         menu_title: "Il progetto",
-        subtitle: "eraCms",
-        description: "<p>eraCms è una base open source per sviluppare siti con Laravel for Rust. Dal pannello di amministrazione puoi organizzare pagine e sottopagine e gestire le traduzioni.</p><p>Questo sito mostra eraCms in pratica. Segui la guida all’installazione per iniziare.</p>",
+        subtitle: "eraCmsRust",
+        description: "<p>eraCmsRust è una base open source per sviluppare siti con Laravel for Rust. Dal pannello di amministrazione puoi organizzare pagine e sottopagine e gestire le traduzioni.</p><p>Questo sito mostra eraCmsRust in pratica. Segui la guida all’installazione per iniziare.</p>",
     },
 };
 
@@ -78,7 +78,7 @@ const GETTING_STARTED: Page = Page {
         slug: "getting-started",
         title: "Getting started",
         menu_title: "",
-        subtitle: "Install eraCms",
+        subtitle: "Install eraCmsRust",
         description: "<p>Configure an empty database in <code>.env</code>, then run:</p>\
             <p><code>laravel eracms:install</code></p>\
             <p>The command creates the tables, the First Administrator and, when you choose the Dummy profile, this \
@@ -88,7 +88,7 @@ const GETTING_STARTED: Page = Page {
         slug: "per-iniziare",
         title: "Per iniziare",
         menu_title: "",
-        subtitle: "Installare eraCms",
+        subtitle: "Installare eraCmsRust",
         description: "<p>Configura un database vuoto in <code>.env</code>, poi lancia:</p>\
             <p><code>laravel eracms:install</code></p>\
             <p>Il comando crea le tabelle, il primo amministratore e, se scegli il profilo Dummy, questi contenuti di \
@@ -138,14 +138,14 @@ const NEWS: Page = Page {
         title: "News",
         menu_title: "News",
         subtitle: "",
-        description: "<p><em>These sample articles show how eraCms organizes and publishes news.</em></p>",
+        description: "<p><em>These sample articles show how eraCmsRust organizes and publishes news.</em></p>",
     },
     it: Text {
         slug: "news",
         title: "News",
         menu_title: "News",
         subtitle: "",
-        description: "<p><em>Questi articoli dimostrativi mostrano come eraCms organizza e pubblica le notizie.</em></p>",
+        description: "<p><em>Questi articoli dimostrativi mostrano come eraCmsRust organizza e pubblica le notizie.</em></p>",
     },
 };
 
@@ -155,14 +155,14 @@ const CONTACTS: Page = Page {
         title: "Contacts",
         menu_title: "Contacts",
         subtitle: "",
-        description: "<p>Write to us about eraCms: your questions and proposals are welcome.</p>",
+        description: "<p>Write to us about eraCmsRust: your questions and proposals are welcome.</p>",
     },
     it: Text {
         slug: "contatti",
         title: "Contatti",
         menu_title: "Contatti",
         subtitle: "",
-        description: "<p>Scrivici a proposito di eraCms: domande e proposte sono benvenute.</p>",
+        description: "<p>Scrivici a proposito di eraCmsRust: domande e proposte sono benvenute.</p>",
     },
 };
 
@@ -172,31 +172,31 @@ const INSTALLATION_GUIDE: Page = Page {
         title: "Installation Guide",
         menu_title: "Installation Guide",
         subtitle: "",
-        description: "<p>The eraCms installation manual is available online: <a href=\"https://github.com/marcoax/eraCmsRust/blob/main/docs/installation.md\">read it on GitHub</a>.</p>",
+        description: "<p>The eraCmsRust installation manual is available online: <a href=\"https://github.com/marcoax/eraCmsRust/blob/main/docs/installation.md\">read it on GitHub</a>.</p>",
     },
     it: Text {
         slug: "guida-installazione",
         title: "Guida all’installazione",
         menu_title: "Guida all’installazione",
         subtitle: "",
-        description: "<p>Il manuale di installazione di eraCms è disponibile online: <a href=\"https://github.com/marcoax/eraCmsRust/blob/main/docs/installation.md\">leggilo su GitHub</a>.</p>",
+        description: "<p>Il manuale di installazione di eraCmsRust è disponibile online: <a href=\"https://github.com/marcoax/eraCmsRust/blob/main/docs/installation.md\">leggilo su GitHub</a>.</p>",
     },
 };
 
 const BANNER: Page = Page {
     en: Text {
         slug: "call-to-action-banner",
-        title: "Get started with eraCms",
+        title: "Get started with eraCmsRust",
         menu_title: "Contact us",
         subtitle: "Open source",
-        description: "<p>Do you have a question or a proposal about eraCms? Write to us.</p>",
+        description: "<p>Do you have a question or a proposal about eraCmsRust? Write to us.</p>",
     },
     it: Text {
         slug: "call-to-action-banner",
-        title: "Inizia con eraCms",
+        title: "Inizia con eraCmsRust",
         menu_title: "Contattaci",
         subtitle: "Open source",
-        description: "<p>Hai una domanda o una proposta su eraCms? Scrivici.</p>",
+        description: "<p>Hai una domanda o una proposta su eraCmsRust? Scrivici.</p>",
     },
 };
 
@@ -206,14 +206,14 @@ const PRIVACY: Page = Page {
         title: "Privacy Policy",
         menu_title: "",
         subtitle: "",
-        description: "<p>This privacy policy describes how this eraCms demo site handles personal data.</p><p><strong>Contact form.</strong> When you send a contact request, the site stores what you enter in the form (name, surname, email address, phone, company, subject and message) and emails it to the owner of the site. The data is used only to answer you.</p><p><strong>Technical data.</strong> The server records technical data such as IP address, browser and requested pages to keep the site secure and working.</p><p><strong>Your rights.</strong> You can ask to access, correct or delete your data at any time by writing to the contact address shown in the footer.</p>",
+        description: "<p>This privacy policy describes how this eraCmsRust demo site handles personal data.</p><p><strong>Contact form.</strong> When you send a contact request, the site stores what you enter in the form (name, surname, email address, phone, company, subject and message) and emails it to the owner of the site. The data is used only to answer you.</p><p><strong>Technical data.</strong> The server records technical data such as IP address, browser and requested pages to keep the site secure and working.</p><p><strong>Your rights.</strong> You can ask to access, correct or delete your data at any time by writing to the contact address shown in the footer.</p>",
     },
     it: Text {
         slug: "privacy",
         title: "Informativa sulla privacy",
         menu_title: "",
         subtitle: "",
-        description: "<p>Questa informativa descrive come questo sito dimostrativo di eraCms tratta i dati personali.</p><p><strong>Modulo contatti.</strong> Quando invii una richiesta di contatto, il sito conserva quello che inserisci nel modulo (nome, cognome, indirizzo email, telefono, azienda, oggetto e messaggio) e lo invia per email al titolare del sito. I dati servono solo a risponderti.</p><p><strong>Dati tecnici.</strong> Il server registra dati tecnici come indirizzo IP, browser e pagine richieste per mantenere il sito sicuro e funzionante.</p><p><strong>I tuoi diritti.</strong> Puoi chiedere in qualsiasi momento di accedere ai tuoi dati, correggerli o cancellarli scrivendo all’indirizzo di contatto indicato nel footer.</p>",
+        description: "<p>Questa informativa descrive come questo sito dimostrativo di eraCmsRust tratta i dati personali.</p><p><strong>Modulo contatti.</strong> Quando invii una richiesta di contatto, il sito conserva quello che inserisci nel modulo (nome, cognome, indirizzo email, telefono, azienda, oggetto e messaggio) e lo invia per email al titolare del sito. I dati servono solo a risponderti.</p><p><strong>Dati tecnici.</strong> Il server registra dati tecnici come indirizzo IP, browser e pagine richieste per mantenere il sito sicuro e funzionante.</p><p><strong>I tuoi diritti.</strong> Puoi chiedere in qualsiasi momento di accedere ai tuoi dati, correggerli o cancellarli scrivendo all’indirizzo di contatto indicato nel footer.</p>",
     },
 };
 
@@ -610,8 +610,8 @@ async fn sample_metrics() -> laravel::Result<()> {
             100,
             Some("+"),
             10,
-            "websites built with eraCms",
-            "siti realizzati con eraCms",
+            "websites built with eraCmsRust",
+            "siti realizzati con eraCmsRust",
         ),
         (0, Some(".5"), 20, "Laravel for Rust", "Laravel for Rust"),
         (1, Some(".99"), 30, "Rust minimum version", "Versione minima di Rust"),
@@ -647,7 +647,7 @@ async fn sample_tags() -> laravel::Result<()> {
         ("php", "PHP", "Php"),
         ("artisan", "Artisan", "Artisan"),
         ("e-commerce", "E-commerce", "E-commerce"),
-        ("eracms", "eraCms", "eraCms"),
+        ("eracms", "eraCmsRust", "eraCmsRust"),
     ] {
         let tag = create!(Tag {
             slug: Some(slug.to_owned())
@@ -681,12 +681,12 @@ async fn sample_widgets() -> laravel::Result<()> {
     for locale in &locales.locales {
         let (title, description) = if locale == "it" {
             (
-                "Benvenuto nella demo di eraCms",
+                "Benvenuto nella demo di eraCmsRust",
                 "<p>Un Widget di esempio: si modifica da Widget nel pannello.</p>",
             )
         } else {
             (
-                "Welcome to the eraCms demo",
+                "Welcome to the eraCmsRust demo",
                 "<p>A sample Widget: edit it from Widgets in the admin panel.</p>",
             )
         };
@@ -710,22 +710,22 @@ async fn sample_faqs() -> laravel::Result<()> {
         (
             10,
             (
-                "What is eraCms used for?",
-                "<p>eraCms is a CMS for multilingual websites built with Laravel for Rust. From one admin panel you manage pages, media, translations and SEO data.</p>",
+                "What is eraCmsRust used for?",
+                "<p>eraCmsRust is a CMS for multilingual websites built with Laravel for Rust. From one admin panel you manage pages, media, translations and SEO data.</p>",
             ),
             (
-                "A cosa serve eraCms?",
-                "<p>eraCms è un CMS per siti multilingua sviluppati con Laravel for Rust. Da un unico pannello gestisci pagine, media, traduzioni e dati SEO.</p>",
+                "A cosa serve eraCmsRust?",
+                "<p>eraCmsRust è un CMS per siti multilingua sviluppati con Laravel for Rust. Da un unico pannello gestisci pagine, media, traduzioni e dati SEO.</p>",
             ),
         ),
         (
             20,
             (
-                "What do I need to install eraCms?",
+                "What do I need to install eraCmsRust?",
                 "<p>You need Rust and Node.js. Use SQLite for a local trial or connect to a PostgreSQL server. The <a href=\"https://github.com/marcoax/eraCmsRust/blob/main/docs/installation.md\">installation guide</a> explains the steps.</p>",
             ),
             (
-                "Quali sono i requisiti per installare eraCms?",
+                "Quali sono i requisiti per installare eraCmsRust?",
                 "<p>Servono Rust e Node.js. Per una prova in locale puoi usare SQLite oppure collegarti a un server PostgreSQL. La <a href=\"https://github.com/marcoax/eraCmsRust/blob/main/docs/installation.md\">guida all’installazione</a> spiega i passaggi.</p>",
             ),
         ),
@@ -763,12 +763,12 @@ async fn sample_news() -> laravel::Result<()> {
             &[][..],
             (
                 "how-the-eracms-homepage-is-built",
-                "How the eraCms homepage is built",
+                "How the eraCmsRust homepage is built",
                 "<p>The homepage of this site is made of reusable parts: a slider, an introduction, metrics, the About section, the latest News and a final banner.</p>\n<p>Each part reads its text from the admin panel: the slider from the Home slider module, metrics from Metrics, the introduction, About and the banner from their pages. Changing a text never requires touching the template.</p>",
             ),
             (
                 "come-e-costruita-la-home-di-eracms",
-                "Come è costruita la Home di eraCms",
+                "Come è costruita la Home di eraCmsRust",
                 "<p>La Home di questo sito è composta da parti riutilizzabili: uno slider, un’introduzione, le metriche, la sezione sul progetto, le ultime news e un banner finale.</p>\n<p>Ogni parte prende i testi dal pannello di amministrazione: lo slider dal modulo Slider Home, le metriche da Metriche, l’introduzione, il progetto e il banner dalle loro pagine. Per cambiare un testo non serve toccare il template.</p>",
             ),
         ),
@@ -779,12 +779,12 @@ async fn sample_news() -> laravel::Result<()> {
             (
                 "one-page-two-languages",
                 "One page, two languages",
-                "<p>Every page in eraCms has one version per language. In the admin panel the language selector switches between English and Italian on the same form.</p>\n<p>Each version has its own title, text, URL and SEO data. The language switcher on the site opens the matching version of the page you are reading.</p>",
+                "<p>Every page in eraCmsRust has one version per language. In the admin panel the language selector switches between English and Italian on the same form.</p>\n<p>Each version has its own title, text, URL and SEO data. The language switcher on the site opens the matching version of the page you are reading.</p>",
             ),
             (
                 "una-pagina-in-italiano-e-inglese",
                 "Una pagina in italiano e inglese",
-                "<p>Ogni pagina di eraCms ha una versione per lingua. Nel pannello di amministrazione il selettore lingua passa dall’inglese all’italiano nello stesso modulo.</p>\n<p>Ogni versione ha titolo, testo, URL e dati SEO propri. Il selettore lingua del sito apre la versione corrispondente della pagina che stai leggendo.</p>",
+                "<p>Ogni pagina di eraCmsRust ha una versione per lingua. Nel pannello di amministrazione il selettore lingua passa dall’inglese all’italiano nello stesso modulo.</p>\n<p>Ogni versione ha titolo, testo, URL e dati SEO propri. Il selettore lingua del sito apre la versione corrispondente della pagina che stai leggendo.</p>",
             ),
         ),
         (
@@ -849,12 +849,12 @@ async fn sample_hp_sliders(about: &Article, guide: &Article, news: &Article) -> 
         (
             about,
             (
-                "eraCms, the open-source CMS for Laravel for Rust",
+                "eraCmsRust, the open-source CMS for Laravel for Rust",
                 "Open source · Laravel for Rust",
-                "About eraCms",
+                "About eraCmsRust",
             ),
             (
-                "eraCms, il CMS open source per Laravel for Rust",
+                "eraCmsRust, il CMS open source per Laravel for Rust",
                 "Open source · Laravel for Rust",
                 "Il progetto",
             ),
@@ -1009,14 +1009,14 @@ async fn sample_projects(categories: &[u64]) -> laravel::Result<()> {
                     it,
                     "progetti-di-territorio",
                     "Progetto immaginario",
-                    "<p>Un progetto immaginario che mostra come eraCms presenta una scheda portfolio.</p>",
+                    "<p>Un progetto immaginario che mostra come eraCmsRust presenta una scheda portfolio.</p>",
                 )
             } else {
                 (
                     en,
                     "projects",
                     "Fictional project",
-                    "<p>A fictional project that shows how eraCms presents a portfolio entry.</p>",
+                    "<p>A fictional project that shows how eraCmsRust presents a portfolio entry.</p>",
                 )
             };
             create!(ProjectTranslation {

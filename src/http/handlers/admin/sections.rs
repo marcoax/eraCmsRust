@@ -193,7 +193,7 @@ async fn form_page<S: AdminForm>(
     let locale = user.admin_locale();
     let section_title = admin_label(locale, "section", S::SECTION, S::PAGE_TITLE);
     let record_title = record.map_or_else(|| admin_label(locale, "form", "new", "New"), S::title);
-    head::merge(Head::new().exact_title(format!("{record_title} · {section_title} · eraCms")));
+    head::merge(Head::new().exact_title(format!("{record_title} · {section_title} · eraCmsRust")));
     let gallery = match record {
         Some(record) => gallery_tab(section, record.id(), user).await?,
         None => None,

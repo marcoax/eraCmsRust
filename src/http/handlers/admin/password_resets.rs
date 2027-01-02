@@ -28,7 +28,7 @@ pub struct AdminPasswordReset {
 }
 
 pub async fn edit(Params(token): Params<String>, Query(query): Query<ResetLinkQuery>) -> Page {
-    head::merge(Head::new().exact_title("eraCms"));
+    head::merge(Head::new().exact_title("eraCmsRust"));
     let min_length = laravel::config().section::<PasswordPolicy>().required_length();
 
     inertia::render(

@@ -192,7 +192,7 @@ pub async fn index<S: AdminList>(
     };
 
     let title = admin_label(admin_user.admin_locale(), "section", S::SECTION, S::PAGE_TITLE);
-    head::merge(Head::new().exact_title(format!("{title} · eraCms")));
+    head::merge(Head::new().exact_title(format!("{title} · eraCmsRust")));
 
     Ok(inertia::render(
         "Admin/List",

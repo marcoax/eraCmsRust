@@ -15,7 +15,7 @@ pub async fn show(
     Authenticated(admin_user): Authenticated<AdminUser>,
 ) -> laravel::Result<Page> {
     let title = admin_label(admin_user.admin_locale(), "label", "dashboard", "Dashboard");
-    head::merge(Head::new().exact_title(format!("{title} · eraCms")));
+    head::merge(Head::new().exact_title(format!("{title} · eraCmsRust")));
 
     let mut section_counts = BTreeMap::new();
     let shown = registry

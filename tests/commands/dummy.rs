@@ -138,7 +138,7 @@ async fn the_installer_offers_dummy_and_keeps_one_home(app: Application) -> lara
         .sole()
         .await?;
     assert!(home.article.is_active);
-    assert_eq!(home.title, "Welcome to eraCms");
+    assert_eq!(home.title, "Welcome to eraCmsRust");
     assert_every_page_opens(&app).await
 }
 
@@ -278,12 +278,12 @@ async fn the_sample_content_is_connected_on_the_website_and_in_the_admin(app: Ap
         .await
         .assert_inertia()
         .has_count("rows", 3)
-        .equals("rows.0.cells.1.value", "websites built with eraCms");
+        .equals("rows.0.cells.1.value", "websites built with eraCmsRust");
     let italian = MetricTranslation::query()
         .filter(MetricTranslation::locale.eq("it") & MetricTranslation::metric_id.eq(metrics[0].id))
         .sole()
         .await?;
-    assert_eq!(italian.title, "siti realizzati con eraCms");
+    assert_eq!(italian.title, "siti realizzati con eraCmsRust");
 
     let tags = Tag::query().with(Tag::translations).order_by(Tag::id).get().await?;
     let title = |tag: &Tag, locale: &str| {
@@ -302,7 +302,7 @@ async fn the_sample_content_is_connected_on_the_website_and_in_the_admin(app: Ap
             ("php", "PHP", "Php"),
             ("artisan", "Artisan", "Artisan"),
             ("e-commerce", "E-commerce", "E-commerce"),
-            ("eracms", "eraCms", "eraCms"),
+            ("eracms", "eraCmsRust", "eraCmsRust"),
         ]
         .map(|(slug, en, it)| (slug.to_owned(), en.to_owned(), it.to_owned()))
     );
@@ -341,15 +341,15 @@ async fn the_sample_content_is_connected_on_the_website_and_in_the_admin(app: Ap
             .map(|text| text.title.clone())
             .unwrap_or_default()
     };
-    assert_eq!(title(promo, "en"), "Welcome to the eraCms demo");
-    assert_eq!(title(promo, "it"), "Benvenuto nella demo di eraCms");
+    assert_eq!(title(promo, "en"), "Welcome to the eraCmsRust demo");
+    assert_eq!(title(promo, "it"), "Benvenuto nella demo di eraCmsRust");
     assert_eq!(WidgetTranslation::query().count().await?, 2);
     app.get("/admin-era/list/widgets")
         .with_cookies_from(&login)
         .await
         .assert_inertia()
         .has_count("rows", 1)
-        .equals("rows.0.label", "Welcome to the eraCms demo");
+        .equals("rows.0.label", "Welcome to the eraCmsRust demo");
 
     let faqs = Faq::query().with(Faq::translations).order_by(Faq::sort).get().await?;
     assert_eq!(
@@ -363,10 +363,13 @@ async fn the_sample_content_is_connected_on_the_website_and_in_the_admin(app: Ap
             .map(|text| text.title.clone())
             .unwrap_or_default()
     };
-    assert_eq!(title(&faqs[0], "en"), "What is eraCms used for?");
-    assert_eq!(title(&faqs[0], "it"), "A cosa serve eraCms?");
-    assert_eq!(title(&faqs[1], "en"), "What do I need to install eraCms?");
-    assert_eq!(title(&faqs[1], "it"), "Quali sono i requisiti per installare eraCms?");
+    assert_eq!(title(&faqs[0], "en"), "What is eraCmsRust used for?");
+    assert_eq!(title(&faqs[0], "it"), "A cosa serve eraCmsRust?");
+    assert_eq!(title(&faqs[1], "en"), "What do I need to install eraCmsRust?");
+    assert_eq!(
+        title(&faqs[1], "it"),
+        "Quali sono i requisiti per installare eraCmsRust?"
+    );
     assert_eq!(FaqTranslation::query().count().await?, 4);
 
     let slides = HpSlider::query()
@@ -378,12 +381,12 @@ async fn the_sample_content_is_connected_on_the_website_and_in_the_admin(app: Ap
         (
             10,
             (
-                "eraCms, the open-source CMS for Laravel for Rust",
-                "About eraCms",
+                "eraCmsRust, the open-source CMS for Laravel for Rust",
+                "About eraCmsRust",
                 "company",
             ),
             (
-                "eraCms, il CMS open source per Laravel for Rust",
+                "eraCmsRust, il CMS open source per Laravel for Rust",
                 "Il progetto",
                 "azienda",
             ),
@@ -454,8 +457,8 @@ async fn the_sample_content_is_connected_on_the_website_and_in_the_admin(app: Ap
         [
             (
                 "2026-11-10",
-                "How the eraCms homepage is built",
-                "Come è costruita la Home di eraCms",
+                "How the eraCmsRust homepage is built",
+                "Come è costruita la Home di eraCmsRust",
                 "",
             ),
             (
@@ -648,7 +651,7 @@ type Links = &'static [(&'static str, &'static str)];
 
 const ENGLISH_MENU: Links = &[
     ("Home", "/en/"),
-    ("About eraCms", "/en/company"),
+    ("About eraCmsRust", "/en/company"),
     ("Getting started", "/en/company/getting-started"),
     ("Page with an image", "/en/company/page-with-image"),
     ("Page with a document", "/en/company/page-with-document"),
@@ -898,8 +901,8 @@ async fn dummy_fills_in_the_home_that_skeleton_made(app: Application) -> laravel
             .map(|text| (text.locale.as_str(), text.title.as_str(), text.article_id))
             .collect::<Vec<_>>(),
         [
-            ("en", "Welcome to eraCms", skeleton_home.id),
-            ("it", "Benvenuti in eraCms", skeleton_home.id),
+            ("en", "Welcome to eraCmsRust", skeleton_home.id),
+            ("it", "Benvenuti in eraCmsRust", skeleton_home.id),
         ]
     );
     Ok(())
