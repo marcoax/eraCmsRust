@@ -13,7 +13,7 @@ Powered by [Laravel for Rust](https://laravel.com/rust), Inertia and React.
 
 > ⚠️ **Currently in beta.** Breaking changes may occur before the first stable release.
 
-[Quick start](#quick-start) · [Product tour](docs/product-tour.md) · [Build admin modules with AI](#build-admin-modules-with-ai-without-writing-code) · [Documentation](docs/README.md) · [Roadmap](ROADMAP.md) · [Report an issue](https://github.com/marcoax/eraCmsRust/issues/new)
+[Quick start](#quick-start) · [Product tour](docs/product-tour.md) · [Build admin modules with AI](#build-admin-modules-with-ai-without-writing-code) · [Documentation](docs/README.md) · [Roadmap](ROADMAP.md) · [Report an issue](https://github.com/marcoax/eraCmsRust/issues/new/choose)
 
 <a href="docs/product-tour.md#edit-a-page-and-its-translations"><img src="docs/images/pages-editor.webp" alt="Page editor in the admin, with Content, SEO and Media tabs, a switch between English and Italian, and the title, slug and description of the page About eraCmsRust" width="100%"></a>
 
