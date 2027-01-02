@@ -22,11 +22,11 @@ eraCmsRust is a port of eraCms, a CMS that the same author has developed over th
   <tr>
     <td width="50%" valign="top">
       <a href="docs/product-tour.md#start-from-the-dashboard"><img src="docs/images/dashboard.webp" alt="Dashboard with a card and an item count for each section, such as Pages, News and Slides" width="100%"></a>
-      <br><strong>Start from the Dashboard.</strong> Open any section, or add an item to it, from one screen.
+      <br><strong>Start from the Dashboard.</strong> Open a section from its card. Where you see a <strong>+</strong>, you can add an item directly.
     </td>
     <td width="50%" valign="top">
       <a href="docs/product-tour.md#find-and-update-news"><img src="docs/images/news-list.webp" alt="News list with filters by date, title and tag, and an Active switch and a Sort field on each row" width="100%"></a>
-      <br><strong>Find and update News.</strong> Filter by date, title or tag, and publish or reorder without leaving the list.
+      <br><strong>Find and update News.</strong> Filter by date, title or tag, then edit <strong>Active</strong> or <strong>Sort</strong> directly in the list.
     </td>
   </tr>
   <tr>
@@ -87,7 +87,7 @@ cargo run -- eracms:install
 
 The installer offers two profiles: **Skeleton**, the minimal starting point, and **Dummy**, which adds connected sample content in English and Italian.
 
-Keep both languages, then choose **SQLite** and **Dummy** to try eraCmsRust with sample content and a published homepage. Accept the defaults for newsletter, contact form and Admin Path, then enter the First Administrator's name, email and a password of at least 10 characters with uppercase and lowercase letters, a number and a symbol. When the installer prints `eraCmsRust installed.`, start the server.
+Keep both languages, then choose **SQLite** and **Dummy** to try eraCmsRust with sample content and a published Home Article. Accept the defaults for newsletter, contact form and Admin Path, then enter the First Administrator's name, email and a password of at least 10 characters with uppercase and lowercase letters, a number and a symbol. When the installer prints `eraCmsRust installed.`, start the server.
 
 ```sh
 cargo run

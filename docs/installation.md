@@ -88,6 +88,8 @@ To use a database that the questions do not cover, such as a PostgreSQL connecti
 
 ### Website languages
 
+Upgrading an existing site? Before restarting, check the [language settings that changed in 0.2.0-beta.1](../CHANGELOG.md#breaking-changes). If you use a custom set of languages, check the active languages below and rebuild after any changes.
+
 The languages of the website are the ones marked `"active": true` in `resources/languages.json`: English and Italian to start with. The list is part of the build, so sites that share a build share their languages. Each site then has two settings in `.env`:
 
 - `ERACMS_LANG_ENABLED`, on by default, offers the website in every active language. `false` leaves the primary language alone, without a language prefix in the addresses.

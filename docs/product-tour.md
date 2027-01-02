@@ -18,7 +18,7 @@ The screenshots come from a beta installation with the Dummy profile, which adds
 
 [![Dashboard with a search box, group buttons and a card for each section. The Pages card shows 11 items, News shows 3](images/dashboard.webp)](images/dashboard.webp)
 
-The Dashboard shows a card for each section, with the number of items in it. Select a card to open its list, or **+** to add an item straight away.
+Select a card to open the section's list. Where the card shows a **+**, select it to add an item directly.
 
 To find a section, type in **Type a word to filter ...** or choose a group, such as **Cms** or **Communications**. The menu on the left leads to the same sections from every screen.
 
@@ -30,13 +30,20 @@ To find a section, type in **Type a word to filter ...** or choose a group, such
 
 Narrow the list by date range, title or tag, then select **Search**. Select a column heading to sort by it.
 
-Two changes need no form: the **Active** switch publishes or hides an item, and **Sort** sets its position. The switch saves at once, the number when you press Enter or leave the field. Use the pencil to edit everything else, **New** to add an item, and **Export** to download the list as CSV or Excel.
+You can make two changes directly in the list.
+
+- **Active** saves immediately. Turn it off to hide the item. Turn it on to publish in each language that has a title. If you set a future publication date, the item stays hidden until that date.
+- **Sort** saves the number when you press Enter or leave the field. Select the **Sort** column heading to order the admin list by that number. The admin list defaults to publication date. The website always shows the newest items first.
+
+Use the pencil to edit everything else, **New** to add an item, and **Export** to download the list as CSV or Excel.
 
 ## Create a Page
 
 **Task: add a new page to the website.**
 
 [![Empty form for a new page on the Content tab, with an EN and IT switch, the Parent, Color, Template, Menu title, Title, Subtitle and Slug fields, and a text editor for the description](images/pages-new.webp)](images/pages-new.webp)
+
+The admin calls these items **Pages**. The installation guide and technical documentation call them **Articles**.
 
 Select **+** on the **Pages** card of the Dashboard, or **New** in the Pages list. Write the **Title**, the only field marked as required, and the text in **Description**. If you leave **Slug** empty, it is created from the title.
 
@@ -50,7 +57,11 @@ A new page starts hidden. Turn on **Active** further down the form when it is re
 
 Open **Pages**, then the page you want. In the **Content** tab, **EN** and **IT** switch between the languages of the page. Each language has its own title, slug (the last part of the page's address) and text.
 
-Use **Parent** to place the page under another one. Select **Save** to keep your changes, and **Preview** to see the page on the website.
+If a translation has no title, visitors cannot see the page in that language. The website does not substitute the text from another language.
+
+Use **Parent** to place the page under another one. In the Dummy profile, for example, **Getting started** sits under the page with the English slug `company`, so its address is `/en/company/getting-started`.
+
+Select **Save** to keep your changes, and **Preview** to see the page on the website.
 
 ## Add images and documents
 
