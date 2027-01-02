@@ -28,7 +28,7 @@ Paths are relative to `docs/`. "magutti.com" marks the images the product page k
 | `images/admin-roles.webp` | Admins list | Dialog of `operator@example.com` with the Role menu open | Product tour | no |
 | `images/website-home.webp` | Public homepage in English | First slide, language switch, menu button and welcome section. Taller than the window (2880×2208) | Product tour | no |
 | `images/website-languages.webp` | Public contact page | English and Italian side by side (2880×1280) | Languages and translations | no |
-| `images/events-video.webp` | Frame of the walkthrough video | The request typed in Claude Code, with its caption (1920×1080) | README | no |
+| `images/events-video.webp` | Frame of the walkthrough video | The request typed in Claude Code, with its caption (1920×1080) | Full example: Events, README | no |
 | `walkthroughs/images/events-list.webp` | Events list of the walkthrough | Two events matching the date range filter | Full example: Events | no |
 | `walkthroughs/images/events-form-refused.webp` | New event | Required errors on title and event date | Full example: Events | no |
 | `walkthroughs/images/events-form-edit.webp` | Edit the event Autumn Book Fair | One panel for each language | Full example: Events | no |
@@ -45,4 +45,4 @@ A new image gets its row in the same pull request.
 
 ## Copies on magutti.com
 
-At every release, if one of the images marked "yes" changed, whoever makes the release, or an agent on request, opens a pull request in `marcoax/Magutti2021` with the new files under the same names. Nothing is copied between releases.
+At every release, if one of the images marked "yes" changed, whoever makes the release, or an agent on request, opens a pull request for the magutti.com product page with the new files under the same names. Nothing is copied between releases.

@@ -2,7 +2,9 @@
 
 This page follows a real run of the `eracms-rust-admin-module` skill in Claude Code, from the request to the finished section.
 
-**[Watch the video](https://www.youtube.com/watch?v=Abw3Ey-X9hI)** (1:40, no audio): the same example, with the code and the plan abridged and the waiting times cut.
+[![Video preview: a request typed in Claude Code lists the fields, list and filters of a new Event section, with the caption "You describe the section in plain words"](../images/events-video.webp)](https://www.youtube.com/watch?v=Abw3Ey-X9hI)
+
+**[▶ Watch the video](https://www.youtube.com/watch?v=Abw3Ey-X9hI)** (1:40, no audio): the same example, with the code and the plan abridged and the waiting times cut.
 
 **Events** is an example. The repository does not include an `Event` model.
 
