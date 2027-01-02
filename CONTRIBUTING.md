@@ -1,4 +1,4 @@
-# Contributing to eraCms
+# Contributing to eraCmsRust
 
 Fork the repository and follow the [installation manual](docs/installation.md) in your clone. Use a disposable database for testing.
 

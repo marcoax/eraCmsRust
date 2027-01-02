@@ -1,4 +1,4 @@
-# Installing eraCms
+# Installing eraCmsRust
 
 ## Requirements
 
@@ -11,17 +11,6 @@
 | PostgreSQL, optional | `pg_isready -h 127.0.0.1 -p 5432` | [PostgreSQL downloads](https://www.postgresql.org/download/). CI uses PostgreSQL 18. |
 
 Choose **SQLite** for a local trial. The application opens a database file at `storage/app/database.sqlite`, with no separate server. Choose **PostgreSQL** if you want to use a database server. Start it first and have the connection details for an empty database or an account that can create one.
-
-## Upgrade existing Article paths
-
-Back up the database and stop the website and workers before upgrading from flat Article URLs. With the new code and the site's database configuration, run these commands in order.
-
-```sh
-cargo run -- migrate --force
-cargo run -- eracms:backfill-article-parents
-```
-
-The migration scopes slug uniqueness to each locale and parent. The second command copies the parent to every existing translation of a nested Article. It is safe to repeat and should report zero updates on a second run. Keep the site offline until both commands succeed. Check the new paths before updating external links. Old flat addresses have no redirects. Fresh installs need no backfill.
 
 ## Install from a fresh clone
 
@@ -59,7 +48,7 @@ The migration scopes slug uniqueness to each locale and parent. The second comma
 
    With the [Laravel CLI](#local-development) installed you can run `laravel dev` instead, which also starts a queue worker and Vite, and reloads as you edit the code.
 
-   Wait for `Server running at`. Open the [website](http://localhost:8000/) and the [default admin login](http://localhost:8000/admin-era/login), or use the addresses printed by the installer if you chose another Admin Path or server port. Sign in with the email and password you entered. The admin dashboard should open. Stop with Ctrl+C and restart from the same directory with the same command.
+   Wait for `Server running at`. Then open the website at `http://localhost:8000/` and the admin login at `http://localhost:8000/admin-era/login`, or use the addresses printed by the installer if you chose another Admin Path or server port. Sign in with the email and password you entered. The admin dashboard should open. Stop with Ctrl+C and restart from the same directory with the same command.
 
 ## Installer questions
 
@@ -109,18 +98,6 @@ To add a language, mark it active, rebuild as described in [Before deploying](#b
 Turning a language off hides its texts without deleting them, and turning it on again brings them back. Languages follow the order of the list, except in the admin forms, where the primary one comes first.
 
 Active languages concern the website only. The languages of the admin depend on [their own catalogs](#adding-an-admin-locale).
-
-#### Moving an existing site off `WEBSITE_LOCALES`
-
-`WEBSITE_LOCALES` is no longer used, and the application does not start while it is set. Before restarting on the new version, remove it from `.env` and from the server's variables, then set what matches its old value:
-
-| Old `WEBSITE_LOCALES` | What to set |
-| --- | --- |
-| One language, such as `it` | `ERACMS_LANG_ENABLED=false` and `WEBSITE_PRIMARY_LOCALE=it`. The addresses stay without a prefix. |
-| `en,it` or `it,en` | `ERACMS_LANG_ENABLED=true`. Keep `WEBSITE_PRIMARY_LOCALE` as it is. |
-| Any other languages | The same as above for one or for several, after marking exactly those languages active in `resources/languages.json` and rebuilding. |
-
-No content changes.
 
 ### Adding a language with an agent
 
@@ -224,8 +201,18 @@ For a live site, set `APP_ENV=production`, `APP_DEBUG=false` and `APP_URL` to th
 | `The connection failed: check the host, the port and that PostgreSQL is running.` | Start PostgreSQL and check the host and port with `pg_isready`. The installer stops after three failed attempts. |
 | `The database is not empty, so nothing was changed.` | Use a separate, empty database. If you already installed and only need the First Administrator, run `cargo run -- eracms:create-admin`. |
 | `The password field must contain at least one number.` | After the installer has seeded the database, run `cargo run -- eracms:create-admin` and choose a password that meets the policy above. |
-| ``failed to serve on `127.0.0.1:8000`: Address already in use`` | Stop the other process, or give eraCms a different port: answer the installer's Server port question with it, or change `.env` as shown under [Configuration](#configuration). |
-| `WEBSITE_LOCALES is no longer used` | Remove it and set what replaces it: see [Moving an existing site off `WEBSITE_LOCALES`](#moving-an-existing-site-off-website_locales). |
+| ``failed to serve on `127.0.0.1:8000`: Address already in use`` | Stop the other process, or give eraCmsRust a different port: answer the installer's Server port question with it, or change `.env` as shown under [Configuration](#configuration). |
 | ``WEBSITE_PRIMARY_LOCALE `…` is not an active language`` | Set one of the languages the message lists, or mark yours active as shown under [Website languages](#website-languages). |
 | The page is blank or has no styles, and the server log says ``unable to read the Vite manifest; run `npm run build` or `npm run dev` `` | Run `npm ci` and `npm run build` from the project root. |
 | The page is blank or has no styles, and the server log has no such message | If `public/hot` remains from a stopped Vite dev server, remove that stale file. |
+
+## Upgrade existing Article paths
+
+Back up the database and stop the website and workers before upgrading from flat Article URLs. With the new code and the site's database configuration, run these commands in order.
+
+```sh
+cargo run -- migrate --force
+cargo run -- eracms:backfill-article-parents
+```
+
+The migration scopes slug uniqueness to each locale and parent. The second command copies the parent to every existing translation of a nested Article. It is safe to repeat and should report zero updates on a second run. Keep the site offline until both commands succeed. Check the new paths before updating external links. Old flat addresses have no redirects. Fresh installs need no backfill.

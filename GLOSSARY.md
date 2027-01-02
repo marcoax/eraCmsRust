@@ -1,6 +1,6 @@
-# eraCms (Rust)
+# eraCmsRust
 
-The vocabulary of eraCms. A term is added when it enters scope.
+The vocabulary of eraCmsRust. A term is added when it enters scope.
 
 ## Installation
 

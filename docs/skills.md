@@ -4,7 +4,7 @@ A skill is a set of instructions that a coding agent follows for one kind of tas
 
 The agent works in your checkout. Review its changes before you commit them.
 
-## eraCms skills
+## eraCmsRust skills
 
 | Task | Command | Read more |
 | --- | --- | --- |
