@@ -90,7 +90,14 @@ See [Admin fields](docs/admin-fields.md) for every form control, with a complete
 
 ## Quick start
 
-You need Git, Rust 1.99 or later, Node.js 22.18+, 24.11+ or 26+, and npm 11.6.2. SQLite needs no separate server. See the [full requirements](docs/installation.md#requirements).
+You need:
+
+- Git
+- Rust 1.99 or later
+- Node.js 22.18+, 24.11+ or 26+
+- npm 11.6.2
+
+SQLite needs no separate server. See the [full requirements](docs/installation.md#requirements).
 
 ```sh
 git clone https://github.com/marcoax/eraCmsRust.git
