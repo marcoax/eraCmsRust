@@ -8,7 +8,7 @@ Migrations must only define or change the database schema. They must never read 
 
 CI must check every migration and fail on access to application data. Reviewers must also check indirect calls.
 
-eraCms has no deployed installations to upgrade. Remove the `su` insert from `create_admin_users_table` and delete the data-only `add_admin_role` migration. Existing development databases need a fresh installation to receive the new defaults. No compatibility command or automatic backfill is planned.
+eraCmsRust has no deployed installations to upgrade. Remove the `su` insert from `create_admin_users_table` and delete the data-only `add_admin_role` migration. Existing development databases need a fresh installation to receive the new defaults. No compatibility command or automatic backfill is planned.
 
 ## Profile contents
 
