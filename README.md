@@ -20,6 +20,7 @@ Built with [Laravel for Rust](https://laravel.com/rust), Inertia and React. Curr
 - Organize galleries and attach documents to pages.
 - Edit search titles and descriptions for each language.
 - Configure contact and newsletter forms.
+- Control access by role down to [individual form fields](docs/product-tour.md#users-roles-and-permissions).
 - Use AI skills to add Admin Sections and translate the interface.
 
 <table>

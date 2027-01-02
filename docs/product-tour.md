@@ -12,6 +12,7 @@ The screenshots come from a beta installation with the Dummy profile, which adds
 6. [Add images and documents](#add-images-and-documents)
 7. [Edit the SEO fields](#edit-the-seo-fields)
 8. [Edit in a dialog](#edit-in-a-dialog)
+9. [Users, roles and permissions](#users-roles-and-permissions)
 
 ## Explore the website
 
@@ -101,6 +102,18 @@ If you leave a field empty, the page uses its own title or description instead. 
 Some sections with short forms, such as **Settings**, open in a dialog over the list. Open **Tools**, then **Settings**, and select the pencil of a row. Here the **Value** of `MENU_TYPE` chooses the style of the website menu.
 
 Select **Save** to keep the change or **Cancel** to close the dialog. The list stays where you left it. **New** and the copy button open the same kind of dialog.
+
+## Users, roles and permissions
+
+**Task: assign roles to an administrator account.**
+
+[![Admins dialog for operator@example.com with the Role menu open and admin selected](images/admin-roles.webp)](images/admin-roles.webp)
+
+Open **Tools** → **Admins** and select the pencil next to an account. In **Role**, select one or more roles, then choose **Save**.
+
+Developers define permissions in code for sections, actions, list columns, filters and individual form fields. For example, users with the **user** role can edit existing Widgets, but only a superuser can create, copy or delete them.
+
+Form fields can have separate rules for reading and writing. The **Role** field itself is visible and editable only to administrators with the **su** or **admin** role.
 
 ## Next steps
 

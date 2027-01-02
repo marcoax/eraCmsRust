@@ -11,13 +11,14 @@
 - [Deployment checklist](deployment.md#before-deploying)
 - [Upgrade existing Article paths](deployment.md#upgrade-existing-article-paths)
 
-## Manage content
+## Manage content and users
 
 - [Find and update News](product-tour.md#find-and-update-news)
 - [Create a Page](product-tour.md#create-a-page) and [edit its translations](product-tour.md#edit-a-page-and-its-translations)
 - [Add images and documents](product-tour.md#add-images-and-documents)
 - [Edit SEO fields](product-tour.md#edit-the-seo-fields)
 - [Configure website navigation](configuration.md#website-navigation)
+- [Users, roles and permissions](product-tour.md#users-roles-and-permissions)
 
 ## Languages
 
