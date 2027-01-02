@@ -490,12 +490,12 @@ async fn the_command_help_states_that_force_deletes_the_data(app: Application) {
 type Pairs<'a> = &'a [(&'a str, &'a str)];
 
 const TEMPLATE: &str =
-    "# The template\nAPP_NAME=eraCms\nAPP_ENV=local\nAPP_KEY=\nDATABASE_URL=\nDB_CONNECTION=postgres\n";
+    "# The template\nAPP_NAME=eraCmsRust\nAPP_ENV=local\nAPP_KEY=\nDATABASE_URL=\nDB_CONNECTION=postgres\n";
 const DATABASE_QUESTION: &str = "Which database do you want to use?";
 const PRIMARY_QUESTION: &str = "What is the primary language of the website?";
 const MULTILINGUAL_QUESTION: &str = "Is the website multilingual?";
 
-const LANGUAGES_TEMPLATE: &str = "# The template\nAPP_NAME=eraCms\nAPP_ENV=local\nAPP_KEY=\nDATABASE_URL=\n\
+const LANGUAGES_TEMPLATE: &str = "# The template\nAPP_NAME=eraCmsRust\nAPP_ENV=local\nAPP_KEY=\nDATABASE_URL=\n\
      DB_CONNECTION=postgres\nERACMS_LANG_ENABLED=true\nWEBSITE_PRIMARY_LOCALE=en\n";
 
 /// An application started without `.env`, which the framework takes for production.
@@ -528,7 +528,7 @@ async fn a_fresh_clone_gets_an_env_with_a_key_and_sqlite_then_starts_again(app: 
         .assert_successful();
 
     let file = installed_file(&app).await;
-    assert!(file.starts_with("# The template\nAPP_NAME=eraCms\nAPP_ENV=local\nAPP_KEY=base64:"));
+    assert!(file.starts_with("# The template\nAPP_NAME=eraCmsRust\nAPP_ENV=local\nAPP_KEY=base64:"));
     assert!(file.ends_with("DATABASE_URL=sqlite://storage/app/database.sqlite?mode=rwc\nDB_CONNECTION=sqlite\n"));
     let installed = app.resolve::<Installed>().await;
     assert!(installed.directory.path().join("storage/app/database.sqlite").exists());
@@ -677,7 +677,7 @@ async fn the_default_server_port_leaves_the_site_on_8000(app: Application) {
     let file = installed_file(&app).await;
     assert!(file.contains("APP_URL=http://localhost:8000\n"), "{file}");
     assert!(file.contains("SERVER_PORT=8000\n"), "{file}");
-    assert!(file.contains("APP_NAME=eraCms\n"), "{file}");
+    assert!(file.contains("APP_NAME=eraCmsRust\n"), "{file}");
 }
 
 #[laravel::test(app = on_the_default_port)]

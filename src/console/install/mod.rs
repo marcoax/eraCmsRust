@@ -216,7 +216,7 @@ async fn ask_app_name(
     }
 
     let configured = env.get::<String>("APP_NAME").filter(|name| !name.trim().is_empty());
-    let current = configured.as_deref().unwrap_or("eraCms");
+    let current = configured.as_deref().unwrap_or("eraCmsRust");
     let answer = console.ask("Application name").default(current).await?;
     if answer == current || answer.trim().is_empty() {
         return Ok(configured.is_none().then(|| current.to_owned()));
