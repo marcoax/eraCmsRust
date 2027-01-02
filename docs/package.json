@@ -1,0 +1,7 @@
+{
+  "name": "docs-site-prototype",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "vitepress dev . --port 5199 --host 127.0.0.1", "build": "vitepress build ." },
+  "devDependencies": { "vitepress": "2.0.0-alpha.21" }
+}
