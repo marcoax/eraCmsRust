@@ -45,7 +45,9 @@ You can make two changes directly in the list.
 - **Active** saves immediately. Turn it off to hide the item. Turn it on to publish in each language that has a title. If you set a future publication date, the item stays hidden until that date.
 - **Sort** saves the number when you press Enter or leave the field. Select the **Sort** column heading to order the admin list by that number. The admin list defaults to publication date. The website always shows the newest items first.
 
-Use the pencil to edit everything else, **New** to add an item, and **Export** to download the list as CSV or Excel.
+Use the pencil to edit everything else or **New** to add an item.
+
+Select **Export** and choose **CSV** or **Excel** to download all matching news items across every page, in the current sort order.
 
 ## Create a Page
 

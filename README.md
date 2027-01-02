@@ -6,22 +6,21 @@
 
 # eraCmsRust
 
-**An open-source multilingual CMS for AI-assisted development.**
+**A multilingual CMS built with Rust. Extend your admin with a single AI skill.**
 
-Built with [Laravel for Rust](https://laravel.com/rust), Inertia and React. Currently in beta.
+Open source and currently in beta. Built with [Laravel for Rust](https://laravel.com/rust), Inertia and React.
 
-[Quick start](#quick-start) · [Documentation](docs/README.md) · [Product tour](docs/product-tour.md) · [Roadmap](ROADMAP.md)
+[Quick start](#quick-start) · [Product tour](docs/product-tour.md) · [Add a model](#extend-your-admin-with-a-single-ai-skill) · [Documentation](docs/README.md) · [Roadmap](ROADMAP.md)
 
 <a href="docs/product-tour.md#edit-a-page-and-its-translations"><img src="docs/images/pages-editor.webp" alt="Page editor in the admin, with Content, SEO and Media tabs, a switch between English and Italian, and the title, slug and description of the page About eraCmsRust" width="100%"></a>
 
-## What you can do
+## What you can do in the admin
 
-- Publish pages and news in multiple languages.
+- Filter and sort lists, edit values inline and export results to CSV or Excel.
+- Publish pages and news in multiple languages using [configurable forms](docs/admin-fields.md).
 - Organize galleries and attach documents to pages.
 - Edit search titles and descriptions for each language.
-- Configure contact and newsletter forms.
 - Control access by role down to [individual form fields](docs/product-tour.md#users-roles-and-permissions).
-- Use AI skills to add Admin Sections and translate the interface.
 
 <table>
   <tr>
@@ -48,9 +47,22 @@ Built with [Laravel for Rust](https://laravel.com/rust), Inertia and React. Curr
 
 **[Explore the CMS](docs/product-tour.md)**
 
-## Extend eraCmsRust with AI
+## Extend your admin with a single AI skill
 
-Describe an Admin Section in plain language. Your coding assistant proposes a plan and, once you approve it, builds the model, migration, list, form and tests.
+In Claude Code, describe the model you need in plain language.
+
+```text
+/eracms-rust-admin-module Add an Events section with a translated title
+and description, a required date, a venue and an image.
+Filter by title and date range. Show the newest events first.
+```
+
+The assistant asks which roles can access Events and shows you a plan. Once you approve it, the assistant builds the section using the project's conventions.
+
+- A Rust model and database migration
+- A sortable admin list with search and filters
+- Create and edit forms with multilingual fields and validation
+- Role-based permissions and automated tests
 
 [![Video preview: a request typed in Claude Code lists the fields, list and filters of a new Event section, with the caption "You describe the section in plain words"](docs/images/events-video.webp)](https://www.youtube.com/watch?v=Abw3Ey-X9hI)
 
