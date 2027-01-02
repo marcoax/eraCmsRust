@@ -2,7 +2,7 @@ use laravel::errors::Status;
 use laravel::model::{Changes, Hooks};
 use laravel::validation::InvalidInput;
 
-use super::{Article, ArticleHomeProtected, HOME_SLUG};
+use super::{Article, ArticleHomeProtected};
 use crate::models::HasTree;
 
 #[derive(Debug, thiserror::Error, Status)]
@@ -41,14 +41,5 @@ impl Hooks for Article {
         }
 
         Ok(())
-    }
-}
-
-impl Article {
-    async fn has_home_slug(&self) -> laravel::Result<bool> {
-        super::ArticleTranslation::query()
-            .filter(super::ArticleTranslation::article_id.eq(self.id) & super::ArticleTranslation::slug.eq(HOME_SLUG))
-            .exists()
-            .await
     }
 }

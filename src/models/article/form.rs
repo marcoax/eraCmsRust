@@ -47,25 +47,22 @@ impl AdminForm for Article {
         Ok(values)
     }
 
-    async fn page_url(&self) -> laravel::Result<Option<String>> {
-        let Some(path) = self.primary_page_path().await? else {
-            return Ok(None);
-        };
-
-        Ok(Some(format!("{}{path}", laravel::config().app.url)))
-    }
-
-    async fn warnings(&self) -> laravel::Result<Vec<admin_form::FormWarning>> {
-        let mut warnings: Vec<admin_form::FormWarning> = self
-            .localized_addresses()
-            .await?
+    async fn preview(&self) -> laravel::Result<admin_form::FormPreview> {
+        let addresses = self.localized_addresses().await?;
+        let config = laravel::config();
+        let primary = &config.section::<WebsiteLocales>().primary;
+        let page_url = addresses
+            .get(primary)
+            .and_then(|address| address.path.as_ref())
+            .map(|path| format!("{}{path}", config.app.url));
+        let mut warnings: Vec<_> = addresses
             .into_iter()
             .filter(|(_, address)| address.translated && address.path.is_none())
             .map(|(locale, _)| admin_form::FormWarning::new("form.noAddress").with("locale", locale))
             .collect();
         warnings.sort_by(|left, right| left.params["locale"].cmp(&right.params["locale"]));
 
-        Ok(warnings)
+        Ok(admin_form::FormPreview { page_url, warnings })
     }
 }
 
@@ -216,7 +213,9 @@ impl Article {
         let primary = laravel::config().section::<WebsiteLocales>().primary.clone();
         guard_home_slug(&input.slug, stored(&primary), &slug_field(&primary), false)?;
         for (locale, panel) in input.secondary.iter().flatten() {
-            guard_home_slug(&panel.slug, stored(locale), &slug_field(locale), panel.is_blank())?;
+            let existing = stored(locale);
+            let removing = panel.is_blank() && (existing.is_none() || !panel.title.is_missing());
+            guard_home_slug(&panel.slug, existing, &slug_field(locale), removing)?;
         }
 
         Ok(())
@@ -229,10 +228,15 @@ fn guard_home_slug(
     field: &str,
     removing: bool,
 ) -> laravel::Result<()> {
-    let Sometimes::Present(value) = submitted else {
+    // An omitted slug keeps an existing value but generates one from the title for a new translation.
+    if submitted.is_missing() && stored.is_some() {
         return Ok(());
-    };
-    let given = value.as_deref().map(str::trim).filter(|slug| !slug.is_empty());
+    }
+    let given = submitted
+        .present()
+        .and_then(Option::as_deref)
+        .map(str::trim)
+        .filter(|slug| !slug.is_empty());
     let kept = match (stored, given) {
         (Some(existing), Some(new)) => existing == new,
         (Some(_), None) => removing,

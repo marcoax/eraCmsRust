@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Nested Articles now use the full translated path of their parents. Old flat URLs have no redirects. Slugs need only be unique among siblings in the same locale. Home is protected and the editor warns about missing addresses. Existing sites must [migrate and backfill Article parents](docs/installation.md#upgrade-existing-article-paths) before serving requests.
+
 ### Added
 
 - The pre-commit hook and CI now check that Cargo discovers exactly one integration test target, `tests/integration.rs`.

@@ -53,7 +53,7 @@ pub(super) async fn sort_after_children_of(parent_id: Option<u64>) -> laravel::R
 pub(super) async fn parent_tree(current: Option<u64>) -> laravel::Result<FieldKind> {
     let config = laravel::config();
     let locales = config.section::<WebsiteLocales>();
-    type Row = (u64, Option<u64>, Option<i32>, Option<String>, Option<String>);
+    type Row = (u64, Option<u64>, Option<i32>, Option<String>, bool);
     let query = Article::query()
         .left_join(
             ArticleTranslation::META.table,
@@ -68,15 +68,15 @@ pub(super) async fn parent_tree(current: Option<u64>) -> laravel::Result<FieldKi
             Article::parent_id,
             Article::sort,
             ArticleTranslation::title,
-            ArticleTranslation::slug,
+            laravel::db::raw!("EXISTS (SELECT 1 FROM article_translations AS t WHERE t.article_id = articles.id AND t.slug = {HOME_SLUG})").alias("has_home_slug"),
         ))
         .get()
         .await?;
     let mut disabled = HashSet::new();
     let nodes: Vec<TreeNode<NodeTitle>> = rows
         .into_iter()
-        .map(|(id, parent_id, position, title, slug)| {
-            if parent_id.is_none() && slug.as_deref() == Some(HOME_SLUG) {
+        .map(|(id, parent_id, position, title, has_home_slug)| {
+            if parent_id.is_none() && has_home_slug {
                 disabled.insert(id);
             }
             TreeNode {

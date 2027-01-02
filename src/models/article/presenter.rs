@@ -145,12 +145,6 @@ impl Article {
             .map(|(locale, address)| (locale, address.path))
             .collect())
     }
-
-    pub(crate) async fn primary_page_path(&self) -> laravel::Result<Option<String>> {
-        let primary = laravel::config().section::<WebsiteLocales>().primary.clone();
-
-        Ok(self.localized_paths().await?.get(&primary).cloned().flatten())
-    }
 }
 
 impl ArticleTranslation {
@@ -176,10 +170,6 @@ impl ArticleTranslation {
         let Some(chain) = resolve_path_in(&primary, path, false).await? else {
             return Ok(None);
         };
-        let refs: Vec<&ArticleTranslation> = chain.iter().collect();
-        if address_from_chain(&refs, &primary, false).is_none() {
-            return Ok(None);
-        }
         let Some(last) = chain.last() else {
             return Ok(None);
         };

@@ -12,6 +12,17 @@
 
 Choose **SQLite** for a local trial. The application opens a database file at `storage/app/database.sqlite`, with no separate server. Choose **PostgreSQL** if you want to use a database server. Start it first and have the connection details for an empty database or an account that can create one.
 
+## Upgrade existing Article paths
+
+Back up the database and stop the website and workers before upgrading from flat Article URLs. With the new code and the site's database configuration, run these commands in order.
+
+```sh
+cargo run -- migrate --force
+cargo run -- eracms:backfill-article-parents
+```
+
+The migration scopes slug uniqueness to each locale and parent. The second command copies the parent to every existing translation of a nested Article. It is safe to repeat and should report zero updates on a second run. Keep the site offline until both commands succeed. Check the new paths before updating external links. Old flat addresses have no redirects. Fresh installs need no backfill.
+
 ## Install from a fresh clone
 
 1. Clone the repository and enter it.

@@ -2291,6 +2291,21 @@ async fn the_form_disables_home_as_a_parent_and_warns_of_an_address_an_applicati
         ..ArticleInput::titled("Home")
     })
     .await?;
+    let italian_home = Article::compose(ArticleInput {
+        secondary: Some(
+            [(
+                "it".into(),
+                ArticleTextInput {
+                    title: sent("Benvenuti"),
+                    slug: sent("home"),
+                    ..Default::default()
+                },
+            )]
+            .into(),
+        ),
+        ..ArticleInput::titled("Welcome")
+    })
+    .await?;
     let news = Article::compose(ArticleInput {
         slug: sent("news"),
         ..ArticleInput::titled("News")
@@ -2311,9 +2326,12 @@ async fn the_form_disables_home_as_a_parent_and_warns_of_an_address_an_applicati
             json!([{ "key": "form.noAddress", "params": { "locale": "en" } }]),
         )
         .satisfies("fields", |fields: Vec<Value>| {
-            parent_options(&fields)
-                .iter()
-                .any(|option| option["value"] == json!(home.id) && option["disabled"] == json!(true))
+            let options = parent_options(&fields);
+            [home.id, italian_home.id].iter().all(|id| {
+                options
+                    .iter()
+                    .any(|option| option["value"] == json!(id) && option["disabled"] == json!(true))
+            })
         });
 
     Ok(())

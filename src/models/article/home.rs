@@ -20,9 +20,10 @@ impl Article {
     }
 
     pub(crate) async fn is_home(&self) -> laravel::Result<bool> {
-        if self.parent_id.is_some() {
-            return Ok(false);
-        }
+        Ok(self.parent_id.is_none() && self.has_home_slug().await?)
+    }
+
+    pub(super) async fn has_home_slug(&self) -> laravel::Result<bool> {
         ArticleTranslation::query()
             .filter(ArticleTranslation::article_id.eq(self.id) & ArticleTranslation::slug.eq(HOME_SLUG))
             .exists()

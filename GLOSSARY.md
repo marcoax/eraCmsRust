@@ -69,7 +69,7 @@ _Avoid_: Attached Media (a single file the content only refers to), gallery item
 ## Website
 
 **Home**:
-The website's entry page in a Website Locale, showing the one Article whose slug in that locale is `home`. While that Article is missing, not Published, or has no text in that locale, the entry page shows a "coming soon" notice instead.
+The website's entry page in a Website Locale, showing the one root Article whose slug in that locale is `home`. While that Article is missing, not Published, or has no text in that locale, the entry page shows a "coming soon" notice instead.
 _Avoid_: Homepage, landing, index
 
 **Navigation Menu Type**:

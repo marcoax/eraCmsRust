@@ -10,8 +10,8 @@ use super::{Article, ArticleHasChildren, ArticleHomeProtected, ArticleTranslatio
 use crate::admin_fields::{BooleanField, SortField};
 use crate::admin_form::AdminSection;
 use crate::admin_list::{
-    self, AdminList, CellSave, CellWriter, Column, ColumnKind, ExportColumn, Filter, FilterOption, SORT, Thumbnails,
-    cell_writer, created_at_column, id_column, is_active_column, list_columns, list_filters, updated_at_column,
+    self, AdminList, Column, ColumnKind, ExportColumn, Filter, FilterOption, SORT, Thumbnails, cell_writer,
+    created_at_column, id_column, is_active_column, list_columns, list_filters, updated_at_column,
 };
 use crate::field_spec::FieldSpec;
 use crate::models::{Translated, TranslationBuilder};
@@ -108,16 +108,6 @@ impl AdminList for Article {
     }
 }
 
-impl Article {
-    /// The Active switch refuses to deactivate Home once active, through the model's update hook.
-    pub(crate) fn save_active(self, active: bool, _: crate::models::AdminUser) -> CellSave {
-        Box::pin(async move {
-            let mut article = self;
-            laravel::model::update!(article { is_active: active }).await
-        })
-    }
-}
-
 async fn parent_options() -> laravel::Result<Vec<FilterOption>> {
     let parents = Article::query().has(Article::children).titles().await?;
 
@@ -162,11 +152,7 @@ list_columns!(
     Column::new("slug", "column.slug", ColumnKind::Text)
         .orderable(|direction| direction.of(ArticleTranslation::slug))
         .read_only(),
-    is_active_column!(Article).writable(&CellWriter {
-        target: "is_active",
-        field: BooleanField,
-        save: Article::save_active
-    }),
+    is_active_column!(Article).writable(&cell_writer!(Article, is_active, BooleanField)),
     Column::new("top_menu", "column.topMenu", ColumnKind::Boolean)
         .orderable(|direction| direction.of(Article::top_menu))
         .writable(&cell_writer!(Article, top_menu, BooleanField)),

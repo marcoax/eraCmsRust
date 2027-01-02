@@ -94,6 +94,13 @@ pub trait AdminSection: Model<Key = u64> + RouteModel {
     }
 }
 
+/// The website preview and any warnings shown above a saved record's fields.
+#[derive(Default)]
+pub struct FormPreview {
+    pub page_url: Option<String>,
+    pub warnings: Vec<FormWarning>,
+}
+
 /// What an Admin Section with a form supplies to the one Create and Edit flow of `handlers::admin::sections`: its form
 /// declaration and its typed input; how it saves one is its `AdminFormProcessor`.
 ///
@@ -116,14 +123,8 @@ pub trait AdminForm: AdminSection {
         async { Ok(Map::new()) }
     }
 
-    /// The record's page on the website, for the form's preview.
-    fn page_url(&self) -> impl Future<Output = laravel::Result<Option<String>>> + Send {
-        async { Ok(None) }
-    }
-
-    /// Warnings the form shows above its fields for a saved record.
-    fn warnings(&self) -> impl Future<Output = laravel::Result<Vec<FormWarning>>> + Send {
-        async { Ok(Vec::new()) }
+    fn preview(&self) -> impl Future<Output = laravel::Result<FormPreview>> + Send {
+        async { Ok(FormPreview::default()) }
     }
 }
 

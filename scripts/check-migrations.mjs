@@ -20,21 +20,22 @@ const PATHS =
     /^(laravel::Result|(laravel::)?db::(Transaction|Connection|col|raw)|((laravel::)?db::)?Driver::\w+|((laravel::)?db::)?(schema::)?Lock::\w+)$/;
 const MACROS = /^((laravel::)?db::raw|raw|laravel::(cache|queue|workflow)::tables|laravel::(feature|session)::table)$/;
 
-// Comments go and literals are emptied, so their text is never read as code.
+// Strip comments and literal contents. Only a single index statement gets the marker accepted below.
 const codeOf = (source) =>
     source.replace(
         /\/\/[^\n]*|\/\*[\s\S]*?\*\/|\br(#*)"[\s\S]*?"\1|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[^\n]+?|[^\\\n'])'/g,
-        (token) => (token.startsWith('/') ? ' ' : '""'),
+        (token) => {
+            if (token.startsWith('/')) return ' ';
+            const sql = token.slice(1, -1).replace(/\\\r?\n\s*/g, ' ');
+            return token.startsWith('"') && SCHEMA_DDL.test(sql) ? '"index"' : '""';
+        },
     );
 
 // Raw schema DDL an index needs when the schema builder has no method for it, such as a partial index.
-const SCHEMA_DDL = /^(?:create (?:unique )?index|drop index(?: if exists)?) /i;
+const SCHEMA_DDL = /^(?:create (?:unique )?index|drop index(?: if exists)?) [a-z0-9_ (),\s]+$/i;
 
 export function violations(source) {
     const found = [];
-    for (const [, sql] of source.matchAll(/AssertSqlSafe\(\s*"((?:\\.|[^"\\])*)"\s*\)/g)) {
-        if (!SCHEMA_DDL.test(sql)) found.push(`raw statement: ${sql}`);
-    }
     const code = codeOf(source).replace(/\buse\s+([^;]+);/g, (statement, tree) => {
         const names = tree.match(/\w+|\*/g) ?? [];
         if (names[0] !== 'laravel' || names.some((name) => !IMPORTS.has(name))) {
@@ -54,7 +55,7 @@ export function violations(source) {
     )) {
         const withoutSchemaDdl = code.replace(
             new RegExp(
-                String.raw`\b${connection}\.query\(\s*AssertSqlSafe\(\s*""\s*,?\s*\)\s*\)\s*\.statement\(\s*\)`,
+                String.raw`\b${connection}\.query\(\s*AssertSqlSafe\(\s*"index"\s*,?\s*\)\s*\)\s*\.statement\(\s*\)`,
                 'g',
             ),
             '',

@@ -1829,3 +1829,63 @@ async fn a_nested_article_with_a_reserved_slug_cannot_move_to_the_root(_app: App
 
     Ok(())
 }
+
+#[laravel::test]
+async fn home_rejects_a_different_slug_even_when_generated_for_a_new_locale(_app: Application) -> laravel::Result<()> {
+    let mut home = Article::compose(slugged(None, "Home", "home")).await?;
+    let result = home
+        .revise(ArticleInput {
+            secondary: Some(
+                [(
+                    "it".into(),
+                    ArticleTextInput {
+                        title: sent("Benvenuti"),
+                        ..Default::default()
+                    },
+                )]
+                .into(),
+            ),
+            ..slugged(None, "Home", "home")
+        })
+        .await;
+    assert_eq!(rejected_fields(result), ["secondary.it.slug"]);
+    assert_eq!(copied_parents(&home).await?, [None]);
+
+    home.revise(in_italian(slugged(None, "Home", "home"), "home")).await?;
+    let result = home
+        .revise(ArticleInput {
+            secondary: Some(
+                [(
+                    "it".into(),
+                    ArticleTextInput {
+                        slug: Present(None),
+                        ..Default::default()
+                    },
+                )]
+                .into(),
+            ),
+            ..slugged(None, "Home", "home")
+        })
+        .await;
+    assert_eq!(rejected_fields(result), ["secondary.it.slug"]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_parent_backfill_restores_every_existing_locale_once(app: Application) -> laravel::Result<()> {
+    let root = Article::compose(slugged(None, "Company", "company")).await?;
+    let child = Article::compose(in_italian(slugged(Some(&root), "History", "history"), "storia")).await?;
+    db::query!("UPDATE article_translations SET parent_id = NULL")
+        .update()
+        .await?;
+
+    for count in [2, 0] {
+        app.command("eracms:backfill-article-parents")
+            .await
+            .assert_successful()
+            .assert_output_contains(&format!("Article translations updated: {count}"));
+        assert_eq!(copied_parents(&child).await?, [Some(root.id); 2]);
+        assert_eq!(copied_parents(&root).await?, [None]);
+    }
+    Ok(())
+}

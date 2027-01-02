@@ -82,9 +82,14 @@ describe('schema-only migrations', () => {
 });
 
 describe('raw statements', () => {
-    it('refuses a write passed as raw SQL', () => {
+    it.each([
+        '"UPDATE posts SET slug = 1"',
+        '"UPDATE posts SET slug = 1",',
+        'r#"UPDATE posts SET slug = 1"#',
+        '"CREATE INDEX posts_slug ON posts (slug); DELETE FROM posts"',
+    ])('refuses a write passed as raw SQL with %s', (sql) => {
         const source = migration(
-            'tx.query(AssertSqlSafe("UPDATE posts SET slug = 1")).statement().await',
+            `tx.query(AssertSqlSafe(${sql})).statement().await`,
             'use laravel::db::{AssertSqlSafe, Transaction};',
         );
 

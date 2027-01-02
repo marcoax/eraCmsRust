@@ -1,4 +1,4 @@
-use laravel::db::{AssertSqlSafe, Transaction, col};
+use laravel::db::{Transaction, col};
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
@@ -36,8 +36,6 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
         .create("article_translations", |table| {
             table.id();
             table.foreign_id("article_id").constrained().cascade_on_delete();
-            // A copy of the Article's parent, for the slug indexes.
-            table.big_integer("parent_id").nullable();
             table.string("locale").length(10);
             table.string("title");
             table.string("menu_title").nullable();
@@ -52,21 +50,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.timestamp("updated_at");
 
             table.unique(["article_id", "locale"]);
+            table.unique(["locale", "slug"]);
         })
-        .await?;
-
-    // A slug is unique per locale among the Articles with the same parent, the roots included.
-    tx.query(AssertSqlSafe(
-        "CREATE UNIQUE INDEX article_translations_locale_slug_root_unique \
-         ON article_translations (locale, slug) WHERE parent_id IS NULL",
-    ))
-    .statement()
-    .await?;
-    tx.query(AssertSqlSafe(
-        "CREATE UNIQUE INDEX article_translations_locale_parent_slug_unique \
-         ON article_translations (locale, parent_id, slug) WHERE parent_id IS NOT NULL",
-    ))
-    .statement()
-    .await
-    .map(drop)
+        .await
 }
