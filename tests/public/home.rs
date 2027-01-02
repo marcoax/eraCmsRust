@@ -304,9 +304,16 @@ async fn the_secondary_home_never_falls_back_to_primary_content(app: Application
     };
     let mut secondary = Article::compose(secondary_home(false, "home")).await?;
     assert_coming_soon_without_primary_fallback(&app).await;
-    secondary.revise(secondary_home(true, "altra-pagina")).await?;
+    assert!(secondary.revise(secondary_home(true, "altra-pagina")).await.is_err());
     assert_coming_soon_without_primary_fallback(&app).await;
+    secondary.revise(secondary_home(true, "home")).await?;
 
+    app.get("/it/")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Home")
+        .equals("article.title", "Testo secondario");
     app.get("/en/").await.assert_ok().assert_inertia().component("Home");
     Ok(())
 }

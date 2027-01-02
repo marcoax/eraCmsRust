@@ -1,4 +1,4 @@
-use laravel::model::{BelongsTo, Changes, Draft, HasMany, HasOne, model};
+use laravel::model::{BelongsTo, HasMany, HasOne, model};
 use laravel::time::Timestamp;
 use laravel::validation::{Rule, Validate};
 
@@ -10,6 +10,7 @@ mod builder;
 mod factory;
 mod fields;
 mod form;
+mod home;
 mod hooks;
 mod input;
 mod list;
@@ -21,10 +22,12 @@ mod tree;
 
 pub use builder::{ArticleBuilder, ArticleTranslationBuilder};
 pub use factory::ArticleFactory;
+pub use home::ArticleHomeProtected;
 pub use hooks::ArticleHasChildren;
 pub use input::ArticleInput;
+pub(crate) use presenter::{path_from_chain, paths_for_locale};
 pub(in crate::models) use protection::with_article_write_lock;
-pub(crate) use slug::is_reserved_slug;
+pub(crate) use slug::reserved_slug;
 
 pub const HOME_SLUG: &str = "home";
 /// The Domain whose values an Article picks its template from.
@@ -83,7 +86,7 @@ translated_fields! {
         #[validate(label = "description")]
         description,
     },
-    slug_and_seo: slug(Some(is_reserved_slug)),
+    slug_and_seo: slug(Some(reserved_slug), parent: parent_id),
     rich_text: [r#abstract, description],
 }
 

@@ -23,13 +23,14 @@ macro_rules! translation_model {
         record: $record:ident,
         translation: $translation:ident ($owner_key:ident, $owner:ident),
         text_fields: { $($field:ident,)* },
-        $(slug_and_seo: $slug:ident,)?
+        $(slug_and_seo: $slug:ident $(, parent: $parent:ident)?,)?
         $(rich_text: [$($rich:ident),+ $(,)?],)?
     ) => {
         #[model(hooks)]
         pub struct $translation {
             pub id: u64,
             pub $owner_key: u64,
+            $($(pub $parent: Option<u64>,)?)?
             pub locale: String,
             pub title: String,
             $(pub $field: Option<String>,)*
@@ -80,24 +81,40 @@ macro_rules! translation_model {
         }
 
         /// Rich text is sanitized here, on every create and update of a translation.
+        /// The copy of the record's parent stays current on every write of a translation model whose slug declares a `parent`.
         ///
         /// Writes that skip hooks (`insert`, `upsert`, `update!` on a query) would save the HTML as it is.
         impl laravel::model::Hooks for $translation {
-            $(async fn creating(text: &mut Draft<Self>) -> laravel::Result<()> {
-                for column in [$(Self::$rich),+] {
-                    if let Some(cleaned) = text.get(column).map($crate::models::translated_text::clean_html) {
-                        text.set(column, cleaned);
+            async fn creating(text: &mut laravel::model::Draft<Self>) -> laravel::Result<()> {
+                let _ = &text;
+                $(
+                    for column in [$(Self::$rich),+] {
+                        if let Some(cleaned) = text.get(column).map($crate::models::translated_text::clean_html) {
+                            text.set(column, cleaned);
+                        }
                     }
-                }
+                )?
+                $($(
+                    let owner_id = text.get(Self::$owner_key).copied().unwrap_or_default();
+                    let parent_id = $record::find_or_fail(owner_id).await?.$parent;
+                    text.set(Self::$parent, parent_id);
+                )?)?
 
                 Ok(())
             }
 
-            async fn updating(&mut self, _changes: &Changes<Self>) -> laravel::Result<()> {
-                $(self.$rich = $crate::models::translated_text::clean_html(&self.$rich);)+
+            async fn updating(&mut self, _changes: &laravel::model::Changes<Self>) -> laravel::Result<()> {
+                $(
+                    $(
+                        self.$rich = $crate::models::translated_text::clean_html(&self.$rich);
+                    )+
+                )?
+                $($(
+                    self.$parent = $record::find_or_fail(self.$owner_key).await?.$parent;
+                )?)?
 
                 Ok(())
-            })?
+            }
 
             async fn deleting(&self) -> laravel::Result<()> {
                 laravel::abort_if(self.locale == laravel::config().section::<WebsiteLocales>().primary, 409)
@@ -129,7 +146,7 @@ macro_rules! translated_fields {
         input: $input:ident,
         text_fields: { $($(#[$rule:meta])* $field:ident,)* },
         $(
-            slug_and_seo: $slug:ident($reserved_slug:expr),
+            slug_and_seo: $slug:ident($reserved_slug:expr $(, parent: $parent:ident)?),
             $(generated_when_blank: { $($generated:ident: $generate:expr),+ $(,)? },)?
         )?
         $(rich_text: [$($rich:ident),+ $(,)?],)?
@@ -138,7 +155,7 @@ macro_rules! translated_fields {
             record: $record,
             translation: $translation($owner_key, $owner),
             text_fields: { $($field,)* },
-            $(slug_and_seo: $slug,)?
+            $(slug_and_seo: $slug $(, parent: $parent)?,)?
             $(rich_text: [$($rich),+],)?
         }
 
@@ -296,10 +313,13 @@ macro_rules! translated_fields {
                 };
                 let title = TITLE.require(&title_field(locale), title)?;
                 $(
+                    #[allow(unused_mut, unused_assignments)]
+                    let mut parent_id: Option<u64> = None;
+                    $( parent_id = record.$parent; )?
                     let slug_field = $crate::models::translated_text::slug_field(locale);
                     if own.is_none() || !text.$slug.is_missing() {
                         let given = $crate::models::translated_text::value_or_none(std::mem::take(&mut text.$slug));
-                        let reserved_slug: Option<fn(&str) -> bool> = $reserved_slug;
+                        let reserved_slug: Option<fn(Option<u64>, &str) -> bool> = $reserved_slug;
                         let $slug = match reserved_slug {
                             Some(is_reserved) => Some(
                                 $crate::models::translated_text::chosen_slug(
@@ -307,10 +327,14 @@ macro_rules! translated_fields {
                                     &title,
                                     &slug_field,
                                     own.and_then(|own| own.$slug.as_deref()),
-                                    is_reserved,
+                                    |slug| is_reserved(parent_id, slug),
                                     |slug| async move {
                                         $translation::query()
                                             .filter($translation::locale.eq(locale) & $translation::$slug.eq(slug))
+                                            $(.filter(match parent_id {
+                                                Some(id) => $translation::$parent.eq(id),
+                                                None => $translation::$parent.is_null(),
+                                            }))?
                                             .filter(own.map(|own| $translation::id.ne(own.id)))
                                             .exists()
                                             .await
@@ -475,7 +499,7 @@ pub(crate) async fn chosen_slug<F: Future<Output = laravel::Result<bool>> + Send
     title: &str,
     slug_field: &str,
     stored: Option<&str>,
-    is_reserved: fn(&str) -> bool,
+    is_reserved: impl Fn(&str) -> bool + Sync,
     is_taken: impl Fn(String) -> F + Sync,
 ) -> laravel::Result<String> {
     match drop_blank(given) {
@@ -495,7 +519,7 @@ pub(crate) async fn chosen_slug<F: Future<Output = laravel::Result<bool>> + Send
 }
 
 /// Sections whose slugs share no address with the rest of the website reserve none.
-pub(crate) fn no_reserved_slug(_slug: &str) -> bool {
+pub(crate) fn no_reserved_slug(_parent_id: Option<u64>, _slug: &str) -> bool {
     false
 }
 

@@ -1,4 +1,5 @@
 use std::borrow::Cow;
+use std::collections::BTreeMap;
 
 use serde::Serialize;
 
@@ -17,6 +18,27 @@ pub const WHOLE_ROW: &str = "col-span-12 sm:col-span-9 lg:col-span-10";
 /// The 80px input of the `sort` field, the same in the forms and in the lists. In pixels, because the admin's root font
 /// size makes `w-20` 70px; the minimum width keeps a narrow table cell from shrinking it.
 pub const SORT_CLASS: &str = "w-[80px] min-w-[80px]";
+
+/// A warning above an Admin Section's form, translated by the page with its Label key and parameters.
+#[derive(Debug, Clone, Serialize)]
+pub struct FormWarning {
+    pub key: &'static str,
+    pub params: BTreeMap<String, String>,
+}
+
+impl FormWarning {
+    pub fn new(key: &'static str) -> Self {
+        Self {
+            key,
+            params: BTreeMap::new(),
+        }
+    }
+
+    pub fn with(mut self, name: &str, value: impl Into<String>) -> Self {
+        self.params.insert(name.to_owned(), value.into());
+        self
+    }
+}
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]

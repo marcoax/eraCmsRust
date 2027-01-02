@@ -6,7 +6,7 @@ use laravel::model::Column as ModelColumn;
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use super::{Article, ArticleHasChildren, ArticleTranslation};
+use super::{Article, ArticleHasChildren, ArticleHomeProtected, ArticleTranslation};
 use crate::admin_fields::{BooleanField, SortField};
 use crate::admin_form::AdminSection;
 use crate::admin_list::{
@@ -31,7 +31,11 @@ impl AdminSection for Article {
     }
 
     fn refused_deletion(error: &laravel::Error) -> Option<&'static str> {
-        error.is::<ArticleHasChildren>().then_some("list.hasChildren")
+        if error.is::<ArticleHomeProtected>() {
+            Some("list.homeProtected")
+        } else {
+            error.is::<ArticleHasChildren>().then_some("list.hasChildren")
+        }
     }
 }
 

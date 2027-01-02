@@ -426,7 +426,13 @@ async fn the_news_pages_win_over_an_article_named_news_that_titles_the_list(app:
         .equals("currentArticle.id", article.id)
         .equals("listTitle", "Our news");
     assert_eq!(
-        article.translation_in("en").await?.unwrap().page_path().as_deref(),
+        article
+            .translation_in("en")
+            .await?
+            .unwrap()
+            .page_path()
+            .await?
+            .as_deref(),
         Some("/en/news")
     );
 

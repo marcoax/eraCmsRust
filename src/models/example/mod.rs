@@ -3,7 +3,7 @@ use super::{
     translated_text::{no_reserved_slug, translated_fields},
 };
 use crate::config::website_locales::WebsiteLocales;
-use laravel::model::{BelongsTo, BelongsToMany, Changes, Draft, HasMany, HasOne, model};
+use laravel::model::{BelongsTo, BelongsToMany, HasMany, HasOne, model};
 use laravel::numeric::Decimal;
 use laravel::time::{
     Timestamp,

@@ -26,9 +26,17 @@ impl FieldKind {
 ///
 /// The `current` record and its descendants stay listed but disabled, so that no cycle can be picked.
 pub fn parent_tree(nodes: &[TreeNode<NodeTitle>], current: Option<u64>) -> FieldKind {
-    let mut disabled: HashSet<u64> = current.map_or_else(HashSet::new, |id| {
+    parent_tree_with(nodes, current, HashSet::new())
+}
+
+pub(crate) fn parent_tree_with(
+    nodes: &[TreeNode<NodeTitle>],
+    current: Option<u64>,
+    mut disabled: HashSet<u64>,
+) -> FieldKind {
+    disabled.extend(current.map_or_else(HashSet::new, |id| {
         descendants_of(nodes.iter().map(|node| (node.id, node.parent_id)), id)
-    });
+    }));
     disabled.extend(current);
 
     let root = TreeOption {

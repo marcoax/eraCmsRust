@@ -48,7 +48,10 @@ impl PageLink {
             .first()
             .await?;
 
-        Ok(text.and_then(|text| text.page_path()))
+        match text {
+            Some(text) => text.page_path().await,
+            None => Ok(None),
+        }
     }
 }
 

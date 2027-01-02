@@ -107,8 +107,10 @@ async fn social_links() -> laravel::Result<Vec<SocialLink>> {
         .collect())
 }
 
-async fn page_url(primary_slug: &str, locale: &str) -> laravel::Result<Option<String>> {
-    let text = ArticleTranslation::page_by_primary_slug(locale, primary_slug).await?;
+async fn page_url(primary_path: &str, locale: &str) -> laravel::Result<Option<String>> {
+    let Some(text) = ArticleTranslation::resolve_primary_path(locale, primary_path).await? else {
+        return Ok(None);
+    };
 
-    Ok(text.and_then(|text| text.page_path()))
+    text.page_path().await
 }

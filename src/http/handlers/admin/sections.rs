@@ -198,6 +198,10 @@ async fn form_page<S: AdminForm>(
         Some(record) => gallery_tab(section, record.id(), user).await?,
         None => None,
     };
+    let preview = match record {
+        Some(record) => record.preview().await?,
+        None => admin_form::FormPreview::default(),
+    };
 
     Ok(inertia::render(
         "Admin/Edit",
@@ -212,7 +216,8 @@ async fn form_page<S: AdminForm>(
             action,
             "listUrl" => list_url,
             "createUrl" => create_url,
-            "pageUrl" => record.and_then(S::page_url),
+            "pageUrl" => preview.page_url,
+            warnings => preview.warnings,
         },
     )
     .into_response())

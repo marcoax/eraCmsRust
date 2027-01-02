@@ -17,6 +17,7 @@ pub(crate) async fn show(request: Request) -> laravel::Result<WebsitePage> {
         .for_locale(locale)
         .published()
         .by_slug(HOME_SLUG)
+        .filter(ArticleTranslation::parent_id.is_null())
         .first()
         .await?
     else {

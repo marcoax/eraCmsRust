@@ -218,7 +218,18 @@ pub async fn home_article() -> laravel::Result<()> {
 
 async fn home_text_exists(locale: &str) -> laravel::Result<bool> {
     ArticleTranslation::query()
+        .filter(ArticleTranslation::parent_id.is_null())
         .filter(ArticleTranslation::locale.eq(locale) & ArticleTranslation::slug.eq(HOME_SLUG))
         .exists()
         .await
+}
+
+/// Populate the parent scope of translations created before Article paths included their ancestors.
+pub async fn backfill_article_parents() -> laravel::Result<u64> {
+    laravel::db::query!(
+        "UPDATE article_translations SET parent_id = (SELECT parent_id FROM articles WHERE articles.id = article_translations.article_id)
+         WHERE parent_id IS NULL AND EXISTS (SELECT 1 FROM articles WHERE articles.id = article_translations.article_id AND articles.parent_id IS NOT NULL)"
+    )
+    .update()
+    .await
 }

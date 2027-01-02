@@ -45,7 +45,7 @@ _Avoid_: Admin URL, backend path
 ## Content
 
 **Article**:
-A page of website content, always carrying its text in the Primary Locale and optionally in each Secondary Locale. An Article may sit under another Article, forming a hierarchy without cycles; an Article with children cannot be deleted.
+A page of website content, always carrying its text in the Primary Locale and optionally in each Secondary Locale. An Article may sit under another Article, forming a hierarchy without cycles; an Article with children cannot be deleted. Its public address joins the slugs from its root Article down to it, in one Website Locale; siblings, and root Articles among themselves, never share a slug.
 _Avoid_: Page, post
 
 **Published**:
@@ -69,7 +69,7 @@ _Avoid_: Attached Media (a single file the content only refers to), gallery item
 ## Website
 
 **Home**:
-The website's entry page in a Website Locale, showing the one Article whose slug in that locale is `home`. While that Article is missing, not Published, or has no text in that locale, the entry page shows a "coming soon" notice instead.
+The website's entry page in a Website Locale, showing the one root Article whose slug in that locale is `home`. While that Article is missing, not Published, or has no text in that locale, the entry page shows a "coming soon" notice instead.
 _Avoid_: Homepage, landing, index
 
 **Navigation Menu Type**:

@@ -6,7 +6,7 @@ use crate::config::website_locales::WebsiteLocales;
 use crate::config::website_routes::{CONTACTS, NEWS_LIST};
 use crate::http::handlers::{articles, contacts, home, news, news_tags, newsletter_subscriptions};
 use crate::http::middleware::{limit_submissions, require_capability, require_csrf_token, set_website_locale};
-use crate::http::website_page::{self, WebsiteRoutes};
+use crate::http::website_page::WebsiteRoutes;
 use crate::routes::admin;
 
 pub(crate) fn routes(
@@ -39,13 +39,8 @@ fn website(route: &mut Router, locales: &WebsiteLocales) {
         }
         newsletter_routes(route, &prefix);
     }
-    let mut pages = WebsiteRoutes::new(route);
-    if locales.is_multilingual() {
-        pages.fallback(website_page::missing);
-    } else {
-        // As the fallback, the Article lookup comes after the files in `public/`, which share its root.
-        pages.fallback(articles::show);
-    }
+    // As the fallback, the Article lookup comes after the explicit routes and the files in `public/`.
+    WebsiteRoutes::new(route).fallback(articles::show);
 }
 
 fn pages(route: &mut WebsiteRoutes<'_>, locale: &str, prefix: &str, contacts: Option<&str>) {
@@ -57,9 +52,6 @@ fn pages(route: &mut WebsiteRoutes<'_>, locale: &str, prefix: &str, contacts: Op
     }
     if let Some(path) = contacts {
         route.get(path, contacts::show);
-    }
-    if !prefix.is_empty() {
-        route.get(&format!("{prefix}/{{slug}}"), articles::show);
     }
 }
 

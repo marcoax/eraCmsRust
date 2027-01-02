@@ -20,10 +20,12 @@ use serde_json::{Map, Value};
 
 pub use copy::copy_values;
 pub use fields::{
-    FieldKind, FormField, FormTab, RelationOption, SORT_CLASS, WHOLE_ROW, coordinates, load_maps_key, shown,
+    FieldKind, FormField, FormTab, FormWarning, RelationOption, SORT_CLASS, WHOLE_ROW, coordinates, load_maps_key,
+    shown,
 };
 pub use gallery::{Galleries, GalleryTab, PUBLISHERS, delete_with_gallery, galleries, gallery_tab, upload_limits};
 pub use media::{Cropper, ImageCrop, MediaUpload, SQUARE_CROPPER, StoredFile, image_crop, media_upload, media_uploads};
+pub(crate) use parent_tree::parent_tree_with;
 pub use parent_tree::{TreeOption, flat_options, parent_tree};
 pub use processor::{AdminFormProcessor, FormTexts, PreparedSave, TranslatedRecord, submitted_media_claims};
 
@@ -92,6 +94,13 @@ pub trait AdminSection: Model<Key = u64> + RouteModel {
     }
 }
 
+/// The website preview and any warnings shown above a saved record's fields.
+#[derive(Default)]
+pub struct FormPreview {
+    pub page_url: Option<String>,
+    pub warnings: Vec<FormWarning>,
+}
+
 /// What an Admin Section with a form supplies to the one Create and Edit flow of `handlers::admin::sections`: its form
 /// declaration and its typed input; how it saves one is its `AdminFormProcessor`.
 ///
@@ -114,9 +123,8 @@ pub trait AdminForm: AdminSection {
         async { Ok(Map::new()) }
     }
 
-    /// The record's page on the website, for the form's preview.
-    fn page_url(&self) -> Option<String> {
-        None
+    fn preview(&self) -> impl Future<Output = laravel::Result<FormPreview>> + Send {
+        async { Ok(FormPreview::default()) }
     }
 }
 

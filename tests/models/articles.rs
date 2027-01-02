@@ -3,9 +3,9 @@ use std::sync::{Arc, LazyLock};
 
 use crate::common::{self, primary_italian};
 use app::models::{
-    Article, ArticleBuilder, ArticleHasChildren, ArticleInput, ArticleTextInput, ArticleTranslation,
-    ArticleTranslationBuilder, Example, ExampleInput, SlugBuilder, StatusBuilder, TranslationBuilder, TranslationQuery,
-    TreeBuilder, sent,
+    Article, ArticleBuilder, ArticleHasChildren, ArticleHomeProtected, ArticleInput, ArticleTextInput,
+    ArticleTranslation, ArticleTranslationBuilder, Example, ExampleInput, SlugBuilder, StatusBuilder,
+    TranslationBuilder, TranslationQuery, TreeBuilder, sent,
 };
 use app::testing::on_committed_database;
 use laravel::db;
@@ -686,7 +686,7 @@ async fn a_slug_written_by_hand_is_rejected_when_another_article_has_it(_app: Ap
     Ok(())
 }
 
-#[laravel::test]
+#[laravel::test(app = crate::common::single_website_locale)]
 async fn a_slug_that_another_website_address_owns_is_rejected_or_never_generated(
     _app: Application,
 ) -> laravel::Result<()> {
@@ -698,13 +698,6 @@ async fn a_slug_that_another_website_address_owns_is_rejected_or_never_generated
 
         let result = contacts.revise(with_slug("Contatti", slug)).await;
         assert_eq!(rejected_fields(result), ["slug"], "revising to {slug:?}");
-
-        let result = Article::compose(ArticleInput {
-            secondary: Some([("it".into(), secondary_text("Testo italiano", Some(slug)))].into()),
-            ..ArticleInput::titled("English text")
-        })
-        .await;
-        assert_eq!(rejected_fields(result), ["secondary.it.slug"], "secondary {slug:?}");
     }
     assert_eq!(slug_of(&contacts).await?.as_deref(), Some("contatti"));
 
@@ -1402,16 +1395,16 @@ async fn a_page_found_by_its_primary_slug_is_the_text_of_that_article(_app: Appl
     published_with_italian("Other", "other", Some("company")).await?;
     published_with_italian("Alone", "alone", None).await?;
 
-    let italian = ArticleTranslation::page_by_primary_slug("it", "company")
+    let italian = ArticleTranslation::resolve_primary_path("it", "company")
         .await?
         .expect("the Italian text of the Article");
     assert_eq!(
         (italian.article_id, italian.slug.as_deref()),
         (company.id, Some("azienda"))
     );
-    assert!(ArticleTranslation::page_by_primary_slug("it", "alone").await?.is_none());
+    assert!(ArticleTranslation::resolve_primary_path("it", "alone").await?.is_none());
     assert!(
-        ArticleTranslation::page_by_primary_slug("en", "azienda")
+        ArticleTranslation::resolve_primary_path("en", "azienda")
             .await?
             .is_none()
     );
@@ -1516,11 +1509,12 @@ async fn filtering_and_loading_are_independent_and_batch_the_requested_locale(
         .unwrap();
     assert_eq!(direct.article_id, first.id);
     assert_eq!(count.swap(0, Ordering::Relaxed), 1);
-    let localized = ArticleTranslation::page_by_primary_slug("it", "company")
+    let localized = ArticleTranslation::resolve_primary_path("it", "company")
         .await?
         .unwrap();
     assert_eq!(localized.id, direct.id);
-    assert_eq!(count.load(Ordering::Relaxed), 1);
+    // One lookup for the only segment of the primary path, one for the text in the requested locale.
+    assert_eq!(count.load(Ordering::Relaxed), 2);
     Ok(())
 }
 
@@ -1540,7 +1534,7 @@ async fn primary_slug_uses_the_configured_language_even_when_another_article_has
         ..ArticleInput::titled("Altro")
     })
     .await?;
-    let text = ArticleTranslation::page_by_primary_slug("en", "azienda")
+    let text = ArticleTranslation::resolve_primary_path("en", "azienda")
         .await?
         .unwrap();
     assert_eq!(text.article_id, company.id);
@@ -1559,7 +1553,15 @@ async fn a_published_article_without_a_slug_is_readable_by_id_but_has_no_page(
         .with_locale("it")
         .find_or_fail(article.id)
         .await?;
-    assert!(found.localized_translation.as_ref().unwrap().page_path().is_none());
+    assert!(
+        found
+            .localized_translation
+            .as_ref()
+            .unwrap()
+            .page_path()
+            .await?
+            .is_none()
+    );
     Ok(())
 }
 
@@ -1589,12 +1591,301 @@ async fn a_blank_primary_title_still_identifies_the_article_in_another_language(
     let mut text = privacy.translation_in("en").await?.unwrap();
     update!(text { title: "  " }).await?;
 
-    let italian = ArticleTranslation::page_by_primary_slug("it", "privacy").await?;
+    let italian = ArticleTranslation::resolve_primary_path("it", "privacy").await?;
     assert_eq!(italian.and_then(|text| text.slug).as_deref(), Some("riservatezza"));
     assert!(
-        ArticleTranslation::page_by_primary_slug("en", "privacy")
+        ArticleTranslation::resolve_primary_path("en", "privacy")
             .await?
             .is_none()
     );
+    Ok(())
+}
+
+fn slugged(parent: Option<&Article>, title: &str, slug: &str) -> ArticleInput {
+    ArticleInput {
+        parent_id: parent.map(|parent| parent.id),
+        slug: sent(slug),
+        ..ArticleInput::titled(title)
+    }
+}
+
+fn in_italian(input: ArticleInput, slug: &str) -> ArticleInput {
+    ArticleInput {
+        secondary: Some([("it".into(), secondary_text(slug, Some(slug)))].into()),
+        ..input
+    }
+}
+
+async fn copied_parents(article: &Article) -> laravel::Result<Vec<Option<u64>>> {
+    let texts = ArticleTranslation::query()
+        .filter(ArticleTranslation::article_id.eq(article.id))
+        .order_by(ArticleTranslation::locale)
+        .get()
+        .await?;
+
+    Ok(texts.into_iter().map(|text| text.parent_id).collect())
+}
+
+#[laravel::test]
+async fn a_slug_repeats_in_another_branch_but_not_between_siblings_or_roots(_app: Application) -> laravel::Result<()> {
+    let company = Article::compose(slugged(None, "Company", "company")).await?;
+    let services = Article::compose(slugged(None, "Services", "services")).await?;
+    Article::compose(slugged(Some(&company), "History", "history")).await?;
+    Article::compose(slugged(Some(&services), "History", "history")).await?;
+    Article::compose(slugged(None, "History", "history")).await?;
+
+    for parent in [Some(&company), None] {
+        let result = Article::compose(slugged(parent, "Again", "history")).await;
+        assert_eq!(rejected_fields(result), ["slug"]);
+    }
+    let generated = Article::compose(ArticleInput {
+        parent_id: Some(services.id),
+        ..ArticleInput::titled("History")
+    })
+    .await?;
+    let text = ArticleTranslation::query()
+        .filter(ArticleTranslation::article_id.eq(generated.id))
+        .first()
+        .await?
+        .expect("a primary text");
+    assert_ne!(text.slug.as_deref(), Some("history"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_database_refuses_the_same_slug_between_siblings_and_between_roots(
+    _app: Application,
+) -> laravel::Result<()> {
+    let company = Article::compose(slugged(None, "Company", "company")).await?;
+    let first = Article::compose(slugged(Some(&company), "First", "first")).await?;
+    Article::compose(slugged(Some(&company), "Second", "second")).await?;
+    let root = Article::compose(slugged(None, "Root", "root")).await?;
+
+    for (article, slug) in [(&first, "second"), (&root, "company")] {
+        let write = db::transaction(async |_| {
+            db::table("article_translations")
+                .filter(db::col("article_id").eq(article.id))
+                .update(db::values! { slug: slug })
+                .await
+        })
+        .await;
+        assert!(write.is_err(), "{slug} was written twice");
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_move_carries_the_parent_to_every_translation(_app: Application) -> laravel::Result<()> {
+    let company = Article::compose(slugged(None, "Company", "company")).await?;
+    let mut history = Article::compose(in_italian(slugged(None, "History", "history"), "storia")).await?;
+    assert_eq!(copied_parents(&history).await?, [None, None]);
+
+    history.revise(slugged(Some(&company), "History", "history")).await?;
+
+    assert_eq!(copied_parents(&history).await?, [Some(company.id), Some(company.id)]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_move_taken_in_a_locale_the_input_leaves_out_is_refused_and_changes_nothing(
+    _app: Application,
+) -> laravel::Result<()> {
+    let company = Article::compose(slugged(None, "Company", "company")).await?;
+    Article::compose(in_italian(slugged(Some(&company), "Old", "old"), "storia")).await?;
+    let mut history = Article::compose(in_italian(slugged(None, "History", "history"), "storia")).await?;
+
+    let result = history.revise(slugged(Some(&company), "History", "history")).await;
+
+    assert_eq!(rejected_fields(result), ["secondary.it.slug"]);
+    assert_eq!(Article::find_or_fail(history.id).await?.parent_id, None);
+    assert_eq!(copied_parents(&history).await?, [None, None]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_active_home_cannot_be_deactivated_moved_renamed_chosen_as_parent_or_deleted(
+    _app: Application,
+) -> laravel::Result<()> {
+    let company = Article::compose(slugged(None, "Company", "company")).await?;
+    let mut home = Article::compose(in_italian(slugged(None, "Home", "home"), "home")).await?;
+
+    home.revise(ArticleInput {
+        is_active: true,
+        ..slugged(None, "Home", "home")
+    })
+    .await?;
+    assert!(Article::find_or_fail(home.id).await?.is_active);
+
+    for (input, field) in [
+        (slugged(None, "Home", "home"), "is_active"),
+        (
+            ArticleInput {
+                is_active: true,
+                ..slugged(Some(&company), "Home", "home")
+            },
+            "parent_id",
+        ),
+        (
+            ArticleInput {
+                is_active: true,
+                ..slugged(None, "Home", "start")
+            },
+            "slug",
+        ),
+        (
+            ArticleInput {
+                is_active: true,
+                ..in_italian(slugged(None, "Home", "home"), "inizio")
+            },
+            "secondary.it.slug",
+        ),
+    ] {
+        let mut stored = Article::find_or_fail(home.id).await?;
+        assert_eq!(rejected_fields(stored.revise(input).await), [field]);
+    }
+    let child = Article::compose(slugged(Some(&home), "Team", "team")).await;
+    assert_eq!(rejected_fields(child), ["parent_id"]);
+
+    let error = Article::find_or_fail(home.id)
+        .await?
+        .delete()
+        .await
+        .expect_err("Home stays");
+    assert!(error.is::<ArticleHomeProtected>(), "{error}");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_article_already_under_home_can_be_edited_there_or_moved_away_but_not_back(
+    _app: Application,
+) -> laravel::Result<()> {
+    let home = Article::compose(slugged(None, "Home", "home")).await?;
+    let team = Article::compose(slugged(None, "Team", "team")).await?;
+    // The form refuses Home as a parent: this child is one saved before it did.
+    for (table, key) in [("articles", "id"), ("article_translations", "article_id")] {
+        db::table(table)
+            .filter(db::col(key).eq(team.id))
+            .update(db::values! { parent_id: home.id })
+            .await?;
+    }
+
+    Article::find_or_fail(team.id)
+        .await?
+        .revise(slugged(Some(&home), "Our team", "team"))
+        .await?;
+    assert_eq!(Article::find_or_fail(team.id).await?.parent_id, Some(home.id));
+
+    Article::find_or_fail(team.id)
+        .await?
+        .revise(slugged(None, "Our team", "team"))
+        .await?;
+    let back = Article::find_or_fail(team.id)
+        .await?
+        .revise(slugged(Some(&home), "Our team", "team"))
+        .await;
+    assert_eq!(rejected_fields(back), ["parent_id"]);
+
+    Ok(())
+}
+
+static TWINS_DATABASE: LazyLock<String> = LazyLock::new(common::database_name);
+
+fn with_committed_twins() -> Application {
+    on_committed_database(&TWINS_DATABASE).create()
+}
+
+#[laravel::test(app = with_committed_twins)]
+async fn two_siblings_saved_at_once_with_one_slug_leave_one(app: Application) -> laravel::Result<()> {
+    common::on_created_database(
+        &TWINS_DATABASE,
+        Box::pin(async {
+            app.command("migrate --force").await.assert_successful();
+            let (first, second) = tokio::join!(
+                Article::compose(slugged(None, "First", "twin")),
+                Article::compose(slugged(None, "Second", "twin")),
+            );
+            assert!(first.is_ok() != second.is_ok());
+
+            Ok(())
+        }),
+    )
+    .await
+}
+
+#[laravel::test(app = crate::common::single_website_locale)]
+async fn a_nested_article_with_a_reserved_slug_cannot_move_to_the_root(_app: Application) -> laravel::Result<()> {
+    let company = Article::compose(slugged(None, "Company", "company")).await?;
+    let mut api = Article::compose(slugged(Some(&company), "Api", "api")).await?;
+
+    let result = api.revise(slugged(None, "Api", "api")).await;
+
+    assert_eq!(rejected_fields(result), ["slug"]);
+    assert_eq!(Article::find_or_fail(api.id).await?.parent_id, Some(company.id));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn home_rejects_a_different_slug_even_when_generated_for_a_new_locale(_app: Application) -> laravel::Result<()> {
+    let mut home = Article::compose(slugged(None, "Home", "home")).await?;
+    let result = home
+        .revise(ArticleInput {
+            secondary: Some(
+                [(
+                    "it".into(),
+                    ArticleTextInput {
+                        title: sent("Benvenuti"),
+                        ..Default::default()
+                    },
+                )]
+                .into(),
+            ),
+            ..slugged(None, "Home", "home")
+        })
+        .await;
+    assert_eq!(rejected_fields(result), ["secondary.it.slug"]);
+    assert_eq!(copied_parents(&home).await?, [None]);
+
+    home.revise(in_italian(slugged(None, "Home", "home"), "home")).await?;
+    let result = home
+        .revise(ArticleInput {
+            secondary: Some(
+                [(
+                    "it".into(),
+                    ArticleTextInput {
+                        slug: Present(None),
+                        ..Default::default()
+                    },
+                )]
+                .into(),
+            ),
+            ..slugged(None, "Home", "home")
+        })
+        .await;
+    assert_eq!(rejected_fields(result), ["secondary.it.slug"]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_parent_backfill_restores_every_existing_locale_once(app: Application) -> laravel::Result<()> {
+    let root = Article::compose(slugged(None, "Company", "company")).await?;
+    let child = Article::compose(in_italian(slugged(Some(&root), "History", "history"), "storia")).await?;
+    db::query!("UPDATE article_translations SET parent_id = NULL")
+        .update()
+        .await?;
+
+    for count in [2, 0] {
+        app.command("eracms:backfill-article-parents")
+            .await
+            .assert_successful()
+            .assert_output_contains(&format!("Article translations updated: {count}"));
+        assert_eq!(copied_parents(&child).await?, [Some(root.id); 2]);
+        assert_eq!(copied_parents(&root).await?, [None]);
+    }
     Ok(())
 }

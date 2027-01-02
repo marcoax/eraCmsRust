@@ -72,7 +72,7 @@ Our own messages are Label keys, added to the English and Italian admin catalogs
 
 Use `translated_fields!` in the model, as `src/models/hp_slider/mod.rs` does, and pass the generated `TRANSLATED_ATTRIBUTES` to `FieldSpec::translated`.
 
-- **Imports**: the macro takes `Rule` and `Validate` from `laravel::validation` and `BelongsTo` from `laravel::model` in the scope of `mod.rs`, with `Changes` and `Draft` when it declares `rich_text`.
+- **Imports**: the macro takes `Rule` and `Validate` from `laravel::validation` and `BelongsTo` from `laravel::model` in the scope of `mod.rs`.
 - **Optional parts**: declare `slug_and_seo` only when the section uses a slug or SEO texts, and `rich_text` only for the fields to sanitize. Each works without the other.
 - **Text generated when blank**: add `generated_when_blank: { permalink: Product::full_slug }` after `slug_and_seo`. Any field of `text_fields` can name an `async fn(&Record, locale, slug) -> laravel::Result<Option<String>>`, which runs in the save of each locale written, only while the field is blank.
 - **Another optional string**: add its identifier to `text_fields`, its primary input as an optional column and its form control.

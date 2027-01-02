@@ -9,6 +9,7 @@ const IMPORTS = new Set([
     'self',
     'schema',
     'Transaction',
+    'AssertSqlSafe',
     'Connection',
     'Driver',
     'Lock',
@@ -19,12 +20,19 @@ const PATHS =
     /^(laravel::Result|(laravel::)?db::(Transaction|Connection|col|raw)|((laravel::)?db::)?Driver::\w+|((laravel::)?db::)?(schema::)?Lock::\w+)$/;
 const MACROS = /^((laravel::)?db::raw|raw|laravel::(cache|queue|workflow)::tables|laravel::(feature|session)::table)$/;
 
-// Comments go and literals are emptied, so their text is never read as code.
+// Strip comments and literal contents. Only a single index statement gets the marker accepted below.
 const codeOf = (source) =>
     source.replace(
         /\/\/[^\n]*|\/\*[\s\S]*?\*\/|\br(#*)"[\s\S]*?"\1|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[^\n]+?|[^\\\n'])'/g,
-        (token) => (token.startsWith('/') ? ' ' : '""'),
+        (token) => {
+            if (token.startsWith('/')) return ' ';
+            const sql = token.slice(1, -1).replace(/\\\r?\n\s*/g, ' ');
+            return token.startsWith('"') && SCHEMA_DDL.test(sql) ? '"index"' : '""';
+        },
     );
+
+// Raw schema DDL an index needs when the schema builder has no method for it, such as a partial index.
+const SCHEMA_DDL = /^(?:create (?:unique )?index|drop index(?: if exists)?) [a-z0-9_ (),\s]+$/i;
 
 export function violations(source) {
     const found = [];
@@ -45,8 +53,15 @@ export function violations(source) {
     for (const [, connection] of code.matchAll(
         /(\w+)\s*:\s*&\s*(?:mut\s+)?(?:[\w:]*::)?(?:Transaction|Connection)\b/g,
     )) {
+        const withoutSchemaDdl = code.replace(
+            new RegExp(
+                String.raw`\b${connection}\.query\(\s*AssertSqlSafe\(\s*"index"\s*,?\s*\)\s*\)\s*\.statement\(\s*\)`,
+                'g',
+            ),
+            '',
+        );
         const uses = new RegExp(String.raw`\b${connection}\b(?!\s*(?::|\.\s*(?:schema|driver)\s*\(\s*\)))[^\n;]*`, 'g');
-        for (const [use] of code.matchAll(uses)) found.push(use.trim());
+        for (const [use] of withoutSchemaDdl.matchAll(uses)) found.push(use.trim());
     }
     return found;
 }
