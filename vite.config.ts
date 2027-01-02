@@ -6,7 +6,8 @@ import { defineConfig, lazyPlugins } from 'vite-plus';
 
 export default defineConfig({
     lint: {
-        ignorePatterns: ['public/**', 'bootstrap/ssr/**', 'storage/**', 'target/**'],
+        // The documentation site has its own dependencies, which the application's checks do not install.
+        ignorePatterns: ['public/**', 'bootstrap/ssr/**', 'storage/**', 'target/**', 'docs/**'],
         options: { denyWarnings: true, typeAware: true, typeCheck: true },
         overrides: [
             {

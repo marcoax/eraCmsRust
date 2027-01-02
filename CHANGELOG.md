@@ -4,7 +4,7 @@
 
 ### Changed
 
-- Nested Articles now use the full translated path of their parents. Old flat URLs have no redirects. Slugs need only be unique among siblings in the same locale. Home is protected and the editor warns about missing addresses. Existing sites must [migrate and backfill Article parents](docs/deployment.md#upgrade-existing-article-paths) before serving requests.
+- Nested Articles now use the full translated path of their parents. Old flat URLs have no redirects. Slugs need only be unique among siblings in the same locale. Home is protected and the editor warns about missing addresses. Existing sites must [migrate and backfill Article parents](docs/upgrades.md#upgrade-existing-article-paths) before serving requests.
 - The admin, the newsletter texts, the installer, the Dummy sample content and the default application name now say eraCmsRust instead of eraCms. The logo is unchanged. Existing sites keep their content and their `APP_NAME`.
 
 ### Added

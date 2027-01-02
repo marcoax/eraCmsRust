@@ -1,0 +1,100 @@
+# Checks the documentation site on pull requests and publishes it from the docs-live branch.
+# Publishing a release moves docs-live to its tag, unless a higher version is published already.
+name: Docs
+
+on:
+    pull_request:
+        paths: ['docs/**', '.github/workflows/docs.yml']
+    push:
+        branches: [docs-live]
+    release:
+        types: [published]
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: docs-${{ github.ref }}
+    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+    build:
+        name: Build and check
+        if: github.event_name != 'release'
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+                  cache: npm
+                  cache-dependency-path: docs/package-lock.json
+
+            - run: npm ci
+              working-directory: docs
+
+            - name: Build the site, which fails on a broken link between pages
+              run: npm run build
+              working-directory: docs
+
+            # The site is served under /eraCmsRust/, so its absolute links resolve from the folder above it.
+            - name: Lay out the site as it is served
+              run: |
+                  mkdir -p "$RUNNER_TEMP/served"
+                  cp -R docs/.vitepress/dist "$RUNNER_TEMP/served/eraCmsRust"
+
+            - name: Check internal links and anchors
+              uses: lycheeverse/lychee-action@v2
+              with:
+                  args: >-
+                      --offline --include-fragments
+                      --root-dir ${{ runner.temp }}/served
+                      '${{ runner.temp }}/served/**/*.html'
+
+            - uses: actions/upload-pages-artifact@v5
+              if: github.ref == 'refs/heads/docs-live'
+              with:
+                  path: docs/.vitepress/dist
+
+    publish:
+        name: Publish
+        needs: build
+        if: github.ref == 'refs/heads/docs-live'
+        runs-on: ubuntu-latest
+        permissions:
+            pages: write
+            id-token: write
+        environment:
+            name: github-pages
+            url: ${{ steps.deployment.outputs.page_url }}
+        steps:
+            - uses: actions/deploy-pages@v5
+              id: deployment
+
+    release:
+        name: Move docs-live to the release
+        if: github.event_name == 'release'
+        runs-on: ubuntu-latest
+        permissions:
+            contents: write
+            actions: write
+        env:
+            GH_TOKEN: ${{ github.token }}
+            TAG: ${{ github.event.release.tag_name }}
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  fetch-depth: 0
+
+            # A push made with this token starts no workflow, so the publication is started by hand.
+            - name: Move docs-live and publish, unless a higher version exists
+              run: |
+                  released=$(gh release list --exclude-drafts --limit 1000 --json tagName --jq '.[].tagName')
+                  if [ "$(node scripts/release-is-highest.mjs "$TAG" $released)" = true ]; then
+                      git push --force origin HEAD:refs/heads/docs-live
+                      gh workflow run docs.yml --ref docs-live
+                  else
+                      echo "$TAG is not the highest version: docs-live stays where it is."
+                  fi

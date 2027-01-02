@@ -1,7 +1,5 @@
 # Languages and translations
 
-[Documentation](README.md) · [Configuration](configuration.md) · [AI skills](skills.md#adding-a-language)
-
 ## Website languages
 
 Upgrading an existing site? Before restarting, check the [language settings that changed in 0.2.0-beta.1](../CHANGELOG.md#breaking-changes). If you use a custom set of languages, check the active languages below and rebuild after any changes.

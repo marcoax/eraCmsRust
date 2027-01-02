@@ -1,0 +1,14 @@
+{
+    "name": "eracmsrust-docs",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "vitepress dev . --port 5199 --host 127.0.0.1",
+        "build": "vitepress build .",
+        "preview": "vitepress preview . --port 5199 --host 127.0.0.1"
+    },
+    "devDependencies": {
+        "github-slugger": "2.0.0",
+        "vitepress": "2.0.0-alpha.21"
+    }
+}

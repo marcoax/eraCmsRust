@@ -1,7 +1,5 @@
 # Local development
 
-[Documentation](README.md) · [Installation](installation.md) · [Deployment](deployment.md)
-
 ## Start the development server
 
 After [installation](installation.md#install-from-a-fresh-clone), run this command from the project directory.
