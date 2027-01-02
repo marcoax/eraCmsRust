@@ -27,7 +27,9 @@ With Claude Code, `/eracms-rust-adding-a-language fr both` translates the admin 
 
 ## Translating the website
 
-A Website Locale works before it is translated: what is missing is shown in English. Add `resources/js/i18n/<code>/website.json` for its Labels and `resources/js/i18n/<code>/routes.json` for its addresses, then rebuild. `lang/<code>.json` translates the messages of the server.
+Missing interface labels appear in English. Page content has no language fallback. If a translation has no title, visitors cannot see the page in that language.
+
+Add `resources/js/i18n/<code>/website.json` for interface labels and `resources/js/i18n/<code>/routes.json` for translated addresses, then rebuild. `lang/<code>.json` translates the messages of the server.
 
 `routes.json` takes the keys of `resources/js/i18n/en/routes.json`. Each path is made of lowercase letters, numbers and hyphens, and keeps the `{…}` segments of the English one. The menu links the contact and news pages by their slug: in the admin, give the two pages the same slug in that language as their path in `routes.json`.
 
