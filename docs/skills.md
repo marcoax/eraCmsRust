@@ -37,4 +37,4 @@ To see what a language lacks without changing your catalogs, run the following c
 node .agents/skills/eracms-rust-adding-a-language/scripts/missing-translations.mjs fr both
 ```
 
-To translate by hand, see [Translating the website](installation.md#translating-the-website) and the section after it.
+To translate by hand, see [Translating the website](languages.md#translating-the-website) and [Adding an Admin Locale](languages.md#adding-an-admin-locale).
