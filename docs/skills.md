@@ -10,7 +10,6 @@ The agent works in your checkout. Review its changes before you commit them.
 | --- | --- | --- |
 | Add an Admin Section, for a new entity or an existing model | `/eracms-rust-admin-module` | [Add an Admin Section](walkthroughs/add-an-admin-section.md), a real run |
 | Add a language, or complete one that is partly translated | `/eracms-rust-adding-a-language` | [Adding a language](#adding-a-language) |
-| Start the app locally and log in to its admin | `/running-the-app` | [Local development](installation.md#local-development) |
 
 ### Adding a language
 
@@ -39,7 +38,3 @@ node .agents/skills/eracms-rust-adding-a-language/scripts/missing-translations.m
 ```
 
 To translate by hand, see [Translating the website](installation.md#translating-the-website) and the section after it.
-
-## Laravel for Rust skills
-
-The other skills in `.agents/skills/` teach the agent the framework: models, authentication, validation, queues, Inertia pages, tests and upgrades. The agent loads them on its own when the task needs them.
