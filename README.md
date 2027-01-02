@@ -71,7 +71,7 @@ Another skill translates the admin, the website or both into a new language. For
 
 The assistant proposes the translated website addresses, such as the one of the contact page, and waits for your confirmation. Then it translates the menus, labels and messages, runs the tests and lists the terms that a speaker of the language should review. The content you write in the admin is not translated: you add it in the tab of the new language.
 
-See [Adding a language](docs/skills.md#adding-a-language) for the options and limits, and [Available skills](docs/skills.md) for the other tasks.
+See [Adding a language](docs/skills.md#adding-a-language) for available options and limitations.
 
 ## Quick start
 
