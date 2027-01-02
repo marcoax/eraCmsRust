@@ -1760,6 +1760,39 @@ async fn an_active_home_cannot_be_deactivated_moved_renamed_chosen_as_parent_or_
     Ok(())
 }
 
+#[laravel::test]
+async fn an_article_already_under_home_can_be_edited_there_or_moved_away_but_not_back(
+    _app: Application,
+) -> laravel::Result<()> {
+    let home = Article::compose(slugged(None, "Home", "home")).await?;
+    let team = Article::compose(slugged(None, "Team", "team")).await?;
+    // The form refuses Home as a parent: this child is one saved before it did.
+    for (table, key) in [("articles", "id"), ("article_translations", "article_id")] {
+        db::table(table)
+            .filter(db::col(key).eq(team.id))
+            .update(db::values! { parent_id: home.id })
+            .await?;
+    }
+
+    Article::find_or_fail(team.id)
+        .await?
+        .revise(slugged(Some(&home), "Our team", "team"))
+        .await?;
+    assert_eq!(Article::find_or_fail(team.id).await?.parent_id, Some(home.id));
+
+    Article::find_or_fail(team.id)
+        .await?
+        .revise(slugged(None, "Our team", "team"))
+        .await?;
+    let back = Article::find_or_fail(team.id)
+        .await?
+        .revise(slugged(Some(&home), "Our team", "team"))
+        .await;
+    assert_eq!(rejected_fields(back), ["parent_id"]);
+
+    Ok(())
+}
+
 static TWINS_DATABASE: LazyLock<String> = LazyLock::new(common::database_name);
 
 fn with_committed_twins() -> Application {

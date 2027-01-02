@@ -431,7 +431,7 @@
         "minQuantityHint": "quantità minima che deve essere aggiunta al carrello",
         "maxQuantityHint": "quantità massima che può essere aggiunta al carrello - lasciare vuoto per ignorare",
         "media": "Media",
-        "noAddress": "Nessun indirizzo pubblico in {{locale}}: controlla lo slug, le traduzioni dei genitori e che nessuna pagina del sito usi già quell'indirizzo.",
+        "noAddress": "Nessun indirizzo pubblico per la lingua «{{locale}}»: controlla lo slug e le traduzioni dei genitori, che Home non sia tra i genitori e che nessuna pagina del sito usi già quell'indirizzo.",
         "homeCannotBeParent": "La Home non può essere scelta come genitore.",
         "homeCannotDeactivate": "Una Home attiva non può essere ritirata.",
         "homeCannotMove": "La Home non può essere spostata sotto un genitore.",

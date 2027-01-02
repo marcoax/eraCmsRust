@@ -138,7 +138,9 @@ impl AdminFormProcessor for Article {
 
     async fn change(&mut self, values: &ArticleValues) -> laravel::Result<()> {
         Article::reject_invalid_parent(Some(self.id), values.parent_id).await?;
-        Article::reject_home_parent(values.parent_id).await?;
+        if values.parent_id != self.parent_id {
+            Article::reject_home_parent(values.parent_id).await?;
+        }
         validate_template(self.template_id, values.template_id).await?;
         self.reject_reserved_at_root(values.parent_id).await?;
         update!(self {

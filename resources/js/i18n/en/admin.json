@@ -430,7 +430,7 @@
         "minQuantityHint": "minimum quantity that must be added to the cart",
         "maxQuantityHint": "maximum quantity that can be added to the cart - leave empty to ignore",
         "media": "Media",
-        "noAddress": "No public address in {{locale}}: check its slug, its parents' translations and that no website page uses that address.",
+        "noAddress": "No public address for language “{{locale}}”: check its slug and its parents' translations, that Home is not one of its parents and that no website page uses that address.",
         "homeCannotBeParent": "Home cannot be chosen as a parent.",
         "homeCannotDeactivate": "An active Home cannot be unpublished.",
         "homeCannotMove": "Home cannot be moved under a parent.",

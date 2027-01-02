@@ -2254,6 +2254,34 @@ async fn the_edit_page_warns_of_each_locale_whose_parent_chain_gives_no_address(
 }
 
 #[laravel::test]
+async fn an_article_already_under_home_warns_that_it_has_no_address(app: Application) -> laravel::Result<()> {
+    let login = logged_in(&app).await?;
+    let home = Article::compose(ArticleInput {
+        slug: sent("home"),
+        ..ArticleInput::titled("Home")
+    })
+    .await?;
+    let team = Article::compose(ArticleInput::titled("Team")).await?;
+    let edit_page = || async { app.get(edit(team.id)).with_cookies_from(&login).await };
+    edit_page().await.assert_inertia().equals("warnings", json!([]));
+
+    // The form refuses Home as a parent: this child is one saved before it did.
+    for (table, key) in [("articles", "id"), ("article_translations", "article_id")] {
+        db::table(table)
+            .filter(db::col(key).eq(team.id))
+            .update(db::values! { parent_id: home.id })
+            .await?;
+    }
+
+    edit_page().await.assert_inertia().equals(
+        "warnings",
+        json!([{ "key": "form.noAddress", "params": { "locale": "en" } }]),
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_form_disables_home_as_a_parent_and_warns_of_an_address_an_application_route_takes(
     app: Application,
 ) -> laravel::Result<()> {
