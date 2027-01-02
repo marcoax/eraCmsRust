@@ -75,6 +75,10 @@ jobs:
 
     release:
         name: Move docs-live to the release
+        # Different tags must take turns checking the published versions and updating the branch.
+        concurrency:
+            group: docs-release
+            queue: max
         if: github.event_name == 'release'
         runs-on: ubuntu-latest
         permissions:
@@ -88,11 +92,20 @@ jobs:
               with:
                   fetch-depth: 0
 
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+                  cache: npm
+
+            - run: npm ci --ignore-scripts
+
             # A push made with this token starts no workflow, so the publication is started by hand.
             - name: Move docs-live and publish, unless a higher version exists
               run: |
-                  released=$(gh release list --exclude-drafts --limit 1000 --json tagName --jq '.[].tagName')
-                  if [ "$(node scripts/release-is-highest.mjs "$TAG" $released)" = true ]; then
+                  gh api --paginate "repos/{owner}/{repo}/releases?per_page=100" \
+                      --jq '.[] | select(.draft == false) | .tag_name' > "$RUNNER_TEMP/published-tags.txt"
+                  highest=$(node scripts/release-is-highest.mjs "$TAG" < "$RUNNER_TEMP/published-tags.txt")
+                  if [ "$highest" = true ]; then
                       git push --force origin HEAD:refs/heads/docs-live
                       gh workflow run docs.yml --ref docs-live
                   else

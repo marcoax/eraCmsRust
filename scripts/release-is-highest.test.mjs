@@ -24,8 +24,18 @@ describe('isHighestVersion', () => {
         expect(isHighestVersion('v1.0.0-beta', ['v1.0.0-alpha.1'])).toBe(true);
     });
 
+    it('orders alphanumeric prerelease identifiers lexically', () => {
+        expect(isHighestVersion('v1.0.0-rc10', ['v1.0.0-rc2'])).toBe(false);
+    });
+
+    it('accepts build metadata without giving it precedence', () => {
+        expect(isHighestVersion('v1.0.0', ['v1.1.0+build.1'])).toBe(false);
+        expect(isHighestVersion('v1.1.0+build.1', ['v1.1.0+build.2'])).toBe(true);
+    });
+
     it('ignores tags that are not versions, and refuses to publish one', () => {
         expect(isHighestVersion('v0.2.0', ['nightly'])).toBe(true);
+        expect(isHighestVersion('1.0.0', released)).toBe(false);
         expect(isHighestVersion('nightly', released)).toBe(false);
     });
 });

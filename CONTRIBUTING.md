@@ -50,9 +50,9 @@ Filters match substrings. Keep both trailing colons and append `-- --list` to ch
 
 ## Documentation
 
-The guides in `docs/` are also the [documentation site](https://marcoax.github.io/eraCmsRust/). Keep them plain Markdown that reads well on GitHub. To see the site, run `npm ci` and `npm run dev` in `docs/`, then open `http://127.0.0.1:5199/eraCmsRust/`. A new page appears on the site's home and sidebar once it is listed in `docs/.vitepress/pages.ts`. A pull request that changes `docs/` builds the site and checks its internal links and anchors. Screenshots follow the [recipe](docs/agents/screenshots.md).
+The documentation site is built from the guides in `docs/`. Keep them plain Markdown that reads well on GitHub. To see the site, run `npm ci` and `npm run dev` in `docs/`, then open `http://127.0.0.1:5199/eraCmsRust/`. A new page appears on the site's home and sidebar once it is listed in `docs/.vitepress/pages.ts`. A pull request that changes `docs/` builds the site and checks its internal links and anchors. Screenshots follow the [recipe](docs/agents/screenshots.md).
 
-The site describes the latest release: it is built from the `docs-live` branch, which each release moves to its tag. For an urgent text fix between releases, merge it into `main` with a normal pull request, then cherry-pick its commit onto `docs-live` and push: the push publishes the site. Copy only text that is true for the release online. If the cherry-pick conflicts because the page has changed, make the fix by hand on `docs-live`. The next release replaces the branch with its tag.
+The site describes the latest release: it is built from the `docs-live` branch, which moves to a new release tag only when no higher version has been published. For an urgent text fix between releases, merge it into `main` with a normal pull request, then cherry-pick its commit onto `docs-live` and push: the push publishes the site. Copy only text that is true for the release online. If the cherry-pick conflicts because the page has changed, make the fix by hand on `docs-live`. The next release replaces the branch with its tag.
 
 ## Adding an Admin Section
 
